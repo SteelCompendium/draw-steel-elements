@@ -663,6 +663,20 @@ describe('SC-471: "Send block to sidebar" on a block\'s fence lines', () => {
 			expect(Notice.notices).toHaveLength(0);
 		});
 
+		test('a note already in sync is not saved (View.save() rewrites the whole file LF-normalised, which would change a CRLF note)', async () => {
+			const { app, command } = commandFor();
+			app.vault.setFile('Note.md', inEditor);
+			const save = jest.fn(async () => undefined);
+			const editor = new Editor(inEditor);
+			editor.cursor = { line: 4, ch: 0 };
+
+			command.editorCheckCallback(false, editor, { ...ctx, save } as any);
+			await flushAsync();
+
+			expect(save).not.toHaveBeenCalled();
+			expect(app.vault.getContent('Note.md')!.split('\n')[6]).toMatch(/^_dse_anchor: /); // still bound
+		});
+
 		test('when the disk still has no closed block under the cursor after the save, a Notice - the first block is NOT stamped instead', async () => {
 			const { app, command } = commandFor();
 			app.vault.setFile('Note.md', onDisk);

@@ -126,7 +126,7 @@ export function registerDseSidebar(plugin: Plugin, services: DseSidebarServices)
 			// enabled and then do nothing.
 			const def = alias ? services.registry.get(alias) : undefined;
 			if (!file || !alias || !def || !def.aliases.includes(alias)) return false;
-			if (!checking) void sendFromCommand(services, ctx, file.path, alias, cursorLine);
+			if (!checking) void sendFromCommand(services, editor, ctx, file.path, alias, cursorLine);
 			return true;
 		},
 	});
@@ -135,24 +135,29 @@ export function registerDseSidebar(plugin: Plugin, services: DseSidebarServices)
 /**
  * SC-471 - the command's run path. The bind reads the NOTE ON DISK, while the cursor sits in the editor
  * buffer, which Obsidian writes out on a debounce: a block closed a moment ago exists only in the buffer.
- * So the view is saved first, and the bind then insists that a closed block sits at the cursor in what it
+ * So when the buffer's block is not yet on disk the view is saved first, and the bind then insists that a closed block sits at the cursor in what it
  * reads (`requireCursorBlock`) - it never falls back to another block of the same alias, which would stamp
  * the wrong block and (when the buffer is later written over it) lose what the user typed.
  */
 async function sendFromCommand(
 	services: DseSidebarServices,
+	editor: Editor,
 	ctx: MarkdownView | MarkdownFileInfo,
 	filePath: string,
 	alias: string,
 	cursorLine: number,
 ): Promise<void> {
 	const view = ctx as Partial<MarkdownView>;
-	if (typeof view.save === 'function') {
-		try {
-			await view.save();
-		} catch {
-			// a failed save only leaves the disk copy as stale as it was; the bind below still checks it
+	try {
+		// Only when the buffer has a closed block under the cursor that the disk copy lacks: View.save()
+		// writes the buffer back whole (LF-normalised), which would rewrite a CRLF / lone-CR note that is
+		// already in sync for no reason.
+		const file = services.app.vault.getAbstractFileByPath(filePath);
+		if (typeof view.save === 'function' && file instanceof TFile && findFenceAtLine(editor.getValue(), alias, cursorLine)) {
+			if (!findFenceAtLine(await services.app.vault.read(file), alias, cursorLine)) await view.save();
 		}
+	} catch {
+		// a failed save only leaves the disk copy as stale as it was; the bind below still checks it
 	}
 	const result = await bindBlockToSidebar(services, filePath, alias, cursorLine, true);
 	if (result === 'unreadable-anchor') new Notice(UNREADABLE_ANCHOR_NOTICE);
