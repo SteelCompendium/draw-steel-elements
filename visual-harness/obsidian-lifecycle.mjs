@@ -1536,7 +1536,9 @@ const SCENARIOS = [
 		id: 'G-S11',
 		async run(t) {
 			const noted = [];
-			for (const [rel, prefix] of [['Lifecycle/callout.md', '> '], ['Lifecycle/nested.md', '> > ']]) {
+			// SC-471: the callout is pinned from a body line, the nested quote from the OPENING fence line
+			// (`open`) - the hotkey runs the command whatever the palette shows, and used to do nothing there.
+			for (const [rel, prefix, cursorAt] of [['Lifecycle/callout.md', '> ', 'a body line'], ['Lifecycle/nested.md', '> > ', 'the opening fence line']]) {
 				const fixtureLines = FIXTURES[rel].split('\n');
 				const open = fixtureLines.findIndex((l) => l === `${prefix}\`\`\`ds-counter`);
 				const close = fixtureLines.findIndex((l, i) => i > open && l === `${prefix}\`\`\``);
@@ -1561,14 +1563,14 @@ const SCENARIOS = [
 				};
 				t.expect(t.read(rel) === FIXTURES[rel], `${rel}: the fixture is not on disk`);
 
-				// 1. Pin from the editor: the cursor on a line of the quoted fence.
+				// 1. Pin from the editor: the cursor on a line of the quoted fence (see `cursorAt`).
 				await t.reset(rel);
 				await t.ev(`(async () => { await (${LC_LEAF}).setViewState({ type: 'markdown', state: { file: ${JSON.stringify(rel)}, mode: 'source', source: false }, active: true }); })()`);
 				await t.sleep(1500);
-				await t.ev(`(${LC_LEAF}).view.editor.setCursor({ line: ${open + 2}, ch: 0 })`);
+				await t.ev(`(${LC_LEAF}).view.editor.setCursor({ line: ${cursorAt === 'a body line' ? open + 2 : open}, ch: 0 })`);
 				await t.ev(`(() => { window.__lcRandom = Math.random; Math.random = () => 0xabcdef / 0x1000000; return true; })()`); // SC-383, as G-S10
 				try {
-					t.expect(await t.ev(`app.commands.executeCommandById('draw-steel-elements:send-block-to-sidebar')`), `${rel}: the send-block-to-sidebar command did not run (not available inside the callout?)`);
+					t.expect(await t.ev(`app.commands.executeCommandById('draw-steel-elements:send-block-to-sidebar')`), `${rel}: the send-block-to-sidebar command did not run from ${cursorAt} (not available inside the callout?)`);
 					await waitDisk((s) => s.includes('_dse_anchor:'), 'the anchor stamp');
 				} finally {
 					await t.ev(`(() => { if (window.__lcRandom) Math.random = window.__lcRandom; delete window.__lcRandom; return true; })()`);
@@ -1595,7 +1597,7 @@ const SCENARIOS = [
 				await t.reset(rel);
 				noted.push(rel.split('/')[1]);
 			}
-			return `a counter in ${noted.join(' and ')}: pinned from the editor (anchor stamped inside the quote with its prefix) and written from the sidebar, prefix on every block line, text outside the block byte-identical`;
+			return `a counter in ${noted.join(' and ')}: pinned from the editor (callout from a body line, nested from the opening fence line; anchor stamped inside the quote with its prefix) and written from the sidebar, prefix on every block line, text outside the block byte-identical`;
 		},
 	},
 	{
