@@ -677,6 +677,63 @@ describe('SC-471: "Send block to sidebar" on a block\'s fence lines', () => {
 			expect(app.vault.getContent('Note.md')!.split('\n')[6]).toMatch(/^_dse_anchor: /); // still bound
 		});
 
+		describe('any other way the buffer is ahead of the disk (R2-M1)', () => {
+			const twins = ['# Title', '', '```ds-counter', 'current_value: 1', '```', '', '```ds-counter', 'current_value: 2', '```'].join('\n');
+			const run = async (disk: string, buffer: string, cursorLine: number, ctxExtra: object) => {
+				const { app, command } = commandFor();
+				app.vault.setFile('Note.md', disk);
+				const save = jest.fn(async () => {
+					app.vault.setFile('Note.md', buffer); // View.save(): the buffer goes to disk
+				});
+				const editor = new Editor(buffer);
+				editor.cursor = { line: cursorLine, ch: 0 };
+				expect(command.editorCheckCallback(false, editor, { ...ctx, ...ctxExtra, save } as any)).toBe(true);
+				await flushAsync();
+				return { save, lines: app.vault.getContent('Note.md')!.split(/\r\n|\r|\n/) };
+			};
+
+			test('lines inserted above the block: saved once, and the block under the cursor (One) is the one stamped', async () => {
+				const buffer = ['x', 'x', 'x', 'x', 'x', 'x', twins].join('\n'); // One's opener is now line 8
+				const { save, lines } = await run(twins, buffer, 8, {});
+				expect(save).toHaveBeenCalledTimes(1);
+				expect(lines.slice(0, 6)).toEqual(['x', 'x', 'x', 'x', 'x', 'x']); // the insertion reached disk
+				expect(lines[10]).toMatch(/^_dse_anchor: [A-Za-z0-9_-]+$/); // One's stamp, after its current_value: 1
+				expect(lines[9]).toBe('current_value: 1');
+				expect(lines.filter((l) => l.startsWith('_dse_anchor'))).toHaveLength(1); // Two is not stamped
+			});
+
+			test('an unrelated edit on the title line is saved, not overwritten by the stamp', async () => {
+				const buffer = twins.replace('# Title', '# Title EDIT');
+				const { save, lines } = await run(twins, buffer, 2, {});
+				expect(save).toHaveBeenCalledTimes(1);
+				expect(lines[0]).toBe('# Title EDIT');
+				expect(lines[4]).toMatch(/^_dse_anchor: /);
+			});
+
+			test('an edit inside the very block being sent is saved', async () => {
+				const buffer = twins.replace('current_value: 2', 'current_value: 5');
+				const { save, lines } = await run(twins, buffer, 6, {});
+				expect(save).toHaveBeenCalledTimes(1);
+				expect(lines[7]).toBe('current_value: 5');
+				expect(lines[8]).toMatch(/^_dse_anchor: /);
+			});
+
+			test('a CRLF and a lone-CR note that are in sync are not saved (the save would LF-normalise them)', async () => {
+				for (const eol of ['\r\n', '\r']) {
+					const { app, command } = commandFor();
+					const disk = twins.split('\n').join(eol);
+					app.vault.setFile('Note.md', disk);
+					const save = jest.fn(async () => undefined);
+					const editor = new Editor(twins); // the editor buffer is always LF
+					editor.cursor = { line: 6, ch: 0 };
+					command.editorCheckCallback(false, editor, { ...ctx, save } as any);
+					await flushAsync();
+					expect(save).not.toHaveBeenCalled();
+					expect(app.vault.getContent('Note.md')!.split(/\r\n|\r|\n/)[8]).toMatch(/^_dse_anchor: /); // still bound
+				}
+			});
+		});
+
 		test('when the disk still has no closed block under the cursor after the save, a Notice - the first block is NOT stamped instead', async () => {
 			const { app, command } = commandFor();
 			app.vault.setFile('Note.md', onDisk);

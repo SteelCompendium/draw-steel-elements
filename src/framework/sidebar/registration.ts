@@ -135,8 +135,8 @@ export function registerDseSidebar(plugin: Plugin, services: DseSidebarServices)
 /**
  * SC-471 - the command's run path. The bind reads the NOTE ON DISK, while the cursor sits in the editor
  * buffer, which Obsidian writes out on a debounce: a block closed a moment ago exists only in the buffer.
- * So when the buffer's block is not yet on disk the view is saved first, and the bind then insists that a closed block sits at the cursor in what it
- * reads (`requireCursorBlock`) - it never falls back to another block of the same alias, which would stamp
+ * So when the buffer differs from the disk copy the view is saved first, and the bind then insists that a
+ * closed block sits at the cursor in what it reads (`requireCursorBlock`) - it never falls back to another block of the same alias, which would stamp
  * the wrong block and (when the buffer is later written over it) lose what the user typed.
  */
 async function sendFromCommand(
@@ -149,12 +149,15 @@ async function sendFromCommand(
 ): Promise<void> {
 	const view = ctx as Partial<MarkdownView>;
 	try {
-		// Only when the buffer has a closed block under the cursor that the disk copy lacks: View.save()
-		// writes the buffer back whole (LF-normalised), which would rewrite a CRLF / lone-CR note that is
-		// already in sync for no reason.
+		// Whenever the editor buffer is ahead of the note on disk (a block just closed, lines inserted above,
+		// an edit anywhere): the bind reads the disk copy, so a stale one would stamp the wrong block (line
+		// numbers shifted) or be written over the buffer's newer text. Compared after line-break
+		// normalisation, so a note that is in sync is never saved - View.save() writes the buffer back whole,
+		// LF-normalised, which would rewrite a CRLF / lone-CR note for no reason.
 		const file = services.app.vault.getAbstractFileByPath(filePath);
-		if (typeof view.save === 'function' && file instanceof TFile && findFenceAtLine(editor.getValue(), alias, cursorLine)) {
-			if (!findFenceAtLine(await services.app.vault.read(file), alias, cursorLine)) await view.save();
+		if (typeof view.save === 'function' && file instanceof TFile) {
+			const disk = await services.app.vault.read(file);
+			if (editor.getValue() !== splitLines(disk).join('\n')) await view.save();
 		}
 	} catch {
 		// a failed save only leaves the disk copy as stale as it was; the bind below still checks it
