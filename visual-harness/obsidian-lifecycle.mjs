@@ -43,6 +43,11 @@
 // end, keep their horizontal scroll across quick-trio taps and End round — the rebuild every write triggers AND the
 // later adoption move both reset a scroll container's offset (measured before the fix: 884 -> 0).
 //
+// SC-471 appends G-S16: "Send block to sidebar" run right after an editor edit that autosave has not written
+// yet (lines inserted above, an unrelated edit, an edit inside the block). The command saves the view first, so the block
+// under the cursor is the one stamped and the edit survives in the editor AND on disk; a note already in sync (CRLF) is not
+// saved, so it stays CRLF.
+//
 // Usage: npm run obsidian-lifecycle   (builds the plugin first)
 //        node visual-harness/obsidian-lifecycle.mjs [--only=G-S7a,G-S6a]
 // Env:   XVFB_BIN, DSE_LIFECYCLE_BIN (default /usr/bin/obsidian), DSE_LIFECYCLE_PORT (9262),
@@ -173,6 +178,9 @@ Object.assign(FIXTURES, {
 	'Lifecycle/straycr-crlf.md': `# stray\n\nA\rB\n\n${COUNTER(10)}\n\nBELOW\rX\n`.replace(/\n/g, '\r\n'),
 	'Lifecycle/straycr-cronly.md': `# stray\n\nA\n\n${COUNTER(10)}\n\nBELOW\n`.replace(/\n/g, '\r'), // SC-460 review MEDIUM-1: ONLY lone CRs
 	'Lifecycle/straycr-twins.md': `# stray\n\nA\rB\n\n${COUNTER(10, 'One')}\n\nMID\rDLE\n\n${COUNTER(10, 'Two')}\n\nEND\n`,
+	// SC-471: two counters (One, Two) and an all-CRLF copy: "Send block to sidebar" while the editor buffer is ahead of the disk.
+	'Lifecycle/dirty-twins.md': `# dirty\n\n${COUNTER(1, 'One')}\n\n${COUNTER(2, 'Two')}\n`,
+	'Lifecycle/dirty-twins-crlf.md': `# dirty\n\n${COUNTER(1, 'One')}\n\n${COUNTER(2, 'Two')}\n`.replace(/\n/g, '\r\n'),
 	// SC-455: a counter inside a callout (text above and below it) and inside a callout nested in a callout.
 	'Lifecycle/callout.md': `# callout\n\nABOVE\n\n${['[!note] Camp', 'text above', ...COUNTER(10).split('\n'), 'text below'].map((l) => `> ${l}`).join('\n')}\n\nBELOW\n`,
 	'Lifecycle/nested.md': `# nested\n\nABOVE\n\n> [!note] Outer\n> outer text\n${['[!tip] Inner', ...COUNTER(10).split('\n'), 'inner below'].map((l) => `> > ${l}`).join('\n')}\n> outer below\n\nBELOW\n`,
@@ -1782,6 +1790,78 @@ const SCENARIOS = [
 			t.expect(t.integrity(rel).ok, 'note integrity');
 			await t.reset(rel);
 			return notes.join('; ');
+		},
+	},
+	{
+		// SC-471: the command writes into the note, but the cursor is in the EDITOR buffer, which Obsidian writes to disk
+		// on a debounce. Run straight after an edit, the bind used to read the stale disk copy: with lines inserted above,
+		// the block at the same line numbers was stamped (the wrong one) and the buffer later overwrote the note, losing the
+		// edit (or the stamp). Real editor edits, then the command at once; after autosave has had time to run, the editor
+		// and the disk must agree, hold the edit, and carry exactly one anchor, in the block under the cursor.
+		id: 'G-S16',
+		async run(t) {
+			const norm = (s) => s.split(/\r\n|\r|\n/).join('\n');
+			const blocks = (text) => norm(text).match(/```ds-counter[\s\S]*?\n```/g) ?? [];
+			const open = async (rel) => {
+				await t.reset(rel);
+				await t.ev(`(async () => { for (const l of app.workspace.getLeavesOfType('dse-sidebar')) l.detach(); })()`);
+				await t.ev(`(async () => { await (${LC_LEAF}).setViewState({ type: 'markdown', state: { file: ${JSON.stringify(rel)}, mode: 'source', source: false }, active: true }); })()`);
+				await t.sleep(1500);
+			};
+			/** Runs `editJs` against the editor, puts the cursor on `line`, runs the command at once, waits out autosave. */
+			const go = async (label, rel, editJs, line) => {
+				await open(rel);
+				const m = await t.mark();
+				await t.ev(`(() => { window.__lcRandom = Math.random; Math.random = () => 0xabcdef / 0x1000000; return true; })()`); // SC-383, as G-S10
+				try {
+					const ran = await t.ev(`(() => { const e = (${LC_LEAF}).view.editor; ${editJs}; e.setCursor({ line: ${line}, ch: 0 }); return app.commands.executeCommandById('draw-steel-elements:send-block-to-sidebar'); })()`);
+					t.expect(ran, `${label}: the send-block-to-sidebar command did not run`);
+					const t0 = Date.now();
+					while (!/_dse_anchor:/.test(t.read(rel)) && Date.now() - t0 < 15000) await sleep(100);
+					await t.sleep(4500); // autosave: the editor buffer is written over the note if the two ever disagree
+				} finally {
+					await t.ev(`(() => { if (window.__lcRandom) Math.random = window.__lcRandom; delete window.__lcRandom; return true; })()`);
+				}
+				const disk = t.read(rel);
+				const editor = await t.ev(`(${LC_LEAF}).view.editor.getValue()`);
+				t.expect(norm(disk) === editor, `${label}: the editor and the note on disk disagree:\n disk   ${JSON.stringify(norm(disk))}\n editor ${JSON.stringify(editor)}`);
+				t.expect((disk.match(/_dse_anchor:/g) ?? []).length === 1, `${label}: expected exactly one anchor: ${JSON.stringify(disk)}`);
+				const notices = await t.noticesSince(m);
+				t.expect(notices.length === 0, `${label}: a Notice appeared: ${JSON.stringify(notices)}`);
+				const id = /_dse_anchor: ([A-Za-z0-9_-]+)/.exec(disk)?.[1];
+				const held = await t.ev(`app.workspace.getLeavesOfType('dse-sidebar')[0].view.getState().panels.map((p) => p.anchorId)`);
+				t.expect(held.length === 1 && held[0] === id, `${label}: the panel holds ${JSON.stringify(held)} but disk has anchor ${JSON.stringify(id)}`);
+				return { disk, which: blocks(disk).findIndex((b) => b.includes('_dse_anchor')) };
+			};
+			const twins = 'Lifecycle/dirty-twins.md';
+			const lines = FIXTURES[twins].split('\n');
+			const oneOpen = lines.indexOf('```ds-counter');
+			const twoOpen = lines.lastIndexOf('```ds-counter');
+
+			// 1. Lines inserted above: the buffer's One opener sits where the disk's Two opener is.
+			const shift = twoOpen - oneOpen;
+			let r = await go('lines inserted above', twins, `e.replaceRange(${JSON.stringify('x\n'.repeat(shift))}, { line: 0, ch: 0 })`, oneOpen + shift);
+			t.expect(r.which === 0, `lines inserted above: the wrong block was stamped (want One): ${JSON.stringify(r.disk)}`);
+			t.expect(norm(r.disk).startsWith('x\n'.repeat(shift) + '# dirty'), `lines inserted above: the inserted lines are missing: ${JSON.stringify(r.disk)}`);
+
+			// 2. An unrelated edit on the title line.
+			r = await go('unrelated edit', twins, `e.replaceRange(' EDIT', { line: 0, ch: e.getLine(0).length })`, twoOpen);
+			t.expect(r.which === 1 && norm(r.disk).startsWith('# dirty EDIT\n'), `unrelated edit: want Two stamped and the edit kept: ${JSON.stringify(r.disk)}`);
+
+			// 3. An edit inside the block being sent (current_value 2 -> 5).
+			const valueLine = lines.lastIndexOf('current_value: 2');
+			r = await go('edit inside the block', twins, `e.replaceRange('5', { line: ${valueLine}, ch: 15 }, { line: ${valueLine}, ch: 16 })`, twoOpen);
+			t.expect(r.which === 1 && blocks(r.disk)[1].includes('current_value: 5'), `edit inside the block: want Two stamped and current_value: 5 kept: ${JSON.stringify(r.disk)}`);
+
+			// 4. A CRLF note already in sync is not saved (View.save() writes the buffer back LF-normalised), so it stays CRLF.
+			const crlf = 'Lifecycle/dirty-twins-crlf.md';
+			r = await go('in-sync CRLF note', crlf, '0', twoOpen);
+			t.expect(r.which === 1, `in-sync CRLF note: want Two stamped: ${JSON.stringify(r.disk)}`);
+			t.expect(!/(?<!\r)\n/.test(r.disk) && !/\r(?!\n)/.test(r.disk), `in-sync CRLF note: the note is no longer all-CRLF: ${JSON.stringify(r.disk)}`);
+
+			await t.ev(`(async () => { for (const l of app.workspace.getLeavesOfType('dse-sidebar')) l.detach(); })()`);
+			for (const rel of [twins, crlf]) await t.reset(rel);
+			return 'the command run straight after an editor edit saves the view first: lines inserted above (the right block stamped, the lines kept), an unrelated edit and an edit inside the block survive in the editor and on disk with one anchor and no Notice; an in-sync CRLF note is not rewritten';
 		},
 	},
 ];
