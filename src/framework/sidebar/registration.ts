@@ -28,7 +28,11 @@ import { ensureAnchor, fenceAlias, findFenceAtLine, listFences, matchFenceLine, 
  *  the exact same block.
  *
  *  SC-455: a fence may sit inside a blockquote / callout (`> ```ds-counter`); it is then only
- *  closed by a line in the same quote, and a line that has left the quote ends the open fence. */
+ *  closed by a line in the same quote, and a line that has left the quote ends the open fence.
+ *
+ *  SC-471: the scan covers only the lines ABOVE `line`, so a fence open at `line` is one that opened
+ *  above it (its closing fence line therefore counts as inside); the cursor line itself is then tested as
+ *  an OPENER only when nothing is open — the opening fence line is part of its block. */
 function aliasAtLine(editor: Editor, line: number): string | null {
 	let open: { fenceChar: string; fenceLen: number; alias: string; prefix: string } | null = null;
 	for (let i = 0; i < line; i++) {
@@ -41,7 +45,11 @@ function aliasAtLine(editor: Editor, line: number): string | null {
 			open = null;
 		}
 	}
-	return open?.alias ?? null;
+	if (open !== null) return open.alias; // inside a fence that opened above (its closing fence line included)
+	// SC-471: the cursor line itself OPENS a fence (no fence is open above it) — the opening fence line
+	// counts as inside its block, so the hotkey (which ignores the palette's gating) is never a silent no-op.
+	const here = matchFenceLine(editor.getLine(line));
+	return here ? fenceAlias(here.rest) : null;
 }
 
 /**

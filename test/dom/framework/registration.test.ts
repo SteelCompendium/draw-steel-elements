@@ -457,3 +457,110 @@ describe('SC-460: sendToSidebar on a note with lone CRs', () => {
 		expect(app.vault.getContent('Note.md')).toMatch(/current_value: 2\n_dse_anchor: [A-Za-z0-9_-]+\n```\ntail$/);
 	});
 });
+
+// SC-471 — the hotkey runs "Send block to sidebar" whatever the palette's gating says, and on the OPENING
+// fence line `aliasAtLine` (which scans only the lines above the cursor) found no block: a silent no-op.
+// The opening fence line now counts as inside its block; the closing fence line always did.
+describe('SC-471: "Send block to sidebar" on a block\'s fence lines', () => {
+	beforeEach(() => {
+		Notice.notices.length = 0;
+	});
+	const ctx = { file: { path: 'Note.md' } } as any;
+	const commandFor = () => {
+		const { app, plugin, services } = setup();
+		registerDseSidebar(plugin as any, services);
+		return { app, command: plugin.commands.find((c) => c.id === 'send-block-to-sidebar') };
+	};
+	const enabledAt = (command: any, text: string, line: number): boolean => {
+		const editor = new Editor(text);
+		editor.cursor = { line, ch: 0 };
+		return command.editorCheckCallback(true, editor, ctx);
+	};
+
+	test('enabled on the opening fence line, a body line and the closing fence line; disabled on the line after the close', () => {
+		const { command } = commandFor();
+		expect(enabledAt(command, twoCounterBlocks(), 0)).toBe(true); // ```ds-counter (opening)
+		expect(enabledAt(command, twoCounterBlocks(), 1)).toBe(true); // current_value: 1
+		expect(enabledAt(command, twoCounterBlocks(), 2)).toBe(true); // ``` (closing — unchanged)
+		expect(enabledAt(command, twoCounterBlocks(), 3)).toBe(false); // the blank line after the close
+		expect(enabledAt(command, '```\nbody\n```', 0)).toBe(false); // a bare fence names no block
+	});
+
+	test('the hotkey on the opening fence line sends THAT block (not a fallback) and shows no Notice', async () => {
+		const { app, command } = commandFor();
+		app.vault.setFile('Note.md', twoCounterBlocks());
+		const editor = new Editor(twoCounterBlocks());
+		editor.cursor = { line: 0, ch: 0 };
+
+		expect(command.editorCheckCallback(false, editor, ctx)).toBe(true);
+		await flushAsync();
+
+		const lines = app.vault.getContent('Note.md')!.split('\n');
+		expect(lines[2]).toMatch(/^_dse_anchor: [A-Za-z0-9_-]+$/); // the first block, anchored
+		expect(lines.slice(5, 8).join('\n')).toBe('```ds-counter\ncurrent_value: 2\n```'); // the second, untouched
+		expect(Notice.notices).toHaveLength(0);
+		const view = app.workspace.getLeavesOfType(VIEW_TYPE_DSE_SIDEBAR)[0]?.view as unknown as DseSidebarView;
+		expect(view.getState().panels).toHaveLength(1);
+	});
+
+	test('with two same-alias blocks, the hotkey on the SECOND block\'s opening fence line binds the second', async () => {
+		const { app, command } = commandFor();
+		app.vault.setFile('Note.md', twoCounterBlocks());
+		const editor = new Editor(twoCounterBlocks());
+		editor.cursor = { line: 4, ch: 0 }; // the second ```ds-counter
+
+		expect(command.editorCheckCallback(false, editor, ctx)).toBe(true);
+		await flushAsync();
+
+		const lines = app.vault.getContent('Note.md')!.split('\n');
+		expect(lines.slice(0, 3).join('\n')).toBe('```ds-counter\ncurrent_value: 1\n```'); // the first, untouched
+		expect(lines[5]).toBe('current_value: 2');
+		expect(lines[6]).toMatch(/^_dse_anchor: [A-Za-z0-9_-]+$/);
+		expect(Notice.notices).toHaveLength(0);
+	});
+
+	test('the closing fence line still sends its own block (second block, cursor on its closing fence)', async () => {
+		const { app, command } = commandFor();
+		app.vault.setFile('Note.md', twoCounterBlocks());
+		const editor = new Editor(twoCounterBlocks());
+		editor.cursor = { line: 6, ch: 0 };
+
+		expect(command.editorCheckCallback(false, editor, ctx)).toBe(true);
+		await flushAsync();
+
+		const lines = app.vault.getContent('Note.md')!.split('\n');
+		expect(lines.slice(0, 3).join('\n')).toBe('```ds-counter\ncurrent_value: 1\n```');
+		expect(lines[6]).toMatch(/^_dse_anchor: [A-Za-z0-9_-]+$/);
+		expect(Notice.notices).toHaveLength(0);
+	});
+
+	test('the opening fence line of a block inside a `> ` callout counts as inside it, and the hotkey sends it', async () => {
+		const { app, command } = commandFor();
+		const note = ['# Notes', '', '> [!note] Title', '> text above', '> ```ds-counter', '> current_value: 1', '> ```', '> text below'].join('\n');
+		expect(enabledAt(command, note, 3)).toBe(false); // `> text above`
+		expect(enabledAt(command, note, 4)).toBe(true); // `> ```ds-counter`
+		expect(enabledAt(command, note, 7)).toBe(false); // `> text below`
+
+		app.vault.setFile('Note.md', note);
+		const editor = new Editor(note);
+		editor.cursor = { line: 4, ch: 0 };
+		command.editorCheckCallback(false, editor, ctx);
+		await flushAsync();
+		expect(app.vault.getContent('Note.md')).toMatch(/\n> current_value: 1\n> _dse_anchor: [A-Za-z0-9_-]+\n> ```\n/);
+	});
+
+	test('an unclosed block being typed: the command is enabled on its opening fence line, and the hotkey leaves the note alone', async () => {
+		const { app, command } = commandFor();
+		const note = ['intro', '', '```ds-counter', 'current_value: 1'].join('\n');
+		expect(enabledAt(command, note, 1)).toBe(false);
+		expect(enabledAt(command, note, 2)).toBe(true); // the opening line of the block being typed
+		expect(enabledAt(command, note, 3)).toBe(true);
+
+		app.vault.setFile('Note.md', note);
+		const editor = new Editor(note);
+		editor.cursor = { line: 2, ch: 0 };
+		expect(command.editorCheckCallback(false, editor, ctx)).toBe(true);
+		await flushAsync();
+		expect(app.vault.getContent('Note.md')).toBe(note); // no closed block to bind yet — as from its body lines
+	});
+});
