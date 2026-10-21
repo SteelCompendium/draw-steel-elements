@@ -602,4 +602,82 @@ describe('SC-471: "Send block to sidebar" on a block\'s fence lines', () => {
 		expect(enabledAt(command, note, 3)).toBe(false);
 		expect(enabledAt(command, note, 4)).toBe(true); // a fence opened after the quote is its own block
 	});
+
+	test('an unclosed block under a ~~~ or four-backtick fence gets the same Notice, which names no fence character', async () => {
+		const { app, command } = commandFor();
+		for (const fence of ['~~~', '````']) {
+			Notice.notices.length = 0;
+			const note = [fence + 'ds-counter', 'current_value: 1'].join('\n');
+			app.vault.setFile('Note.md', note);
+			const editor = new Editor(note);
+			editor.cursor = { line: 0, ch: 0 };
+			expect(command.editorCheckCallback(false, editor, ctx)).toBe(true);
+			await flushAsync();
+			expect(Notice.notices).toHaveLength(1);
+			expect(Notice.notices[0]).toContain('no closing fence');
+			expect(Notice.notices[0]).not.toMatch(/[`~]/);
+		}
+	});
+
+	test('a fence whose language is a registered element ID but not one of its ALIASES (```statblock, ```encounter, ```counter) is another plugin\'s block: no command, note untouched', async () => {
+		const { app, command } = commandFor();
+		for (const lang of ['statblock', 'encounter', 'counter']) {
+			const note = ['```' + lang, 'name: Goblin', '```', 'after'].join('\n');
+			app.vault.setFile('Note.md', note);
+			for (const line of [0, 1, 2, 3]) {
+				const editor = new Editor(note);
+				editor.cursor = { line, ch: 0 };
+				expect(command.editorCheckCallback(true, editor, ctx)).toBe(false);
+				expect(command.editorCheckCallback(false, editor, ctx)).toBe(false);
+			}
+			await flushAsync();
+			expect(app.vault.getContent('Note.md')).toBe(note);
+		}
+		expect(app.workspace.getLeavesOfType(VIEW_TYPE_DSE_SIDEBAR)).toHaveLength(0);
+	});
+
+	describe('the editor buffer runs ahead of the note on disk (the autosave window)', () => {
+		const onDisk = ['```ds-counter', 'current_value: 1', '```', '', '```ds-counter', 'current_value: 2'].join('\n'); // Two not closed yet
+		const inEditor = onDisk + '\n```'; // ...the user just typed Two's closing fence
+
+		test('the view is saved first, so the block under the cursor (Two) is the one bound - never the first block', async () => {
+			const { app, command } = commandFor();
+			app.vault.setFile('Note.md', onDisk);
+			const order: string[] = [];
+			const save = jest.fn(async () => {
+				order.push('save');
+				app.vault.setFile('Note.md', inEditor); // what View.save() does: flush the buffer to disk
+			});
+			const editor = new Editor(inEditor);
+			editor.cursor = { line: 4, ch: 0 }; // Two's opening fence
+
+			expect(command.editorCheckCallback(false, editor, { ...ctx, save } as any)).toBe(true);
+			await flushAsync();
+
+			expect(save).toHaveBeenCalledTimes(1);
+			const lines = app.vault.getContent('Note.md')!.split('\n');
+			expect(lines.slice(0, 3).join('\n')).toBe('```ds-counter\ncurrent_value: 1\n```'); // One untouched
+			expect(lines[5]).toBe('current_value: 2');
+			expect(lines[6]).toMatch(/^_dse_anchor: [A-Za-z0-9_-]+$/); // Two stamped, inside its (now closed) block
+			expect(lines[7]).toBe('```');
+			expect(Notice.notices).toHaveLength(0);
+		});
+
+		test('when the disk still has no closed block under the cursor after the save, a Notice - the first block is NOT stamped instead', async () => {
+			const { app, command } = commandFor();
+			app.vault.setFile('Note.md', onDisk);
+			const save = jest.fn(async () => undefined); // the save did not land
+			const editor = new Editor(inEditor);
+			editor.cursor = { line: 5, ch: 0 }; // inside Two
+
+			expect(command.editorCheckCallback(false, editor, { ...ctx, save } as any)).toBe(true);
+			await flushAsync();
+
+			expect(save).toHaveBeenCalledTimes(1);
+			expect(app.vault.getContent('Note.md')).toBe(onDisk);
+			expect(Notice.notices).toHaveLength(1);
+			expect(Notice.notices[0]).toContain('no closing fence');
+			expect(app.workspace.getLeavesOfType(VIEW_TYPE_DSE_SIDEBAR)).toHaveLength(0);
+		});
+	});
 });

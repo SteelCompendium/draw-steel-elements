@@ -120,18 +120,43 @@ export function registerDseSidebar(plugin: Plugin, services: DseSidebarServices)
 			const file = ctx.file;
 			const cursorLine = editor.getCursor().line;
 			const alias = aliasAtLine(editor, cursorLine);
-			// SC-471: only a fence the plugin handles (a registered element, by id or alias - the same lookup
-			// the sidebar mounts through) offers the command; a ```js fence would be enabled and then do nothing.
-			if (!file || !alias || !services.registry.get(alias)) return false;
-			if (!checking) {
-				// SC-471: sendToSidebar only binds a CLOSED block (it reads the note's fences), so a block still
-				// being typed used to be enabled and then ignored without a word - say so instead.
-				if (!findFenceAtLine(editor.getValue(), alias, cursorLine)) new Notice(UNCLOSED_BLOCK_NOTICE);
-				else void sendToSidebar(services, file.path, alias, cursorLine);
-			}
+			// SC-471: only a fence the plugin handles offers the command: an element registered under this ALIAS
+			// (`registry.get` also matches element ids - `statblock`, `encounter`, `counter` - which no code-block
+			// processor is registered for, so those fences belong to other plugins). A ```js fence would be
+			// enabled and then do nothing.
+			const def = alias ? services.registry.get(alias) : undefined;
+			if (!file || !alias || !def || !def.aliases.includes(alias)) return false;
+			if (!checking) void sendFromCommand(services, ctx, file.path, alias, cursorLine);
 			return true;
 		},
 	});
+}
+
+/**
+ * SC-471 - the command's run path. The bind reads the NOTE ON DISK, while the cursor sits in the editor
+ * buffer, which Obsidian writes out on a debounce: a block closed a moment ago exists only in the buffer.
+ * So the view is saved first, and the bind then insists that a closed block sits at the cursor in what it
+ * reads (`requireCursorBlock`) - it never falls back to another block of the same alias, which would stamp
+ * the wrong block and (when the buffer is later written over it) lose what the user typed.
+ */
+async function sendFromCommand(
+	services: DseSidebarServices,
+	ctx: MarkdownView | MarkdownFileInfo,
+	filePath: string,
+	alias: string,
+	cursorLine: number,
+): Promise<void> {
+	const view = ctx as Partial<MarkdownView>;
+	if (typeof view.save === 'function') {
+		try {
+			await view.save();
+		} catch {
+			// a failed save only leaves the disk copy as stale as it was; the bind below still checks it
+		}
+	}
+	const result = await bindBlockToSidebar(services, filePath, alias, cursorLine, true);
+	if (result === 'unreadable-anchor') new Notice(UNREADABLE_ANCHOR_NOTICE);
+	else if (result === 'unclosed') new Notice(UNCLOSED_BLOCK_NOTICE);
 }
 
 /**
@@ -229,17 +254,21 @@ const UNREADABLE_ANCHOR_NOTICE =
 
 /** SC-471 - shown when "Send block to sidebar" runs with the cursor in a fence that has no closing fence yet. */
 const UNCLOSED_BLOCK_NOTICE =
-	'Draw Steel Elements: this block has no closing fence yet, so it was not sent to the sidebar. Close it with ``` and send it again.';
+	'Draw Steel Elements: this block has no closing fence yet, so it was not sent to the sidebar. Add its closing fence, then send it again.';
 
-type BindResult = 'bound' | 'not-found' | 'unreadable-anchor';
+type BindResult = 'bound' | 'not-found' | 'unreadable-anchor' | 'unclosed';
 
 /** `sendToSidebar`'s body, reporting WHY nothing was bound so each caller can say the right thing
- *  (`requestPinToSidebar` must not answer an unreadable anchor with "couldn't find that block"). */
+ *  (`requestPinToSidebar` must not answer an unreadable anchor with "couldn't find that block").
+ *  `requireCursorBlock` (SC-471, the editor command): with a `cursorLine`, a closed block must sit AT
+ *  that line in the content being written, else nothing is bound and the result is `'unclosed'` - the
+ *  "first block / Notice" fallback below is for callers that have no reliable cursor. */
 async function bindBlockToSidebar(
 	services: DseSidebarServices,
 	filePath: string,
 	alias: string,
 	cursorLine?: number,
+	requireCursorBlock = false,
 ): Promise<BindResult> {
 	const file = services.app.vault.getAbstractFileByPath(filePath);
 	if (!(file instanceof TFile)) return 'not-found';
@@ -256,11 +285,16 @@ async function bindBlockToSidebar(
 	let bound = false;
 	let unreadableAnchor = false;
 	let noticeLine: number | null = null;
+	let unclosed = false;
 	await services.app.vault.process(file, (content) => {
+		const atCursor = cursorLine === undefined ? null : findFenceAtLine(content, alias, cursorLine);
+		if (requireCursorBlock && cursorLine !== undefined && !atCursor) {
+			unclosed = true;
+			return content; // SC-471: the cursor's block is not a closed block on disk - never bind another one
+		}
 		const fences = listFences(content, alias);
 		if (fences.length === 0) return content; // no such block in this note — no-op, nothing to bind
 
-		const atCursor = cursorLine === undefined ? null : findFenceAtLine(content, alias, cursorLine);
 		const info = atCursor ?? fences[0];
 		if (!atCursor && fences.length > 1) noticeLine = info.lineStart + 1; // 1-based, for the user
 
@@ -286,6 +320,7 @@ async function bindBlockToSidebar(
 
 		return replaceFenceBody(content, info.lineStart, info.lineEnd, anchoredBody) ?? content;
 	});
+	if (unclosed) return 'unclosed';
 	if (unreadableAnchor) return 'unreadable-anchor';
 	if (!bound) return 'not-found'; // no matching block found
 

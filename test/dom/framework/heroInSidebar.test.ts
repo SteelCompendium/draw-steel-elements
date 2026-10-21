@@ -328,13 +328,8 @@ describe('D7 Task 10: ds-hero in sidebar e2e (spec §5)', () => {
 		expect(command).toBeDefined();
 
 		// Cursor placed inside the ds-hero fence (line 4 is the fence-open line itself; line 6,
-		// "level: 3", sits well within it). SC-471: the command also reads the whole note
-		// (`getValue`) to tell a closed block from one still being typed.
-		const fakeEditor = {
-			getCursor: () => ({ line: 6, ch: 0 }),
-			getLine: (n: number) => sessionNote().split('\n')[n],
-			getValue: () => sessionNote(),
-		} as any;
+		// "level: 3", sits well within it).
+		const fakeEditor = { getCursor: () => ({ line: 6, ch: 0 }), getLine: (n: number) => sessionNote().split('\n')[n] } as any;
 		const fakeCtx = { file: app.vault.getAbstractFileByPath('Session.md') };
 
 		expect(command.editorCheckCallback(true, fakeEditor, fakeCtx)).toBe(true);
