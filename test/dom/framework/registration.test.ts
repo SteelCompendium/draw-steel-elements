@@ -562,5 +562,44 @@ describe('SC-471: "Send block to sidebar" on a block\'s fence lines', () => {
 		expect(command.editorCheckCallback(false, editor, ctx)).toBe(true);
 		await flushAsync();
 		expect(app.vault.getContent('Note.md')).toBe(note); // no closed block to bind yet — as from its body lines
+		expect(Notice.notices).toHaveLength(1); // ...but it says so instead of doing nothing
+		expect(Notice.notices[0]).toContain('no closing fence');
+		expect(app.workspace.getLeavesOfType(VIEW_TYPE_DSE_SIDEBAR)).toHaveLength(0);
+	});
+
+	test('an unclosed block never sends a DIFFERENT closed block of the same alias: a Notice, from its opening line and its body', async () => {
+		const { app, command } = commandFor();
+		const note = ['```ds-counter', 'current_value: 1', '```', '', '```ds-counter', 'current_value: 2'].join('\n');
+		app.vault.setFile('Note.md', note);
+		for (const line of [4, 5]) {
+			Notice.notices.length = 0;
+			const editor = new Editor(note);
+			editor.cursor = { line, ch: 0 };
+			expect(command.editorCheckCallback(false, editor, ctx)).toBe(true);
+			await flushAsync();
+			expect(Notice.notices).toHaveLength(1);
+			expect(Notice.notices[0]).toContain('no closing fence');
+		}
+		expect(app.vault.getContent('Note.md')).toBe(note); // the closed first block was not stamped
+		expect(app.workspace.getLeavesOfType(VIEW_TYPE_DSE_SIDEBAR)).toHaveLength(0);
+	});
+
+	test('a fence the plugin does not handle (```js, an unregistered ds-* alias) never offers the command, on any of its lines', () => {
+		const { command } = commandFor();
+		for (const lang of ['js', 'ds-not-an-element']) {
+			const note = ['```' + lang, 'body', '```', 'after'].join('\n');
+			expect([0, 1, 2, 3].map((line) => enabledAt(command, note, line))).toEqual([false, false, false, false]);
+		}
+		const registered = ['```ds-counter', 'current_value: 1', '```'].join('\n');
+		expect(enabledAt(command, registered, 0)).toBe(true); // control: a registered element still does
+	});
+
+	test('a quoted fence left unclosed ends where the quote does: the first line outside the quote is not inside the block', () => {
+		const { command } = commandFor();
+		const note = ['> ```ds-counter', '> current_value: 1', 'plain text after the quote', '', '```ds-counter', 'current_value: 2', '```'].join('\n');
+		expect(enabledAt(command, note, 1)).toBe(true); // still in the quote
+		expect(enabledAt(command, note, 2)).toBe(false); // the quote ended here
+		expect(enabledAt(command, note, 3)).toBe(false);
+		expect(enabledAt(command, note, 4)).toBe(true); // a fence opened after the quote is its own block
 	});
 });

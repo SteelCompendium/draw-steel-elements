@@ -45,11 +45,14 @@ function aliasAtLine(editor: Editor, line: number): string | null {
 			open = null;
 		}
 	}
+	const here = editor.getLine(line);
+	// SC-471: a quoted fence left unclosed ends where the quote does - the cursor line may be that line too.
+	if (open !== null && stripBlockPrefix(here, open.prefix) === null) open = null;
 	if (open !== null) return open.alias; // inside a fence that opened above (its closing fence line included)
 	// SC-471: the cursor line itself OPENS a fence (no fence is open above it) — the opening fence line
 	// counts as inside its block, so the hotkey (which ignores the palette's gating) is never a silent no-op.
-	const here = matchFenceLine(editor.getLine(line));
-	return here ? fenceAlias(here.rest) : null;
+	const opener = matchFenceLine(here);
+	return opener ? fenceAlias(opener.rest) : null;
 }
 
 /**
@@ -117,8 +120,15 @@ export function registerDseSidebar(plugin: Plugin, services: DseSidebarServices)
 			const file = ctx.file;
 			const cursorLine = editor.getCursor().line;
 			const alias = aliasAtLine(editor, cursorLine);
-			if (!file || !alias) return false;
-			if (!checking) void sendToSidebar(services, file.path, alias, cursorLine);
+			// SC-471: only a fence the plugin handles (a registered element, by id or alias - the same lookup
+			// the sidebar mounts through) offers the command; a ```js fence would be enabled and then do nothing.
+			if (!file || !alias || !services.registry.get(alias)) return false;
+			if (!checking) {
+				// SC-471: sendToSidebar only binds a CLOSED block (it reads the note's fences), so a block still
+				// being typed used to be enabled and then ignored without a word - say so instead.
+				if (!findFenceAtLine(editor.getValue(), alias, cursorLine)) new Notice(UNCLOSED_BLOCK_NOTICE);
+				else void sendToSidebar(services, file.path, alias, cursorLine);
+			}
 			return true;
 		},
 	});
@@ -216,6 +226,10 @@ export async function sendToSidebar(
  *  sidebar cannot read, so pinning it would have appended a second key and killed the block. */
 const UNREADABLE_ANCHOR_NOTICE =
 	'Draw Steel Elements: this block already has an `_dse_anchor` line the sidebar cannot read, so it was not sent to the sidebar. Put it on one line as `_dse_anchor: value` (no comment or tag), or delete it, then send the block again.';
+
+/** SC-471 - shown when "Send block to sidebar" runs with the cursor in a fence that has no closing fence yet. */
+const UNCLOSED_BLOCK_NOTICE =
+	'Draw Steel Elements: this block has no closing fence yet, so it was not sent to the sidebar. Close it with ``` and send it again.';
 
 type BindResult = 'bound' | 'not-found' | 'unreadable-anchor';
 
