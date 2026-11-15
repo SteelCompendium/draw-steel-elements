@@ -8,6 +8,7 @@
 //   Callout/nested.md   a [!tip] callout inside a [!note] callout, `> > ` on every block line
 //   Callout/quote.md    a plain blockquote (Live Preview does not draw a block in one: Reading view only)
 //   Callout/twins.md    two IDENTICAL blocks in one callout
+//   Callout/montages.md two ds-montage blocks in one callout (round 1, nothing logged)
 //   Callout/list.md     the block's fence indented inside a list item (unsupported shape); list-lp.md is the same
 //                       note for the Live Preview test (the "not saved" Notice is rate-limited per note, 5 s)
 import { browser, expect } from '@wdio/globals';
@@ -75,6 +76,45 @@ describe('a block inside a callout / blockquote saves its changes', () => {
 
 	it('[CALL-L03] Live Preview, two IDENTICAL blocks in one callout: a click on the second writes only the second', async () => {
 		await catchBreathThroughPrefix('Callout/twins.md', 'live-preview', '> ', 1);
+	});
+});
+
+// A press that opens a window leaves focus outside the callout widget, so Obsidian's callout click-to-edit arms a 10 / 150 ms timer; the window's Submit
+// rebuilds the card in place inside that timer, which detaches the pressed node, and the timer then put the cursor in the callout (the callout drawn as source,
+// no cards). Two scripted clicks in one task (Log, then Submit) land inside the timer every time; a real mouse needs 100 ms between them, hence the script.
+describe('a write from a window opened inside a callout leaves the callout drawn (Live Preview)', () => {
+	it('[CALL-L05] two montages in one callout: Log then Submit at once on the second card keeps focus on a montage control of that card, the callout drawn and the cursor out of it', async () => {
+		const note = 'Callout/montages.md';
+		await dse.openNote(note, { mode: 'live-preview' });
+		dse.embeddedTarget(note, 'ds-montage', 1); // the script below presses inside the second block
+		const CARDS = `Array.from(app.workspace.getMostRecentLeaf().view.containerEl.querySelectorAll('.markdown-source-view [data-dse-element="montage"]')).filter((r) => r.offsetParent !== null && !r.parentElement.closest('[data-dse-element]'))`;
+		const w = await dse.waitForWrite(note, () =>
+			dse.page(`(() => {
+				const log = ${CARDS}[1].querySelector('[data-dse-control="montage.bar.log"]');
+				log.focus({ focusVisible: true });
+				log.click();
+				document.querySelector('.modal-container [data-dse-control="montage.log.submit"]').click();
+			})()`),
+		);
+		expect(w.count).toBe(1);
+		await dse.settle();
+		await browser.pause(1000); // the editor's move is deferred and the hand-back is one-shot: the end state must hold a second after write-idle
+		expect(
+			await dse.page<{ ctl: string | null; card: number; cards: number; callout: boolean; source: boolean; cursorLine: number }>(`(() => {
+				const view = app.workspace.getMostRecentLeaf().view;
+				const cards = ${CARDS};
+				const a = document.activeElement;
+				return {
+					ctl: a?.closest('[data-dse-control]')?.getAttribute('data-dse-control') ?? null,
+					card: cards.indexOf(a?.closest('[data-dse-element="montage"]')),
+					cards: cards.length,
+					callout: !!view.containerEl.querySelector('.markdown-source-view .cm-callout'),
+					source: Array.from(view.containerEl.querySelectorAll('.markdown-source-view .cm-line')).some((l) => l.textContent.includes('ds-montage')),
+					cursorLine: view.editor.getCursor().line,
+				};
+			})()`),
+		).toEqual({ ctl: expect.stringMatching(/^montage\./), card: 1, cards: 2, callout: true, source: false, cursorLine: 0 });
+		expect((await dse.expectNoteBlock(note, 'ds-montage', 1).value()) as { entries?: unknown[] }).toMatchObject({ entries: [expect.anything()] });
 	});
 });
 
