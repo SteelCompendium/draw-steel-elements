@@ -193,6 +193,10 @@ export function isEditableControlTarget(target: EventTarget | null, root: HTMLEl
  * "Inside a DSE root" keeps it off CodeMirror's own contenteditable and every other control
  * on the page, which are outside every root and never ours to blur.
  */
+const XHTML_NS = 'http://www.w3.org/1999/xhtml';
+/** How long the pressed node keeps Obsidian's `interactive-child` class (SC-667): well past Obsidian's 10 / 150 ms deferred click handler. */
+const CLICK_MARK_MS = 500;
+
 function armClickShield(root: HTMLElement): void {
 	// Obsidian draws two kinds of Live Preview block as one CodeMirror widget whose `click` handler (`hookClickHandler`) calls
 	// `selectElement`: the whole widget's source range becomes the editor selection, with `scrollIntoView: true`. The handler skips
@@ -220,10 +224,30 @@ function armClickShield(root: HTMLElement): void {
 		if (root.closest('.cm-content .internal-embed') || root.closest('.cm-content .cm-embed-block.cm-callout')) root.classList.add('interactive-child');
 	};
 	root.addEventListener('click', markInEditorWidget, { capture: true });
+	//  - SC-667: the card can also be rebuilt AFTER the click returns (a window's Submit rewrites it inside Obsidian's 10 / 150 ms timer),
+	//    which detaches a target that was attached for the whole click; the walk then misses the root and puts the cursor in the callout.
+	//    So the pressed node itself (its nearest HTML element: the walk tests `HTMLElement`) takes the class too, for 500 ms - long past
+	//    the timer, so a node that stays attached does not keep it. A node that already had the class (not ours) keeps it.
+	const transientMarks = new WeakMap<Element, number>();
 	root.addEventListener('click', (event) => {
 		if (!root.classList.contains('interactive-child')) return;
 		let node = event.target as Node | null;
-		if (!node || root.contains(node)) return;
+		if (!node) return;
+		if (root.contains(node)) {
+			while (node && node !== root && !(node.nodeType === 1 && (node as Element).namespaceURI === XHTML_NS)) node = node.parentNode;
+			if (!node || node === root) return;
+			const el = node as HTMLElement;
+			const pending = transientMarks.get(el);
+			if (pending === undefined && el.classList.contains('interactive-child')) return;
+			const win = el.ownerDocument.defaultView ?? window;
+			if (pending !== undefined) win.clearTimeout(pending);
+			el.classList.add('interactive-child');
+			transientMarks.set(el, win.setTimeout(() => {
+				transientMarks.delete(el);
+				el.classList.remove('interactive-child');
+			}, CLICK_MARK_MS));
+			return;
+		}
 		while (node.parentNode) node = node.parentNode;
 		if (node.nodeType === 1) (node as HTMLElement).classList.add('interactive-child');
 	});
