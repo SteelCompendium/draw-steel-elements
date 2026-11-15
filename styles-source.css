@@ -4533,7 +4533,11 @@ Shared globals
 			gap: 0;
 			padding: 0;
 		}
-		.dse-mt__board-corner,
+		/* SC-663 — the corner is NOT hidden here: it holds the "Add a hero" button, and a `display: none`
+		   ancestor leaves that button 0 px wide, out of the Tab order and unable to take focus (a pinned
+		   sidebar leaf is always in this layout; so is a note pane under 420 px). The header row stays
+		   as a single full-width strip, "Hero" + the button; the round headers and the Tally, which
+		   only label columns this layout no longer has, are still hidden. */
 		.dse-mt__board-rhead,
 		.dse-mt__board-thead {
 			display: none;
@@ -5528,6 +5532,19 @@ Shared globals
 			body.theme-light & {
 				background: rgba(0, 0, 0, 0.07);
 			}
+		}
+		/* SC-663 — the corner is a visible strip in this layout now (see the structural tier's note above),
+		   so it un-pins the same way as the name band (it keeps its own opaque header background: only
+		   the sticky offset, layer and edge rule go), and it drops its bottom rule: the name band under
+		   it carries its own top rule, so keeping both would draw two. Same specificity as the screen
+		   tier's corner rule, later in the file. */
+		.dse-mt__board-corner {
+			border-bottom: none;
+		}
+		.dse-mt__board[data-overflow='on'] > .dse-mt__board-corner {
+			position: relative;
+			z-index: auto;
+			box-shadow: none;
 		}
 		.dse-mt__cell::before {
 			content: 'rd ' attr(data-round);

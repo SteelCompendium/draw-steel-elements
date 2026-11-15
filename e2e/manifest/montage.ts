@@ -22,8 +22,8 @@ export default surface('montage', {
 		'montage.chrome.reset-progress': c(['click', 'press:Enter'], ['C04']),
 
 		// -- B. The board.
-		//    The Heroes header's "+": the same "Add a hero" as the chrome item.
-		'montage.board.add-hero': c(['click'], ['B01']),
+		//    The Heroes header's "+": the same "Add a hero" as the chrome item. Enter is driven in the pinned sidebar, where the board is in its narrow layout (SC-663).
+		'montage.board.add-hero': c(['click', 'press:Enter'], ['B01', 'B15']),
 		//    Each hero's name cell has "Log an action for <hero>": a new sheet for the round in play, or the edit sheet when that
 		//    hero's cell for it is already filled. Real-disabled once the montage is complete.
 		'montage.board.row-act': c(['click', 'click-disabled'], ['B02', 'B03']),
