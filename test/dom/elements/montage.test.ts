@@ -2244,19 +2244,33 @@ describe('SC-490: the hero column is pinned while the board overflows', () => {
 
 	// SC-663: the ≤420px stacked layout (every pinned sidebar leaf) used to `display: none` the corner, which
 	// holds the "Add a hero" button: 0 px wide, out of the Tab order, unable to take focus. jsdom has no layout, so
-	// this pins the declarations (e2e MONT-B15 is the real-Obsidian proof). Can-fail: putting the corner back in
-	// the stacked block's hidden list turns it red.
-	test('CSS contract: the ≤420px stacked layout hides the round headers and Tally but not the corner that holds "Add a hero"', () => {
+	// this pins the declarations (e2e MONT-B15 is the real-Obsidian proof). The screen tier puts the corner back;
+	// the structural tier (which print shares) still hides it, so print is byte-identical to before. Can-fail:
+	// dropping the screen tier's re-show, or letting it out of the screen-only tier, turns it red.
+	test('CSS contract: the ≤420px stacked layout shows the corner that holds "Add a hero" on screen, and keeps it hidden for print', () => {
 		const sheet = fs.readFileSync(path.join(__dirname, '../../../styles-source.css'), 'utf8');
-		const blocks = [...sheet.matchAll(/@container dse-mt \(max-width: 420px\)\s*\{/g)].map((m) => {
-			const rest = sheet.slice(m.index!);
-			return rest.slice(0, rest.indexOf('\n\t}\n'));
-		});
-		expect(blocks.length).toBeGreaterThan(0);
-		const hidden = blocks.flatMap((own) => [...own.matchAll(/([^{}]*)\{[^{}]*display:\s*none;[^{}]*\}/g)].map((m) => m[1])).join(' ');
-		expect(hidden).toMatch(/dse-mt__board-rhead/);
-		expect(hidden).toMatch(/dse-mt__board-thead/);
-		expect(hidden).not.toMatch(/dse-mt__board-corner/);
+		const structural = sheet.match(/\[data-dse-element="montage"\]\s+\.dse-mt\s*\{[\s\S]*?\n\}\n\n\/\* -- Steel decoration tier/);
+		const decoration = sheet.match(
+			/\[data-dse-theme='steel'\]\[data-dse-element="montage"\]:not\(\[data-dse-print="on"\]\)\s+\.dse-mt\s*\{[\s\S]*?\n\}\n/,
+		);
+		expect(structural).not.toBeNull();
+		expect(decoration).not.toBeNull();
+		const stackedIn = (css: string): string => {
+			const at = css.search(/@container dse-mt \(max-width: 420px\)\s*\{/);
+			expect(at).toBeGreaterThan(-1);
+			return css.slice(at, css.indexOf('\n\t}\n', at));
+		};
+		const rules = (block: string, decl: RegExp): string =>
+			[...block.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) => decl.test(m[2])).map((m) => m[1]).join(' ');
+		// print shares the structural tier: it hides the corner with the round headers and the Tally, as before
+		const hiddenForPrint = rules(stackedIn(structural![0]), /display:\s*none;/);
+		expect(hiddenForPrint).toMatch(/dse-mt__board-corner/);
+		expect(hiddenForPrint).toMatch(/dse-mt__board-rhead/);
+		expect(hiddenForPrint).toMatch(/dse-mt__board-thead/);
+		// the screen-only tier shows the corner again (the headers and Tally stay hidden: never re-shown)
+		const shownOnScreen = rules(stackedIn(decoration![0]), /display:\s*flex;/);
+		expect(shownOnScreen).toMatch(/dse-mt__board-corner/);
+		expect(shownOnScreen).not.toMatch(/dse-mt__board-(rhead|thead)/);
 	});
 });
 
