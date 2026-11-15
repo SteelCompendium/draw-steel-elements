@@ -745,6 +745,98 @@ describe('T-9 (Plan 02): ElementPipeline.run (F1 §2.4)', () => {
 					cleanup();
 				}
 			});
+			// SC-667: the rebuild can also come AFTER the click (a window's Submit rewrites the card while Obsidian's 10 / 150 ms timer is
+			// pending). The walk then starts at a target that was attached for the whole click, so only a mark on the pressed node itself
+			// survives the rebuild. Cells: the pressed node's shape in a montage's Log, an initiative's icon button, a counter's button.
+			const SVG_NS = 'http://www.w3.org/2000/svg';
+			const pressedShapes: Array<[string, (root: HTMLElement) => { target: Element; marked: Element }]> = [
+				['montage Log: a label span inside a button', (root) => {
+					const button = root.createDiv().createEl('button', { cls: 'dse-btn' });
+					const text = button.createSpan({ cls: 'dse-btn__text', text: 'Log' });
+					return { target: text, marked: text };
+				}],
+				['initiative: an svg icon inside a button (the walk tests HTMLElement, so the button takes the mark)', (root) => {
+					const button = root.createDiv().createEl('button', { cls: 'dse-btn' });
+					const svg = button.appendChild(document.createElementNS(SVG_NS, 'svg'));
+					return { target: svg.appendChild(document.createElementNS(SVG_NS, 'path')), marked: button };
+				}],
+				['counter: the button itself', (root) => {
+					const button = root.createEl('button', { cls: 'increment', text: '+1' });
+					return { target: button, marked: button };
+				}],
+			];
+			const lateRebuildCases = pressedShapes.flatMap(([shape, build]) => [['callout widget', lpCallout] as const, ['embed', lpEmbedWrap] as const].map(([name, wrap]) => [`${shape}, in a ${name}`, build, wrap] as const));
+			test.each(lateRebuildCases)('a card rebuilt AFTER the click still ends Obsidian\'s walk on an interactive child: %s', async (_name, build, wrap) => {
+				const { root, outer, cleanup } = await mountIn(wrap);
+				try {
+					const { target } = build(root);
+					press(target as HTMLElement, 'click');
+					root.replaceChildren(root.ownerDocument.createElement('div')); // the window's Submit, after the click returned
+					expect(root.contains(target)).toBe(false);
+					expect(widgetWouldSelect(target as HTMLElement, outer)).toBe(false);
+				} finally {
+					cleanup();
+				}
+			});
+			describe('the mark on the pressed node is transient', () => {
+				const markedLater = async (): Promise<{ root: HTMLElement; marked: Element; press: () => void; cleanup: () => void }> => {
+					const { root, cleanup } = await mountIn(lpCallout);
+					const { marked, target } = pressedShapes[0][1](root);
+					return { root, marked, press: () => press(target as HTMLElement, 'click'), cleanup };
+				};
+				beforeEach(() => jest.useFakeTimers());
+				afterEach(() => jest.useRealTimers());
+				test('it is on the pressed node from the click until 500 ms later (Obsidian\'s timer is 10 / 150 ms), then gone from a node that stayed attached', async () => {
+					const { marked, press: clickIt, cleanup } = await markedLater();
+					try {
+						expect(marked.classList.contains('interactive-child')).toBe(false);
+						clickIt();
+						expect(marked.classList.contains('interactive-child')).toBe(true);
+						jest.advanceTimersByTime(499);
+						expect(marked.classList.contains('interactive-child')).toBe(true);
+						jest.advanceTimersByTime(1);
+						expect(marked.classList.contains('interactive-child')).toBe(false);
+					} finally {
+						cleanup();
+					}
+				});
+				test('a second click on the same node re-arms the removal: the mark lasts 500 ms after the LAST click', async () => {
+					const { marked, press: clickIt, cleanup } = await markedLater();
+					try {
+						clickIt();
+						jest.advanceTimersByTime(400);
+						clickIt();
+						jest.advanceTimersByTime(400);
+						expect(marked.classList.contains('interactive-child')).toBe(true);
+						jest.advanceTimersByTime(100);
+						expect(marked.classList.contains('interactive-child')).toBe(false);
+					} finally {
+						cleanup();
+					}
+				});
+				test('a node that already carried the class before the click keeps it', async () => {
+					const { marked, press: clickIt, cleanup } = await markedLater();
+					try {
+						marked.classList.add('interactive-child');
+						clickIt();
+						jest.advanceTimersByTime(5000);
+						expect(marked.classList.contains('interactive-child')).toBe(true);
+					} finally {
+						cleanup();
+					}
+				});
+				test('the root keeps its own mark (it is the card\'s interactive child, not a transient one)', async () => {
+					const { root, cleanup, press: clickIt, marked } = await markedLater();
+					try {
+						clickIt();
+						jest.advanceTimersByTime(5000);
+						expect(marked.classList.contains('interactive-child')).toBe(false);
+						expect(root.classList.contains('interactive-child')).toBe(true);
+					} finally {
+						cleanup();
+					}
+				});
+			});
 			test('a rebuilt card outside a Live Preview widget (Reading view) marks nothing, not even the detached target', async () => {
 				const reading = (el: HTMLElement): HTMLElement => {
 					const view = document.createElement('div');
