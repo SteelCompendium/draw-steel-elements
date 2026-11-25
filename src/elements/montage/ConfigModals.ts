@@ -10,7 +10,8 @@ import type { App } from 'obsidian';
 import { setIcon } from 'obsidian';
 import { DseModal, setPressedState, stampControl } from '@/framework/kit';
 import { FOCUS_AT_ATTR } from '@/framework/kit/controlFocus';
-import type { MontageHeroRemoval } from './model';
+import type { MontageDifficulty, MontageHeroRemoval } from './model';
+import { montageLimitsForHeroes } from './model';
 
 export class MontageAddHeroModal extends DseModal {
 	private readonly onAdd: (name: string) => void;
@@ -155,20 +156,68 @@ export class MontageRemoveHeroModal extends DseModal {
 	}
 }
 
+/** SC-691 — the three difficulty chips of "Set limits…", in the book's order and spelling (Moderate, not Medium). */
+const DIFFICULTY_CHIPS: ReadonlyArray<{ value: MontageDifficulty; label: string }> = [
+	{ value: 'easy', label: 'Easy' },
+	{ value: 'moderate', label: 'Moderate' },
+	{ value: 'hard', label: 'Hard' },
+];
+
+/** SC-691 — the one line under the difficulty chips: whose numbers they are. */
+export function difficultyHint(heroCount: number): string {
+	if (heroCount <= 0) return "No heroes on the board yet, so these are the book's numbers for five heroes.";
+	return `For the ${heroCount} ${heroCount === 1 ? 'hero' : 'heroes'} on the board.`;
+}
+
 export class MontageSetLimitsModal extends DseModal {
 	private readonly successLimit: number;
 	private readonly failureLimit: number;
+	private readonly heroCount: () => number;
 	private readonly onSave: (successLimit: number, failureLimit: number) => void;
 
-	constructor(app: App, successLimit: number, failureLimit: number, onSave: (successLimit: number, failureLimit: number) => void) {
+	/** `heroCount` answers how many heroes are on the board; it is read from the LIVE model when the window opens, never cached. The
+	 *  difficulty chips only fill the two fields (SC-691): nothing is written until Save, and the numbers can still be typed by hand. */
+	constructor(
+		app: App,
+		successLimit: number,
+		failureLimit: number,
+		heroCount: () => number,
+		onSave: (successLimit: number, failureLimit: number) => void,
+	) {
 		super(app);
 		this.successLimit = successLimit;
 		this.failureLimit = failureLimit;
+		this.heroCount = heroCount;
 		this.onSave = onSave;
 	}
 
 	onOpen(): void {
 		this.setDseTitle('Set limits…');
+
+		// Difficulty chips (SC-691): each shows the two limits it would set for the heroes on the board now. A chip is pressed whenever the
+		// two fields equal its numbers, so the check follows what the Director types as well as what they press. The check is the same
+		// glyph the hero chips use, shown only while pressed, so the state never rests on colour alone.
+		const heroes = this.heroCount();
+		const limits = montageLimitsForHeroes(heroes);
+		const diffRow = this.body.createDiv({ cls: 'dse-mt__sheet-field' });
+		diffRow.createSpan({ cls: 'dse-mt__sheet-label', text: 'Difficulty' });
+		const diffControl = diffRow.createDiv({ cls: 'dse-mt__sheet-control' });
+		const diffGroup = diffControl.createDiv({ cls: 'dse-mt__sheet-difficulty' });
+		diffGroup.setAttribute('role', 'group');
+		diffGroup.setAttribute('aria-label', 'Difficulty');
+		const chips = DIFFICULTY_CHIPS.map(({ value, label }) => {
+			const pair = limits[value];
+			const chip = diffGroup.createEl('button', { cls: 'dse-optchip dse-mt__sheet-diffchip' });
+			chip.setAttribute('type', 'button');
+			chip.setAttribute('aria-label', `${label}: success limit ${pair.success}, failure limit ${pair.failure}`);
+			stampControl(chip, `montage.limits.difficulty.${value}`);
+			const name = chip.createSpan({ cls: 'dse-mt__sheet-diffname' });
+			setIcon(name.createSpan({ cls: 'dse-mt__sheet-chipglyph' }), 'check');
+			name.createSpan({ text: label });
+			chip.createSpan({ cls: 'dse-mt__sheet-diffnums', text: `${pair.success} / ${pair.failure}` });
+			return { chip, pair };
+		});
+		diffControl.createDiv({ cls: 'dse-mt__sheet-hint', text: difficultyHint(heroes) });
 
 		const successRow = this.body.createDiv({ cls: 'dse-mt__sheet-field' });
 		successRow.createSpan({ cls: 'dse-mt__sheet-label', text: 'Success limit' });
@@ -185,6 +234,22 @@ export class MontageSetLimitsModal extends DseModal {
 		failureInput.setAttribute('min', '0');
 		failureInput.setAttribute('aria-label', 'Failure limit');
 		stampControl(failureInput, 'montage.limits.failure');
+
+		const reflect = (): void => {
+			// An empty field is no number: it matches no chip (the same `Number(...) || 0` Save reads, and no chip sets a 0).
+			const now = { success: Number(successInput.value) || 0, failure: Number(failureInput.value) || 0 };
+			chips.forEach(({ chip, pair }) => setPressedState(chip, pair.success === now.success && pair.failure === now.failure));
+		};
+		chips.forEach(({ chip, pair }) =>
+			this.lifecycle.registerDomEvent(chip, 'click', () => {
+				successInput.value = String(pair.success);
+				failureInput.value = String(pair.failure);
+				reflect();
+			}),
+		);
+		this.lifecycle.registerDomEvent(successInput, 'input', reflect);
+		this.lifecycle.registerDomEvent(failureInput, 'input', reflect);
+		reflect();
 
 		this.footer([
 			{ label: 'Cancel', text: 'Cancel', control: 'montage.limits.cancel', variant: 'ghost', onClick: () => this.close() },

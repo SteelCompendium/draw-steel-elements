@@ -656,6 +656,7 @@ export class MontageView extends ElementView<MontageModel> {
 				this.cx.app,
 				this.model.success_limit,
 				this.model.failure_limit,
+				() => montageRoster(this.model).length,
 				(successLimit, failureLimit) => {
 					setMontageLimits(this.model, successLimit, failureLimit);
 					void this.commit();

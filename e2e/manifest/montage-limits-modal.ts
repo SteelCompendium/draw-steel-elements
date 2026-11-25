@@ -9,6 +9,10 @@ import { c, surface } from './surface';
 export default surface('montage-limits-modal', {
 	reach: [{ host: 'montage', control: 'montage.chrome.set-limits', ...c(['click'], ['S01']) }],
 	controls: {
+		// SC-691: the difficulty chips fill the two fields; no e2e scenario cites them yet (round 1 is the mock).
+		'montage.limits.difficulty.easy': c(['click']),
+		'montage.limits.difficulty.moderate': c(['click']),
+		'montage.limits.difficulty.hard': c(['click']),
 		'montage.limits.success': c(['type'], ['S01', 'S02', 'S03']),
 		'montage.limits.failure': c(['type'], ['S01', 'S02', 'S03']),
 		'montage.limits.cancel': c(['click', 'press:Enter'], ['S04', 'S06']),

@@ -789,6 +789,37 @@ export function setMontageLimits(m: MontageModel, successLimit: number, failureL
 	setNumber(m, 'failure_limit', Math.max(0, Math.trunc(failureLimit)));
 }
 
+/** SC-691 — the book's three Montage Test difficulties ("Montage Test Difficulty", Draw Steel Heroes). Moderate, not Medium: Medium is
+ *  the word for a single test's difficulty, a different table. */
+export type MontageDifficulty = 'easy' | 'moderate' | 'hard';
+export interface MontageLimitPair {
+	success: number;
+	failure: number;
+}
+
+/** The book's limits for a group of FIVE heroes (success / failure). */
+const FIVE_HERO_LIMITS: Readonly<Record<MontageDifficulty, MontageLimitPair>> = {
+	easy: { success: 5, failure: 5 },
+	moderate: { success: 6, failure: 4 },
+	hard: { success: 7, failure: 3 },
+};
+/** "…decrease the success limit and failure limits by 1 (to a minimum of 2)…" */
+const MIN_LIMIT = 2;
+const BOOK_HERO_COUNT = 5;
+
+/** SC-691 — the success / failure limit each difficulty sets for `heroCount` heroes: the five-hero numbers, minus 1 from both per hero
+ *  under five (each limit floored at 2 on its own, so three heroes on Hard is 5 / 2) and plus 1 to both per hero over five. A count that
+ *  is not a positive whole number (no heroes on the board, or nonsense) gets the five-hero numbers. Pure; nothing is written. */
+export function montageLimitsForHeroes(heroCount: number): Record<MontageDifficulty, MontageLimitPair> {
+	const count = Number.isInteger(heroCount) && heroCount > 0 ? heroCount : BOOK_HERO_COUNT;
+	const shift = count - BOOK_HERO_COUNT;
+	const at = (base: MontageLimitPair): MontageLimitPair => ({
+		success: Math.max(MIN_LIMIT, base.success + shift),
+		failure: Math.max(MIN_LIMIT, base.failure + shift),
+	});
+	return { easy: at(FIVE_HERO_LIMITS.easy), moderate: at(FIVE_HERO_LIMITS.moderate), hard: at(FIVE_HERO_LIMITS.hard) };
+}
+
 /** "Reset progress" (⋯ menu) / "Clear all" (the done-state bar, fix round 2) — zeroes
  *  PLAY STATE only (successes/failures/current_round/entries/each participant's
  *  skills_used); the Director-set config (title, description, rounds, limits,
