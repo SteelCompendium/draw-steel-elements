@@ -5884,6 +5884,44 @@ Shared globals
 .dse-mt__sheet-herochip[aria-pressed='true'] .dse-mt__sheet-heroname {
 	font-weight: 600;
 }
+/* SC-691 — the "Set limits…" Difficulty chips: three beside each other (they wrap in a narrow window), each the name over the two numbers it
+   would set. Same pressed grammar as the hero chips: the accent border AND a check that only the pressed chip shows, its slot kept on the
+   others so nothing shifts on a press. Three classes deep for the same reason as the hero chips (the host `.dse-optchip` re-grounding fixes a
+   30px `height` and a centred single line). */
+.dse-mt__sheet-difficulty {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4em;
+}
+.dse-modal .dse-mt__sheet-difficulty .dse-mt__sheet-diffchip {
+	flex: 1 1 5.5em;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.1em;
+	height: auto;
+	min-height: var(--input-height, 30px);
+	padding-block: 0.3em;
+	box-sizing: border-box;
+	text-align: center;
+}
+.dse-mt__sheet-diffname {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35em;
+}
+.dse-mt__sheet-diffchip[aria-pressed='false'] .dse-mt__sheet-chipglyph {
+	visibility: hidden;
+}
+.dse-mt__sheet-diffchip[aria-pressed='true'] .dse-mt__sheet-diffname {
+	font-weight: 600;
+}
+.dse-mt__sheet-diffnums {
+	font-size: var(--dse-fs-caption);
+	font-variant-numeric: tabular-nums;
+	color: var(--dse-fg-muted);
+}
 /* Empty until a hero is picked, and never `hidden` / `display: none` (that would keep it out of the accessibility tree until the first pick). */
 .dse-mt__sheet-consequence {
 	font-size: var(--dse-fs-caption);

@@ -1,0 +1,150 @@
+// SC-691 — the "Set limits…" window's Difficulty chips: three chips (Easy, Moderate, Hard) that show the two limits each would set for the
+// heroes on the board now, a press that only fills the two fields, a pressed state (aria-pressed and a check) that follows what the fields
+// hold, and Save writing what the fields hold. No chip writes anything by itself.
+import { ElementPipeline } from '../../../src/framework/pipeline';
+import type { ElementPipelineDeps } from '../../../src/framework/pipeline';
+import type { BlockHost, RenderMode } from '../../../src/framework/host/BlockHost';
+import { PERSIST_DEBOUNCE_MS } from '../../../src/framework/view';
+import { createThemeService } from '../../../src/framework/seams/theme';
+import { createPreferenceStore } from '../../../src/framework/seams/prefs';
+import type { PrefsStorage } from '../../../src/framework/seams/prefs';
+import { createReferenceService } from '../../../src/framework/seams/refs';
+import { createValidationService } from '../../../src/framework/validation';
+import { createSessionStore } from '../../../src/framework/session';
+import type { RollService } from '../../../src/framework/roll/service';
+import { DEFAULT_SETTINGS } from '@model/Settings';
+import { App, Plugin } from '../../mocks/obsidian';
+import { montageElement } from '../../../src/elements/montage/definition';
+import montageMidYaml from '../../../src/elements/montage/fixture-mid.yaml';
+
+function makeDeps(): ElementPipelineDeps {
+	const app = new App();
+	const plugin = new Plugin(app);
+	const storage: PrefsStorage = { get: async () => undefined, set: async () => {} };
+	const prefs = createPreferenceStore(storage);
+	return {
+		app: app as any,
+		plugin: plugin as any,
+		settings: DEFAULT_SETTINGS,
+		theme: createThemeService(prefs, plugin as any),
+		prefs,
+		refs: createReferenceService(app as any, DEFAULT_SETTINGS),
+		validation: createValidationService(),
+		session: createSessionStore(),
+		roll: { resolve: () => ({ total: 0, tier: 1 }) } as unknown as RollService,
+	};
+}
+
+async function mount(source: string) {
+	const containerEl = document.body.appendChild(document.createElement('div'));
+	const replaceSource = jest.fn(async (_body: string) => true);
+	const host = {
+		mode: 'reading' as RenderMode,
+		sourcePath: 'Note.md',
+		containerEl,
+		canPersist: true,
+		addChild: (child: unknown) => child,
+		getBlockInfo: () => ({ language: 'ds-montage', lineStart: 0, lineEnd: 12 }),
+		replaceSource,
+		blockKey: () => 'Note.md::ds-montage::0',
+	} as unknown as BlockHost;
+	await new ElementPipeline(makeDeps()).run(montageElement, source, host);
+	return { replaceSource, root: containerEl.firstElementChild as HTMLElement };
+}
+
+const windowEl = (): HTMLElement => document.querySelector('.modal-container') as HTMLElement;
+const chip = (d: string): HTMLButtonElement => windowEl().querySelector(`[data-dse-control="montage.limits.difficulty.${d}"]`) as HTMLButtonElement;
+const pressed = (): string[] => ['easy', 'moderate', 'hard'].filter((d) => chip(d).getAttribute('aria-pressed') === 'true');
+const field = (label: string): HTMLInputElement => windowEl().querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;
+const type = (label: string, value: string): void => {
+	field(label).value = value;
+	field(label).dispatchEvent(new Event('input'));
+};
+const hint = (): string => windowEl().querySelector('.dse-mt__sheet-hint')?.textContent ?? '';
+const heroes = (n: number): string => ['rounds: 3', 'success_limit: 6', 'failure_limit: 3', 'participants:', ...Array.from({ length: n }, (_, i) => `  - name: Hero${i + 1}`)].join('\n');
+
+describe('SC-691: the "Set limits…" Difficulty chips', () => {
+	afterEach(() => {
+		jest.useRealTimers();
+		document.body.innerHTML = '';
+	});
+	const open = async (source = montageMidYaml) => {
+		const m = await mount(source);
+		(m.root.querySelector('[data-dse-chrome-item="montage-set-limits"]') as HTMLButtonElement).click();
+		return m;
+	};
+
+	test('three chips above the two fields, named Easy, Moderate (not Medium) and Hard, each showing the limits for the heroes on the board', async () => {
+		await open(heroes(4));
+		const row = chip('easy').closest('.dse-mt__sheet-field') as HTMLElement;
+		expect(row.querySelector('.dse-mt__sheet-label')?.textContent).toBe('Difficulty');
+		expect(row.compareDocumentPosition(field('Success limit')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(['easy', 'moderate', 'hard'].map((d) => chip(d).textContent)).toEqual(['Easy4 / 4', 'Moderate5 / 3', 'Hard6 / 2']);
+		expect(chip('easy').getAttribute('aria-label')).toBe('Easy: success limit 4, failure limit 4');
+		expect(chip('moderate').getAttribute('aria-label')).toBe('Moderate: success limit 5, failure limit 3');
+		expect(chip('hard').getAttribute('aria-label')).toBe('Hard: success limit 6, failure limit 2');
+		expect(hint()).toBe('For the 4 heroes on the board.');
+	});
+
+	test('the hint is singular for one hero and says the numbers are the book\'s five-hero ones when the board has none', async () => {
+		await open(heroes(1));
+		expect(hint()).toBe('For the 1 hero on the board.');
+		expect(chip('hard').textContent).toBe('Hard3 / 2');
+		document.body.innerHTML = '';
+		await open('rounds: 2');
+		expect(hint()).toBe("No heroes on the board yet, so these are the book's numbers for five heroes.");
+		expect(['easy', 'moderate', 'hard'].map((d) => chip(d).textContent)).toEqual(['Easy5 / 5', 'Moderate6 / 4', 'Hard7 / 3']);
+	});
+
+	test('pressing a chip fills both fields and marks only that chip, with a check as well as aria-pressed; nothing is saved', async () => {
+		const { replaceSource } = await open(); // five heroes, limits 6 / 3: no chip matches
+		expect(pressed()).toEqual([]);
+		chip('hard').click();
+		expect([field('Success limit').value, field('Failure limit').value]).toEqual(['7', '3']);
+		expect(pressed()).toEqual(['hard']);
+		expect(chip('hard').hasAttribute('data-pressed')).toBe(true);
+		expect(chip('hard').querySelector('.dse-mt__sheet-chipglyph')).not.toBeNull();
+		chip('easy').click();
+		expect([field('Success limit').value, field('Failure limit').value]).toEqual(['5', '5']);
+		expect(pressed()).toEqual(['easy']);
+		expect(replaceSource).not.toHaveBeenCalled();
+	});
+
+	test('a chip reads as pressed when the sheet opens on its numbers, and follows typing: a match presses it, a miss leaves none', async () => {
+		await open(['rounds: 3', 'success_limit: 6', 'failure_limit: 4', 'participants:', '  - name: A', '  - name: B', '  - name: C', '  - name: D', '  - name: E'].join('\n'));
+		expect(pressed()).toEqual(['moderate']);
+		type('Failure limit', '3');
+		expect(pressed()).toEqual([]);
+		type('Success limit', '7');
+		expect(pressed()).toEqual(['hard']);
+		type('Failure limit', '');
+		expect(pressed()).toEqual([]);
+	});
+
+	test('with one hero Easy and Moderate are both 2 / 2, so both read as pressed', async () => {
+		await open(['rounds: 3', 'success_limit: 2', 'failure_limit: 2', 'participants:', '  - name: Kira'].join('\n'));
+		expect(pressed()).toEqual(['easy', 'moderate']);
+	});
+
+	test('Save writes what the fields hold: a pressed chip\'s numbers, or the numbers typed after it', async () => {
+		jest.useFakeTimers();
+		const { replaceSource } = await open();
+		chip('hard').click();
+		type('Failure limit', '2');
+		(windowEl().querySelector('[data-dse-control="montage.limits.save"]') as HTMLButtonElement).click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		expect(replaceSource).toHaveBeenCalledTimes(1);
+		const written = replaceSource.mock.calls[0][0] as string;
+		expect(written).toContain('success_limit: 7');
+		expect(written).toContain('failure_limit: 2');
+	});
+
+	test('Cancel after a press writes nothing', async () => {
+		jest.useFakeTimers();
+		const { replaceSource } = await open();
+		chip('moderate').click();
+		(windowEl().querySelector('[data-dse-control="montage.limits.cancel"]') as HTMLButtonElement).click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		expect(replaceSource).not.toHaveBeenCalled();
+	});
+});
