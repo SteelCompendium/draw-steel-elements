@@ -154,9 +154,11 @@ This is the recovery path for the warning below.
 in place — added a note to a statblock, say — moving it hands it to the sync as a
 file the plugin manages, and **the next sync replaces its contents with the
 current official text**. Before 7.0.0 that file would have been left alone as
-unrecognised content. This is the same rule that has always applied to
-plugin-installed compendium files, now applied to yours because the migration
-adopts them; without that, the moved files could never receive updates at all.
+unrecognised content. The migration records every moved file as it is at that
+moment, so the first sync sees your edit as the version to update, not as a change
+you made since; without that, the moved files could never receive updates at all.
+(After that first sync the usual rule applies: a note you edit later is kept, not
+replaced — Sync tells you which ones it kept.)
 The migration flags every file whose content doesn't match the last pre-7.0.0
 release, in the dialog and in the report note — and, as of the section above,
 **keeps a copy of every one of them**, so if a sync does replace something you wrote,
