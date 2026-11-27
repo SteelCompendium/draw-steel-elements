@@ -294,14 +294,21 @@ export async function pressList(key: 'ArrowDown' | 'ArrowUp' | 'Enter' | 'Escape
  * go in the burst (2: the pick, then a plain Enter a few milliseconds behind it, SC-693 LOW-1).
  */
 export async function typeThenEnter(text: string, credit?: string, enters = 1): Promise<void> {
+	await keyBurst([...text.split(''), ...Array<string>(enters).fill('Enter')], credit);
+}
+
+/**
+ * Any run of keys as ONE W3C key action (`'Enter'` is the Enter key, every other item one typed character), no pause between two of them (SC-693).
+ * Same credit rule as `typeThenEnter`: the row selected when the burst starts gets `press:Enter` (needs an Enter in the run), `credit` gets `type`.
+ */
+export async function keyBurst(keys: readonly string[], credit?: string): Promise<void> {
 	const sel = (await listRows()).find((r) => r.selected);
-	if (!sel?.id) throw new Error('typeThenEnter: no open suggestion list with a selected, identified row');
-	const ENTER = '\uE007';
-	const actions = [...text.split(''), ...Array<string>(enters).fill(ENTER)].flatMap((value) => [{ type: 'keyDown', value }, { type: 'keyUp', value }]);
+	if (!sel?.id) throw new Error('keyBurst: no open suggestion list with a selected, identified row');
+	const actions = keys.map((k) => (k === 'Enter' ? '\uE007' : k)).flatMap((value) => [{ type: 'keyDown', value }, { type: 'keyUp', value }]);
 	await browser.performActions([{ type: 'key', id: 'sc693-burst', actions }]);
 	await browser.releaseActions();
 	if (credit) recordDrive(credit, 'type');
-	recordDrive(sel.id, 'press:Enter');
+	if (keys.includes('Enter')) recordDrive(sel.id, 'press:Enter');
 }
 
 /** A real pointer click on the n-th row of the popup with control id `id`. */

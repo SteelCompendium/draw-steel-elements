@@ -8,7 +8,7 @@ import { expect } from '@wdio/globals';
 import { browser } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import {
-	clickRow, closeList, drawn, editorState, expectNoList, insertCommandIds, listRows, openEditor, paletteRows, pressList, savedText, scaffoldOf, selectedListRow, spliced, toReading, typeKeys, waitList, waitNoList,
+	clickRow, closeList, drawn, editorState, expectNoList, insertCommandIds, listRows, openEditor, paletteRows, pressList, savedText, scaffoldOf, keyBurst, selectedListRow, spliced, toReading, typeKeys, waitList, waitNoList,
 } from '../../driver/authoring';
 import { advertised, commandTrip, CURSOR, NOTE_BEFORE } from '../../driver/authoringTrips';
 
@@ -225,4 +225,16 @@ describe('authoring with the experimental gate on', () => {
 		expect((await editorState()).cursor).toEqual({ line: 1, ch: 13 });
 	});
 
+	// SC-693 r5: a stale key pick leaves a trigger pending that lands on an EMPTY KEY prefix (the new line); an empty VALUE query is only ever one the
+	// user's own `: ` started, so the value list must open even when `: ` comes right behind the pick.
+	const modeThenColon = async (rel: string, mode: 'live-preview' | 'source'): Promise<void> => {
+		await openEditor(rel, '```ds-roll\n\n```\n', mode, { line: 1, ch: 0 });
+		await typeKeys('mod', 'authoring.schema.trigger');
+		expect((await waitList(1)).map((r) => r.text)).toEqual(['mode']);
+		await keyBurst(['e', 'Enter', ':', ' '], 'authoring.schema.trigger'); // the pick (a stale one), then the user types `: ` with no gap
+		expect((await waitList(4)).map((r) => [r.id, r.text])).toEqual(['power-roll', 'test', 'opposed', 'flat'].map((v) => ['authoring.schema.value', v]));
+		expect(await savedText(rel)).toBe('```ds-roll\nmode: \n```\n');
+	};
+	it('[AUTH-G23] Live Preview, `mod` with the key list up, then `e`, Enter, `:`, space in one burst: `mode: ` is written and its four values are offered', () => modeThenColon('Authoring/gate-burst-colon-lp.md', 'live-preview'));
+	it('[AUTH-G24] Source mode, `mod` with the key list up, then `e`, Enter, `:`, space in one burst: `mode: ` is written and its four values are offered', () => modeThenColon('Authoring/gate-burst-colon-src.md', 'source'));
 });

@@ -377,4 +377,26 @@ describe('selectSuggestion with a context from before an edit (SC-693)', () => {
 			clock.mockRestore();
 		}
 	});
+
+	// The leftover of a stale pick lands on an empty KEY prefix. An empty VALUE query is one the user's own `: ` started: it is never hidden.
+	test('a stale key pick, then `: ` typed within the early window: the value list opens (an empty value query is not a leftover)', () => {
+		let now = 1000;
+		const clock = jest.spyOn(performance, 'now').mockImplementation(() => now);
+		try {
+			const editor = new CmEditor('```ds-roll\nmode');
+			editor.setCursor({ line: 1, ch: 4 });
+			const s = make();
+			s.onTrigger(editor.getCursor(), editor as never, null);
+			s.context = { editor: editor as never, file: null as never, start: at(1, 0), end: at(1, 3), query: 'mod' }; // drawn one letter ago
+			s.selectSuggestion('mode'); // stale: marks, at t = 1000
+			editor.replaceRange(': ', editor.getCursor());
+			editor.setCursor({ line: 1, ch: 6 });
+			now = 1040;
+			const info = s.onTrigger(editor.getCursor(), editor as never, null);
+			expect(info).toMatchObject({ query: '' });
+			expect(s.getSuggestions({ editor: editor as never, file: null as never, ...info! })).toEqual(['power-roll', 'test', 'opposed', 'flat']);
+		} finally {
+			clock.mockRestore();
+		}
+	});
 });
