@@ -486,7 +486,9 @@ export class CompendiumSyncService {
 		// SC-694: a note the user edited is never overwritten. Name the ones the release changed (up to
 		// 5, then "and N more"; the full list is in the console payload below) and the way out.
 		if (report.keptEdited.length > 0) {
-			const names = keptNoteNames(report.keptEdited);
+			// Phase 1 settles files in parallel, so the report's order is not stable: sort by path.
+			const kept = [...report.keptEdited].sort();
+			const names = keptNoteNames(kept);
 			const shown = names.length > KEPT_EDITED_NAMES_SHOWN
 				? `${names.slice(0, KEPT_EDITED_NAMES_SHOWN).join(", ")} and ${names.length - KEPT_EDITED_NAMES_SHOWN} more`
 				: names.join(", ");
@@ -497,7 +499,7 @@ export class CompendiumSyncService {
 				`To get the new version, delete the note and Sync again.`, 10000);
 			console.warn(
 				"Draw Steel Elements: sync kept these compendium notes you edited (the new release changed them; delete one and Sync again to get the release version):",
-				{ keptEditedNotes: report.keptEdited });
+				{ keptEditedNotes: kept });
 		}
 		// F2 final-review MUST-FIX #2: rejectedPaths (the path-traversal defense above)
 		// was populated but never surfaced — a malformed/malicious archive silently

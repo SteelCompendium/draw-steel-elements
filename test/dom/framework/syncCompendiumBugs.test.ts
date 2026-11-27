@@ -99,7 +99,7 @@ describe('SC-694 a Sync keeps a compendium file the user edited', () => {
 		h.server.publish('v2', Object.fromEntries(paths.map((p) => [p, `${p} v2`])));
 		Notice.notices.length = 0;
 		await h.plugin.syncCompendium();
-		expect(notices()).toContain('kept 3 compendium notes you edited (level-1/perk, level-10/perk, panther).');
+		expect(notices()).toContain('kept 3 compendium notes you edited (panther, level-1/perk, level-10/perk).');
 	});
 	test('the user deletes the kept note and Syncs again: it comes back at the release text', async () => {
 		const h = await arrange();
