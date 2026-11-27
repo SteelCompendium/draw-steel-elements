@@ -7,7 +7,7 @@
 // (The enum value list exists only with the gate ON: AUTH-G10.)
 import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
-import { clickRow, closeList, drawn, editorState, leaveBlock, listRows, openEditor, pressList, savedText, selectedListRow, setCursor, spliced, toReading, typeKeys, waitList, waitNoList } from '../../driver/authoring';
+import { clickRow, closeList, drawn, editorState, expectNoList, leaveBlock, listRows, openEditor, pressList, savedText, selectedListRow, setCursor, spliced, toReading, typeKeys, typeThenEnter, waitList, waitNoList } from '../../driver/authoring';
 
 const TRIGGER = 'authoring.schema.trigger';
 const KEY = 'authoring.schema.key';
@@ -320,6 +320,20 @@ describe('in-fence key autocomplete', () => {
 		await closeList();
 		expect(await savedText(rel)).toBe(spliced(note, at, undefined, 'squad_role: captain'));
 		expect((await editorState()).cursor).toEqual({ line: 6, ch: 27 });
+	});
+
+	// SC-693: Obsidian refreshes an open list's context 50-70 ms after an edit, so an Enter right after the last typed letter picks with the range
+	// of the shorter prefix. The key list wrote `max_stamina` over `max_sta` and left the typed `m` behind it (`max_staminam`).
+	it('[AUTH-K22] `max_sta` with the list up, then `m` + Enter in one burst: `max_stamina` once, no stray `m`, no list on screen (SC-693)', async () => {
+		const rel = 'Authoring/key-burst-stale.md';
+		await openEditor(rel, STAM, 'live-preview', AT);
+		await typeKeys('max_sta', TRIGGER);
+		await waitList(1);
+		await typeThenEnter('m');
+		await dse.settle();
+		expect(await savedText(rel)).toBe(spliced(STAM, AT, undefined, 'max_stamina'));
+		expect((await editorState()).cursor).toEqual({ line: 1, ch: 11 });
+		await expectNoList(2000);
 	});
 
 });

@@ -114,6 +114,7 @@ describe('selectSuggestion writes the scaffold over the /ds token and touches no
 	function pick(doc: string, line: number, token: string, id: string): { editor: CmEditor; before: string; start: number; end: number } {
 		const editor = new CmEditor(doc);
 		const ch = editor.getLine(line).indexOf(token) + token.length;
+		editor.setCursor({ line, ch }); // the cursor sits at the end of the typed token, as it does when a list is open (SC-693: a pick reads it)
 		const s = make();
 		const info = s.onTrigger({ line, ch }, editor as never, null)!;
 		s.context = { editor: editor as never, file: null as never, ...info };
@@ -216,5 +217,70 @@ describe('selectSuggestion closes the list exactly once, whether the pick wrote 
 		const close = jest.spyOn(s, 'close');
 		s.selectSuggestion(registry().get('counter')!, null as never);
 		expect(close).not.toHaveBeenCalled();
+	});
+});
+
+// SC-693: Obsidian refreshes an open list's context 50-70 ms AFTER an edit, so a pick that follows the edit closely reads a context from before
+// it. A pick now writes over the token as it is in the note at that moment (the editor's cursor decides), or writes nothing; the decision itself is
+// stalePick.test.ts's. Here: the pick through selectSuggestion on a real CodeMirror state, with the context the list held BEFORE the edit.
+describe('selectSuggestion with a context from before an edit (SC-693)', () => {
+	type Pos = { line: number; ch: number };
+	/** The list was drawn for `stored` (a token range and its query); the note is `doc` NOW with the cursor at `cursor`; the row highlighted is `id`. */
+	function stalePick(doc: string, cursor: Pos, stored: { start: Pos; end: Pos; query: string }, id: string) {
+		const editor = new CmEditor(doc, cursor);
+		const s = make();
+		s.context = { editor: editor as never, file: null as never, ...stored };
+		const close = jest.spyOn(s, 'close');
+		s.selectSuggestion(registry().get(id)!, null as never);
+		return { editor, closed: close.mock.calls.length };
+	}
+	const STAMINA = buildScaffold(registry().get('stamina-bar')!).text;
+	const at = (line: number, ch: number): Pos => ({ line, ch });
+
+	test('one letter typed after the list drew (`/dssta` -> `/dsstam`): the highlighted row is still a match, it is written over the WHOLE current token, no letter is left behind', () => {
+		const { editor, closed } = stalePick('above\n/dsstam\nbelow\n', at(1, 7), { start: at(1, 0), end: at(1, 6), query: 'sta' }, 'stamina-bar');
+		expect(editor.getValue()).toBe('above\n' + STAMINA + '\nbelow\n');
+		expect(editor.writes).toHaveLength(1);
+		expect(closed).toBe(1);
+	});
+
+	test('a whole word typed after `/ds` drew the full list: the highlighted row (Horizontal rule) no longer matches, so the first row for what was typed is written, over the current token', () => {
+		const { editor, closed } = stalePick('above\n/dsstam\nbelow\n', at(1, 7), { start: at(1, 0), end: at(1, 3), query: '' }, 'horizontal-rule');
+		expect(editor.getValue()).toBe('above\n' + STAMINA + '\nbelow\n');
+		expect(closed).toBe(1);
+	});
+
+	test('what was typed matches no row: nothing is written, the token stays as typed, the list is closed', () => {
+		const { editor, closed } = stalePick('above\n/dszzzq\nbelow\n', at(1, 7), { start: at(1, 0), end: at(1, 3), query: '' }, 'horizontal-rule');
+		expect(editor.writes).toHaveLength(0);
+		expect(editor.getValue()).toBe('above\n/dszzzq\nbelow\n');
+		expect(closed).toBe(1);
+	});
+
+	test('the cursor is no longer on a `/ds` token (the text was deleted): nothing is written, the list is closed', () => {
+		const { editor, closed } = stalePick('above\nplain\nbelow\n', at(1, 5), { start: at(1, 0), end: at(1, 7), query: 'stam' }, 'stamina-bar');
+		expect(editor.writes).toHaveLength(0);
+		expect(closed).toBe(1);
+	});
+
+	test('the token moved up a line (another edit removed the line above it): the block goes over the token where it is now, and the user\'s text below is untouched', () => {
+		// the list was drawn for line 2; the line above was removed, so the token is on line 1 and line 2 is the user's next line of text
+		const { editor, closed } = stalePick('\n/dsstam\nOutro line below\n', at(1, 7), { start: at(2, 0), end: at(2, 7), query: 'stam' }, 'stamina-bar');
+		expect(editor.getValue()).toBe('\n' + STAMINA + '\nOutro line below\n');
+		expect(closed).toBe(1);
+	});
+
+	test('the token moved down a line (a line was added above it): the block goes over the token where it is now', () => {
+		const { editor, closed } = stalePick('SYNC LINE\nIntro\n\n/dsstam\nOutro\n', at(3, 7), { start: at(2, 0), end: at(2, 7), query: 'stam' }, 'stamina-bar');
+		expect(editor.getValue()).toBe('SYNC LINE\nIntro\n\n' + STAMINA + '\nOutro\n');
+		expect(closed).toBe(1);
+	});
+
+	test('a token that did not change is written exactly as before: the same one replaceRange over the stored range', () => {
+		const { editor, closed } = stalePick('above\n/dsstam\nbelow\n', at(1, 7), { start: at(1, 0), end: at(1, 7), query: 'stam' }, 'stamina-bar');
+		expect(editor.getValue()).toBe('above\n' + STAMINA + '\nbelow\n');
+		expect(editor.writes).toHaveLength(1);
+		expect(editor.writes[0]).toMatchObject({ via: 'replaceRange', text: STAMINA, from: 6, to: 13 });
+		expect(closed).toBe(1);
 	});
 });

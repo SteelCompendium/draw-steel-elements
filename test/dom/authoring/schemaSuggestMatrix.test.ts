@@ -152,6 +152,7 @@ describe('selectSuggestion writes the key or value over the typed word only', ()
 	function accept(doc: string, pickValue: string): { editor: CmEditor; before: string } {
 		const editor = new CmEditor(doc);
 		const line = editor.lineCount() - 1;
+		editor.setCursor({ line, ch: editor.getLine(line).length }); // the cursor is where the list was opened (SC-693: a pick reads it)
 		const s = make();
 		const info = s.onTrigger({ line, ch: editor.getLine(line).length }, editor as never, null)!;
 		s.context = { editor: editor as never, file: null as never, ...info };
@@ -232,5 +233,63 @@ describe('selectSuggestion writes the key or value over the typed word only', ()
 		const { editor, before } = accept(above + 'cur', 'current_stamina');
 		expect(editor.getValue().startsWith(above)).toBe(true);
 		expect(editor.getValue()).toBe(before.slice(0, before.length - 3) + 'current_stamina');
+	});
+});
+
+// SC-693: the same window as the `/ds` list. Obsidian refreshes an open list's context 50-70 ms after an edit, so a pick right after the last typed
+// letter used to write over the shorter prefix and leave the letter behind it (`max_staminam`).
+describe('selectSuggestion with a context from before an edit (SC-693)', () => {
+	type Pos = { line: number; ch: number };
+	/** The list was drawn for `stored`; the note is `doc` NOW with the cursor at its end; `value` is the highlighted row. */
+	function stalePick(doc: string, stored: { start: Pos; end: Pos; query: string }, value: string) {
+		const editor = new CmEditor(doc);
+		const line = editor.lineCount() - 1;
+		editor.setCursor({ line, ch: editor.getLine(line).length });
+		const s = make();
+		s.onTrigger(editor.getCursor(), editor as never, null); // opens the list the way Obsidian did (sets the mode)
+		s.context = { editor: editor as never, file: null as never, ...stored };
+		const close = jest.spyOn(s, 'close');
+		s.selectSuggestion(value);
+		return { editor, closed: close.mock.calls.length };
+	}
+	const at = (line: number, ch: number): Pos => ({ line, ch });
+
+	test('a key: one letter typed after the list drew, the highlighted key still matches: it is written over the whole current word, no letter is left behind', () => {
+		const { editor, closed } = stalePick('```ds-stam\nmax_stam', { start: at(1, 0), end: at(1, 7), query: 'max_sta' }, 'max_stamina');
+		expect(editor.getValue()).toBe('```ds-stam\nmax_stamina');
+		expect(closed).toBe(1);
+	});
+
+	test('a key: the highlighted key no longer matches what was typed: the first key for it is written over the current word', () => {
+		const { editor, closed } = stalePick('```ds-stam\nrec', { start: at(1, 0), end: at(1, 0), query: '' }, 'collapsible');
+		expect(editor.getValue()).toBe('```ds-stam\nrecoveries');
+		expect(closed).toBe(1);
+	});
+
+	test('a key: what was typed matches no key: nothing is written and the list is closed', () => {
+		const { editor, closed } = stalePick('```ds-stam\nzzq', { start: at(1, 0), end: at(1, 0), query: '' }, 'collapsible');
+		expect(editor.writes).toHaveLength(0);
+		expect(editor.getValue()).toBe('```ds-stam\nzzq');
+		expect(closed).toBe(1);
+	});
+
+	test('a value: one letter typed after the list drew: the value is written over the current word', () => {
+		const { editor, closed } = stalePick('```ds-roll\nmode: opp', { start: at(1, 6), end: at(1, 8), query: 'op' }, 'opposed');
+		expect(editor.getValue()).toBe('```ds-roll\nmode: opposed');
+		expect(closed).toBe(1);
+	});
+
+	test('a write that throws still closes the list (the list must not stay up after a failed pick)', () => {
+		const editor = new CmEditor('```ds-stam\nrec');
+		editor.setCursor({ line: 1, ch: 3 });
+		jest.spyOn(editor, 'replaceRange').mockImplementation(() => {
+			throw new Error('write failed');
+		});
+		const s = make();
+		const info = s.onTrigger(editor.getCursor(), editor as never, null)!;
+		s.context = { editor: editor as never, file: null as never, ...info };
+		const close = jest.spyOn(s, 'close');
+		expect(() => s.selectSuggestion('recoveries')).toThrow('write failed');
+		expect(close).toHaveBeenCalledTimes(1);
 	});
 });
