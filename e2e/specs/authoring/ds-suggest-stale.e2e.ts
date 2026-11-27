@@ -165,6 +165,8 @@ describe('/ds suggest: the note changed from somewhere else while the list was o
 		await clearNotices();
 		await typeKeys(TOKEN, TRIGGER);
 		await waitList(1);
+		await savedText(rel); // the token is on disk, so the second pane (opened before it was typed) takes it over before it edits
+		await waitFor(`window.__sc693Second.view.editor.getValue().includes(${JSON.stringify(TOKEN)})`, 'the second pane to show the typed token');
 		await ev(`(async () => {
 			const second = window.__sc693Second;
 			second.view.editor.replaceRange('', { line: 0, ch: 0 }, { line: 1, ch: 0 });

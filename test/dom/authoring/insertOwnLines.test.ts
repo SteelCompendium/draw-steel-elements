@@ -74,6 +74,9 @@ function runSuggest(spec: string, token: string, d: ElementDefinition = CT): CmE
 	const end = ed.getCursor('head');
 	const s = new DsElementSuggest(new App() as never, makeRegistry());
 	s.context = { editor: ed as never, file: null as never, start: { line: end.line, ch: end.ch - token.length }, end, query: token.slice(3) };
+	// SC-693: a pick reads the token at the cursor again. These layout cases put `/ds` straight behind text (`abc/ds`, `- item/ds`), which the trigger
+	// never offers, so the trigger is pinned to the context above: the layout is what is under test here, the trigger and the stale-context rule are not.
+	jest.spyOn(s, 'onTrigger').mockReturnValue({ start: s.context.start, end, query: token.slice(3) });
 	s.selectSuggestion(d, null as never);
 	return ed;
 }

@@ -144,6 +144,7 @@ test('the /ds suggest lists ds-scc and never the eleven unregistered display ele
 test('selectSuggestion replaces the token range with the scaffold', () => {
 	const s = makeSuggest();
 	const editor = new Editor('  /dsroll');
+	editor.cursor = { line: 0, ch: 9 }; // the cursor is at the end of the token (SC-693: a pick reads it)
 	s.context = { editor: editor as never, file: null as never, start: { line: 0, ch: 2 }, end: { line: 0, ch: 9 }, query: 'roll' };
 	const roll = s['registry'].get('roll')!;
 	s.selectSuggestion(roll, null as never);
@@ -156,6 +157,7 @@ test('selectSuggestion replaces the token range with the scaffold', () => {
 test('selectSuggestion drops the cursor at the scaffold\'s first body character, on a non-zero line', () => {
 	const s = makeSuggest();
 	const editor = new Editor('l0\nl1\nl2\nl3\nl4\n  /dsroll');
+	editor.cursor = { line: 5, ch: 9 }; // the cursor is at the end of the token (SC-693: a pick reads it)
 	// trigger token "/dsroll" starts at ch 2 on line 5 (non-zero insertion line)
 	s.context = { editor: editor as never, file: null as never, start: { line: 5, ch: 2 }, end: { line: 5, ch: 9 }, query: 'roll' };
 	const roll = s['registry'].get('roll')!;

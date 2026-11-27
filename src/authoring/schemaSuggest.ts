@@ -49,6 +49,7 @@ import type { ElementDefinition, ElementRegistry } from '@/framework/registry';
 import { nodeFromSchemaYaml, shapeFromSchemaYaml, shapeOfNode, type RawSchemaNode, type SchemaShape } from './schemaShape';
 import { FENCE_LINE, scanOpenFence } from './fenceScan';
 import { resolveKeyScope } from './schemaPath';
+import { decideStalePick, isPickLeftover, markPicked } from './stalePick';
 
 /** SC-707: the schema text the autocomplete reads — the element's own `schema`, else its suggestions-only `authoring.suggestSchema`
  *  (never read by validation, the form editor or the scaffold; see AuthoringHint). */
@@ -64,6 +65,9 @@ type Mode = { kind: 'key'; id: string; props?: Props } | { kind: 'enum'; id: str
 // entry); then the key being typed, or `key:` and the value typed so far. Not `-foo`: a word that starts with a dash is not a key being typed here.
 const NESTED_KEY = /^( *)(-[ ]+)?((?:[A-Za-z0-9_][A-Za-z0-9_-]*)?)$/;
 const NESTED_ENUM = /^( *)(-[ ]+)?([A-Za-z0-9_-]+):[ ]*(\S*)$/;
+
+/** SC-693: which list a mode is (kind, element, enum key, and for a nested list the names of the keys it offers), to tell that a pick is still for the list it was drawn for. */
+const listKind = (mode: Mode | null): string => (mode ? [mode.kind, mode.id, mode.kind === 'enum' ? mode.key : '', Object.keys(mode.props ?? {}).join(',')].join('|') : '');
 
 export class DsSchemaSuggest extends EditorSuggest<string> {
 	private mode: Mode | null = null;
@@ -116,6 +120,8 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 		// Don't trigger while the cursor sits on a fence marker line itself (opening, closing,
 		// or any other fence-looking line) — that's fence syntax, not a key/value body line.
 		if (FENCE_LINE.test(editor.getLine(cursor.line))) return null;
+		// SC-693: the trigger run the last typed letter left pending lands after a fast pick, on the note exactly as the pick left it: not a new list.
+		if (isPickLeftover(editor, cursor)) return null;
 
 		const open = scanOpenFence(editor, cursor.line);
 		if (!open || !open.lang) return null;
@@ -173,8 +179,28 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 
 	selectSuggestion(value: string): void {
 		if (!this.context) return;
-		const { editor, start } = this.context;
-		let { end } = this.context;
+		const { editor, file, start, end, query } = this.context;
+		// SC-693: the context is from before the last edit when the pick follows it within 50-70 ms (Obsidian refreshes it that much later), and the
+		// write used to land over the shorter prefix and leave the last typed letter behind it (`max_staminam`). The trigger is run again at the cursor
+		// and stalePick.ts decides what to write and where: the fresh range, or nothing. A list of another kind (a key list that became a value list) is
+		// not the list the pick was made from: nothing is written. close() runs on every path, a write that throws included.
+		try {
+			const drawnFor = listKind(this.mode);
+			const fresh = this.onTrigger(editor.getCursor(), editor, file);
+			const sameList = listKind(this.mode) === drawnFor;
+			const rows = fresh && sameList ? this.getSuggestions({ editor, file, ...fresh }) : [];
+			const write = decideStalePick({ start, end, query }, sameList ? fresh : null, value, rows);
+			if (write) {
+				this.write(editor, write.item, write.start, write.end);
+				if (write.stale) markPicked(editor);
+			}
+		} finally {
+			this.close();
+		}
+	}
+
+	/** The write of one pick over [start, end) of the current token (the fresh range, SC-693), and the cursor behind it. */
+	private write(editor: Editor, value: string, start: EditorPosition, end: EditorPosition): void {
 		let text = value;
 		if (this.mode?.kind === 'enum') {
 			// SC-688, the VALUE list only (the key list's mid-word accept is SC-678 and is left as it was):
@@ -194,8 +220,7 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 		//    Enter wrote a second word ahead of the accepted one: put it behind the word, as the /ds suggester does.
 		//  - Without close() the list stays up after an accept: Obsidian runs onTrigger again at the new cursor and refreshes the still-OPEN list
 		//    (a one-row list repeating the accepted word), so the next Enter accepts it again (`heightheight`, `recoveriesoveries`). close() takes
-		//    it down at once; Obsidian opens a CLOSED list again only on typed input, so nothing else is needed.
+		//    it down at once (selectSuggestion's finally, SC-693); Obsidian opens a CLOSED list again only on typed input, so nothing else is needed.
 		editor.setCursor({ line: start.line, ch: start.ch + text.length });
-		this.close();
 	}
 }

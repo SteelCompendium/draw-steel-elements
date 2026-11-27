@@ -10,6 +10,7 @@ import type { ElementDefinition, ElementRegistry } from '@/framework/registry';
 import { insertBlock } from './blockInsert';
 import { buildScaffold } from './scaffold';
 import { scanFenceState } from './fenceScan';
+import { decideStalePick, markPicked } from './stalePick';
 
 /** `/ds` optionally followed by a query, anchored to a word boundary so it never fires mid-word. */
 const TRIGGER = /(?:^|\s)\/ds([a-z-]*)$/i;
@@ -64,7 +65,7 @@ export class DsElementSuggest extends EditorSuggest<ElementDefinition> {
 
 	selectSuggestion(def: ElementDefinition, _evt: MouseEvent | KeyboardEvent): void {
 		if (!this.context) return;
-		const { editor, start, end } = this.context;
+		const { editor, file, start, end, query } = this.context;
 		// SC-675: the block gets its own lines (text before / after the token stays on separate lines, every line carries the list / callout prefix).
 		// SC-687: a refused pick (inside a block or the properties, where this list should not have been offered, SC-676) shows its Notice once; the
 		// typed token stays as typed.
@@ -73,8 +74,16 @@ export class DsElementSuggest extends EditorSuggest<ElementDefinition> {
 		// example), it keeps the old row on screen, the context is already gone so Enter does nothing, and a click is no different; and just after the
 		// pick a second Enter picks again with the old token range (a second Notice, or a second block written over the first under a list item).
 		// Closing it here makes the next Enter a plain new line. SC-679 did the same for the in-block key / value list.
+		// SC-693: the context is from before the last edit when the pick follows it within 50-70 ms (Obsidian refreshes it that much later), so the token
+		// is read again at the cursor and stalePick.ts decides what to write and where: the fresh range, or nothing.
 		try {
-			insertBlock(editor, buildScaffold(def), { start, end });
+			const fresh = this.onTrigger(editor.getCursor(), editor, file);
+			const rows = fresh ? this.getSuggestions({ editor, file, ...fresh }) : [];
+			const write = decideStalePick({ start, end, query }, fresh, def, rows, (a, b) => a.id === b.id);
+			if (write) {
+				insertBlock(editor, buildScaffold(write.item), { start: write.start, end: write.end });
+				if (write.stale) markPicked(editor); // the key list must not open over the new block on the leftover trigger of the last typed letter
+			}
 		} finally {
 			this.close();
 		}

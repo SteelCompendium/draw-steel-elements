@@ -152,7 +152,7 @@ describe('SC-687: the other three insert paths', () => {
 
 		test('a refused pick closes the suggestion list (a second Enter must not show a second Notice); the token stays as typed', () => {
 			const note = '---\ntags: /dsct\n---\nbody';
-			const refused = pick(note, { line: 1, ch: 10 }, '/dsct');
+			const refused = pick(note, { line: 1, ch: 11 }, '/dsct');
 			expect(refused.closed).toBe(1);
 			expect(refused.editor.getValue()).toBe(note);
 			expect(refused.notices).toEqual([PROPERTIES_NOTICE]);
@@ -161,8 +161,10 @@ describe('SC-687: the other three insert paths', () => {
 		});
 
 		test('typed inside a block the suggester did not see (a block indented under a list item: SC-676): refused, the typed token stays as typed', () => {
-			const note = '- item\n  ```ds-ct\n  name: /dsct\n  ```\n';
-			const { editor, notices } = pick(note, { line: 2, ch: 14 }, '/dsct');
+			// four spaces: the fence scan does not see this fence, so the list opens here (a two-space fence is seen, and no list opens inside it);
+			// SC-693: a pick reads the token at the cursor again, so the cursor is at the token's real end (the line is 15 characters long)
+			const note = '- item\n    ```ds-ct\n    name: /dsct\n    ```\n';
+			const { editor, notices } = pick(note, { line: 2, ch: 15 }, '/dsct');
 			expect(editor.getValue()).toBe(note);
 			expect(editor.writes).toHaveLength(0);
 			expect(notices).toEqual([BLOCK_NOTICE]);
@@ -170,7 +172,7 @@ describe('SC-687: the other three insert paths', () => {
 
 		test('typed in the properties (SC-676): refused, the token stays', () => {
 			const note = '---\ntags: /dsct\n---\nbody';
-			const { editor, notices } = pick(note, { line: 1, ch: 10 }, '/dsct');
+			const { editor, notices } = pick(note, { line: 1, ch: 11 }, '/dsct');
 			expect(editor.getValue()).toBe(note);
 			expect(notices).toEqual([PROPERTIES_NOTICE]);
 		});

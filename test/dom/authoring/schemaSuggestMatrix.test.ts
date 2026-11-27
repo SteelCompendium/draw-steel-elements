@@ -1,6 +1,7 @@
 // SC-443 — the in-fence key / enum autocomplete as tables: which keys each element offers, which enum values, where it triggers, which
 // block's schema it uses when a note holds two, and what accepting one writes (the key or value, no other byte).
 import { DsSchemaSuggest } from '../../../src/authoring/schemaSuggest';
+import { DsElementSuggest } from '../../../src/authoring/suggest';
 import { createElementRegistry } from '../../../src/framework/registry';
 import { setExperimental } from '../../../src/framework/experimental';
 import { registerFrameworkElementDefinitions } from 'main';
@@ -291,5 +292,33 @@ describe('selectSuggestion with a context from before an edit (SC-693)', () => {
 		const close = jest.spyOn(s, 'close');
 		expect(() => s.selectSuggestion('recoveries')).toThrow('write failed');
 		expect(close).toHaveBeenCalledTimes(1);
+	});
+
+	test('after a pick on a stale context, a trigger run on the note exactly as the pick left it opens no list (the last typed letter leaves one pending); typing afterwards does', () => {
+		const doc = '```ds-stam\nmax_stam';
+		const editor = new CmEditor(doc);
+		editor.setCursor({ line: 1, ch: 8 });
+		const s = make();
+		s.onTrigger(editor.getCursor(), editor as never, null);
+		s.context = { editor: editor as never, file: null as never, start: { line: 1, ch: 0 }, end: { line: 1, ch: 7 }, query: 'max_sta' }; // drawn one letter ago
+		s.selectSuggestion('max_stamina');
+		expect(editor.getValue()).toBe('```ds-stam\nmax_stamina');
+		expect(s.onTrigger(editor.getCursor(), editor as never, null)).toBeNull();
+		editor.replaceRange('x', editor.getCursor());
+		editor.setCursor({ line: 1, ch: 12 });
+		expect(s.onTrigger(editor.getCursor(), editor as never, null)).not.toBeNull();
+	});
+
+	test('after a /ds pick on a stale context, the key list does not open on the first body line of the new block until something is typed', () => {
+		const editor = new CmEditor('above\n/dsstam\n');
+		editor.setCursor({ line: 1, ch: 7 });
+		const ds = new DsElementSuggest(new App() as any, registry());
+		ds.context = { editor: editor as never, file: null as never, start: { line: 1, ch: 0 }, end: { line: 1, ch: 6 }, query: 'sta' }; // drawn one letter ago
+		ds.selectSuggestion(registry().get('stamina-bar')!, null as never);
+		const keys = make();
+		expect(keys.onTrigger(editor.getCursor(), editor as never, null)).toBeNull();
+		editor.replaceRange('r', editor.getCursor());
+		editor.setCursor({ line: 2, ch: 1 });
+		expect(keys.onTrigger(editor.getCursor(), editor as never, null)).not.toBeNull();
 	});
 });

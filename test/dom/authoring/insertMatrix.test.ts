@@ -114,6 +114,7 @@ describe('every element: the insert command and the /ds pick leave the same text
 		const viaSuggest = new CmEditor('/ds' + fence.slice(3));
 		const s = new DsElementSuggest(new App() as any, registry());
 		const info = s.onTrigger({ line: 0, ch: viaSuggest.getLine(0).length }, viaSuggest as never, null)!;
+		viaSuggest.setCursor(info.end); // the cursor is at the end of the token (SC-693: a pick reads it)
 		s.context = { editor: viaSuggest as never, file: null as never, ...info };
 		s.selectSuggestion(def, null as never);
 		expect(viaSuggest.getValue()).toBe(scaffold.text);
