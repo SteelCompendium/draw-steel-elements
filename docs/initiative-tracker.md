@@ -1,18 +1,523 @@
 # Initiative Tracker
 
-The Initiative Tracker helps manage combat encounters efficiently. It provides an interactive interface to track heroes, enemy groups, their health, conditions, and turn order.
+Run a fight at the table. The initiative tracker keeps turn order, Stamina, conditions,
+minion squads and Malice for you, and saves every click back into your note.
 
-The Initiative Tracker uses YAML-defined data to represent the state of an encounter, including heroes, enemy groups, and the villain's power level. The YAML codeblock is where the initial encounter data is configured, but it will also be where state is persisted for easy transfer to other systems via whatever file-sync solution you use.
+![The initiative tracker in use: the encounter is named, two heroes are marked as having acted, Malice goes up by two, a Malice gain is logged, and the round advances](Media/initiative-tracker.gif)
 
-![initiative-tracker](Media/initiative-tracker.gif)
+| | |
+|---|---|
+| **Block name** | `ds-initiative`. Shorter names that do the same thing: `ds-it`, `ds-init`, `ds-initiative-tracker` |
+| **Fastest way to make one** | Type `/ds` in a note and pick **Initiative tracker** |
+| **Where your changes go** | Into the block itself. Close the note, come back tomorrow, and the fight is where you left it |
+| **Needs the compendium?** | Only if you pull monsters from it ([Compendium Sync](compendium-sync.md)) |
 
-Running a fight start to finish, with pictures:
+<div class="grid cards" markdown>
+
+-   **[Use it at the table](#use-it-at-the-table)**
+
+    Turns, Stamina, conditions, minion squads, Malice and rounds.
+
+-   **[Set up an encounter](#set-up-an-encounter)**
+
+    Put in your heroes and your monsters, one step at a time.
+
+-   **[Field reference](#field-reference)**
+
+    Every line the block understands, in tables.
+
+-   **[What works and what doesn't yet](#what-works-and-what-doesnt-yet)**
+
+    Known limits, so you don't have to guess.
+
+</div>
+
+Want the whole thing in order, from an empty note to the last round? Follow
 [Run an encounter](running-an-encounter.md).
 
-## Quick Start Example
+## Make one in 30 seconds
 
+1. Open a note in **Editing view**.
+2. On an empty line, type `/ds`, then keep typing `init` and pick **Initiative tracker**.
+   (Or open the command palette, ++ctrl+p++ / ++cmd+p++, and run
+   **Insert Draw Steel: Initiative tracker**.)
+3. Switch to **Reading view** with ++ctrl+e++ (++cmd+e++ on a Mac).
+
+You now have a working example fight with two heroes and a group of monsters. Click
+around: nothing you do can break it. When you're ready to put in your own party, go to
+[Set up an encounter](#set-up-an-encounter).
+
+---
+
+## Use it at the table
+
+![An initiative tracker with a title, two heroes, the Malice bar, and an enemy group of four orcs and a troll](Media/initiative-tracker.png)
+
+From top to bottom:
+
+1. **The title** of the encounter.
+2. **Heroes**. The round counter and the **Advance round** button sit on the same line as
+   the "Heroes" heading.
+3. **The Malice bar**: the Malice pool, its log, and a quick-add.
+4. **Enemy groups**. Each group lists its creatures as a grid of small cells. Click a cell
+   to open that creature's details above the grid.
+
+Every hero, and every creature you open, has the same row:
+
+- a **portrait** on the left (a hero's portrait is also its turn button);
+- the **name**, with a small **+** button under it for conditions;
+- **four small action buttons** in the row's top-right corner;
+- a **Stamina bar**, with the Stamina number (for example **80 / 80**) at its right end.
+
+!!! info "Every click is saved in your note"
+    The tracker writes its state (Stamina, conditions, turns, Malice, the round) back into
+    the block's text. Close Obsidian and reopen it, or open the note on another device that
+    syncs your vault, and the fight is exactly where you left it.
+
+### Mark who has acted
+
+Each hero and each enemy group has a **turn mark**:
+
+- an **empty ring** means *has not acted yet*;
+- a **solid seal with a diamond on it** means *has acted*;
+- while you hover over it, the mark shows a **faded seal**, a preview of what a click does.
+
+The shapes are different, so you can tell them apart without relying on colour.
+
+- **Heroes**: click the hero's **portrait**. The mark sits in the portrait's lower-right corner.
+- **Enemy groups**: an enemy group has no portrait, so click the **ring next to the group's
+  name**.
+
+If you turn portraits off (**Settings → Draw Steel Elements → Appearance → Initiative
+portraits**), there is no picture to click: each hero gets the same ring next to its name
+instead.
+
+### Change Stamina (damage, healing, temporary Stamina)
+
+**Click the Stamina number** at the right end of a hero's row. For a creature, either
+**double-click its cell** in the group's grid, or click the cell once and then click the
+Stamina number in the details row that opens.
+
+![The Stamina window for Frodo Baggins: an Apply box with Damage and Healing buttons on the left, the Stamina and Temporary Stamina steppers in the middle, Kill and Full Heal on the right, Reset at the bottom left and the apply button at the bottom right](Media/initiative-tracker-stamina-modal.png)
+
+The window has three parts. **Nothing is saved until you press the button in the
+bottom-right corner.** That button's label tells you what it will do (for example
+"Lose 7 Stamina"); while nothing has changed it reads **No Stamina Change**. **Reset**
+(bottom left) undoes what you've set up so far, and closing the window saves nothing.
+
+**To apply damage or healing:**
+
+1. Type the amount in the **Apply** box.
+2. Click **Damage** or **Healing**. Damage uses up temporary Stamina first, then Stamina.
+3. Press the bottom-right button.
+
+**To set a number directly:** use the **−** and **+** buttons beside the Stamina value (one
+point at a time), or type a new value into the box. **Temporary Stamina** has its own **−**
+and **+** and its own box underneath.
+
+**Quick buttons** on the right:
+
+| Button | What it does |
+|---|---|
+| **Kill** | Creatures: sets Stamina to 0. Heroes: sets Stamina to minus half their maximum. Removes all temporary Stamina. |
+| **Full Heal** | Sets Stamina back to the maximum. |
+| **Heal Recovery Value** (heroes) | Heals one third of the hero's maximum Stamina. The tracker does not keep count of a hero's Recoveries, so this spends none. The first time you press it in a Stamina window, it asks you to confirm that; **Cancel** (or ++escape++) changes nothing. |
+| **Spend Recovery** (creatures) | Always greyed out: creatures have no Recoveries in Draw Steel. Hover it to see the reason. |
+
+### Minion squads
+
+A minion squad shares **one Stamina pool** for the whole squad. To change it, double-click
+any minion's cell, or open a minion and click the pool's Stamina number. The **Minion
+Stamina Pool** window opens.
+
+![The Minion Stamina Pool window for the Skeleton Horde: the pool's Stamina, an "Apply … damage to … minions" row, a line saying how many minions the damage will kill, and a checkbox for each skeleton](Media/minion-stamina-pool-modal.png)
+
+It works like the ordinary Stamina window, with one extra job: when damage takes the pool
+past the point where a minion dies, it tells you how many die and asks **which ones**,
+with a checkbox per minion. It has some guardrails to help you follow the minion rules,
+but it is not strict, and you can override it.
+
+- **Overkill**: damage greater than what the squad has left kills every minion still
+  standing.
+- **Dead minions stay dead.** Healing can't raise the pool above what the living minions
+  are worth. If you try, the window tells you the limit instead of applying the heal.
+- **Several squads in one group**: the window's title names the squad you opened, for
+  example "Wolves - Dire Wolf - Minion Stamina Pool". Squads of the same creature are
+  numbered top to bottom: "River - Flow of the River (squad 1) - Minion Stamina Pool", then
+  "(squad 2)".
+
+### Captains
+
+A squad can have a **captain** (see [Minion squads and captains](#4-minion-squads-and-captains)
+to set one up). The captain's cell shows a **crown badge** and a heavier frame, and it is
+moved to the front of the squad. When the captain drops to 0 Stamina, the tracker says
+**"Captain down"**: in the rules, that's the moment a replacement can step in.
+
+**To change the captain:** open a creature (click its cell), then click the badge beside its
+name.
+
+- The current captain's badge reads **Captain**. Clicking it relieves them. They stay in the
+  group as an ordinary creature (`squad_role: attached`).
+- Any other creature that isn't a minion shows **Make captain**. Clicking it promotes that
+  creature. If the group has more than one squad, the badge names the squad.
+- Minions can never be captain: the rules require a creature that isn't a minion.
+
+**The "With Captain" Stamina bonus.** In Draw Steel, "while a minion squad has a captain,
+each minion in the squad gains the benefits noted at the 'With Captain' entry on their stat
+block". When that benefit is extra Stamina, the tracker adds it for you:
+
+- With a captain in place and standing, each minion is worth its base Stamina **plus the
+  bonus**, so the pool is bigger. With no captain, or a captain who is down or relieved,
+  the pool is the normal size.
+- The pool's numbers already include the bonus. The captain's badge explains it: while the
+  bonus is active it reads **Captain +N Sta** (the crown is only a second hint, never the
+  only one).
+- The bonus switches on or off only when something changes: a captain is promoted or
+  relieved, the captain drops to 0, or a downed captain is healed back above 0. Each time,
+  the pool's current and maximum Stamina both move by the bonus times the number of minions
+  still alive. Promoting and then relieving a captain, with no deaths in between, cancels
+  out. The pool never goes below 0, and minion deaths on their own never shrink the pool's
+  maximum.
+- Where the number comes from is covered under
+  [Minion squads and captains](#4-minion-squads-and-captains) in the setup half.
+
+### Tick off actions as they're used
+
+The four small buttons in the top-right corner of every hero and creature row are an
+**action checklist**. From left to right: **Main** (crossed swords), **Maneuver** (a
+wrench), **Move** (footprints) and **Triggered** (a lightning bolt). Hover a button to see
+its name. Click one when that actor uses the action; click again to undo.
+
+- **Advance round** and **Reset turns (this round)** both clear all four buttons for every
+  actor. Marking someone's turn as done does not clear them.
+- **Triggered** is a once-per-round action (a creature gets at most one triggered action
+  each round), so leave it ticked until the round ends.
+- The checklist is only a memory aid. Nothing else in the tracker reads it.
+
+**Minion squads share one checklist.** In the rules, "each minion can take only a move
+action and a main action, a move action and a maneuver, or two move actions". So an open
+minion shows one checklist for the whole squad: **Move**, then **Main**, **Maneuver** and
+**Second move** (only one of these three can be on at a time; pressing one releases the
+others), then **Triggered** (minions can still make opportunity attacks). A group with
+several squads gets one checklist per squad. A captain, and any other creature travelling
+with the squad, keeps the ordinary four-button checklist: "a captain … isn't limited in
+their action options as minions are".
+
+### Conditions
+
+Click the **+** under a hero's or creature's name to open the **Conditions** window. It
+lists only the conditions that are active right now.
+
+![Adding the Bleeding condition to a hero: open the Conditions window, type "Ble", press Enter, close the window, and the condition's icon appears on the hero's row](Media/initiative-tracker-conditions.gif)
+
+**Add a condition**
+
+1. Click **+ Add condition**, or just start typing a condition's name.
+2. Type to narrow the list, then pick one with ↑ / ↓ and ++enter++, or click it.
+3. Not in the list (a homebrew condition, say)? The last row is always
+   **Add custom: …**, which adds whatever you typed.
+
+The search box stays open, so you can add several in a row.
+
+![The Conditions window with its search list open: Bleeding, Dazed, Frightened, Grabbed, Prone, Restrained, Slowed and Taunted](Media/initiative-tracker-add-conditions.png)
+
+**Change how a condition looks or how long it lasts**
+
+Click the **cog** on a condition's row. An editor opens underneath it with four settings.
+Changes apply straight away; there is no Save button.
+
+- **Icon**: pick a suggested icon, or search Obsidian's icons by name. This works for
+  standard and custom conditions. **Default** puts the original icon back (custom
+  conditions default to a dashed circle).
+- **Duration**: End of Turn, Save Ends, End of Encounter, or Until Removed (the default).
+- **Color**: pick a swatch (Red, Amber, Green, Blue or Purple; hover one to see its name,
+  and a check mark shows which is selected), or use the eyedropper for any colour.
+  **Default** removes the colour. A colour you typed into the note yourself shows as the
+  selected custom colour, and the eyedropper opens at it.
+- **Effect**: an animated effect on the condition's icon.
+
+Your choices apply only to that condition on that hero or creature, and are saved in the
+note.
+
+**Remove a condition**
+
+- In the window: click the **trash can** on its row.
+- Faster: click the condition's icon **on the tracker row itself**. Each icon there is a
+  remove button, so you don't need to open anything.
+
+When you're done, click **Done** or close the window. Everything was already applied as you
+went.
+
+### Malice
+
+The Malice controls sit in one bar between the heroes and the enemy groups: the pool and
+its log on the left, the quick-add on the right. The log opens full-width under the bar. In
+a narrow pane (a split view, for example) the bar stacks into a single column.
+
+- **The pool**: a **−** and **+** on either side of the current value. Malice never goes
+  below 0, so **−** is greyed out at 0.
+- **Quick-add**: for a one-off gain or spend, type an amount and a label (for example
+  `3` and `Feytouched`) and click **Add**, or press ++enter++ in either box. Use a negative
+  amount to spend. This also adds a line to the log.
+- **The log**: click **Malice log · N entries** to open a list of every gain and spend.
+
+??? note "How the log reads, and why it can differ from the pool"
+    - Each line reads `R<round>: <amount> — <label>`, for example `R2: +3 — Feytouched`.
+    - The amount is what the pool **actually** did. If the pool stopped at 0, the line also
+      shows what was asked for. From Malice 2, a quick-add of −5 reads
+      `R2: -2 — Spend (-5, capped at 0)`. From 0, a negative round gain of −3 reads
+      `R3: 0 — Round gain (-3, capped at 0)` (a change of zero reads `0`, not `+0`).
+    - The **−** / **+** buttons change Malice without adding a log line, so the log is not
+      a running total.
+    - The log keeps the 50 most recent entries; older ones drop off.
+    - A printed tracker always shows the log open.
+
+??? note "If Add does nothing"
+    Amounts must be whole numbers. Nothing is added when the amount is missing
+    ("Amount required"), isn't a whole number such as `1.5` or `1e2` ("Whole numbers only"),
+    is zero ("Not zero"), or the label is empty ("Label required"). The box with the problem
+    is focused and gets a heavier edge, and the reason shows in the box and on a line under
+    the row until you start typing.
+
+You can also have Malice go up by itself every round: see [Malice](#5-malice) in the setup
+half.
+
+### End a round, or fix a mistake mid-round
+
+There are two different controls. They are **not** interchangeable.
+
+| | **Advance round** | **Reset turns (this round)** |
+|---|---|---|
+| Where | The button next to the "Heroes" heading (in a narrow pane it wraps onto the next line) | The tracker's menu: hover the tracker and use the small panel of icon buttons above its top-right corner (a circular-arrow icon) |
+| Clears every turn mark and action checklist | Yes | Yes |
+| Moves the round counter on | Yes | No |
+| Adds the per-round Malice | Yes, if you set one up (hover the button to see how much) | No |
+| Use it when | The round has really ended | You mis-clicked, or want to replay the current round from the top |
+
+**Reset turns** asks no question; a short notice confirms it happened.
+
+### Start the encounter over
+
+In the tracker's menu (the same icon panel), choose **Reset encounter state** (an eraser
+icon) and confirm.
+
+!!! warning "This can't be undone"
+    Resetting clears every Stamina change, condition, turn mark and the Malice pool. The
+    encounter's title is kept.
+
+The menu's items don't appear where the tracker can't save, such as on a
+[Canvas](canvas-character-sheet.md).
+
+### Name the encounter
+
+Click the title at the top (or Tab to it and press ++enter++), type a name, and press
+++enter++ or click anywhere else to save. ++escape++ leaves it as it was. Clearing the box
+removes the title.
+
+- With no title, the tracker shows a quiet **Untitled encounter** prompt in that spot. It's
+  on screen only and never prints.
+- The title also shows when the tracker is [collapsed](common-element-fields.md) to one line.
+- Resetting the encounter never clears the title.
+- Where the tracker can't save (on a Canvas, for example) the title is plain text, or absent
+  if there isn't one.
+
+---
+
+## Set up an encounter
+
+Everything you saw above comes from a few lines of text inside the block. Switch to
+**Editing view** to change them, and back to **Reading view** to see the result.
+
+!!! tip "Never written YAML before?"
+    The text inside the block is called **YAML**. You only need three rules for this page:
+
+    1. Each line is a **name, a colon, a space, and a value**: `max_stamina: 60`.
+    2. A line starting with **`-`** begins a new item in a list (a new hero, a new
+       creature).
+    3. **Indentation matters.** Lines pushed in by the same number of spaces belong
+       together. Copy an existing hero or creature and change it, rather than typing one
+       from scratch.
+
+    The longer version, with pictures: [YAML in 5 minutes](yaml-basics.md).
+
+### 1. Your heroes
+
+Each hero needs a name and its maximum Stamina.
+
+```yaml title="Inside the block"
+heroes:
+  - name: Aria          # (1)!
+    max_stamina: 60     # (2)!
+  - name: Brom          # (3)!
+    max_stamina: 80
 ```
-~~~ds-initiative
+
+1. A `-` starts a new hero. Quotes around the name are optional.
+2. Indented to line up with `name`, so it belongs to Aria.
+3. The second hero: another `-` at the same indentation as the first.
+
+Add `image:` to give a hero a portrait. It can be a file in your vault
+(`image: Portraits/aria.png`), an image embed in quotes (<code>image: "!&#91;&#91;aria.png&#93;&#93;"</code>), or a web address. If the
+picture can't be found, or you leave it out, the tracker uses the default image from
+**Settings → Draw Steel Elements → [Initiative tracker](settings.md#initiative-tracker)**.
+
+### 2. The enemies
+
+Monsters go into **enemy groups**. A group takes its turn together and has a list of
+**creatures**; `amount` is how many of that creature there are.
+
+```yaml title="Inside the block"
+enemy_groups:
+  - name: Goblin Gang       # (1)!
+    creatures:
+      - name: Goblin        # (2)!
+        max_stamina: 30
+        amount: 5           # (3)!
+      - name: Goblin Boss
+        max_stamina: 60
+        amount: 1
+```
+
+1. The group's name, shown as its heading.
+2. Each creature in the group starts with its own `-`, indented under `creatures:`.
+3. Five goblins: the grid gets five cells, `Goblin #1` to `Goblin #5`.
+
+**Changing `amount` later** keeps the creatures you already have: raising it adds new ones
+at the end (full Stamina, no conditions); lowering it removes them from the end. A minion
+squad's shared pool is not changed.
+
+### 3. Monsters from the compendium, or from your own notes
+
+Instead of typing a creature's name and Stamina, point it at a statblock with `statblock:`.
+The tracker copies the **name**, **Stamina** and **image** from it.
+
+=== "From the compendium"
+
+    ```yaml title="Inside the block"
+    enemy_groups:
+      - name: Goblin ambush
+        creatures:
+          - statblock: scc.v1:mcdm.monsters.v1/monster.goblin.statblock/goblin-stinker
+            amount: 5
+    ```
+
+    The long line is the monster's **compendium code**. You don't need to type it: run
+    **Insert Draw Steel: compendium reference** from the command palette, find the monster,
+    and hold ++ctrl++ (++cmd++ on a Mac) as you pick it. That copies the code; paste it
+    after `statblock:`. You need the [compendium synced](compendium-sync.md) for this to
+    work.
+
+=== "From a note in your vault"
+
+    ```yaml title="Inside the block"
+    enemy_groups:
+      - name: Dragon Encounter
+        creatures:
+          - statblock: "Thorn Dragon"
+            amount: 1
+    ```
+
+    The tracker finds the note and uses the first Draw Steel block in it (a
+    `ds-statblock`, for example).
+
+You can write the reference in any of these ways:
+
+| Write | Example | Notes |
+|---|---|---|
+| A compendium code | `scc.v1:mcdm.monsters.v1/monster.goblin.statblock/goblin-stinker` | Works wherever the file sits in your vault. Must start with `scc.v1:` (or `scc:`) |
+| The full path from your vault's top folder | `Homebrew/monsters/MonsterName.md` | `.md` is optional |
+| A path inside your compendium folder | `DS Compendium/monster/goblin/statblock/goblin-stinker` | `.md` is optional |
+| Just the file name | `MonsterName` | Looks for `MonsterName.md` anywhere in the vault; `.md` is optional |
+| A link | `[[MonsterName]]` | Uses the first file that matches |
+
+!!! warning "Two files with the same name"
+    With a file name or a link, if your vault has more than one file of that name, there's
+    no telling which one the tracker picks. Use the full path or the compendium code to be
+    sure.
+
+Anything you write yourself wins over the statblock. To rename a monster or change its
+Stamina, add `name:` or `max_stamina:` next to `statblock:`. Heroes accept `statblock:`
+too.
+
+### 4. Minion squads and captains
+
+A **minion squad** is a group of weaker creatures sharing one Stamina pool. To make one:
+
+- add `is_squad: true` to the enemy group, and
+- give **every** creature in it a `squad_role`: `minion` for the minions, `captain` for
+  their captain.
+
+```yaml title="Inside the block"
+enemy_groups:
+  - name: Hobgoblin squad
+    is_squad: true                # (1)!
+    creatures:
+      - name: Hobgoblin Recruit
+        max_stamina: 9
+        amount: 6
+        squad_role: minion        # (2)!
+        with_captain_stamina: 4   # (3)!
+      - name: Hobgoblin Captain
+        max_stamina: 30
+        amount: 1
+        squad_role: captain       # (4)!
+```
+
+1. Makes this group a squad.
+2. Six recruits sharing one pool of 9 × 6 = 54 Stamina.
+3. Optional: the extra Stamina each minion gets while the captain is in place. Usually you
+   can leave it out (see below).
+4. The captain. A creature travelling with the squad that is *not* currently the captain is
+   `attached`. You'll rarely type that yourself: relieving a captain writes it for you.
+
+**Where the "With Captain" bonus comes from.** If the minion has a `statblock:` reference,
+and that statblock's "With Captain" entry reads `+N bonus to Stamina` (the wording every
+Stamina bonus in the Monsters book uses), the tracker reads N from it for you. Any other
+"With Captain" benefit (an edge on strikes, a speed or damage bonus) is left alone. It still
+shows on the statblock itself. Write `with_captain_stamina:` to set or override the number,
+for example for a homebrew squad with no statblock. It wins over the statblock's value.
+
+**Several squads in one group.** A squad group can hold more than one `minion` creature:
+each one is its own squad with its own pool. Published encounters do this when one group
+fields, say, two squads of the same minion (Delian Tomb, Encounter W1). If the group has
+more than one squad, give each captain `captain_of:` with the `name` of the minion creature
+they lead. With only one squad, leave it out: a captain without `captain_of` leads the
+group's first squad.
+
+### 5. Malice
+
+```yaml title="Inside the block"
+malice:
+  value: 3          # (1)!
+  round_gain: 2     # (2)!
+```
+
+1. Malice at the start of the fight.
+2. Optional: Malice added (and logged) every time you press **Advance round**.
+
+There's no built-in default for `round_gain`, because it depends on your table and the
+adventure. Leave it out and Malice only changes when you change it. A negative
+`round_gain` works too, but Malice never goes below 0. One-off gains (a monster feature
+that grants 3 Malice, say) are for the [quick-add](#malice) at the table.
+
+### 6. A title (optional)
+
+```yaml title="Inside the block"
+name: Ambush at the Ford
+```
+
+Put it on its own line at the top of the block. You can also set it at the table: see
+[Name the encounter](#name-the-encounter). A title that looks like a number or a yes/no
+(`name: 1984`, `name: true`) is kept as text.
+
+### Putting it together
+
+This is the example `/ds` writes. Copy it with the button in its top-right corner and paste
+it into a note.
+
+````markdown
+```ds-initiative
+name: "The Ford of Bruinen"
 heroes:
   - name: "Frodo Baggins"
     max_stamina: 80
@@ -33,438 +538,155 @@ enemy_groups:
         image: "images/troll.png"
 malice:
   value: 5
-~~~
 ```
+````
 
-In the above example, there are two Heroes and one Enemy Group (Initiative Groups) named "Mordor Forces," which contains 4 Orcs and 1 Troll. The Villain Power starts at `5`.
+Two heroes, and one enemy group, "Mordor Forces", with four orcs and a troll. Malice starts
+at 5.
 
-## How to Use
+---
 
-To use the Initiative Tracker, you need to include a code block with the `ds-initiative` language identifier (or the shorter `ds-it` / `ds-init`) in your Obsidian note. Inside this code block, you define your encounter data in YAML format.
+## Field reference
 
-To save the typing, type **`/ds`** in the editor and pick *Initiative tracker* for a
-filled-in example.
+**Needed?** says whether you have to write the field. "Tracker" means the tracker writes and
+updates it as you play: you don't need to type it, and it's safest not to edit it by hand.
 
-In the plugin settings, you can configure a [default image](settings.md#initiative-tracker) to use if none is provided.
+### The whole encounter
 
-### Code Block Structure
-
-```
-~~~ds-initiative # Your encounter data here
-heroes:
-  - name: "Aragorn"
-    max_stamina: 120
-enemy_groups:
-  - name: "Orc Horde"
-    creatures:
-      - name: "Orc Warrior"
-        max_stamina: 50
-        amount: 3
-malice:
-  value: 2
-~~~
-```
-
-## Encounter Data Format
-
-The encounter data consists of three main sections, plus an optional title:
-
-0. **Name** (optional): a title for the encounter, shown above the Heroes.
-1. **Heroes**: Player characters participating in the encounter.
-2. **Enemy Groups**: Groups of enemies, each containing one or more types of creatures.
-3. **Malice**: The current villain power level.
-
-### Name
-
-- `name` (string, optional): the encounter's title, e.g. `name: "Ambush at the Ford"`. It
-	is shown as a heading at the top of the tracker, and as part of the one-line form when the
-	tracker is collapsed. Leave it out for an untitled encounter. You can also set it from the
-	tracker itself: see [Naming the encounter](#naming-the-encounter). Resetting the
-	encounter's state never clears it.
-
-```yaml
-name: "Ambush at the Ford"
-heroes:
-  - name: "Aragorn"
-    max_stamina: 120
-```
+| Field | What it is | Needed? | Example |
+|---|---|---|---|
+| `name` | The encounter's title | No | `name: Ambush at the Ford` |
+| `heroes` | The list of heroes | Yes | see [Heroes](#heroes) |
+| `enemy_groups` | The list of enemy groups | Yes | see [Enemy groups](#enemy-groups) |
+| `malice` | The Malice pool | Yes | `malice:` then `value: 3` indented under it |
+| `round` | The round counter (round 1 if missing) | Tracker | `round: 3` |
 
 ### Heroes
 
-#### Hero Fields
+| Field | What it is | Needed? | Example |
+|---|---|---|---|
+| `name` | The hero's name | Yes, unless `statblock` gives it | `name: Aria` |
+| `max_stamina` | Maximum Stamina | Yes, unless `statblock` gives it | `max_stamina: 60` |
+| `statblock` | Copies name, Stamina and image from a statblock ([how to write it](#3-monsters-from-the-compendium-or-from-your-own-notes)) | No | `statblock: "Aria"` |
+| `current_stamina` | Stamina right now. Starts at `max_stamina` | No | `current_stamina: 45` |
+| `temp_stamina` | Temporary Stamina. Starts at 0 | No | `temp_stamina: 5` |
+| `image` | Portrait: a vault path, an image embed, or a web address | No | `image: Portraits/aria.png` |
+| `conditions` | Active conditions ([details](#conditions-on-a-hero-or-creature)) | No | `conditions:` then `- dazed` |
+| `has_taken_turn` | Whether the hero has acted this round | Tracker | `has_taken_turn: true` |
+| `actions` | The action checklist | Tracker | |
 
-- `name` (string, required): The name of the hero.
-- `max_stamina` (number, required): The maximum health points (stamina) of the hero.
-- `statblock` (string or object, optional): A reference to a statblock file or an inline statblock object. If provided, `name`, `max_stamina`, and `image` will be populated from the referenced statblock if they are not explicitly set.
-- `current_stamina` (number, optional): The current health points of the hero. Defaults to `max_stamina` if not provided.
-- `temp_stamina` (number, optional): Temporary health points (stamina). Defaults to `0`.
-- `image` (string, optional): Path to the hero's image.
-- `conditions` (list of strings, optional): List of condition keys affecting the hero.
-- `has_taken_turn` (boolean, managed): Indicates if the hero has taken their turn. Managed by the tracker.
+### Enemy groups
 
-#### Example
+| Field | What it is | Needed? | Example |
+|---|---|---|---|
+| `name` | The group's name | Yes | `name: Goblin Gang` |
+| `creatures` | The list of creatures ([details](#creatures)) | Yes | |
+| `is_squad` | `true` makes the group a minion squad. Off if missing | No | `is_squad: true` |
+| `minion_stamina_pool` | The squad's shared Stamina, for a group with **one** squad. (A group with several squads keeps each pool on its minion creature instead, and leaves this unset) | Tracker | |
+| `has_taken_turn` | Whether the group has acted this round | Tracker | |
+| `selectedInstanceKey` | Which creature's details are open | Tracker | |
 
-```yaml
-heroes:
-  - name: "Gandalf"
-    max_stamina: 100
-    current_stamina: 85
-    temp_stamina: 5
-    image: "images/gandalf.png"
-    conditions:
-      - "blinded"
-```
+### Creatures
 
-### Enemy Groups
-
-An enemy group represents a collection of creatures that act together in the initiative order.
-
-#### Enemy Group Fields
-
-- `name` (string, required): The name of the enemy group.
-- `creatures` (list of creatures, required): List of creature definitions.
-- `is_squad` (boolean, optional): Indicates if the creatures in this group are a squad of minions. Defaults to `false`.
-- `minion_stamina_pool` (number, managed): The current combined stamina pool of the group's minion squad. Managed by the tracker. A group holding **more than one** squad keeps each squad's pool on the minion creature itself (see the creature field of the same name) and leaves this one unset.
-- `has_taken_turn` (boolean, managed): Indicates if the group has taken a turn. Managed by the tracker.
-- `selectedInstanceKey` (string, managed): The key of the currently selected creature instance. Managed by the tracker.
-
-#### Creatures
-
-Each creature in the creatures list has the following fields:
-
-- `name` (string, required): The name of the creature.
-- `max_stamina` (number, required): The maximum health points of the creature.
-- `statblock` (string or object, optional): A reference to a statblock file or an inline statblock object. If provided, `name`, `max_stamina`, and `image` will be populated from the referenced statblock if they are not explicitly set.
-- `amount` (number, required): The number of instances of this creature. If you change it by hand in a block that already tracks instances, the existing creatures keep their stamina and conditions: raising it adds new creatures at the end (full stamina, no conditions) and lowering it removes creatures from the end of the list. A squad's shared minion stamina pool is not changed.
-- `instances` (list of CreatureInstance, managed): List of creature instances. Managed by the tracker.
-- `image` (string, optional): Path to the creature's image.
-- `squad_role` (string, optional): If this Enemy Group is a squad, the creature's role in it — `minion` (a squad sharing one stamina pool), `captain` (attached to one squad), or `attached` (travelling with the squad, not currently its captain). Every creature in a squad group must declare one.
-- `captain_of` (string, optional): For a `captain` in a group holding **more than one** squad, the `name` of the minion creature they lead. Omit it in a one-squad group — a captain with no `captain_of` leads the group's first squad.
-- `minion_stamina_pool` (number, managed): A `minion` creature's own shared stamina pool, used when the group holds more than one squad. Managed by the tracker; a one-squad group keeps its pool on the enemy group instead, so existing encounters are unchanged.
-- `actions` (object, managed): A `minion` creature's shared squad action checklist (`move`, `main`, `maneuver`, `second_move`, `triggered`). Managed by the tracker; see [Action Checklist](#action-checklist).
-
-#### Creature Instance Fields
-
-- `id` (number, managed): Unique identifier for the instance.
-- `current_stamina` (number, managed): Current stamina of the instance.
-- `temp_stamina` (number, managed): Current temporary stamina of the instance.
-- `isDead` (boolean, managed): Indicates if the creature instance is dead.
-- `conditions` (list of strings, managed): Conditions affecting the instance.
-
-#### Example
-
-```yaml
-enemy_groups:
-  - name: "Goblin Gang"
-    creatures:
-      - name: "Goblin"
-        max_stamina: 30
-        amount: 5
-        image: "images/goblin.png"
-  - name: "Undead Horde"
-    is_squad: true
-    creatures:
-      - name: "Skeleton"
-        max_stamina: 10
-        amount: 10
-        image: "images/skeleton.png"
-        squad_role: minion
-```
-
-In this example, "Goblin Gang" is a regular enemy group, while "Undead Horde" is a minion group consisting of 10 Skeletons.
-
-### Referencing Statblocks
-
-You can reference existing statblocks to populate creature or hero data (Name, Max Stamina, and Image). This is done using the `statblock` field.
-
-The reference supports multiple formats:
-
-1. **Compendium code**: `scc.v1:mcdm.monsters.v1/monster.goblin.statblock/goblin-stinker` —
-   resolved against your [synced compendium](compendium-sync.md), so it doesn't depend on
-   where the file sits in your vault.
-2. **Full Path from vault root**: `Homebrew/monsters/MonsterName.md` (with or without `.md`)
-3. **Path inside your compendium folder**: `DS Compendium/monster/goblin/statblock/goblin-stinker`
-   (with or without `.md`)
-4. **File Name**: `MonsterName` (with or without `.md`) looks for `MonsterName.md` anywhere in the vault 
-5. **Link**: `[[MonsterName]]` will use the first found link matching the name.  
- 
-**Important:** if using File Name or Link and there are multiple files with the same name, the chosen one is not guaranteed. To ensure the correct file, specify the full path or the compendium code.
-
-When a statblock is referenced by path, name or link, the plugin will look for the first Draw Steel Element code block (`ds-statblock` or similar) in that file and use its data.
-
-**Example using references:**
-
-```yaml
-...
-enemy_groups:
-  - name: "Dragon Encounter"
-    creatures:
-      - statblock: "Thorn Dragon"
-        amount: 1
-      - statblock: "scc.v1:mcdm.monsters.v1/monster.goblin.statblock/goblin-stinker"
-        amount: 5
-```
-
-In this case, the `Thorn Dragon`'s name, max stamina (or stamina), and image will be automatically loaded. You can still override these values by explicitly providing them in the YAML.
-
-### Minions and Captains
-
-Minions are groups of weaker creatures that share a combined stamina pool and act together in combat. They are managed differently from regular creatures in the Initiative Tracker.
-
-To define a minion group, set the `is_squad` field to `true` in the enemy group definition.  In a `creature` object, set the `squad_role` field to `minion`.
-
-**More than one squad per group.** A squad group may hold several `minion` creatures, and each one is its own squad with its own stamina pool — the shape published encounters use when a single group fields, say, two squads of the same minion (Delian Tomb, Encounter W1). Nothing changes for a group with one squad: its pool stays where it always was, on the enemy group.
-
-**Captains.** Add another `creature` to the group with `squad_role: captain`. The tracker marks the captain's roster cell with a crown badge and a forged frame, pulls it to the front of the squad, and calls out "Captain down" when the captain drops to 0 — the moment the rules allow a replacement.
-
-**Changing the captain.** Click a creature's cell to open it, then click the badge beside its name: the captain's badge reads **Captain** and relieves them; any other non-minion creature's reads **Make captain** and promotes it (naming the squad, when the group holds more than one). A relieved captain becomes `squad_role: attached` and stays in the group. Minions are never captain candidates — the rules require a non-minion creature.
-
-**The "With Captain" Stamina bonus (SC-195).** "While a minion squad has a captain, each minion in the squad gains the benefits noted at the 'With Captain' entry on their stat block" (Draw Steel Monsters). When that benefit is a Stamina bonus, the tracker applies it automatically: with a live captain bound, the pool's per-minion Stamina is `base + N`, so the shared pool is `(base + N) × squad size` instead of the plain `base × squad size`. The bonus is per-minion and conditional — a squad whose captain is down, relieved, or never had one gets the plain pool.
-
-- **Where N comes from.** If the minion creature's `statblock:` reference resolves to a stat block whose "With Captain" entry matches the shape `+N bonus to Stamina` (the shape every Stamina-flavored entry in the Monsters book uses), the tracker parses N automatically. Any other shape ("Gain an edge on strikes", a speed/damage bonus, …) is left alone — the tracker only ever acts on a Stamina bonus, silently ignoring everything else (it still displays on the statblock element's own "With Captain" cell).
-- **`with_captain_stamina` (number, optional).** An explicit override on the minion `creature` entry, for a ref-less/homebrew squad or to override a statblock's string. Wins over a parsed value when both are present:
-  ```yaml
-  creatures:
-    - name: "Hobgoblin Recruit"
-      max_stamina: 9
-      amount: 6
-      squad_role: minion
-      with_captain_stamina: 4
-    - name: "Hobgoblin Captain"
-      max_stamina: 30
-      amount: 1
-      squad_role: captain
-  ```
-- **What triggers a recompute.** The pool's current AND max both move by `N × the number of minions currently alive`, applied only at the moment the bonus turns on or off: a captain is promoted or relieved, a captain's Stamina drops to 0 (down), or a down captain is healed back above 0 while still bound. A promote immediately followed by a relieve (with no deaths in between) nets to zero. The current value is never allowed to go below 0. Minion deaths never shrink the pool's max on their own (the death ladder is a fixed, absolute count from the pool's own high-water mark) — only a bonus on/off crossing moves it.
-- **Where it shows.** The pool's numbers (`current/max (per-minion)`) already reflect the bonus — there's no separate arithmetic shown on the row. The captain's own badge carries the "why": its word extends to **"Captain +N Sta"** while the bonus is active (the crown glyph and colour stay secondary channels, never the only signal).
+| Field | What it is | Needed? | Example |
+|---|---|---|---|
+| `name` | The creature's name | Yes, unless `statblock` gives it | `name: Goblin` |
+| `max_stamina` | Maximum Stamina of one creature | Yes, unless `statblock` gives it | `max_stamina: 30` |
+| `amount` | How many of this creature | Yes | `amount: 5` |
+| `statblock` | Copies name, Stamina and image from a statblock | No | `statblock: scc.v1:mcdm.monsters.v1/…` |
+| `image` | Portrait: a vault path, an image embed, or a web address | No | `image: tokens/goblin.png` |
+| `squad_role` | In a squad: `minion`, `captain` or `attached`. Every creature in a squad needs one | In a squad | `squad_role: minion` |
+| `captain_of` | For a captain in a group with **several** squads: the `name` of the minion creature they lead | No | `captain_of: Dire Wolf` |
+| `with_captain_stamina` | On a minion: extra Stamina per minion while a captain leads the squad. Wins over the statblock's value | No | `with_captain_stamina: 4` |
+| `instances` | One entry per creature, with its own Stamina and conditions ([details](#fields-the-tracker-writes-for-you)) | Tracker | |
+| `minion_stamina_pool` | On a minion, in a group with several squads: that squad's own shared Stamina | Tracker | |
+| `actions` | On a minion: the squad's shared checklist (`move`, `main`, `maneuver`, `second_move`, `triggered`) | Tracker | |
 
 ### Malice
 
-#### Fields
+| Field | What it is | Needed? | Example |
+|---|---|---|---|
+| `value` | Current Malice. A negative number counts as 0 | Yes | `value: 5` |
+| `round_gain` | Malice added on every **Advance round**. No default | No | `round_gain: 2` |
+| `log` | The gain/spend log, oldest first, at most 50 entries. Each entry has `round`, `amount` (what the pool actually did) and `label`, plus `requested` when the pool stopped at 0 | Tracker | |
 
-- `value` (number, required): The current villain power level.
-- `round_gain` (number, optional): Malice automatically added to the pool (and logged)
-	each time you press "Advance round". Leave unset for no auto-gain — there's no
-	built-in default, since the amount depends on your table/adventure. Trigger-based
-	gains (e.g. a monster feature that grants +3 Malice) stay manual via the quick-add
-	below instead. A negative `round_gain` is applied too, but the pool never goes below 0.
-- `log` (list, managed): The spend/gain log (`{round, amount, label}`, oldest first).
-	Managed by the tracker — populated by "Advance round" (when `round_gain` is set) and
-	the quick-add control. Capped at the 50 most recent entries; older entries drop off
-	automatically. `amount` is the change the pool actually made (negative for a spend), so
-	each entry records what the pool really did (the −/+ stepper changes Malice without a log
-	entry, so the log is not a running total). When the pool stopped at 0 and made a smaller change than was
-	asked for (the typed amount, or `round_gain`), the entry also has `requested`, the amount
-	asked for (`{round, amount, label, requested}`); an entry that was not capped has no
-	`requested` key.
+### Conditions on a hero or creature
 
-#### Example
+The simplest form is just the condition's name:
 
-```yaml
-malice:
-  value: 3
-  round_gain: 2
+```yaml title="Inside the block"
+conditions:
+  - dazed
+  - slowed
 ```
 
-## Interacting with the Tracker
+The Conditions window may write a longer form for one condition, with these fields:
 
-Once your encounter is defined, the Initiative Tracker provides an interactive UI in your note.
+| Field | What it is | Example |
+|---|---|---|
+| `key` | The condition's name | `key: bleeding` |
+| `icon` | An Obsidian icon name, to replace the default icon | `icon: flame` |
+| `color` | Any colour: a name, `#abc`, `rgb(0 128 128)`, `oklch(0.6 0.1 180)` | `color: teal` |
+| `duration` | `eot` (end of turn), `save-ends`, or `eoe` (end of encounter). Missing means until removed | `duration: save-ends` |
+| `effect` | An animation on the icon: `blink`, `glow`, `glow-pulse`, `breathing` or `blur-pulse` | `effect: glow` |
 
-### Naming the encounter
+A colour you write yourself shows up as the selected custom colour in the Conditions window.
+A blank `icon:` means the default icon.
 
-The title sits at the top of the tracker. Click it (or Tab to it and press Enter) to edit:
-type a name and press **Enter** or click away to save, or press **Escape** to leave it as it
-was. "Click away" means a click anywhere else: on another part of the tracker, on another
-Draw Steel card in the same note, on the same tracker in a second pane, or on the note itself.
-Clearing the field removes the title. An untitled tracker shows a small, quiet "Untitled
-encounter" prompt in that spot (on screen only — it never prints). If you write the name by
-hand, `name: 1984` or `name: true` is kept as the text "1984" / "true". In a read-only view
-(canvas, for example) the title is plain text, or absent if the encounter has none.
+### Fields the tracker writes for you
 
-### The turn mark
+??? note "Creature instances, and the captain-bonus bookkeeping"
+    You never need to type these. They're listed so the block's text makes sense when you
+    look at it.
 
-Heroes and enemy groups share one turn mark, in three states: an **empty engraved ring**
-(has not acted), a **struck steel seal** bearing a diamond (has acted), and a **ghosted seal**
-while you hover to toggle it. The shapes differ, so the state never depends on colour alone.
+    **`instances`** (on each creature): one entry per creature.
 
-### Heroes
+    | Field | What it is |
+    |---|---|
+    | `id` | The creature's number in the group |
+    | `current_stamina` | Its Stamina right now |
+    | `temp_stamina` | Its temporary Stamina |
+    | `isDead` | Whether it is dead |
+    | `conditions` | Its active conditions |
+    | `actions` | Its action checklist |
 
-- **Turn Indicator**: Click a hero's **portrait** to mark whether they have taken their
-	turn — the ring in the portrait's lower-right corner becomes a struck steel seal once they
-	have. (With portraits turned off there is no picture to click, so the same ring/seal
-	next to the name takes over as the control instead.)
-- **Stamina Management**: Click on the hero's stamina display to open a modal where you can:
-	- Apply damage or healing.
-	- Adjust temporary stamina points.
-- **Conditions**: Add or remove conditions affecting the hero.
+    **On a minion creature, once a captain bonus has applied:** `minion_stamina_pool_max`
+    (the pool's maximum), `captain_bonus_active` (whether the bonus is in the pool right now)
+    and `captain_bonus_n` (the bonus per minion that was added). Editing these by hand can
+    put the pool's numbers out of step.
 
-### Enemy Groups
+---
 
-- **Turn Indicator**: An enemy group has no portrait to click, so its turn control is the
-	ring/seal button next to its name (the same mark the heroes use).
-- **Creature Grid**:
-	- **Selection**: Click on a creature instance to view its details.
-	- **Health Management**:
-		- **Regular Creatures**: Double-click on a creature instance to open the health management modal.
-		- **Minions**: Click on the stamina display of the minion group to open the Minion Stamina Pool modal.
+## What works and what doesn't yet
 
-### Stamina Pool Modal for Minions
+**Works**
 
-The Stamina Pool modal for Minions allows you to manage the combined stamina of a minion group.  This modal works similarly to the Stamina Modals for normal creatures, but has some additional functionality.
+- Reading view and Live Preview. In Live Preview the block is drawn when your cursor is
+  outside it.
+- A tracker inside a callout. Clicking saves back into the callout. See
+  [Blocks inside callouts and quotes](writing-blocks.md#blocks-inside-callouts-and-quotes).
+- Printing and PDF export. The Malice log prints open; the "Untitled encounter" prompt
+  doesn't print.
 
-When the Stamina Pool of minions gets reduced to thresholds that would kill a minion, the modal will allow the user to select which minion to kill.  The modal has some guardrails in place to help ensure the Director is following minion rules, but its not perfect and there is some flexibility. 
+**Doesn't work yet, or works differently than you might expect**
 
-Damage that is more than the squad has left (an area attack that overkills, say) simply kills every minion still standing. A dead minion stays dead: healing the squad can't lift the pool above what the living minions are worth, and the modal tells you that limit instead of applying the heal.
+- **No autocomplete inside this block.** Typing a field name inside a `ds-initiative`
+  block doesn't suggest anything yet. Copy the examples on this page.
+- **On a Canvas the tracker is read-only.** It draws, but you can't click to change it.
+  See [Build a character sheet in Canvas](canvas-character-sheet.md).
+- **Inside a list item, nothing saves.** A tracker indented under a `-` or `1.` bullet
+  draws, but clicks aren't saved (a notice tells you). Move it out of the list, or into a
+  callout.
+- **The tracker doesn't count a hero's Recoveries.** **Heal Recovery Value** heals without
+  spending one. Keep track of Recoveries on the hero's [Stamina bar](stamina-bar.md).
+- **Only Stamina "With Captain" bonuses are automatic.** Other "With Captain" benefits are
+  yours to remember.
+- **`statblock:` takes text only.** It must be a code, path, file name or link. You can't
+  write a whole statblock inside it.
 
-When a group holds more than one minion squad, the window's title names the squad you opened ("Wolves - Dire Wolf - Minion Stamina Pool"). Squads of the same creature are numbered in the order the tracker lists them, top to bottom: "River - Flow of the River (squad 1) - Minion Stamina Pool", then "(squad 2)".
+## See also
 
-![minion-stamina-pool-modal](Media/minion-stamina-pool-modal.png)
-
-### Action Checklist
-
-Each hero and each creature instance shows a small [Main] [Maneuver] [Move] [Triggered]
-checklist below its name — click a chip to toggle it on/off as that actor spends the
-action during their turn. "Triggered" is per-round rather than per-turn (a creature gets
-at most one triggered action each round), so it clears on "Advance round" but not on
-"Reset turns (this round)". The checklist is purely a bookkeeping aid; nothing else in
-the tracker reads it.
-
-**Minion squads share one checklist.** Minions act together, and the rules give them a
-narrower turn than everyone else: "each minion can take only a move action and a main
-action, a move action and a maneuver, or two move actions" — never a main action *and* a
-maneuver. So a `minion` creature in a squad group shows one [Move] [Main | Maneuver |
-Second move] [Triggered] checklist for the whole squad (on whichever of its minions you
-have open), and Main, Maneuver and Second move are mutually exclusive — pressing one
-releases the other two. Triggered stays, because minions can still make opportunity
-attacks. A group holding several squads gets one checklist per squad. The captain (and
-any attached creature) keeps the ordinary four-toggle checklist — "a captain … isn't
-limited in their action options as minions are."
-
-### The Command Bar (Malice)
-
-The Malice controls sit in a single full-width bar between the Heroes and the Enemy
-Groups: the pool stepper and the log disclosure on the left, the quick-add on the right,
-and the log's drawer opening full-width beneath the bar. In a narrow pane (a split view)
-the bar stacks into a single column. The round counter and *Advance round*
-live on the Heroes heading line instead (see below).
-
-**Adjusting the pool**: the pool is a stepper — a **−** and a **+** button always shown on
-either side of the current Malice value.
-Malice never goes below 0: **−** is disabled at 0, a spend (or a negative `round_gain`) stops
-at 0, and a hand-edited negative `value` counts as 0. The log records the change that really
-happened (see below).
-
-**Malice log**: Click "Malice log · N entries" to open a small read-only list of every
-gain/spend (`R<round>: +/-<amount> — <label>`), most recent additions preserved, oldest
-entries dropped once the log exceeds 50 entries. Printed handouts always show the log
-open. The amount is what the pool actually did, and a line the pool capped at 0 also shows
-what was asked for: from Malice 2, a quick-add of −5 reads `R2: -2 — Spend (-5, capped at 0)`,
-and from 0 a negative `round_gain` of −3 reads `R3: 0 — Round gain (-3, capped at 0)` (a change
-of zero reads `0`, not `+0`).
-
-**Quick-add**: Enter an amount and a label (e.g. "3" / "Feytouched") and click "Add" — or
-press **Enter** in either field — to log a manual, trigger-based Malice gain (or spend,
-using a negative amount) without waiting for a round to advance. Amounts are whole numbers.
-If the amount is missing ("Amount required"), is not a whole number such as `1.5` or `1e2`
-("Whole numbers only"), is zero ("Not zero"), or the label is empty ("Label required"),
-nothing is added: the offending field is focused, gets a heavier edge, and the reason shows
-in the field and on a line under the row until you start typing.
-
-### Round / Turn Controls
-
-The round counter and the **Advance round** button sit on the same line as the "Heroes"
-heading (they wrap onto the next line in a narrow pane). The other round control lives in the
-tracker's **menu** — hover the tracker and look at the small icon panel above its top-right
-corner. The two are **not** interchangeable:
-
-- **"Reset turns (this round)"** (menu, circular-arrow icon): Clears every turn indicator and
-	per-actor action checklist (Main/Maneuver/Move/Triggered) back to unmarked, **without**
-	advancing the round counter or granting any configured Malice round gain. No confirmation —
-	a brief notice says it happened. Use this for a mid-round correction — e.g. undoing a
-	misclick, or re-running the current round from the top.
-- **"Advance round"** (button by the Heroes heading): The full round-boundary transition —
-	increments the round counter, clears every turn indicator and action checklist (same as
-	"Reset turns"), and (if a Malice round gain is configured) adds it to the villain power
-	pool and logs it. Use this when the round has actually ended.
-
-### Reset Encounter State
-
-Choose **"Reset encounter state"** (menu, eraser icon) to clear all "state" data from the
-tracker after a confirmation. All state will be lost including current stamina, conditions,
-turn tracker, and villain power; the encounter's `name` is kept. **Warning: this is a
-destructive operation**
-
-(Both menu items are omitted in read-only views.)
-
-### Stamina Management
-
-![initiative-tracker-stamina-modal.png](Media/initiative-tracker-stamina-modal.png)
-
-#### Adjusting Stamina Incrementally
-
-- Use the **"+"** and **"-"** buttons next to the stamina value to increment or decrement by 1.
-- Alternatively, edit the stamina value directly in the input field.
-
-#### Applying Specific Damage or Healing
-
-1. **Enter Amount**: Input the amount in the "Apply" field.
-2. **Click "Damage" or "Healing"**:
-	- **Damage**: Reduces temporary stamina first, then reduces current stamina.
-
-#### Managing Temporary Stamina
-
-- Use the **"+"** and **"-"** buttons next to the temporary stamina value.
-- Edit the temporary stamina value directly in the input field.
-
-#### Quick Modifiers
-
-- **Kill**: Sets current stamina to zero (creatures) or negative half maximum stamina (heroes), removes all temporary stamina.
-- **Full Heal**: Restores current stamina to maximum.
-- **Heal Recovery Value** (heroes): Increases current stamina by one-third of the maximum stamina. The
-  tracker keeps no Recoveries pool for a hero, so this spends no Recovery; the first time you press it in
-  an editor window, you are asked to confirm that. Cancel (or Escape) leaves everything as it was.
-- **Spend Recovery** (creatures): Disabled — creatures have no Recoveries in Draw Steel. Hover it for the reason.
-
-### Conditions
-
-Conditions represent status effects affecting heroes or creatures, such as "dazed" or "slowed".
-
-![Adding a condition to a hero](Media/initiative-tracker-conditions.gif)
-
-![initiative-tracker-add-conditions](Media/initiative-tracker-add-conditions.png)
-
-Click the "+" icon in the conditions section to open the **Conditions** manager for
-that hero or creature. It shows exactly what's currently active — not a catalog to pick
-from:
-
-Adding a Condition:
-
-- Click "+ Add condition" (or just start typing a condition's name) to open the type-ahead search.
-- Type to filter the known conditions, then press ↑/↓ and Enter (or click a match) to
-	add it.
-- If nothing matches — a bespoke condition from a homebrew statblock, for example — the
-	list always ends with an **"Add custom: ..."** row that adds whatever you typed.
-- The search box stays open afterward, so you can add several conditions in a row.
-
-Customizing a Condition:
-
-- Click the "cog" icon on a condition's row to open its Icon / Duration / Color / Effect editor
-	inline, under the row.
-- **Icon:** choose a suggested icon or search Obsidian’s available icons by name. This works for both standard and custom conditions. **Default** restores the original icon (a dashed circle for custom conditions); it is the selected choice whenever the condition shows its default icon, including a note that has a blank `icon:`. The choice applies only to this condition on this actor and is saved with the note.
-- **Color:** choose a red, amber, green, blue, or purple swatch, or use the eyedropper for a custom color. A color you wrote by hand in the note (a name like `teal`, `#abc`, `rgb(0 128 128)`, `oklch(0.6 0.1 180)`) is the selected custom color, and the eyedropper's chooser opens at it. Hover a swatch to see its color name; a check mark marks the selected swatch. **Default** (the first choice) takes the color off again, so the condition goes back to no color; it is the selected choice whenever the condition has no color.
-- Duration is End of Turn, Save Ends, End of Encounter, or Until Removed (the default).
-- Changes apply immediately — there's no separate Save button.
-
-Removing a Condition:
-
-- Inside the manager: click the trash icon on the condition's row.
-- Or skip the manager entirely: click the condition's own icon directly in the tracker
-	row (each condition icon is itself a remove button) — the fastest way to clear a
-	single condition without opening anything.
-
-When you're done, click "Done" (or just close the modal) — every change was already
-applied as you made it.
-
-### Data Persistence
-
-All interactions with the tracker update the underlying YAML data in the code block. This ensures that your encounter state is preserved even after closing and reopening the note.
+- [Run an encounter](running-an-encounter.md): a whole fight, start to finish
+- [Statblock](statblock.md): writing your own monsters for `statblock:` to point at
+- [The element menu, and collapsing a block](common-element-fields.md)
+- [Settings → Initiative tracker](settings.md#initiative-tracker): the default portrait
