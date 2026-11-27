@@ -70,7 +70,7 @@ describe('sync: known bugs', () => {
 		throw new Error('the window offers the trash button under "Permanently delete", never says the folder is deleted for good, and the folder is not under .trash afterwards');
 	}, { failsWith: /never says the folder is deleted for good, and the folder is not under \.trash afterwards/ });
 
-	knownBug('SC-694', '[SYNC-K03] a Sync keeps what the user wrote in a compendium file it updates (in place or copied aside)', async () => {
+	it('[SYNC-K03] a Sync keeps what the user wrote in a compendium file it updates (in place or copied aside)', async () => {
 		const t = await startSyncTest();
 		await fixtureRelease.publish('v1', RELEASE_A);
 		await palette.sync();
@@ -83,7 +83,7 @@ describe('sync: known bugs', () => {
 		await waitNotice(/compendium v2 synced/);
 		await t.settled();
 		if (!Object.values(everyText(t.base)).includes(edit)) throw new Error('the user\'s edit is gone from the vault: no file holds it after the Sync');
-	}, { failsWith: /the user's edit is gone from the vault/ });
+	});
 
 	knownBug('SC-695', '[SYNC-K04] when the Sync cannot start (the release lookup fails), "Move old compendium to trash" has trashed nothing', async () => {
 		const t = await startSyncTest();
