@@ -535,13 +535,25 @@ const KEPT_EDITED_NAMES_SHOWN = 5;
  * parent folders until it is unique within the list: `fury/level-2/perk` and `summoner/level-2/perk`. A path that
  * has no more folders to add is shown as it is.
  */
-function keptNoteNames(relativePaths: string[]): string[] {
+export function keptNoteNames(relativePaths: string[]): string[] {
 	const parts = relativePaths.map((path) => path.replace(/\.md$/i, "").split("/"));
 	const suffix = (p: string[], depth: number): string => p.slice(-depth).join("/");
-	return parts.map((p, i) => {
+	// One count per (depth, suffix) over the whole list, so each name is looked up instead of compared with every
+	// other path (a whole-vault change by another plugin can keep thousands of notes at once).
+	const deepest = parts.reduce((most, p) => Math.max(most, p.length), 0);
+	const counts: Array<Map<string, number>> = [];
+	for (let depth = 1; depth < deepest; depth++) {
+		const seen = new Map<string, number>();
+		for (const p of parts) {
+			const key = suffix(p, depth);
+			seen.set(key, (seen.get(key) ?? 0) + 1);
+		}
+		counts[depth] = seen;
+	}
+	return parts.map((p) => {
 		for (let depth = 1; depth < p.length; depth++) {
 			const mine = suffix(p, depth);
-			if (!parts.some((q, j) => j !== i && suffix(q, depth) === mine)) return mine;
+			if (counts[depth].get(mine) === 1) return mine;
 		}
 		return p.join("/");
 	});

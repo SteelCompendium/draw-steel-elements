@@ -1,4 +1,4 @@
-import { CompendiumSyncService, SyncOptions } from "@/data/CompendiumSyncService";
+import { CompendiumSyncService, SyncOptions, keptNoteNames } from "@/data/CompendiumSyncService";
 import { CompendiumManifest, ManifestStore, MANIFEST_SCHEMA_VERSION, sha256Hex } from "@/data/manifest";
 import { makeFakeApp, FakeVault, FakeFileManager } from "../../fakes/fakeObsidian";
 
@@ -428,5 +428,44 @@ describe("CompendiumSyncService.applySync (F2 §3.4)", () => {
 			(done, total) => progress.push([done, total]));
 		expect(progress[progress.length - 1]).toEqual([45, 45]);
 		expect(progress.every(([, total]) => total === 45)).toBe(true);
+	});
+});
+
+describe("keptNoteNames (the names in the SC-694 kept Notice)", () => {
+	/** The plain definition: the shortest folder suffix no other path in the list shares (quadratic, kept here as the reference). */
+	function reference(paths: string[]): string[] {
+		const parts = paths.map((path) => path.replace(/\.md$/i, "").split("/"));
+		const suffix = (p: string[], depth: number): string => p.slice(-depth).join("/");
+		return parts.map((p, i) => {
+			for (let depth = 1; depth < p.length; depth++) {
+				const mine = suffix(p, depth);
+				if (!parts.some((q, j) => j !== i && suffix(q, depth) === mine)) return mine;
+			}
+			return p.join("/");
+		});
+	}
+	const SEGMENTS = ["a", "b", "c", "level-1", "level-2", "perk", "skill", "x"];
+	function generated(count: number): string[] {
+		let seed = 7;
+		const next = (): number => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+		return Array.from({ length: count }, () => {
+			const depth = 1 + Math.floor(next() * 5);
+			return Array.from({ length: depth }, () => SEGMENTS[Math.floor(next() * SEGMENTS.length)]).join("/") + ".md";
+		});
+	}
+
+	test("gives the same names as the plain definition, including collisions of every depth, duplicates and an empty list", () => {
+		for (const size of [0, 1, 2, 5, 12, 40]) expect(keptNoteNames(generated(size))).toEqual(reference(generated(size)));
+		expect(keptNoteNames(["feature/fury/level-2/perk.md", "feature/summoner/level-2/perk.md", "kit/panther.md"]))
+			.toEqual(["fury/level-2/perk", "summoner/level-2/perk", "panther"]);
+		expect(keptNoteNames(["a/b.md", "a/b.md"])).toEqual(["a/b", "a/b"]);
+	});
+
+	test("a whole vault of kept notes (3000) is named in well under the quadratic time", () => {
+		const paths = generated(3000).map((p, i) => `${p.slice(0, -3)}-${i % 400}.md`);
+		const started = Date.now();
+		const names = keptNoteNames(paths);
+		expect(Date.now() - started).toBeLessThan(300);
+		expect(names).toHaveLength(3000);
 	});
 });
