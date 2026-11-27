@@ -90,16 +90,35 @@ describe('SC-694 a Sync keeps a compendium file the user edited', () => {
 		const calls = (console.warn as jest.Mock).mock.calls;
 		expect(calls.some((c) => (c[1] as { keptEditedNotes?: string[] })?.keptEditedNotes?.length === 7)).toBe(true);
 	});
-	test('two kept notes with the same name (two perk.md) are shown as parent/name; a name that is alone stays short', async () => {
+	test('kept notes that share a name grow by parent folders until each is unique; a name that is alone stays short; the console list holds the sorted full paths', async () => {
 		const h = await makeSyncHarness();
-		const paths = ['perk/level-1/perk.md', 'perk/level-10/perk.md', 'kit/panther.md'];
+		const paths = [
+			'feature/fury/level-2/perk.md', 'feature/summoner/level-2/perk.md', // collide at parent/name
+			'perk/level-1/skill.md', 'perk/level-10/skill.md', // collide at 1 folder, unique at 2
+			'a/b/c/deep.md', 'x/b/c/deep.md', 'a/y/c/deep.md', // three-deep collision
+			'kit/panther.md',
+		];
 		h.server.publish('v1', Object.fromEntries(paths.map((p) => [p, `${p} v1`])));
 		await h.plugin.syncCompendium();
 		for (const p of paths) h.vault.setText(`${ROOT}/${p}`, `${p} mine`);
 		h.server.publish('v2', Object.fromEntries(paths.map((p) => [p, `${p} v2`])));
 		Notice.notices.length = 0;
 		await h.plugin.syncCompendium();
-		expect(notices()).toContain('kept 3 compendium notes you edited (panther, level-1/perk, level-10/perk).');
+		// sorted by path: a/b/c/deep, a/y/c/deep, feature/fury/..., feature/summoner/..., kit/panther, perk/level-1/skill, perk/level-10/skill, x/b/c/deep
+		expect(notices()).toContain('kept 8 compendium notes you edited (a/b/c/deep, y/c/deep, fury/level-2/perk, summoner/level-2/perk, panther and 3 more).');
+		const warned = (console.warn as jest.Mock).mock.calls.map((c) => c[1] as { keptEditedNotes?: string[] }).find((o) => o?.keptEditedNotes !== undefined);
+		expect(warned!.keptEditedNotes).toEqual([...paths].sort());
+	});
+	test('the shortest unique suffix is shown for every collision shape (five names, no "more")', async () => {
+		const h = await makeSyncHarness();
+		const paths = ['feature/fury/level-2/perk.md', 'feature/summoner/level-2/perk.md', 'perk/level-1/skill.md', 'perk/level-10/skill.md', 'kit/panther.md'];
+		h.server.publish('v1', Object.fromEntries(paths.map((p) => [p, `${p} v1`])));
+		await h.plugin.syncCompendium();
+		for (const p of paths) h.vault.setText(`${ROOT}/${p}`, `${p} mine`);
+		h.server.publish('v2', Object.fromEntries(paths.map((p) => [p, `${p} v2`])));
+		Notice.notices.length = 0;
+		await h.plugin.syncCompendium();
+		expect(notices()).toContain('(fury/level-2/perk, summoner/level-2/perk, panther, level-1/skill, level-10/skill).');
 	});
 	test('the user deletes the kept note and Syncs again: it comes back at the release text', async () => {
 		const h = await arrange();

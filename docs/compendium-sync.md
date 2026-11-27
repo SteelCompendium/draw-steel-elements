@@ -56,7 +56,7 @@ sync date (or "No compendium synced yet.").
   haven't edited) are trashed. Files you added yourself, or upstream files you've edited,
   are left alone; anything skipped is listed in a Notice and the developer console.
 - **A note you edited is kept.** If the new release changes a note that you have edited since
-  the last sync, Sync leaves your version exactly as it is and says so: the summary adds
+  Sync installed it, Sync leaves your version exactly as it is and says so: the summary adds
   "N kept (you edited them)" and a second Notice names the notes (up to five, then "and N
   more"; the developer console has the full list). To get the release version of one, delete
   the note and Sync again. If you undo your edit by hand, Sync updates the note again. Any

@@ -530,15 +530,21 @@ export class CompendiumSyncService {
 const KEPT_EDITED_NAMES_SHOWN = 5;
 
 /**
- * The names the "kept" Notice shows: `Heroes/Kits/Panther.md` → `Panther`. A name that repeats within the list
- * (the compendium has many `perk.md` / `skill.md`) is shown as `parent/name` (`level-10/perk`) so two kept notes
- * never read as the same one.
+ * The names the "kept" Notice shows: `Heroes/Kits/Panther.md` → `Panther`. The compendium has many files with one
+ * name (`perk.md`, `skill.md`, in a folder per class and level), so a name that another kept note shares grows by
+ * parent folders until it is unique within the list: `fury/level-2/perk` and `summoner/level-2/perk`. A path that
+ * has no more folders to add is shown as it is.
  */
 function keptNoteNames(relativePaths: string[]): string[] {
 	const parts = relativePaths.map((path) => path.replace(/\.md$/i, "").split("/"));
-	const count = new Map<string, number>();
-	for (const p of parts) count.set(p[p.length - 1], (count.get(p[p.length - 1]) ?? 0) + 1);
-	return parts.map((p) => (count.get(p[p.length - 1])! > 1 ? p.slice(-2).join("/") : p[p.length - 1]));
+	const suffix = (p: string[], depth: number): string => p.slice(-depth).join("/");
+	return parts.map((p, i) => {
+		for (let depth = 1; depth < p.length; depth++) {
+			const mine = suffix(p, depth);
+			if (!parts.some((q, j) => j !== i && suffix(q, depth) === mine)) return mine;
+		}
+		return p.join("/");
+	});
 }
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
