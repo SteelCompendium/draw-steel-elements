@@ -31,6 +31,11 @@ export interface SyncReport {
 	trashed: string[];
 	/** Manifest-tracked files removed upstream but user-modified → left in place. */
 	keptModified: string[];
+	/**
+	 * SC-694: manifest-tracked files the user edited since install, where the release changed them
+	 * too → left in place (never written), reported so the user can delete one to get the release text.
+	 */
+	keptEdited: string[];
 	/** Incoming paths rejected as unsafe (absolute, or containing a ".." segment) — never written. */
 	rejectedPaths: string[];
 }
@@ -171,7 +176,7 @@ export class CompendiumSyncService {
 		}
 		const report: SyncReport = {
 			releaseTag, created: [], updated: [], unchanged: [],
-			skippedConflicts: [], trashed: [], keptModified: [], rejectedPaths: [],
+			skippedConflicts: [], trashed: [], keptModified: [], keptEdited: [], rejectedPaths: [],
 		};
 		const newFiles: Record<string, string> = {};
 		// Defense-in-depth write-boundary guard (review F2): reject any incoming path
@@ -221,10 +226,21 @@ export class CompendiumSyncService {
 					newFiles[relativePath] = incomingHash;
 				} else if (oldManifest?.files[relativePath] !== undefined
 					&& (installedHere || currentHash === oldManifest.files[relativePath])) {
-					// We installed it → safe to update in place (no delete/recreate churn). After a
-					// Destination change only a file with the manifest's recorded hash counts (SC-706).
-					// Spec-sanctioned (F2 §3.4 step 3): upstream overwrites even if the user
-					// edited this managed file since install — deliberate, not a bug (review F1).
+					const recordedHash = oldManifest.files[relativePath];
+					if (currentHash !== recordedHash) {
+						// SC-694 (D1): the user edited this note since the plugin installed it → Sync never
+						// writes it. The manifest keeps the RECORDED hash so the note stays managed: edits
+						// keep being detected, an upstream removal goes to `keptModified`, and reverting to
+						// the installed bytes resumes updates. Only a release that changed the file is
+						// reported (D2): an unchanged release withholds nothing.
+						newFiles[relativePath] = recordedHash;
+						if (incomingHash === recordedHash) report.unchanged.push(relativePath);
+						else report.keptEdited.push(relativePath);
+						return;
+					}
+					// We installed it and the user has not touched it → safe to update in place (no
+					// delete/recreate churn). After a Destination change only a file with the
+					// manifest's recorded hash counts (SC-706), which is this arm.
 					await this.app.vault.modifyBinary(existing, toArrayBuffer(content));
 					report.updated.push(relativePath);
 					newFiles[relativePath] = incomingHash;
@@ -464,7 +480,25 @@ export class CompendiumSyncService {
 		new Notice(
 			`Draw Steel Elements: compendium ${report.releaseTag} synced — ` +
 			`${report.created.length} new, ${report.updated.length} updated, ` +
-			`${report.trashed.length} removed.`);
+			`${report.trashed.length} removed` +
+			(report.keptEdited.length > 0 ? `, ${report.keptEdited.length} kept (you edited them)` : "") +
+			`.`);
+		// SC-694: a note the user edited is never overwritten. Name the ones the release changed (up to
+		// 5, then "and N more"; the full list is in the console payload below) and the way out.
+		if (report.keptEdited.length > 0) {
+			const names = report.keptEdited.map(basenameWithoutExtension);
+			const shown = names.length > KEPT_EDITED_NAMES_SHOWN
+				? `${names.slice(0, KEPT_EDITED_NAMES_SHOWN).join(", ")} and ${names.length - KEPT_EDITED_NAMES_SHOWN} more`
+				: names.join(", ");
+			const many = names.length > 1;
+			new Notice(
+				`Draw Steel Elements: kept ${names.length} compendium ${many ? "notes" : "note"} you edited ` +
+				`(${shown}). The new release changed ${many ? "them" : "it"}. ` +
+				`To get the new version, delete the note and Sync again.`, 10000);
+			console.warn(
+				"Draw Steel Elements: sync kept these compendium notes you edited (the new release changed them; delete one and Sync again to get the release version):",
+				{ keptEditedNotes: report.keptEdited });
+		}
 		// F2 final-review MUST-FIX #2: rejectedPaths (the path-traversal defense above)
 		// was populated but never surfaced — a malformed/malicious archive silently
 		// dropped files with no user- or console-visible trace. Folded into the same
@@ -488,6 +522,15 @@ export class CompendiumSyncService {
 	private async ensureParentFolders(vaultPath: string): Promise<void> {
 		await ensureParentFolders(this.app, vaultPath);
 	}
+}
+
+/** How many kept-note names the "kept" Notice lists before "and N more". */
+const KEPT_EDITED_NAMES_SHOWN = 5;
+
+/** `Heroes/Kits/Panther.md` → `Panther` (the note's name as the user sees it). */
+function basenameWithoutExtension(relativePath: string): string {
+	const base = relativePath.slice(relativePath.lastIndexOf("/") + 1);
+	return base.replace(/\.md$/i, "");
 }
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {

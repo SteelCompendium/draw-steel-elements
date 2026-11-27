@@ -5,7 +5,7 @@
 // ALREADY COVERED one case at a time by compendiumSync.test.ts / compendiumSyncRelease.test.ts / compendiumSyncBusy.test.ts (not repeated as
 // separate tests): a fresh sync, an update in place, a squatter skipped, an upstream removal trashed / kept, homebrew untouched across two syncs,
 // a removal resolved against the OLD manifest root, a folder on a file path, an already-absent removal, traversal rejection, the F1 pin
-// (user edit + upstream change is overwritten), the F3 adoption pin, the F6 mid-sync failure pin, progress, the busy lock. THIS file adds the
+// (user edit + upstream change is KEPT, SC-694), the F3 adoption pin, the F6 mid-sync failure pin, progress, the busy lock. THIS file adds the
 // crossing of those axes, the manifest each cell writes, and the integrity rules (nothing outside the Destination folder, the user's own notes
 // byte-for-byte, hostile zip names).
 import { CompendiumSyncService } from "@/data/CompendiumSyncService";
@@ -34,8 +34,8 @@ async function manifestOf(entries: Record<string, string>, tag = "v1"): Promise<
 	};
 }
 
-type Bucket = keyof Pick<SyncReport, "created" | "updated" | "unchanged" | "skippedConflicts" | "trashed" | "keptModified" | "rejectedPaths">;
-const BUCKETS: Bucket[] = ["created", "updated", "unchanged", "skippedConflicts", "trashed", "keptModified", "rejectedPaths"];
+type Bucket = keyof Pick<SyncReport, "created" | "updated" | "unchanged" | "skippedConflicts" | "trashed" | "keptModified" | "keptEdited" | "rejectedPaths">;
+const BUCKETS: Bucket[] = ["created", "updated", "unchanged", "skippedConflicts", "trashed", "keptModified", "keptEdited", "rejectedPaths"];
 
 interface Cell {
 	name: string;
@@ -53,6 +53,8 @@ interface Cell {
 	after: string | undefined | "(trash)";
 	/** Whether the NEW manifest records `f.md`. */
 	recorded: boolean;
+	/** Which hash the NEW manifest records for `f.md`: the release's (default) or the one the old manifest recorded at install (SC-694: a kept edit). */
+	hash?: "installed";
 }
 
 // Release axis: FIRST SYNC (no manifest), SAME TAG AGAIN (manifest = the release), NEWER TAG (manifest = the older release),
@@ -70,7 +72,9 @@ const CELLS: Cell[] = [
 	{ name: "newer tag, file absent (the user deleted it): it comes back at the new content", disk: undefined, installed: "v1", hasManifest: true, incoming: "v2", bucket: "created", after: "v2", recorded: true },
 	{ name: "newer tag, a file the plugin never installed holds different bytes (a squatter)", disk: "mine", installed: undefined, hasManifest: true, incoming: "v2", bucket: "skippedConflicts", after: "mine", recorded: false },
 	{ name: "newer tag, a file the plugin never installed already equals the release", disk: "v2", installed: undefined, hasManifest: true, incoming: "v2", bucket: "unchanged", after: "v2", recorded: true },
-	{ name: "newer tag, release unchanged for this file but the user edited it (current behaviour: BUG, the edit is overwritten, see compendiumSyncBugs.test.ts)", disk: "v1 + my edit", installed: "v1", hasManifest: true, incoming: "v1", bucket: "updated", after: "v1", recorded: true },
+	{ name: "newer tag, release unchanged for this file but the user edited it (SC-694: no write, counted unchanged, the install hash stays recorded)", disk: "v1 + my edit", installed: "v1", hasManifest: true, incoming: "v1", bucket: "unchanged", after: "v1 + my edit", recorded: true, hash: "installed" },
+	{ name: "newer tag, the user edited it AND the release changed it (SC-694: kept in place, reported, the install hash stays recorded)", disk: "v1 + my edit", installed: "v1", hasManifest: true, incoming: "v2", bucket: "keptEdited", after: "v1 + my edit", recorded: true, hash: "installed" },
+	{ name: "same tag again, the user edited it (SC-694: kept, nothing withheld so nothing reported)", disk: "v1 + my edit", installed: "v1", hasManifest: true, incoming: "v1", bucket: "unchanged", after: "v1 + my edit", recorded: true, hash: "installed" },
 	// ---- removed upstream
 	{ name: "removed upstream, file unmodified: moved to the trash, no longer recorded", disk: "v1", installed: "v1", hasManifest: true, incoming: undefined, bucket: "trashed", after: "(trash)", recorded: false },
 	{ name: "removed upstream, file modified: kept in place, no longer recorded", disk: "v1 + my edit", installed: "v1", hasManifest: true, incoming: undefined, bucket: "keptModified", after: "v1 + my edit", recorded: false },
@@ -100,7 +104,10 @@ describe("applySync matrix: what is on disk x what the release holds", () => {
 			expect(trashed).toEqual([]);
 		}
 		expect(Object.keys(manifest.files)).toEqual(cell.recorded ? ["f.md"] : []);
-		if (cell.recorded) expect(manifest.files["f.md"]).toBe(await sha256Hex(bytes(cell.incoming as string)));
+		if (cell.recorded) {
+			const recordedFrom = cell.hash === "installed" ? (cell.installed as string) : (cell.incoming as string);
+			expect(manifest.files["f.md"]).toBe(await sha256Hex(bytes(recordedFrom)));
+		}
 		// the manifest on disk IS the manifest returned, and says which release and where
 		expect(await store.load()).toEqual(manifest);
 		expect({ tag: manifest.releaseTag, root: manifest.root, locale: manifest.locale, format: manifest.format })

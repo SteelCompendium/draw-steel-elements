@@ -30,30 +30,73 @@ afterEach(() => {
 	jest.restoreAllMocks();
 });
 
-// ---------- SC-694 (High)
-// A sync overwrites a compendium file the user edited, with no copy and no warning, whenever its bytes differ from the release (an upstream
-// change, or simply the user's edit): the "installed by us, so safe to update" branch never asks whether the user changed it since.
-describe('SC-694 a sync overwrites a compendium file the user edited', () => {
-	async function arrange() {
+// ---------- SC-694 (High) — fixed
+// A Sync used to overwrite a compendium file the user edited, with no copy and no warning, whenever its bytes differed from the release. Now Sync never
+// writes a note whose bytes differ from the hash recorded at install: it keeps it, names it in a Notice (and the console) when the release changed it,
+// and says how to get the release text (delete the note and Sync again).
+describe('SC-694 a Sync keeps a compendium file the user edited', () => {
+	const EDIT = 'A1 + the user\'s own edit';
+	async function arrange(files: Record<string, string> = { 'class/a.md': 'A1', 'rule/b.md': 'B1' }, v2: Record<string, string> = { 'class/a.md': 'A2', 'rule/b.md': 'B1' }) {
 		const h = await makeSyncHarness();
-		h.server.publish('v1', { 'class/a.md': 'A1', 'rule/b.md': 'B1' });
+		h.server.publish('v1', files);
 		await h.plugin.syncCompendium();
-		h.vault.setText(`${ROOT}/class/a.md`, 'A1 + the user\'s own edit');
-		h.server.publish('v2', { 'class/a.md': 'A2', 'rule/b.md': 'B1' });
+		h.vault.setText(`${ROOT}/class/a.md`, EDIT);
+		h.server.publish('v2', v2);
 		Notice.notices.length = 0;
 		await h.plugin.syncCompendium();
 		return h;
 	}
-	test('current behaviour: the edit is gone, no copy is kept anywhere, and the Notice only says "1 updated"', async () => {
+	test('the user\'s edit survives in place and the Notice says one note was kept', async () => {
 		const h = await arrange();
-		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A2');
-		expect(everyFileHolds(treeOf(h.vault), 'A1 + the user\'s own edit')).toBe(false);
-		expect(notices()).toContain('1 updated');
+		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe(EDIT);
+		expect(everyFileHolds(treeOf(h.vault), EDIT)).toBe(true);
+		expect(notices()).toContain('compendium v2 synced \u2014 0 new, 0 updated, 0 removed, 1 kept (you edited them).');
+		expect(notices()).toContain('kept 1 compendium note you edited (a). The new release changed it. To get the new version, delete the note and Sync again.');
 		expect(notices()).not.toContain('skipped to protect your changes');
 	});
-	test.failing('correct behaviour: the user\'s edit survives somewhere (kept in place or copied aside)', async () => {
+	test('the full list goes to the console under its own key', async () => {
+		await arrange();
+		const calls = (console.warn as jest.Mock).mock.calls;
+		expect(calls.some((c) => JSON.stringify(c[1]) === JSON.stringify({ keptEditedNotes: ['class/a.md'] }))).toBe(true);
+	});
+	test('an edited note the release did NOT change is not reported: no kept count, no kept Notice', async () => {
+		const h = await arrange({ 'class/a.md': 'A1', 'rule/b.md': 'B1' }, { 'class/a.md': 'A1', 'rule/b.md': 'B2' });
+		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe(EDIT);
+		expect(notices()).toContain('1 updated');
+		expect(notices()).not.toContain('kept');
+	});
+	test('two kept notes are named in a plural Notice; the singular wording is not used', async () => {
+		const h = await makeSyncHarness();
+		h.server.publish('v1', { 'class/panther.md': 'P1', 'rule/goblin warrior.md': 'G1' });
+		await h.plugin.syncCompendium();
+		h.vault.setText(`${ROOT}/class/panther.md`, 'P1 mine');
+		h.vault.setText(`${ROOT}/rule/goblin warrior.md`, 'G1 mine');
+		h.server.publish('v2', { 'class/panther.md': 'P2', 'rule/goblin warrior.md': 'G2' });
+		Notice.notices.length = 0;
+		await h.plugin.syncCompendium();
+		expect(notices()).toContain('2 kept (you edited them)');
+		expect(notices()).toContain('kept 2 compendium notes you edited (panther, goblin warrior). The new release changed them.');
+	});
+	test('more than five kept notes: the first five are named, then "and N more"; the console holds all of them', async () => {
+		const h = await makeSyncHarness();
+		const names = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7'];
+		h.server.publish('v1', Object.fromEntries(names.map((n) => [`rule/${n}.md`, `${n} v1`])));
+		await h.plugin.syncCompendium();
+		for (const n of names) h.vault.setText(`${ROOT}/rule/${n}.md`, `${n} mine`);
+		h.server.publish('v2', Object.fromEntries(names.map((n) => [`rule/${n}.md`, `${n} v2`])));
+		Notice.notices.length = 0;
+		await h.plugin.syncCompendium();
+		expect(notices()).toContain('kept 7 compendium notes you edited (n1, n2, n3, n4, n5 and 2 more).');
+		const calls = (console.warn as jest.Mock).mock.calls;
+		expect(calls.some((c) => (c[1] as { keptEditedNotes?: string[] })?.keptEditedNotes?.length === 7)).toBe(true);
+	});
+	test('the user deletes the kept note and Syncs again: it comes back at the release text', async () => {
 		const h = await arrange();
-		expect(everyFileHolds(treeOf(h.vault), 'A1 + the user\'s own edit')).toBe(true);
+		h.vault.files.delete(`${ROOT}/class/a.md`);
+		Notice.notices.length = 0;
+		await h.plugin.syncCompendium();
+		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A2');
+		expect(notices()).toContain('1 new');
 	});
 });
 

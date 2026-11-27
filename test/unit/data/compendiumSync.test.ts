@@ -281,14 +281,89 @@ describe("CompendiumSyncService.applySync (F2 §3.4)", () => {
 		expect(Object.keys(manifest.files)).toEqual(["safe.md"]);
 	});
 
-	test("F1 pin: managed file with BOTH a user edit AND an upstream change is overwritten (spec-sanctioned)", async () => {
-		const { vault, service } = setup();
+	test("F1 pin (SC-694): managed file with BOTH a user edit AND an upstream change is kept: bytes untouched, keptEdited, install hash stays recorded", async () => {
+		const { vault, store, service } = setup();
 		vault.setText("DS Compendium/a.md", "user's own edits, not the installed content");
 		const old = await manifestOf("DS Compendium", { "a.md": "originally installed content" });
+		const modifySpy = jest.spyOn(vault, "modifyBinary");
 		const { report } = await service.applySync(
 			incomingOf({ "a.md": "new upstream content" }), old, OPTIONS, "v4.new");
-		expect(report.updated).toEqual(["a.md"]);
-		expect(vault.text("DS Compendium/a.md")).toBe("new upstream content");
+		expect(report.keptEdited).toEqual(["a.md"]);
+		expect(report.updated).toEqual([]);
+		expect(modifySpy).not.toHaveBeenCalled();
+		expect(vault.text("DS Compendium/a.md")).toBe("user's own edits, not the installed content");
+		expect((await store.load())!.files["a.md"]).toBe(await sha256Hex(bytes("originally installed content")));
+	});
+
+	test("SC-694: edited + release unchanged for the file: no write, counted unchanged, not reported as kept, install hash stays recorded", async () => {
+		const { vault, store, service } = setup();
+		vault.setText("DS Compendium/a.md", "installed + my note");
+		const old = await manifestOf("DS Compendium", { "a.md": "installed" });
+		const modifySpy = jest.spyOn(vault, "modifyBinary");
+		const { report } = await service.applySync(incomingOf({ "a.md": "installed" }), old, OPTIONS, "v4.new");
+		expect(report.unchanged).toEqual(["a.md"]);
+		expect(report.keptEdited).toEqual([]);
+		expect(report.updated).toEqual([]);
+		expect(modifySpy).not.toHaveBeenCalled();
+		expect(vault.text("DS Compendium/a.md")).toBe("installed + my note");
+		expect((await store.load())!.files["a.md"]).toBe(await sha256Hex(bytes("installed")));
+	});
+
+	test("SC-694: a kept edit stays managed: removed upstream on a later Sync it goes to keptModified, in place, and leaves the manifest", async () => {
+		const { vault, service } = setup();
+		vault.setText("DS Compendium/a.md", "v1 + my edit");
+		const old = await manifestOf("DS Compendium", { "a.md": "v1" });
+		const second = await service.applySync(incomingOf({ "a.md": "v2" }), old, OPTIONS, "v2");
+		expect(second.report.keptEdited).toEqual(["a.md"]);
+		const third = await service.applySync(incomingOf({ "other.md": "x" }), second.manifest, OPTIONS, "v3");
+		expect(third.report.keptModified).toEqual(["a.md"]);
+		expect(third.report.trashed).toEqual([]);
+		expect(vault.text("DS Compendium/a.md")).toBe("v1 + my edit");
+		expect(third.manifest.files["a.md"]).toBeUndefined();
+	});
+
+	test("SC-694: the user reverts a kept note to the installed bytes by hand: the next Sync updates it again", async () => {
+		const { vault, service } = setup();
+		vault.setText("DS Compendium/a.md", "v1 + my edit");
+		const old = await manifestOf("DS Compendium", { "a.md": "v1" });
+		const second = await service.applySync(incomingOf({ "a.md": "v2" }), old, OPTIONS, "v2");
+		expect(second.report.keptEdited).toEqual(["a.md"]);
+		vault.setText("DS Compendium/a.md", "v1"); // the user undoes the edit
+		const third = await service.applySync(incomingOf({ "a.md": "v2" }), second.manifest, OPTIONS, "v3");
+		expect(third.report.updated).toEqual(["a.md"]);
+		expect(third.report.keptEdited).toEqual([]);
+		expect(vault.text("DS Compendium/a.md")).toBe("v2");
+		expect(third.manifest.files["a.md"]).toBe(await sha256Hex(bytes("v2")));
+	});
+
+	test("SC-694: the user deletes a kept note: the next Sync re-creates it at the release text", async () => {
+		const { vault, service } = setup();
+		vault.setText("DS Compendium/a.md", "v1 + my edit");
+		const old = await manifestOf("DS Compendium", { "a.md": "v1" });
+		const second = await service.applySync(incomingOf({ "a.md": "v2" }), old, OPTIONS, "v2");
+		expect(second.report.keptEdited).toEqual(["a.md"]);
+		vault.files.delete("DS Compendium/a.md");
+		const third = await service.applySync(incomingOf({ "a.md": "v2" }), second.manifest, OPTIONS, "v3");
+		expect(third.report.created).toEqual(["a.md"]);
+		expect(vault.text("DS Compendium/a.md")).toBe("v2");
+		expect(third.manifest.files["a.md"]).toBe(await sha256Hex(bytes("v2")));
+	});
+
+	test("SC-694: two edited notes and an unedited one in the same Sync: only the unedited one is written", async () => {
+		const { vault, service } = setup();
+		vault.setText("DS Compendium/a.md", "A1 + edit");
+		vault.setText("DS Compendium/b.md", "B1 + edit");
+		vault.setText("DS Compendium/c.md", "C1");
+		const old = await manifestOf("DS Compendium", { "a.md": "A1", "b.md": "B1", "c.md": "C1" });
+		const modifySpy = jest.spyOn(vault, "modifyBinary");
+		const { report } = await service.applySync(
+			incomingOf({ "a.md": "A2", "b.md": "B2", "c.md": "C2" }), old, OPTIONS, "v2");
+		expect(report.keptEdited.sort()).toEqual(["a.md", "b.md"]);
+		expect(report.updated).toEqual(["c.md"]);
+		expect(modifySpy).toHaveBeenCalledTimes(1);
+		expect(vault.text("DS Compendium/a.md")).toBe("A1 + edit");
+		expect(vault.text("DS Compendium/b.md")).toBe("B1 + edit");
+		expect(vault.text("DS Compendium/c.md")).toBe("C2");
 	});
 
 	test("F3 pin: first sync (no manifest) adopts a pre-existing hash-identical file without treating it as a skip", async () => {
