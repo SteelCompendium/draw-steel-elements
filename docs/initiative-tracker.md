@@ -82,7 +82,7 @@ Each hero and each enemy group has a **turn mark**:
 - a **solid seal with a diamond on it** means *has acted*;
 - while you hover over it, the mark shows a **faded seal**, a preview of what a click does.
 
-The shapes are different, so you can tell them apart without relying on colour.
+The shapes are different, so you can tell them apart without relying on color.
 
 - **Heroes**: click the hero's **portrait**. The mark sits in the portrait's lower-right corner.
 - **Enemy groups**: an enemy group has no portrait, so click the **ring next to the group's
@@ -231,9 +231,9 @@ Changes apply straight away; there is no Save button.
   conditions default to a dashed circle).
 - **Duration**: End of Turn, Save Ends, End of Encounter, or Until Removed (the default).
 - **Color**: pick a swatch (Red, Amber, Green, Blue or Purple; hover one to see its name,
-  and a check mark shows which is selected), or use the eyedropper for any colour.
-  **Default** removes the colour. A colour you typed into the note yourself shows as the
-  selected custom colour, and the eyedropper opens at it.
+  and a check mark shows which is selected), or use the eyedropper for any color.
+  **Default** removes the color. A color you typed into the note yourself shows as the
+  selected custom color, and the eyedropper opens at it.
 - **Effect**: an animated effect on the condition's icon.
 
 Your choices apply only to that condition on that hero or creature, and are saved in the
@@ -626,11 +626,11 @@ The Conditions window may write a longer form for one condition, with these fiel
 |---|---|---|
 | `key` | The condition's name | `key: bleeding` |
 | `icon` | An Obsidian icon name, to replace the default icon | `icon: flame` |
-| `color` | Any colour: a name, `#abc`, `rgb(0 128 128)`, `oklch(0.6 0.1 180)` | `color: teal` |
+| `color` | Any color: a name, `#abc`, `rgb(0 128 128)`, `oklch(0.6 0.1 180)` | `color: teal` |
 | `duration` | `eot` (end of turn), `save-ends`, or `eoe` (end of encounter). Missing means until removed | `duration: save-ends` |
 | `effect` | An animation on the icon: `blink`, `glow`, `glow-pulse`, `breathing` or `blur-pulse` | `effect: glow` |
 
-A colour you write yourself shows up as the selected custom colour in the Conditions window.
+A color you write yourself shows up as the selected custom color in the Conditions window.
 A blank `icon:` means the default icon.
 
 ### Fields the tracker writes for you
