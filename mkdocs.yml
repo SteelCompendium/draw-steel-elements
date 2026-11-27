@@ -131,7 +131,9 @@ extra_css:
 
 extra_javascript:
     - javascripts/mathjax.js
-    - https://polyfill.io/v3/polyfill.min.js?features=es6
+    # SC-419 drive-by: https://polyfill.io/v3/polyfill.min.js was removed. The polyfill.io
+    # domain changed hands in 2024 and served malicious code to sites that loaded it; the
+    # docs never needed an ES6 polyfill (every browser that runs Material has ES6).
     - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
     - https://unpkg.com/mermaid/dist/mermaid.min.js
     - https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js
