@@ -14,6 +14,19 @@ theme:
         accent: blue
     logo: Media/favicon.ico
     favicon: Media/favicon.ico
+    # SC-419: Material built-ins only (no new pip package, so the CI `pip install` list in
+    # .github/workflows/ci.yml is unchanged). Each one is there for a non-technical reader:
+    features:
+        - navigation.sections   # top-level nav groups render as labelled sections
+        - navigation.top        # "back to top" button on long element pages
+        - navigation.footer     # previous / next page links at the bottom
+        - navigation.tracking   # the URL follows the section you are reading (shareable)
+        - toc.follow            # the right-hand contents keeps the current section in view
+        - search.suggest
+        - search.highlight
+        - content.code.copy     # copy button on every example block
+        - content.code.annotate # numbered (1) notes inside YAML examples
+        - content.tabs.link     # picking a tab ("From the compendium") picks it page-wide
 
 # SC-169: `docs/` is BOTH the published mkdocs source and — per the workspace CLAUDE.md
 # routing table — the home of per-effort plans/specs (`docs/superpowers/`). Those are
@@ -26,6 +39,18 @@ exclude_docs: |
 
 markdown_extensions:
     - footnotes
+    # SC-419: admonitions (!!! tip / ??? note), content tabs, card grids, code titles and
+    # annotations. All ship with mkdocs-material / pymdown-extensions.
+    - admonition
+    - attr_list
+    - md_in_html
+    - tables
+    - pymdownx.details
+    - pymdownx.highlight:
+          anchor_linenums: true
+    - pymdownx.inlinehilite
+    - pymdownx.tabbed:
+          alternate_style: true
     -  pymdownx.arithmatex:
            generic: true
     -  pymdownx.tasklist:
@@ -49,6 +74,46 @@ markdown_extensions:
 plugins:
     - search
     - roamlinks
+
+# SC-419: an explicit nav (it used to be the directory tree). Section names follow the
+# reader's question, not the file name; file names are unchanged so published URLs keep
+# working. Pages proposed but not written yet are left out until they exist.
+nav:
+    - Home: index.md
+    - Start here:
+          - Getting started: getting-started.md
+          - YAML in 5 minutes: yaml-basics.md
+          - Writing and editing blocks: writing-blocks.md
+          - The element menu and collapsing: common-element-fields.md
+    - Guides:
+          - Run an encounter: running-an-encounter.md
+          - Customize a monster: customizing-a-monster.md
+          - Track your hero: hero-suite.md
+          - Build a character sheet in Canvas: canvas-character-sheet.md
+          - Style your statblocks: styling-statblocks.md
+    - Running the game:
+          - Initiative tracker: initiative-tracker.md
+          - Negotiation tracker: negotiation-tracker.md
+          - Montage test tracker: gm-trackers.md
+          - Stamina bar: stamina-bar.md
+    - Monsters and abilities:
+          - Statblock: statblock.md
+          - Ability card (feature): Features.md
+          - Featureblock: featureblock.md
+          - Horizontal rule: horizontal-rule.md
+    - Character sheet pieces:
+          - Characteristics: characteristics-element.md
+          - Skills: skills-element.md
+          - Values row: values-row-element.md
+          - Counter: counter.md
+    - Compendium:
+          - Compendium sync and references: compendium-sync.md
+    - Settings:
+          - Settings: settings.md
+          - Advanced usage: advanced-usage.md
+    - Upgrading:
+          - Migrating to 7.0.0: migrating-to-7.md
+          - Compendium migration map: compendium-migration-map.md
 
 extra:
     homepage: https://steelcompendium.io
