@@ -121,7 +121,7 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 		// or any other fence-looking line) — that's fence syntax, not a key/value body line.
 		if (FENCE_LINE.test(editor.getLine(cursor.line))) return null;
 		// SC-693: the trigger run the last typed letter left pending lands after a fast pick, on the note exactly as the pick left it ('exact'), or, when a
-		// second Enter got in first, on the next empty line within a moment of it ('early', checked below with the query): not a new list.
+		// second Enter got in first, on the next empty line within a moment of it ('early', checked below for the key list: an empty VALUE query is always the user's own `: `): not a new list.
 		const leftover = pickLeftover(editor, cursor);
 		if (leftover === 'exact') return null;
 
@@ -136,7 +136,6 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 		const enumCtx = /^(\s*)([A-Za-z0-9_-]+):\s*(\S*)$/.exec(before);
 		if (enumCtx && enumCtx[1].length === 0) {
 			// The top level: `key` is resolved against the element's root property map.
-			if (leftover === 'early' && enumCtx[3] === '') return null;
 			this.mode = { kind: 'enum', id: def.id, key: enumCtx[2] };
 			return { start: { line: cursor.line, ch: cursor.ch - enumCtx[3].length }, end: cursor, query: enumCtx[3] };
 		}
