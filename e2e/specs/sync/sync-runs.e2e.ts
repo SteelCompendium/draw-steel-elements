@@ -119,7 +119,7 @@ describe('sync: runs from the command palette', () => {
 		await ev(`(document.querySelectorAll('.notice').forEach((n) => n.click()), true)`);
 		await fixtureRelease.publish('v2', RELEASE_B);
 		await palette.sync();
-		await waitNotice(/compendium v2 synced — 1 new, 0 updated, 2 removed, 1 kept \(you edited them\)\./);
+		await waitNotice(/compendium v2 synced — 1 new, 0 updated, 2 removed, 1 kept \(you edited it\)\./);
 		await waitNotice(/kept 1 compendium note you edited \(shadow\)\. The new release changed it\. To get the new version, delete the note and Sync again\./);
 		await t.expectChange({
 			created: { [`${DC}/condition/new.md`]: 'new B' },
@@ -127,6 +127,14 @@ describe('sync: runs from the command palette', () => {
 			moved: { [`${DC}/rule/retired.md`]: '.trash/retired.md', [`${DC}/kit/doomed.md`]: '.trash/doomed.md' },
 			dirsCreated: ['.trash', `${DC}/condition`],
 		});
+		expect(t.read(`${DC}/class/shadow.md`)).toBe(edit);
+		// the same release again: the note is still kept, still reported, its bytes unchanged (the manifest still records the install hash)
+		await t.rebase();
+		await ev(`(document.querySelectorAll('.notice').forEach((n) => n.click()), true)`);
+		await palette.sync();
+		await waitNotice(/compendium v2 synced — 0 new, 0 updated, 0 removed, 1 kept \(you edited it\)\./);
+		await waitNotice(/kept 1 compendium note you edited \(shadow\)\./);
+		await t.expectChange({ modified: { [MANIFEST]: null } });
 		expect(t.read(`${DC}/class/shadow.md`)).toBe(edit);
 		// the way out the Notice gave: delete the note, Sync again
 		await ev(`(async () => { await app.vault.delete(app.vault.getAbstractFileByPath(${JSON.stringify(`${DC}/class/shadow.md`)})); return true; })()`);

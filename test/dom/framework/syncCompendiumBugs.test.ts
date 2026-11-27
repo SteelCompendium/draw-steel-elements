@@ -50,7 +50,7 @@ describe('SC-694 a Sync keeps a compendium file the user edited', () => {
 		const h = await arrange();
 		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe(EDIT);
 		expect(everyFileHolds(treeOf(h.vault), EDIT)).toBe(true);
-		expect(notices()).toContain('compendium v2 synced \u2014 0 new, 0 updated, 0 removed, 1 kept (you edited them).');
+		expect(notices()).toContain('compendium v2 synced \u2014 0 new, 0 updated, 0 removed, 1 kept (you edited it).');
 		expect(notices()).toContain('kept 1 compendium note you edited (a). The new release changed it. To get the new version, delete the note and Sync again.');
 		expect(notices()).not.toContain('skipped to protect your changes');
 	});
@@ -89,6 +89,17 @@ describe('SC-694 a Sync keeps a compendium file the user edited', () => {
 		expect(notices()).toContain('kept 7 compendium notes you edited (n1, n2, n3, n4, n5 and 2 more).');
 		const calls = (console.warn as jest.Mock).mock.calls;
 		expect(calls.some((c) => (c[1] as { keptEditedNotes?: string[] })?.keptEditedNotes?.length === 7)).toBe(true);
+	});
+	test('two kept notes with the same name (two perk.md) are shown as parent/name; a name that is alone stays short', async () => {
+		const h = await makeSyncHarness();
+		const paths = ['perk/level-1/perk.md', 'perk/level-10/perk.md', 'kit/panther.md'];
+		h.server.publish('v1', Object.fromEntries(paths.map((p) => [p, `${p} v1`])));
+		await h.plugin.syncCompendium();
+		for (const p of paths) h.vault.setText(`${ROOT}/${p}`, `${p} mine`);
+		h.server.publish('v2', Object.fromEntries(paths.map((p) => [p, `${p} v2`])));
+		Notice.notices.length = 0;
+		await h.plugin.syncCompendium();
+		expect(notices()).toContain('kept 3 compendium notes you edited (level-1/perk, level-10/perk, panther).');
 	});
 	test('the user deletes the kept note and Syncs again: it comes back at the release text', async () => {
 		const h = await arrange();

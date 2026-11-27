@@ -481,12 +481,12 @@ export class CompendiumSyncService {
 			`Draw Steel Elements: compendium ${report.releaseTag} synced — ` +
 			`${report.created.length} new, ${report.updated.length} updated, ` +
 			`${report.trashed.length} removed` +
-			(report.keptEdited.length > 0 ? `, ${report.keptEdited.length} kept (you edited them)` : "") +
+			(report.keptEdited.length > 0 ? `, ${report.keptEdited.length} kept (you edited ${report.keptEdited.length === 1 ? "it" : "them"})` : "") +
 			`.`);
 		// SC-694: a note the user edited is never overwritten. Name the ones the release changed (up to
 		// 5, then "and N more"; the full list is in the console payload below) and the way out.
 		if (report.keptEdited.length > 0) {
-			const names = report.keptEdited.map(basenameWithoutExtension);
+			const names = keptNoteNames(report.keptEdited);
 			const shown = names.length > KEPT_EDITED_NAMES_SHOWN
 				? `${names.slice(0, KEPT_EDITED_NAMES_SHOWN).join(", ")} and ${names.length - KEPT_EDITED_NAMES_SHOWN} more`
 				: names.join(", ");
@@ -527,10 +527,16 @@ export class CompendiumSyncService {
 /** How many kept-note names the "kept" Notice lists before "and N more". */
 const KEPT_EDITED_NAMES_SHOWN = 5;
 
-/** `Heroes/Kits/Panther.md` → `Panther` (the note's name as the user sees it). */
-function basenameWithoutExtension(relativePath: string): string {
-	const base = relativePath.slice(relativePath.lastIndexOf("/") + 1);
-	return base.replace(/\.md$/i, "");
+/**
+ * The names the "kept" Notice shows: `Heroes/Kits/Panther.md` → `Panther`. A name that repeats within the list
+ * (the compendium has many `perk.md` / `skill.md`) is shown as `parent/name` (`level-10/perk`) so two kept notes
+ * never read as the same one.
+ */
+function keptNoteNames(relativePaths: string[]): string[] {
+	const parts = relativePaths.map((path) => path.replace(/\.md$/i, "").split("/"));
+	const count = new Map<string, number>();
+	for (const p of parts) count.set(p[p.length - 1], (count.get(p[p.length - 1]) ?? 0) + 1);
+	return parts.map((p) => (count.get(p[p.length - 1])! > 1 ? p.slice(-2).join("/") : p[p.length - 1]));
 }
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
