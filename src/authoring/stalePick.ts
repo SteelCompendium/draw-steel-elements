@@ -54,25 +54,37 @@ export function decideStalePick<T>(
 	return item === undefined ? null : { item, start: fresh.start, end: fresh.end, stale: true };
 }
 
-// The other half of the same window. The keystroke typed just before a fast Enter also leaves a trigger run pending in Obsidian (it fires about 50 ms
+// The other half of the same window. The keystroke typed just before a fast Enter also leaves a trigger run pending in Obsidian (it fires about 50-60 ms
 // after the keystroke, measured). By then the pick has closed the list and moved the cursor, so that run lands on the NEW cursor: for a `/ds` pick the
 // first body line of the new block, where the key list's empty-prefix trigger matches, and for a key pick the end of the written key, where the key
-// itself is a one-row prefix match. The list then opens over the block / the key and the next Enter accepts it instead of adding a line. A trigger
-// that finds the note and the cursor exactly as the pick left them cannot be caused by typing (typing changes the note), so it is not honoured.
-// Only a pick whose context was stale marks the note: that is the one that has an edit right behind it, so a trigger run pending; a settled pick has
-// none, and its onTrigger stays as SC-679 pinned it (it answers as for the same text and cursor without a pick).
-const lastPick = new WeakMap<Editor, { cursor: EditorPosition; text: string }>();
+// itself is a one-row prefix match. The list then opens over the block / the key and the next Enter accepts it instead of adding a line.
+// Two cases are told apart, both only for a pick whose context was stale (that is the pick with an edit right behind it, so a trigger run pending; a
+// settled pick has none, and its onTrigger stays as SC-679 pinned it: it answers as for the same text and cursor without a pick):
+// - 'exact': the note and the cursor are exactly as the pick left them. Typing changes the note, so this cannot be caused by typing.
+// - 'early': the note changed since (a second Enter of the burst got in first), but the pick was less than EARLY_MS ago. Typing a letter makes a
+//   non-empty prefix, so only a trigger with an EMPTY query is the leftover there; the caller checks that, as it knows the query.
+const lastPick = new WeakMap<Editor, { cursor: EditorPosition; text: string; at: number; changed: boolean }>();
 
-/** Call right after a pick wrote: remembers the note and the cursor as the pick left them. */
+/** How long after a stale pick an empty-query trigger on a changed note still counts as the pick's leftover (the pending trigger fires after about 60 ms). */
+export const EARLY_MS = 150;
+
+export type Leftover = 'exact' | 'early' | null;
+
+/** Call right after a pick wrote: remembers the note and the cursor as the pick left them, and when. */
 export function markPicked(editor: Editor): void {
-	lastPick.set(editor, { cursor: editor.getCursor(), text: editor.getValue() });
+	lastPick.set(editor, { cursor: editor.getCursor(), text: editor.getValue(), at: performance.now(), changed: false });
 }
 
-/** True while the note and `cursor` are exactly what the last pick on `editor` left (a trigger run now is that pick's leftover, not new typing). */
-export function isPickLeftover(editor: Editor, cursor: EditorPosition): boolean {
+/**
+ * What a trigger run on `editor` at `cursor` is, relative to the last stale pick there. `'exact'`: the note and cursor are as the pick left them (typing
+ * the note back to the same text does not revive it). `'early'`: not, but within EARLY_MS of the pick. `null`: no mark, or it has run out (and is dropped).
+ */
+export function pickLeftover(editor: Editor, cursor: EditorPosition): Leftover {
 	const mark = lastPick.get(editor);
-	if (!mark) return false;
-	if (samePos(mark.cursor, cursor) && mark.text === editor.getValue()) return true;
+	if (!mark) return null;
+	if (!mark.changed && samePos(mark.cursor, cursor) && mark.text === editor.getValue()) return 'exact';
+	mark.changed = true;
+	if (performance.now() - mark.at < EARLY_MS) return 'early';
 	lastPick.delete(editor);
-	return false;
+	return null;
 }

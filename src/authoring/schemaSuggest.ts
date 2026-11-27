@@ -49,7 +49,7 @@ import type { ElementDefinition, ElementRegistry } from '@/framework/registry';
 import { nodeFromSchemaYaml, shapeFromSchemaYaml, shapeOfNode, type RawSchemaNode, type SchemaShape } from './schemaShape';
 import { FENCE_LINE, scanOpenFence } from './fenceScan';
 import { resolveKeyScope } from './schemaPath';
-import { decideStalePick, isPickLeftover, markPicked } from './stalePick';
+import { decideStalePick, markPicked, pickLeftover } from './stalePick';
 
 /** SC-707: the schema text the autocomplete reads — the element's own `schema`, else its suggestions-only `authoring.suggestSchema`
  *  (never read by validation, the form editor or the scaffold; see AuthoringHint). */
@@ -120,8 +120,10 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 		// Don't trigger while the cursor sits on a fence marker line itself (opening, closing,
 		// or any other fence-looking line) — that's fence syntax, not a key/value body line.
 		if (FENCE_LINE.test(editor.getLine(cursor.line))) return null;
-		// SC-693: the trigger run the last typed letter left pending lands after a fast pick, on the note exactly as the pick left it: not a new list.
-		if (isPickLeftover(editor, cursor)) return null;
+		// SC-693: the trigger run the last typed letter left pending lands after a fast pick, on the note exactly as the pick left it ('exact'), or, when a
+		// second Enter got in first, on the next empty line within a moment of it ('early', checked below with the query): not a new list.
+		const leftover = pickLeftover(editor, cursor);
+		if (leftover === 'exact') return null;
 
 		const open = scanOpenFence(editor, cursor.line);
 		if (!open || !open.lang) return null;
@@ -134,11 +136,13 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 		const enumCtx = /^(\s*)([A-Za-z0-9_-]+):\s*(\S*)$/.exec(before);
 		if (enumCtx && enumCtx[1].length === 0) {
 			// The top level: `key` is resolved against the element's root property map.
+			if (leftover === 'early' && enumCtx[3] === '') return null;
 			this.mode = { kind: 'enum', id: def.id, key: enumCtx[2] };
 			return { start: { line: cursor.line, ch: cursor.ch - enumCtx[3].length }, end: cursor, query: enumCtx[3] };
 		}
 		const keyCtx = enumCtx ? null : /^([A-Za-z0-9_-]*)$/.exec(before);
 		if (keyCtx) {
+			if (leftover === 'early' && keyCtx[1] === '') return null;
 			this.mode = { kind: 'key', id: def.id };
 			return { start: { line: cursor.line, ch: cursor.ch - keyCtx[1].length }, end: cursor, query: keyCtx[1] };
 		}

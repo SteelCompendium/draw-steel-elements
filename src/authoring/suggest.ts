@@ -10,7 +10,7 @@ import type { ElementDefinition, ElementRegistry } from '@/framework/registry';
 import { insertBlock } from './blockInsert';
 import { buildScaffold } from './scaffold';
 import { scanFenceState } from './fenceScan';
-import { decideStalePick, markPicked } from './stalePick';
+import { decideStalePick, markPicked, pickLeftover } from './stalePick';
 
 /** `/ds` optionally followed by a query, anchored to a word boundary so it never fires mid-word. */
 const TRIGGER = /(?:^|\s)\/ds([a-z-]*)$/i;
@@ -36,6 +36,8 @@ export class DsElementSuggest extends EditorSuggest<ElementDefinition> {
 
 	onTrigger(cursor: EditorPosition, editor: Editor, _file: TFile | null): EditorSuggestTriggerInfo | null {
 		if (scanFenceState(editor, cursor.line).inFence) return null;
+		// SC-693: a refused pick made in a burst leaves the note and the cursor exactly as marked; the trigger the last letter left pending must not bring the list back.
+		if (pickLeftover(editor, cursor) === 'exact') return null;
 		const before = editor.getLine(cursor.line).slice(0, cursor.ch);
 		const m = TRIGGER.exec(before);
 		if (!m) return null;
