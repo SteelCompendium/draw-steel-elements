@@ -1,7 +1,7 @@
 // SC-693 — the one decision a list pick makes about WHERE to write: the token the list was drawn for (its stored context) against the token the note
 // holds at the moment of the pick (a fresh trigger at the editor's cursor). Pure: no editor, no DOM. The call sites (`DsElementSuggest`,
 // `DsSchemaSuggest`) are tested through selectSuggestion in dsSuggestMatrix / schemaSuggestMatrix.
-import { decideStalePick, isPickLeftover, markPicked } from '../../../src/authoring/stalePick';
+import { decideStalePick, markPicked, pickLeftover } from '../../../src/authoring/stalePick';
 import { CmEditor } from './_cmEditor';
 
 type Pos = { line: number; ch: number };
@@ -50,7 +50,7 @@ describe('decideStalePick: the token as the list drew it against the token the n
 });
 
 // The trigger run the last typed letter left pending fires after the pick, on the note exactly as the pick left it. It must not open a list.
-describe('markPicked / isPickLeftover: a trigger on the note exactly as the pick left it is the pick\'s leftover, not new typing', () => {
+describe('markPicked / pickLeftover: a trigger on the note exactly as the pick left it is the pick\'s leftover, not new typing', () => {
 	const picked = (): CmEditor => {
 		const ed = new CmEditor('```ds-stam\n\n```\n');
 		ed.setCursor(at(1, 0));
@@ -60,29 +60,71 @@ describe('markPicked / isPickLeftover: a trigger on the note exactly as the pick
 
 	test('the same note and cursor: leftover, however many trigger runs ask', () => {
 		const ed = picked();
-		expect(isPickLeftover(ed as never, at(1, 0))).toBe(true);
-		expect(isPickLeftover(ed as never, at(1, 0))).toBe(true);
+		expect(pickLeftover(ed as never, at(1, 0))).toBe('exact');
+		expect(pickLeftover(ed as never, at(1, 0))).toBe('exact');
 	});
 
 	test('typing changes the note: not a leftover, and the mark is gone for good (the note typed back to the same text is still not one)', () => {
 		const ed = picked();
 		ed.replaceRange('r', at(1, 0));
 		ed.setCursor(at(1, 1));
-		expect(isPickLeftover(ed as never, at(1, 1))).toBe(false);
+		expect(pickLeftover(ed as never, at(1, 1))).not.toBe('exact');
 		ed.replaceRange('', at(1, 0), at(1, 1));
 		ed.setCursor(at(1, 0));
-		expect(isPickLeftover(ed as never, at(1, 0))).toBe(false);
+		expect(pickLeftover(ed as never, at(1, 0))).not.toBe('exact');
 	});
 
 	test('another cursor position: not a leftover', () => {
 		const ed = picked();
-		expect(isPickLeftover(ed as never, at(0, 3))).toBe(false);
+		expect(pickLeftover(ed as never, at(0, 3))).not.toBe('exact');
 	});
 
 	test('an editor that never picked, and another editor: not a leftover', () => {
 		const ed = picked();
 		const other = new CmEditor('```ds-stam\n\n```\n');
-		expect(isPickLeftover(other as never, at(1, 0))).toBe(false);
-		expect(isPickLeftover(ed as never, at(1, 0))).toBe(true);
+		expect(pickLeftover(other as never, at(1, 0))).toBeNull();
+		expect(pickLeftover(ed as never, at(1, 0))).toBe('exact');
+	});
+});
+
+describe('pickLeftover: the moment after a pick (SC-693 r3)', () => {
+	let now = 5000;
+	let clock: jest.SpyInstance;
+	beforeEach(() => {
+		now = 5000;
+		clock = jest.spyOn(performance, 'now').mockImplementation(() => now);
+	});
+	afterEach(() => clock.mockRestore());
+
+	const changed = (): CmEditor => {
+		const ed = new CmEditor('```ds-stam\n\n```\n');
+		ed.setCursor(at(1, 0));
+		markPicked(ed as never);
+		ed.replaceRange('\n', at(1, 0)); // the second Enter of a burst
+		ed.setCursor(at(2, 0));
+		return ed;
+	};
+
+	test('the note changed less than 150 ms after the pick: early (a trigger with an empty query is the pick\'s leftover); the exact match is gone', () => {
+		const ed = changed();
+		now = 5100;
+		expect(pickLeftover(ed as never, at(2, 0))).toBe('early');
+		expect(pickLeftover(ed as never, at(2, 0))).toBe('early');
+	});
+
+	test('the same, 150 ms or more after the pick: nothing, and the mark is deleted', () => {
+		const ed = changed();
+		now = 5150;
+		expect(pickLeftover(ed as never, at(2, 0))).toBeNull();
+		now = 5160;
+		expect(pickLeftover(ed as never, at(2, 0))).toBeNull();
+	});
+
+	test('the note and cursor as the pick left them stay exact however late the trigger comes', () => {
+		const ed = new CmEditor('```ds-stam\n\n```\n');
+		ed.setCursor(at(1, 0));
+		markPicked(ed as never);
+		now = 9000;
+		expect(pickLeftover(ed as never, at(1, 0))).toBe('exact');
 	});
 });

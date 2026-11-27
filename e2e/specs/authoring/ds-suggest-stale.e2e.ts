@@ -90,6 +90,25 @@ describe('/ds suggest: Enter right after the last letter (SC-693)', () => {
 	});
 });
 
+/** `/dssta`, then `m` + Enter + Enter in one burst: the pick, then a new line. The deferred trigger of the last letter must not open the key list over the new block. */
+async function pickThenEnter(mode: Mode, rel: string): Promise<void> {
+	await openEditor(rel, BEFORE, mode, AT);
+	await clearNotices();
+	await typeKeys('/dssta', TRIGGER);
+	await waitList(2);
+	await typeThenEnter('m', undefined, 2);
+	await dse.settle();
+	await expectNoNotice();
+	expect(await savedText(rel)).toBe(spliced(BEFORE, AT, undefined, STAM).replace('```ds-stam\n', '```ds-stam\n\n'));
+	expect((await editorState()).cursor).toEqual({ line: 4, ch: 0 });
+	await expectNoList(SETTLE_MS);
+}
+
+describe('/ds suggest: a second Enter right behind the pick (SC-693)', () => {
+	it('[AUTH-S29] Live Preview, `/dssta` with the list up, then `m` + Enter + Enter in one burst: the block, one new line, and no key list opens over the new block', () => pickThenEnter('live-preview', 'Authoring/ds-fast-lp-4.md'));
+	it('[AUTH-S30] Source mode, `/dssta` with the list up, then `m` + Enter + Enter in one burst: the block, one new line, and no key list opens over the new block', () => pickThenEnter('source', 'Authoring/ds-fast-src-4.md'));
+});
+
 describe('/ds suggest: the note changed from somewhere else while the list was open, Enter at once (SC-693)', () => {
 	// The token is on line 2 of EXT. Each form moves it one line (up or down) a few milliseconds before the Enter, so the context the list holds is
 	// still the old one; the block must land on the token's NEW line, with every character of the user's text kept.

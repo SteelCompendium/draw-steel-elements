@@ -283,4 +283,17 @@ describe('selectSuggestion with a context from before an edit (SC-693)', () => {
 		expect(editor.writes[0]).toMatchObject({ via: 'replaceRange', text: STAMINA, from: 6, to: 13 });
 		expect(closed).toBe(1);
 	});
+
+	// A refused pick leaves the note and the cursor exactly as they were, so the leftover trigger of the last typed letter would bring the `/ds` list back
+	// (and the next Enter a second Notice). A trigger on the note exactly as a stale pick left it is not honoured.
+	test('a stale pick that is refused (a block under a list item, four spaces) leaves no `/ds` list to come back: a trigger on the unchanged note answers null, one on another note does not', () => {
+		const note = '- item\n    ```ds-ct\n    name: /dsct\n    ```\n';
+		const editor = new CmEditor(note, at(2, 15));
+		const s = make();
+		s.context = { editor: editor as never, file: null as never, start: at(2, 8), end: at(2, 12), query: 'c' }; // drawn one letter ago
+		s.selectSuggestion(registry().get('counter')!, null as never);
+		expect(editor.writes).toHaveLength(0);
+		expect(s.onTrigger(at(2, 15), editor as never, null)).toBeNull();
+		expect(make().onTrigger(at(2, 15), new CmEditor(note, at(2, 15)) as never, null)).not.toBeNull();
+	});
 });

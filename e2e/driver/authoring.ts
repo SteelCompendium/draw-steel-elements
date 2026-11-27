@@ -290,13 +290,14 @@ export async function pressList(key: 'ArrowDown' | 'ArrowUp' | 'Enter' | 'Escape
  * Real keys for `text` and then Enter, sent as ONE W3C key action with no pause between any two of them (SC-693): the shape of a fast typist
  * pressing Enter right after the last letter, before Obsidian has refreshed the open list's context (it does that 50-70 ms after an edit).
  * `browser.keys` is one command per call and can be slower than that; a single `performActions` cannot. The recipient of the Enter is the row
- * that is selected when the burst starts, so that row's id is credited with `press:Enter` (and `type` on `credit`, when given).
+ * that is selected when the burst starts, so that row's id is credited with `press:Enter` (and `type` on `credit`, when given). `enters` Enters
+ * go in the burst (2: the pick, then a plain Enter a few milliseconds behind it, SC-693 LOW-1).
  */
-export async function typeThenEnter(text: string, credit?: string): Promise<void> {
+export async function typeThenEnter(text: string, credit?: string, enters = 1): Promise<void> {
 	const sel = (await listRows()).find((r) => r.selected);
 	if (!sel?.id) throw new Error('typeThenEnter: no open suggestion list with a selected, identified row');
 	const ENTER = '\uE007';
-	const actions = [...text.split(''), ENTER].flatMap((value) => [{ type: 'keyDown', value }, { type: 'keyUp', value }]);
+	const actions = [...text.split(''), ...Array<string>(enters).fill(ENTER)].flatMap((value) => [{ type: 'keyDown', value }, { type: 'keyUp', value }]);
 	await browser.performActions([{ type: 'key', id: 'sc693-burst', actions }]);
 	await browser.releaseActions();
 	if (credit) recordDrive(credit, 'type');

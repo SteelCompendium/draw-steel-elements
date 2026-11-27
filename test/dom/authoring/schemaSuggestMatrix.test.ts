@@ -274,10 +274,28 @@ describe('selectSuggestion with a context from before an edit (SC-693)', () => {
 		expect(closed).toBe(1);
 	});
 
-	test('a value: one letter typed after the list drew: the value is written over the current word', () => {
-		const { editor, closed } = stalePick('```ds-roll\nmode: opp', { start: at(1, 6), end: at(1, 8), query: 'op' }, 'opposed');
+	// The shape that tells the builds apart (measured in real Obsidian): the list drew on `mode: ` with `power-roll` highlighted, then `o` and Enter in a
+	// burst. The old range was empty, so the pick wrote `power-roll`; the note holds `mode: o`, so the first value for `o` is written over it.
+	test('a value: `mode: ` drew the list (power-roll highlighted), `o` was typed, then the pick: `mode: opposed`, not `mode: power-roll`', () => {
+		const { editor, closed } = stalePick('```ds-roll\nmode: o', { start: at(1, 6), end: at(1, 6), query: '' }, 'power-roll');
 		expect(editor.getValue()).toBe('```ds-roll\nmode: opposed');
 		expect(closed).toBe(1);
+	});
+
+	// The list kind guard: a key list drawn for `mod` must not write a key's pick as a value after the note became `mode:` (a value list).
+	test('a key list drawn for `mod`, the note is now `mode:` (a value list): nothing is written and the list is closed', () => {
+		const editor = new CmEditor('```ds-roll\nmod');
+		editor.setCursor({ line: 1, ch: 3 });
+		const s = make();
+		s.onTrigger(editor.getCursor(), editor as never, null); // the key list, as drawn
+		s.context = { editor: editor as never, file: null as never, start: at(1, 0), end: at(1, 3), query: 'mod' };
+		editor.replaceRange('e:', at(1, 3));
+		editor.setCursor({ line: 1, ch: 5 });
+		const close = jest.spyOn(s, 'close');
+		s.selectSuggestion('mode');
+		expect(editor.getValue()).toBe('```ds-roll\nmode:');
+		expect(editor.writes).toHaveLength(1); // only the `e:` above
+		expect(close).toHaveBeenCalledTimes(1);
 	});
 
 	test('a write that throws still closes the list (the list must not stay up after a failed pick)', () => {
@@ -320,5 +338,43 @@ describe('selectSuggestion with a context from before an edit (SC-693)', () => {
 		editor.replaceRange('r', editor.getCursor());
 		editor.setCursor({ line: 2, ch: 1 });
 		expect(keys.onTrigger(editor.getCursor(), editor as never, null)).not.toBeNull();
+	});
+
+	test('a settled /ds pick (the token did not change) marks nothing: the key list opens on the first body line of the new block as for any other note', () => {
+		const editor = new CmEditor('above\n/dsstam\n');
+		editor.setCursor({ line: 1, ch: 7 });
+		const ds = new DsElementSuggest(new App() as any, registry());
+		const info = ds.onTrigger(editor.getCursor(), editor as never, null)!;
+		ds.context = { editor: editor as never, file: null as never, ...info };
+		ds.selectSuggestion(registry().get('stamina-bar')!, null as never);
+		expect(make().onTrigger(editor.getCursor(), editor as never, null)).not.toBeNull();
+	});
+
+	// SC-693 (r3): the second Enter of a burst changes the note before the last letter's pending trigger runs, so the exact-state mark no longer
+	// matches; that trigger is an empty-prefix one a moment after the pick and is not honoured either.
+	test('a trigger with an empty query within a moment of a stale pick opens no list even when the note changed since; after that moment, or with a letter typed, it does', () => {
+		let now = 1000;
+		const clock = jest.spyOn(performance, 'now').mockImplementation(() => now);
+		try {
+			const editor = new CmEditor('```ds-stam\nmax_stam');
+			editor.setCursor({ line: 1, ch: 8 });
+			const s = make();
+			s.onTrigger(editor.getCursor(), editor as never, null);
+			s.context = { editor: editor as never, file: null as never, start: at(1, 0), end: at(1, 7), query: 'max_sta' };
+			s.selectSuggestion('max_stamina'); // stale: marks, at t = 1000
+			editor.replaceRange('\n', editor.getCursor()); // the second Enter of the burst: a new empty line
+			editor.setCursor({ line: 2, ch: 0 });
+			now = 1100;
+			expect(s.onTrigger(editor.getCursor(), editor as never, null)).toBeNull();
+			editor.replaceRange('r', editor.getCursor());
+			editor.setCursor({ line: 2, ch: 1 });
+			expect(s.onTrigger(editor.getCursor(), editor as never, null)).not.toBeNull(); // a letter typed: a real list
+			editor.replaceRange('', at(2, 0), at(2, 1));
+			editor.setCursor({ line: 2, ch: 0 });
+			now = 1200; // past the moment
+			expect(s.onTrigger(editor.getCursor(), editor as never, null)).not.toBeNull();
+		} finally {
+			clock.mockRestore();
+		}
 	});
 });

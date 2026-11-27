@@ -336,4 +336,19 @@ describe('in-fence key autocomplete', () => {
 		await expectNoList(2000);
 	});
 
+	// SC-693 LOW-1: a second Enter right behind the stale pick changes the note before the last letter's pending trigger runs; that trigger is an
+	// empty-prefix one at the new line and must not open the key list over it (the next Enter would write `collapsible`).
+	const keyThenEnter = async (mode: 'live-preview' | 'source', rel: string): Promise<void> => {
+		await openEditor(rel, STAM, mode, AT);
+		await typeKeys('max_sta', TRIGGER);
+		await waitList(1);
+		await typeThenEnter('m', undefined, 2);
+		await dse.settle();
+		expect(await savedText(rel)).toBe('```ds-stam\nmax_stamina\n\n```\nafter\n');
+		expect((await editorState()).cursor).toEqual({ line: 2, ch: 0 });
+		await expectNoList(2000);
+	};
+	it('[AUTH-K18] Live Preview, `max_sta` with the list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => keyThenEnter('live-preview', 'Authoring/key-burst-two-lp.md'));
+	it('[AUTH-K19] Source mode, `max_sta` with the list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => keyThenEnter('source', 'Authoring/key-burst-two-src.md'));
+
 });
