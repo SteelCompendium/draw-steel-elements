@@ -64,7 +64,7 @@ properties:
                 description: Each creature's top Stamina. Filled in from the statblock when you give one.
               amount:
                 type: integer
-                description: How many of this creature are in the fight.
+                description: How many of this creature are in the fight. Leave it out for a single creature.
               statblock:
                 type: string
                 description: A statblock to pull the name, Stamina and image from (a compendium code, a note name or a [[link]]).

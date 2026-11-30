@@ -40,6 +40,10 @@ for what needs action.
   Before: in a vault that ran the migration, a moved note you had edited was kept when a release removed it ("skipped to protect your changes"), and the next Sync moved it to the trash, with the Notice saying only "1 removed".
   Now it stays on every later Sync, as in a vault that never migrated. A note of your own that you later write at such a path is never taken over either.
 
+- [FIX] **An initiative tracker creature written without `amount` counts as one creature** (#27).
+  Before: a creature with no `amount` line showed the error "is missing or has an invalid 'amount' field" instead of the tracker.
+  Now it counts as one creature, or as many creatures as its `instances` list holds, and a missing `amount` stays missing in your note. An empty `amount:` is filled in with the number and saved. A text `amount` is still an error.
+
 - [FIX] **Typing inside an initiative tracker block now suggests its fields, including the fields inside each hero and creature; other blocks suggest nested fields too** (SC-707).
   Before: a `ds-initiative` block offered nothing while you typed, and no block offered a field that sits inside another one (a hero's `max_stamina`, a creature's `amount`).
   Now the list opens in the initiative tracker for `name`, `round`, `heroes`, `enemy_groups` and `malice`, and inside a hero, an enemy group, a creature and `malice` for the fields you write yourself (`max_stamina`, `squad_role`, `round_gain` and so on; `squad_role:` also lists `minion`, `captain` and `attached`). Fields the tracker keeps for itself while you play (turn marks, stamina pools, the instances list, the Malice log) are not offered. Other blocks do the same inside their nested fields, for example a Skills block's `custom_skills` entries.

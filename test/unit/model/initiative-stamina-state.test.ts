@@ -588,3 +588,35 @@ enemy_groups:
 		expect(minionPoolOf(group, group.creatures[0])).toBe(28);
 	});
 });
+
+describe('GH #27 with SC-393: a refused creature with no `amount` is written back without one', () => {
+	// rememberAuthored runs before parse fills `amount` (and resizes `instances` to it), so the refused entry the note gets back is the
+	// authored one. A live creature beside it is edited, so the block is really written.
+	test.each([
+		['no instances', ''],
+		['an empty instances list', '\n        instances: []'],
+		['an instances list', '\n        instances:\n          - id: 1\n            conditions: []\n          - id: 2\n            conditions: []'],
+	])('%s', async (_name, instances) => {
+		const { refs } = makeEnv();
+		const refused = `  - name: Pack\n    creatures:\n      - statblock: Wolf${instances}\n  - name: Squad\n    is_squad: true\n    creatures:\n      - statblock: Gorrre\n        squad_role: minion${instances}`;
+		const source = `heroes: []\nenemy_groups:\n${refused}\n  - name: Ogres\n    creatures:\n      - name: Ogre\n        max_stamina: 60\n        amount: 1`;
+		const model = await load(source, refs);
+		expect(model.enemy_groups.slice(0, 2).map((g) => refusalOf(g.creatures[0]))).toEqual([expect.any(String), expect.any(String)]);
+		model.enemy_groups[2].creatures[0].instances![0].current_stamina = 41;
+		const out = serialize(model);
+		expect(out).toContain(`${refused}\n  - name: Ogres`);
+		expect(out).toContain('current_stamina: 41');
+	});
+
+	test('a live statblock creature with no `amount` is one creature after resolveRefs, and `amount` stays out of the write', async () => {
+		const { refs } = makeEnv();
+		const model = await load('heroes: []\nenemy_groups:\n  - name: Ogres\n    creatures:\n      - statblock: Ogre', refs);
+		const ogre = model.enemy_groups[0].creatures[0];
+		expect(refusalOf(ogre)).toBeUndefined();
+		expect([ogre.amount, ogre.max_stamina, ogre.instances?.length]).toEqual([1, 60, 1]);
+		ogre.instances![0].current_stamina = 41;
+		const written = parseYaml(serialize(model)).enemy_groups[0].creatures[0];
+		expect(written).not.toHaveProperty('amount');
+		expect(written.instances[0].current_stamina).toBe(41);
+	});
+});
