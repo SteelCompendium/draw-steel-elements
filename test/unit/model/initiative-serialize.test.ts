@@ -14,8 +14,8 @@
 //   - MINIMAL UNTOUCHED: parseYaml(serialize(parse(src))) deep-equals parseYaml(src) - an untouched
 //     serialize adds nothing (SC-592: a condition written as a plain name stays a plain name; before it
 //     came back as {key: grabbed}).
-// The legacy function is called UNCHANGED as an independent oracle (its own parseYaml + materialization
-// code path); the structural pins are hand-checked so the suite is not tautological.
+// The legacy function is called as-is as an independent oracle (its own parseYaml + materialization
+// code path; it shares only validateSquad and the GH #27 defaultAmount with the split parse); the structural pins are hand-checked so the suite is not tautological.
 //
 // SPLIT PINS (the subtle part of Plan 06 T-1): parse() must NOT run the validations legacy
 // ran only AFTER its inline statblock merge — hero name (EncounterData.ts:130) /
@@ -34,7 +34,7 @@ import squad from '../../fixtures/initiative/squad.yaml';
 /** Runs the model exactly the way the pipeline does: def.parse(parseYaml(source), source). */
 const parseLikePipeline = (source: string): EncounterData => parse(parseYaml(source), source);
 
-/** The legacy materialization — the UNCHANGED async function, as an independent oracle. */
+/** The legacy materialization — the async function, called as-is, as an independent oracle. */
 const legacyMaterialize = (source: string): Promise<EncounterData> =>
 	parseEncounterData(source, new App() as any, DEFAULT_SETTINGS);
 
@@ -351,10 +351,69 @@ describe('T-1: merge-independent error surface still fires SYNCHRONOUSLY from pa
 	});
 
 	test('creature amount validation stays in parse (amount is never statblock-sourced)', () => {
+		const yaml = "heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - {name: Orc, max_stamina: 10, amount: 'two'}";
+		expect(() => parseLikePipeline(yaml)).toThrow("Creature 'Orc' in group 'G' has an invalid 'amount' field.");
+	});
+
+	// GH #27: a creature without `amount` is one creature, and the filled-in 1 is never written back.
+	test('a missing amount defaults to 1 and stays out of the written block', async () => {
 		const yaml = 'heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - {name: Orc, max_stamina: 10}';
-		expect(() => parseLikePipeline(yaml)).toThrow(
-			"Creature 'Orc' in group 'G' is missing or has an invalid 'amount' field.",
-		);
+		const model = parseLikePipeline(yaml);
+		expect(model.enemy_groups[0].creatures[0].amount).toBe(1);
+		expect(model.enemy_groups[0].creatures[0].instances).toHaveLength(1);
+		expect(parseYaml(serialize(model)).enemy_groups[0].creatures[0]).not.toHaveProperty('amount');
+		await expectOracle(yaml);
+	});
+
+	test('a missing amount on a squad minion defaults to 1 as well', async () => {
+		const yaml = [
+			'heroes: []',
+			'enemy_groups:',
+			'  - name: Squad',
+			'    is_squad: true',
+			'    creatures:',
+			'      - {name: Rat, max_stamina: 4, squad_role: minion}',
+		].join('\n');
+		const model = parseLikePipeline(yaml);
+		expect(model.enemy_groups[0].creatures[0].amount).toBe(1);
+		expect(model.enemy_groups[0].minion_stamina_pool).toBe(4);
+		await expectOracle(yaml);
+	});
+
+	// A bare `amount:` is a declared key, so (like an empty `temp_stamina:`) it gets the default and is written
+	// back filled in. expectOracle's minimal-untouched pin does not apply: the source holds null, the write 1.
+	test('a bare `amount:` (null) gets the default and is written back filled in', async () => {
+		const yaml = 'heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - name: Orc\n        max_stamina: 10\n        amount:';
+		const model = parseLikePipeline(yaml);
+		expect(model.enemy_groups[0].creatures[0].amount).toBe(1);
+		expect(model).toEqual(await legacyMaterialize(yaml));
+		expect(parseYaml(serialize(model)).enemy_groups[0].creatures[0].amount).toBe(1);
+	});
+
+	test('a missing amount with an instances list keeps every tracked creature', async () => {
+		const yaml = [
+			'heroes: []',
+			'enemy_groups:',
+			'  - name: Pack',
+			'    creatures:',
+			'      - name: Wolf',
+			'        max_stamina: 20',
+			'        instances:',
+			'          - id: 1',
+			'            current_stamina: 7',
+			'          - id: 2',
+			'            current_stamina: 12',
+		].join('\n');
+		const model = parseLikePipeline(yaml);
+		const wolf = model.enemy_groups[0].creatures[0];
+		expect(wolf.amount).toBe(2);
+		expect(wolf.instances?.map((i) => i.current_stamina)).toEqual([7, 12]);
+		await expectOracle(yaml);
+	});
+
+	test('a missing amount next to a statblock reference defaults in parse (amount is never statblock-sourced)', () => {
+		const yaml = 'heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - statblock: goblin-runner';
+		expect(parseLikePipeline(yaml).enemy_groups[0].creatures[0].amount).toBe(1);
 	});
 
 	test('pre-existing instance with a non-numeric id', () => {

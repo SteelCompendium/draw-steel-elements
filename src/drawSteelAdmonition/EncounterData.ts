@@ -457,6 +457,12 @@ export function relieveCaptain(creature: Creature): void {
     delete creature.captain_of;
 }
 
+/** GH #27: the default for a creature with no `amount`: the number of instances the block already
+ *  lists, or 1 when it lists none. Shared by the sync parse and the legacy oracle so the two cannot drift. */
+export function defaultAmount(creature: Creature): number {
+    return Array.isArray(creature.instances) && creature.instances.length > 0 ? creature.instances.length : 1;
+}
+
 /** SC-183 r3 / GH #67 — squad validation, transcribed ONCE and shared by both parse
  *  paths (the async oracle in this file and the sync split in
  *  `elements/initiative/model.ts`), so the two can no longer drift on what a legal squad
@@ -807,9 +813,12 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
                     `Creature at index ${creatureIndex} in group '${group.name}' is missing the 'name' field.`
                 );
             }
+            // GH #27: a missing (or null) amount gets the same default as the sync parse in
+            // src/elements/initiative/model.ts.
+            if (creature.amount == null) creature.amount = defaultAmount(creature);
             if (typeof creature.amount !== "number") {
                 throw new Error(
-                    `Creature '${creature.name}' in group '${group.name}' is missing or has an invalid 'amount' field.`
+                    `Creature '${creature.name}' in group '${group.name}' has an invalid 'amount' field.`
                 );
             }
             if (typeof creature.max_stamina !== "number") {
