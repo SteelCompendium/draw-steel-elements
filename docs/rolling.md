@@ -61,7 +61,7 @@ closed never hides anything. Click the header to open it.
 | Control | What it does |
 |---|---|
 | Characteristic stepper (**Might**, **Reason**, …) | Your score, from −5 to +5. It only appears when the roll line names a characteristic |
-| **Edges** and **Banes** steppers | How many you have. Each side counts up to 2; edges and banes cancel each other |
+| **Edges** and **Banes** steppers | How many you have. Two or more counts as a double. Edges and banes cancel each other |
 | **Skill applies (+2)** | Adds 2 |
 | **Main action — natural 19–20 is a critical hit** | Only for power rolls. Already ticked when the ability's usage is a main action |
 | **Reset modifiers** | Puts everything back to its starting state. Greyed out when there is nothing to reset |
