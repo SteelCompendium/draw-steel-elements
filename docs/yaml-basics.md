@@ -158,7 +158,7 @@ brackets tells you what kind of problem it is:
 | `parse` | The text isn't valid YAML, so nothing could be read. Look for a missing space, a stray Tab, crooked indentation or an unquoted colon. |
 | `schema` | The YAML was fine, but a value is missing or the wrong kind (text where a number goes, say). The card lists each problem. |
 | `reference` | The block points at something (a compendium code or a note) that couldn't be found or used. |
-| `render` | The block was read, but something went wrong while drawing it. |
+| `render` | The YAML was fine, but the element couldn't make sense of its values, or something went wrong while drawing it. The message says what. |
 
 Below the title, a `parse` card shows the reader's own explanation. Its exact wording
 comes from Obsidian and changes from one mistake to the next. A `schema` card always says

@@ -175,7 +175,7 @@ One thing to expect in Live Preview: clicking a control in a block inside a call
 callout as its source text, which is how Obsidian treats any click inside a callout. The change is
 saved; move the cursor out of the callout and the block is drawn again.
 
-## Changing how one block looks
+## Per-block appearance overrides (advanced)
 
 Most appearance settings are global (see [Settings](settings.md)). A single block can pin
 its own look with a `prefs:` line. That is covered in
