@@ -7,8 +7,9 @@ _The Draw Steel Elements Obsidian Plugin is an independent product published und
 DRAW STEEL Creator License and is not affiliated with MCDM Productions, LLC. DRAW STEEL ©
 2024 MCDM Productions, LLC._
 
-**Reading mode only.** The plugin renders in Obsidian's Reading view; blocks show as plain
-code in Live Preview. Switch a note to Reading view (`Ctrl/Cmd + E`) to see your elements.
+**Works in Reading view and Live Preview.** In Reading view an element is always drawn. In
+Live Preview it is drawn whenever your cursor is outside the block. Press `Ctrl/Cmd + E` to
+switch to Reading view.
 
 Please use this [form to report bugs](https://docs.google.com/forms/d/e/1FAIpQLSc6m-pZ0NLt2EArE-Tcxr-XbAPMyhu40ANHJKtyRvvwBd2LSw/viewform?usp=sharing&ouid=105036387964900154878)
 if you find them!
@@ -69,38 +70,38 @@ Then either:
 | [Statblock](./docs/statblock.md) | `ds-statblock`, `ds-sb` | A full creature statblock. |
 | [Feature / ability card](./docs/Features.md) | `ds-feature`, `ds-ft`, `ds-feat` | Abilities, traits, tests and other power rolls. |
 | [Featureblock](./docs/featureblock.md) | `ds-featureblock`, `ds-fb` | A group of features (Malice, Dynamic Terrain, …). |
-| [Compendium reference](./docs/compendium-sync.md#referencing-a-compendium-entry-in-your-notes) | `ds-scc` | Renders most entries from your synced compendium by their code (statblocks, features, kits and more; [what renders](./docs/compendium-sync.md#what-renders-and-what-doesnt-yet)). |
-| [Horizontal rule](./docs/horizontal-rule.md) | `ds-hr` | A Draw Steel styled section divider. |
+| [Compendium reference](./docs/compendium-reference.md) | `ds-scc` | Draws an entry from your synced compendium by its code (statblocks, features, kits and more). |
+| [Horizontal rule](./docs/horizontal-rule.md) | `ds-hr`, `ds-horizontal-rule` | A Draw Steel styled section divider. |
 
 ### Running the game
 
 | Element | Block | What it does |
 |---|---|---|
-| [Initiative tracker](./docs/initiative-tracker.md) | `ds-initiative`, `ds-it` | Run an encounter: turns, Stamina, conditions, Malice. |
-| [Negotiation tracker](./docs/negotiation-tracker.md) | `ds-negotiation`, `ds-nt` | Run a negotiation: interest, patience, motivations, pitfalls. |
+| [Initiative tracker](./docs/initiative-tracker.md) | `ds-initiative`, `ds-it`, `ds-init`, `ds-initiative-tracker` | Run an encounter: turns, Stamina, conditions, Malice. |
+| [Negotiation tracker](./docs/negotiation-tracker.md) | `ds-negotiation`, `ds-nt`, `ds-negotiation-tracker` | Run a negotiation: interest, patience, motivations, pitfalls. |
 | [Montage Test tracker](./docs/gm-trackers.md) | `ds-montage` | Track successes, failures and rounds in a montage test. |
 
-### Hero tracker
+### Your hero
 
 | Element | Block | What it does |
 |---|---|---|
-| [Stamina bar](./docs/stamina-bar.md) | `ds-stamina-bar`, `ds-stam` | Stamina, temporary Stamina, Recoveries, Winded/Dying. |
+| [Stamina bar](./docs/stamina-bar.md) | `ds-stamina-bar`, `ds-stamina`, `ds-stam` | Stamina, temporary Stamina, Recoveries, Winded/Dying. |
 
 ### Character sheet pieces (great in [Canvas](./docs/canvas-character-sheet.md))
 
-[Characteristics](./docs/characteristics-element.md) (`ds-characteristics`),
+[Characteristics](./docs/characteristics-element.md) (`ds-characteristics`, `ds-char`),
 [Skills](./docs/skills-element.md) (`ds-skills`),
-[Values row](./docs/values-row-element.md) (`ds-values-row`) and
-[Counter](./docs/counter.md) (`ds-counter`).
+[Values row](./docs/values-row-element.md) (`ds-values-row`, `ds-vr`, `ds-value-row`) and
+[Counter](./docs/counter.md) (`ds-counter`, `ds-ct`).
 
 ## The compendium in your vault
 
 [Compendium Sync](./docs/compendium-sync.md) downloads the
 [Draw Steel Compendium](https://steelcompendium.io/compendium) into a folder in your vault
 and keeps it up to date, without touching your own notes. Once it's synced, a `ds-scc`
-block renders the entries in it — the body is just the entry's code (statblocks, features,
-featureblocks, kits and prose entries such as skills, saints and gods all render, see
-[what renders](./docs/compendium-sync.md#what-renders-and-what-doesnt-yet)):
+block draws the entries in it. The body is just the entry's code (statblocks, features,
+featureblocks, kits and prose entries such as skills, saints and gods all draw, see
+[Compendium reference](./docs/compendium-reference.md)):
 
 ````markdown
 ```ds-scc
@@ -126,6 +127,7 @@ Full documentation: **[docs/index.md](./docs/index.md)** (also published at
 [steelcompendium.io](https://steelcompendium.io)).
 
 Guides: [Getting started](./docs/getting-started.md) ·
+[YAML in 5 minutes](./docs/yaml-basics.md) ·
 [Run an encounter](./docs/running-an-encounter.md) ·
 [Track your hero](./docs/hero-suite.md) ·
 [Customize a monster](./docs/customizing-a-monster.md) ·
@@ -134,7 +136,9 @@ Guides: [Getting started](./docs/getting-started.md) ·
 
 ## Known limitations
 
-- **Reading mode only** — no Live Preview rendering.
+- Live Preview draws a block only when your cursor is outside it, doesn't draw blocks
+  inside a plain quote, and a block inside a list item can't save your clicks. Reading view
+  has none of these limits. Each element's page ends with what works and what doesn't yet.
 - The compendium's file layout is still developing; a future sync may rename or move a
   compendium file you linked to. [Reference entries by code](./docs/compendium-sync.md#referencing-a-compendium-entry-in-your-notes)
   if you want links that survive that.
