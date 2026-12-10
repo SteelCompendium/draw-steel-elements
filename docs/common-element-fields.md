@@ -1,18 +1,24 @@
 # The element menu, and collapsing a block
 
-Almost every element the plugin draws — statblocks, ability cards, the
-trackers — carries the same small menu, and the same way of folding itself down to one line.
-This page explains both.
+Almost every element the plugin draws (statblocks, ability cards, the trackers) carries the
+same small menu, and the same way of folding itself down to one line. This page explains
+both.
 
 ## The menu
 
 Move your mouse over an element and a small panel of icon buttons appears at its **top right
 corner**, sitting just above the card's edge:
 
-- **Collapse** (a chevron) is always there, and is always the rightmost button.
+- **Collapse** (a chevron pointing up) is always there, and is always the rightmost button.
+  Hover it to see its name, for example "Collapse Statblock".
 
-Some elements add buttons of their own — the montage tracker's menu, for one; they sit to
-the *left*, so the collapse chevron never moves.
+Some elements add buttons of their own. They sit to the *left*, so the collapse chevron
+never moves:
+
+| Element | Its own buttons |
+|---|---|
+| [Initiative tracker](initiative-tracker.md) | **Reset turns (this round)** and **Reset encounter state** |
+| [Montage test tracker](gm-trackers.md) | **Reset progress** |
 
 The panel is invisible until you point at the element, so it stays out of your way while
 you're reading. Two exceptions, both deliberate:
@@ -20,22 +26,35 @@ you're reading. Two exceptions, both deliberate:
 - **On phones and tablets** there is no mouse to point with, so the panel is always visible.
 - **When you print** (or export a PDF) the panel is not there at all.
 
-You can also reach it from the keyboard: tab into an element and the panel appears.
+You can also reach it from the keyboard: Tab into an element and the panel appears.
 
 ## Collapsing
 
-Click the collapse chevron and the whole element folds down to a single line — its type, its
-name, and an expand button on the right:
+Click the collapse chevron and the whole element folds down to a single line: its type, its
+name, and an expand button (a chevron pointing down) on the right.
 
-```
-STATBLOCK: Human Bandit Chief                                    ⌄
-STAMINA (15/20)                                                  ⌄
-MONTAGE: Cross the Ashfall Wastes (round 2 · 3/6)               ⌄
-SKILLS (12 selected)                                             ⌄
-```
+<!-- SC419-MEDIA: common-fields-collapsed.png | Four collapsed elements stacked, each one line with its type, name or number, and an expand chevron on the right: a statblock, a Stamina bar, a montage tracker and a Skills block | kind:'note', source:browser, bodies with collapsed: true -->
 
-Elements that have a name show it. Elements that don't — a standalone Stamina bar, for
-example — show the number that matters instead. Some show both.
+What each line shows:
+
+| Element | The one line | Example |
+|---|---|---|
+| Statblock | type and name | Statblock: Human Bandit Chief |
+| Ability card | type and name | Feature: Coverage Strike |
+| Featureblock | type, name and how many features it holds | Featureblock: Malice Features (4) |
+| Compendium reference | the entry's type and real name | Kit: Panther |
+| Initiative tracker | type, title, the round, and heroes against enemy groups | Initiative: Ambush at the Ford (round 2 · 2v1) |
+| Negotiation tracker | type, name, and the Interest and Patience levels | Negotiation: Trade Talks (Interest 3 · Patience 4) |
+| Montage test tracker | type, title, the round and successes against the limit | Montage: Cross the Ashfall Wastes (round 2 · 3/6) |
+| Stamina bar | type and Stamina | Stamina (15/20) |
+| Characteristics | type and the five scores, in order | Characteristics (2/3/2/3/2) |
+| Skills | type and how many are selected | Skills (12 selected) |
+| Values row | type and how many values | Values (3 values) |
+| Counter | type, name and the value | Counter: Health (10/20) |
+
+Elements that have a name show it. Elements that don't, such as a standalone Stamina bar,
+show the number that matters instead. In the initiative line, `2v1` means two heroes
+against one enemy group.
 
 While an element is collapsed the hover menu is hidden: the expand button on the line is the
 only control, so there is never a second, differently-placed way to open it back up.
@@ -124,3 +143,25 @@ They are read and removed before the rest of the block is, so the code is still 
 reference. (Collapsing one shows the entry's real name — "KIT: Panther" — not the code.) In a
 block that *is* a list of fields, a collapse field can go anywhere in the list, like any
 other field.
+
+## What works and what doesn't yet
+
+**Works**
+
+- Reading view and Live Preview. In Live Preview the menu panel shows above the block as it
+  does in Reading view.
+- Printing and PDF export. A collapsed element prints in full, and the menu never prints.
+
+**Doesn't work yet, or works differently than you might expect**
+
+- **Clicking to collapse isn't saved in your note.** It lasts until you restart Obsidian.
+  To start a block collapsed every time, write `collapsed: true` in it.
+- **Changing "Start collapsed" in Settings doesn't fold blocks already on screen.** It
+  applies to blocks drawn after the change, such as when you reopen the note.
+- **The horizontal rule has no menu and can't be collapsed.**
+
+## See also
+
+- [Settings → Element defaults](settings.md#element-defaults): set collapsing once for
+  your whole vault.
+- [Words used in these docs](glossary.md)
