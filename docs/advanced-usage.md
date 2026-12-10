@@ -1,153 +1,113 @@
-# Advanced Usage
+# Per-Block Overrides, Print and Narrow Panes
 
-For people who are comfortable in the plugin and want to know where the edges are. Nothing
-here is needed to use it — [Getting started](getting-started.md) is the whole basic loop.
-
-## Reference vs. snapshot, exactly
-
-Two commands put compendium content in a note, and they make opposite promises.
-
-**Insert compendium reference** writes a code:
-
-````markdown
-```ds-scc
-mcdm.heroes.v1/kit/panther
-```
-````
-
-The block re-resolves every time the note renders. Nothing but the code is in your note, so
-the card always reflects the currently synced compendium. If the code isn't in your vault,
-the card says so and offers a link to steelcompendium.io.
-
-`ds-scc` renders **whatever the code points at** — a kit, a condition, a rule, a creature —
-and its body must be a single code and nothing else. Two things follow:
-
-- **The code is stable; the card is not specified.** Layouts change as the plugin develops.
-  Don't build anything that depends on a particular card's shape.
-- Statblocks, features and featureblocks accept the same reference in their own blocks
-  (`ds-statblock`, `ds-feature`, `ds-featureblock`) — as a code, a `[[wikilink]]`, or an
-  `@`-prefixed vault path. Use those when you want to be explicit about the kind of thing
-  you're embedding; use `ds-scc` when you don't care.
-
-**Insert compendium block (snapshot)** writes the entry's full text instead — an editable
-copy that deliberately stops following the compendium. That divergence is the feature; see
-[Customize a monster](customizing-a-monster.md). Snapshots exist for statblocks, features
-and featureblocks only.
-
-A third form is worth knowing: hold **Shift** when picking a search result and you get an
-inline link — `[Panther](scc.v1:mcdm.heroes.v1/kit/panther)` — for use in a sentence rather
-than a block. Those resolve against your synced compendium first, and can fall back to
-steelcompendium.io ([Settings → Links](settings.md#links)).
+For when one block should look different from the rest, or when you care how things print or
+fit in a small pane. Nothing here is needed to use the plugin:
+[Getting started](getting-started.md) is the whole basic loop.
 
 ## Per-block appearance overrides
 
-Appearance is global by design ([Settings](settings.md)), but a single block can pin its
-own presentation with a reserved `prefs:` key. It is stripped before the block is parsed,
-so it never collides with the element's own fields, and it survives interaction with a
-tracker.
+Appearance is global by design: [Settings](settings.md) restyles every block at once. When
+you want **one block** to differ, such as a compact statblock in a busy session note, add a
+`prefs:` line to that block.
 
-```yaml
+1. Open the note in **Editing view**.
+2. Add `prefs:` as a line of its own at the top of the block, and indent the settings you
+   want to change underneath it.
+3. Switch to **Reading view** to see it.
+
+```yaml title="Inside the block"
 prefs:
-  sbDensity: compact
-  sbFeatureStyle: flat
+  sbDensity: compact      # (1)!
+  sbFeatureStyle: flat    # (2)!
 ```
 
-| Key | Values |
-|---|---|
-| `sbFeatureStyle` | `card`, `flat` |
-| `sbDensity` | `comfortable`, `compact` |
-| `sbColumns` | `single`, `wide` |
-| `sbStats` | `grid`, `gridc`, `ledger` |
-| `kwUsage` | `crest`, `text`, `grid`, `ledger` |
-| `distTarget` | `grid`, `text`, `ledger` |
-| `fbFeatureStyle` | `card`, `flat` |
-| `fbStats` | `grid`, `ledger` |
-| `sbSticky` | `on`, `off` |
-| `sbStickyMeta` | `on`, `off` |
-| `reduceMotion` | `true`, `false` |
-| `portraits` | `on`, `off` |
+1. The name of the setting (here **Density**), then a colon, a space and one of its values.
+2. Each setting is its own line, indented the same amount.
 
-**What can't be overridden per block, and why.** The three settings that change a card's
-*structure* rather than its styling — **Characteristics** (`sbCharLine`), **Boxed first
-letter** (`sbCharBox`) and **Villain actions** (`sbVillain`) — are global only: the view
-reads them while it is building the card, so a per-block override would pair one block's
-structure with another's styling and render something corrupt. The typography settings
-(fonts and the size scales) are global for a different reason: they are applied as page-level
-styling, not per-card. Naming any of them in a block's `prefs:` logs a warning to Obsidian's
-developer console and the block renders normally.
+Things to know:
+
+- **It changes only that block.** Every other block keeps following your settings.
+- **The rest of the block is untouched.** `prefs:` is set aside before the block is read, so
+  it never clashes with the element's own fields.
+- **It survives clicks.** If you use a tracker, the `prefs:` lines are still there after the
+  tracker saves.
+- **Anything it can't use is skipped.** A name the plugin doesn't know, or a setting that
+  can't be overridden, writes a warning to Obsidian's developer console and the block draws
+  normally. There is no error card.
+
+### Which settings you can override
+
+| Key | The setting it changes | Values |
+|---|---|---|
+| `sbFeatureStyle` | **Feature style** (Statblock display) | `card` (Cards), `flat` (Flat list) |
+| `sbDensity` | **Density** | `comfortable`, `compact` |
+| `sbColumns` | **Feature columns** | `single` (Single column), `wide` (Side-by-side) |
+| `sbStats` | **Secondary stats** | `grid`, `gridc` (Grid, centered), `ledger` |
+| `kwUsage` | **Keyword display** (Feature display) | `crest` (Chips), `text` (Inline text), `grid`, `ledger` |
+| `distTarget` | **Distance + target** (Feature display) | `grid`, `text` (Inline text), `ledger` |
+| `fbFeatureStyle` | **Feature style** (Featureblock display) | `card`, `flat` |
+| `fbStats` | **Stat line** (Featureblock display) | `grid`, `ledger` |
+| `sbSticky` | **Sticky mini-header** | `on`, `off` |
+| `sbStickyMeta` | **Sticky mini-header: include secondary stats** | `on`, `off` |
+| `reduceMotion` | **Reduce motion** (Appearance) | `true`, `false` |
+| `portraits` | **Initiative portraits** (Appearance) | `on`, `off` |
+
+??? note "What can't be overridden, and why"
+    The three settings that change a card's *structure* rather than its styling are global
+    only: **Characteristics** (`sbCharLine`), **Boxed first letter** (`sbCharBox`) and
+    **Villain actions** (`sbVillain`). The view reads them while it is building the card, so
+    a per-block override would pair one block's structure with another's styling and draw
+    something broken.
+
+    The typography settings (fonts and the size scales) are global for a different reason:
+    they are applied to the whole page, not per card.
+
+    Naming any of these in a block's `prefs:` is skipped, with the console warning above.
 
 ## Narrow panes
 
-Narrow panes are a real layout: elements reflow in a narrow pane (a split view, say) rather
-than being squeezed — the stamina cluster collapses to a two-line rail, for instance. A
-statblock's [sticky mini-header](settings.md#statblock-display) reflows the same way: in a
-narrow pane it drops the stat pills and the secondary-stats line and keeps just the
-creature's name and role, which is the question a pinned header is there to answer.
+Elements reflow in a narrow pane (a split view, say) instead of being squeezed. For example,
+in a pane about 400 pixels wide or less, the Stamina bar and its Recovery markers wrap onto
+two lines.
 
-## Canvas
-
-Elements render inside [Obsidian Canvas](canvas-character-sheet.md) text nodes, which makes
-a canvas a good way to lay out a character sheet or a session dashboard.
-
-![Draw Steel elements on a canvas](Media/canvas-character-sheet.png)
-
-**Canvas elements are read-only, and they say so.** A canvas text node gives the plugin no
-file to write back to, so anything interactive — spending a Recovery, marking a turn,
-stepping a counter — is deliberately disabled rather than silently discarded, and each card
-carries a small "Read-only" badge. Use canvas for a **layout you look at**; keep the blocks
-you actually click in ordinary notes.
-
-A canvas node is a fixed-size card you drag, not a scroll surface, so the statblock
-[sticky mini-header](settings.md#statblock-display) is inert there whatever the setting says.
+A statblock's [sticky mini-header](settings.md#statblock-display) reflows the same way. In a
+narrow pane it drops its second line (the secondary stats). In a very narrow pane it drops
+the stat pills too, and keeps just the creature's name and role, which is the question a
+pinned header is there to answer.
 
 ## Print and PDF export
 
-Everything renders in a print layout when you print or export to PDF, and the layout you
-picked in Settings carries over.
+Everything draws in a print layout when you print or export to PDF, and the layout you picked
+in Settings carries over.
 
-- **Text size and Card size always print at 100%**, whatever you set on screen — a scale
-  that helps you read a screen ruins a page.
+- **Text size and Card size always print at 100%**, whatever you set on screen. A scale that
+  helps you read a screen ruins a page.
 - **Villain actions are always open in print**, even with the collapsible band selected.
-- The Winded/Dying states fall back to a badge beside the Recovery markers, since the
-  on-screen treatment leans on colour and motion.
+- **The Winded and Dying states fall back to a badge** beside the Recovery markers, since the
+  on-screen look leans on color and motion.
+- **A collapsed block prints in full**, and the hover menu isn't printed. See
+  [The element menu, and collapsing a block](common-element-fields.md).
 
-## Rolling
+---
 
-Rolling is **off by default** — turn it on in [Settings → Rolling](settings.md#rolling).
-Then:
+## What works and what doesn't yet
 
-- Clicking a power-roll tier row on an ability card rolls it (2d10 + modifiers, tiers,
-  edges and banes, crits on a natural 19–20 for main-action power rolls).
-- If you use the community **Dice Roller** plugin, the **Roller** setting hands it the raw
-  dice; Draw Steel's tier/edge/bane maths always stays native, and the plugin falls back to
-  its own roller automatically if that plugin is missing.
-- **Results are never written to your note.** They live in memory for the session and are
-  gone when Obsidian restarts. Nothing you roll can dirty a file.
+**Works**
 
-## Writing YAML by hand
+- `prefs:` on the layout settings in the table above.
+- Printing and PDF export of every element.
 
-The three stable authoring surfaces, each fully documented:
+**Doesn't work yet, or works differently than you might expect**
 
-- **[Statblock](statblock.md)** — `ds-statblock` / `ds-sb`
-- **[Feature](Features.md)** — `ds-feature` / `ds-ft` / `ds-feat`, for abilities, traits,
-  tests and custom power rolls
-- **[Featureblock](featureblock.md)** — `ds-featureblock` / `ds-fb`
+- **Only the settings in the table can be set per block.** Fonts, sizes and the three
+  structure settings are global only.
+- **A mistake in `prefs:` doesn't show on the page.** You'll find it in the developer
+  console, not in an error card.
 
-Plus the trackers, which are documented field by field:
-[initiative](initiative-tracker.md), [negotiation](negotiation-tracker.md),
-[montage](gm-trackers.md) and the [Stamina bar](stamina-bar.md).
+## See also
 
-One authoring aid worth knowing while you write: **autocomplete inside a block** (start
-typing a field name and Obsidian suggests the ones that element accepts — always on). It is
-described in [Writing and editing blocks](writing-blocks.md).
-
-Every element also accepts several aliases (`ds-sb` for `ds-statblock`, `ds-it` for
-`ds-initiative`, and so on) — the full list is in the [catalog](index.md#elements).
-
-## Things that are deliberately not documented
-
-The plugin registers a few blocks that exist as internal machinery rather than as an
-authoring surface. If you find one in the code or in a compendium file, don't build on it:
-its inline format is internal and can change without notice. `ds-scc` is the supported way
-to render a compendium entry (every kind of entry in today's compendium renders; see
-[what renders, and what doesn't yet](compendium-sync.md#what-renders-and-what-doesnt-yet)).
+- [Roll dice on ability cards](rolling.md)
+- [Build a character sheet in Canvas](canvas-character-sheet.md): elements on a canvas, and why they're read-only
+- [Reference or copy?](reference-vs-snapshot.md)
+- [Style your statblocks](styling-statblocks.md)
+- [Settings](settings.md)
