@@ -1331,6 +1331,54 @@ code.dsa {
         color: var(--dse-danger);
     }
 
+    /* SC-393 -- the two explicit states drawn instead of a Stamina number the tracker does not have. Base rules, shared by screen and
+       print: the DOM exists only for these states, so no existing row or shot moves. Words carry the meaning (the badge says it, the
+       refused row says it); the grey and the dashed border are the second channel, never the only one. */
+    /* "Stamina not set": an empty grey channel, the badge, and (writable hosts) the Set max Stamina button. */
+    .dse-init__nostamina {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px 8px;
+        min-width: 0;
+    }
+
+    .dse-init__nostamina-track {
+        flex: 1 0 100%;
+        height: 0.5em;
+        box-sizing: border-box;
+        border: 1px solid var(--dse-border);
+        border-radius: var(--dse-radius);
+        background: var(--dse-surface-sunken);
+    }
+
+    .dse-init__nostamina-badge {
+        color: var(--dse-fg-muted);
+        text-align: right;
+    }
+
+    /* A creature that belongs to a hero, listed in an Enemy group: its name and why it is not tracked. No controls live here. */
+    .dse-init__refused {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: var(--dse-pad);
+        box-sizing: border-box;
+        border: 1px dashed var(--dse-border-strong);
+        border-radius: var(--dse-radius);
+        background: var(--dse-surface-sunken);
+    }
+
+    .dse-init__refused-msg,
+    .dse-init__refused-note {
+        color: var(--dse-fg-muted);
+    }
+
+    .dse-init__refused-note {
+        margin-top: 4px;
+    }
+
     /* -- creature instances grid: cells are real toggle buttons (CB-6 keyed) -- */
     .dse-init__grid {
         display: grid;

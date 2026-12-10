@@ -66,11 +66,14 @@ import {
 	EMPTY_SQUAD_ACTIONS,
 	appendMaliceLogEntry,
 	initMinionPool,
+	minionCreatures,
 	minionPoolOf,
 	reconcileOrphanedCaptainBonus,
 	validateSquad,
 } from '@drawSteelAdmonition/EncounterData';
-import { isUntouchedDefault, omitUntouchedDefaults, recordAbsentDefaults } from '../shared/undeclaredDefaults';
+import { adoptAsDefault, isUntouchedDefault, omitUntouchedDefaults, recordAbsentDefaults } from '../shared/undeclaredDefaults';
+import { isUsableStamina, normalizeAuthoredMax, repairNonFinite } from '@model/StatblockStamina';
+import type { Hero } from '@drawSteelAdmonition/EncounterData';
 
 export {
 	EMPTY_SQUAD_ACTIONS,
@@ -265,6 +268,119 @@ function noteAbsent(obj: object, keys: readonly string[]): void {
 	);
 }
 
+// ---- SC-393: "Stamina not set" and refused rows ----
+// Both are facts about a loaded entry that are NOT note content, so they live in module-private WeakMaps keyed by the entry (like
+// `absentKeys` above): never an own property (stringifyYaml would write it), and a re-parse builds new entries and decides afresh.
+
+/** An entry whose maximum Stamina the tracker cannot know. `text` is what the statblock says in its own words (`= yours`, `SPECIAL`),
+ *  quoted by the badge; absent when the note itself said `max_stamina: 0`. */
+export interface StaminaNotSet {
+	text?: string;
+}
+const notSetRecords = new WeakMap<object, StaminaNotSet>();
+/** The raw `max_stamina` an author wrote that means "not set" (0, a negative): kept so a write puts the author's own text back. */
+const keptUnsetMax = new WeakMap<object, unknown>();
+/** Creatures that belong to a hero, refused in an Enemy group: the plain message their row shows. */
+const refusals = new WeakMap<object, string>();
+
+/** The "Stamina not set" record of a hero or creature, or undefined when it has a maximum Stamina. */
+export function staminaNotSetOf(actor: Hero | Creature): StaminaNotSet | undefined {
+	return notSetRecords.get(actor);
+}
+
+/** Mark an entry "Stamina not set" (resolveRefs: the statblock's text; `normalizeMax`: a hand-typed 0). */
+export function markStaminaNotSet(actor: Hero | Creature, text?: string): void {
+	notSetRecords.set(actor, text === undefined ? {} : { text });
+}
+
+/** An entry that now has a number is no longer "not set". */
+export function clearStaminaNotSet(actor: Hero | Creature): void {
+	notSetRecords.delete(actor);
+}
+
+/** Read what an author wrote as `max_stamina` into the model: a quoted "60" becomes 60, and 0 / a negative / `.nan` becomes "not set"
+ *  (`max_stamina` undefined, marked). A 0 or negative is the author's own text, so it is remembered and written back as it was; NaN is
+ *  damage from the old bug and is not. */
+function normalizeMax(holder: Hero | Creature): void {
+	const raw: unknown = holder.max_stamina;
+	const read = normalizeAuthoredMax(holder);
+	if (read.kind !== 'unset') return;
+	markStaminaNotSet(holder);
+	if (read.keep) keptUnsetMax.set(holder, raw);
+}
+
+/** Refuse `creature`: it belongs to a hero, so its Enemy-group row shows `message` and nothing else. */
+export function markRefused(creature: Creature, message: string): void {
+	refusals.set(creature, message);
+}
+
+/** The refusal message of a creature, or undefined when it is an ordinary enemy. */
+export function refusalOf(creature: Creature): string | undefined {
+	return refusals.get(creature);
+}
+
+/** The creatures of `group` the tracker runs: all of them, less the refused ones. A SQUAD with any refused creature runs none: a squad's
+ *  pool, captain and bonus work on the whole group, and nothing may move a refused creature's numbers. */
+export function liveCreatures(group: EnemyGroup): Creature[] {
+	if (!group.creatures.some((c) => refusals.has(c))) return group.creatures;
+	return group.is_squad ? [] : group.creatures.filter((c) => !refusals.has(c));
+}
+
+/** The refused creatures of `group`, in order, with their messages. */
+export function refusedCreatures(group: EnemyGroup): Array<{ creature: Creature; message: string }> {
+	return group.creatures.flatMap((creature) => {
+		const message = refusals.get(creature);
+		return message === undefined ? [] : [{ creature, message }];
+	});
+}
+
+/** Give an entry whose Stamina is "not set" a maximum, from the user's "Set max Stamina". Only `max_stamina` becomes the note's: what
+ *  the number derives (a hero's current Stamina, a creature's instances, a squad's pool) fills in as the parser's own defaults would,
+ *  so the next write adds the one key the user chose and no more. Throws on anything but a whole number above 0. */
+export function setMaxStamina(actor: Hero | Creature, value: number, group?: EnemyGroup): void {
+	if (!isUsableStamina(value) || !Number.isInteger(value)) throw new RangeError('Max Stamina must be a whole number above 0.');
+	actor.max_stamina = value;
+	clearStaminaNotSet(actor);
+	keptUnsetMax.delete(actor);
+	// The key is the user's now: it is written. The fills below are defaults, and stay unwritten if nothing else touched them.
+	absentKeys.set(actor, (absentKeys.get(actor) ?? []).filter((key) => key !== 'max_stamina'));
+	const adoptable = (obj: object, keys: readonly string[]): string[] =>
+		keys.filter((key) => absentKeys.get(obj)?.includes(key) && isUntouchedDefault(obj, key));
+	if (actor.isHero) {
+		const hero = actor as Hero;
+		const keys = adoptable(hero, ['current_stamina', 'temp_stamina']);
+		hero.current_stamina = hero.current_stamina ?? value;
+		hero.temp_stamina = hero.temp_stamina ?? 0;
+		adoptAsDefault(hero, keys);
+		return;
+	}
+	const creature = actor as Creature;
+	if (group?.is_squad && creature.squad_role === 'minion') {
+		if (minionPoolOf(group, creature) == null) {
+			const home: object = creature.minion_stamina_pool != null || minionCreatures(group).length > 1 ? creature : group;
+			const keys = adoptable(home, ['minion_stamina_pool']);
+			initMinionPool(group, creature);
+			adoptAsDefault(home, keys);
+		}
+		return;
+	}
+	const generated = adoptable(creature, ['instances']);
+	for (const instance of creature.instances ?? []) {
+		const keys = adoptable(instance, ['current_stamina', 'temp_stamina']);
+		instance.current_stamina = instance.current_stamina ?? value;
+		instance.temp_stamina = instance.temp_stamina ?? 0;
+		adoptAsDefault(instance, keys);
+	}
+	adoptAsDefault(creature, generated);
+}
+
+/** `dto` with the `max_stamina` the author wrote as 0 / a negative put back: the model holds it as "not set" (undefined), which would
+ *  otherwise drop the author's line from the note on the first write. */
+function withKeptMax<T extends object>(owner: object, dto: T): T {
+	if (!keptUnsetMax.has(owner) || (dto as { max_stamina?: unknown }).max_stamina !== undefined) return dto;
+	return { ...dto, max_stamina: keptUnsetMax.get(owner) };
+}
+
 /** SC-600: make `creature.instances` match `creature.amount` WITHOUT throwing away the instances a hand
  *  edit of `amount` left alone. Before this, any length mismatch replaced the whole list, so growing a
  *  group from 3 to 4 reset every creature's conditions and stamina.
@@ -345,6 +461,10 @@ export function parse(input: unknown, _raw: string): EncounterData {
 	// (Task 2) re-applies the same ?? fill once max_stamina is known.
 	for (const hero of data.heroes) {
 		noteAbsent(hero, HERO_KEYS);
+		// SC-393: what the author wrote as Stamina is read once, here: a quoted "60" is 60, 0 is "not set", and the `.nan` the old
+		// bug wrote into the derived fields is dropped so the fills below (and resolveRefs') write real numbers.
+		normalizeMax(hero);
+		repairNonFinite(hero, ['current_stamina', 'temp_stamina']);
 		hero.conditions = normalizeConditions(
 			hero.conditions,
 			() => `Invalid condition format for hero '${hero.name}'.`,
@@ -367,6 +487,7 @@ export function parse(input: unknown, _raw: string): EncounterData {
 		}
 
 		noteAbsent(group, GROUP_KEYS);
+		repairNonFinite(group, ['minion_stamina_pool']); // SC-393
 		group.has_taken_turn = group.has_taken_turn ?? false;
 		group.is_squad = group.is_squad ?? false;
 
@@ -395,6 +516,8 @@ export function parse(input: unknown, _raw: string): EncounterData {
 			}
 
 			noteAbsent(creature, CREATURE_KEYS);
+			normalizeMax(creature); // SC-393, see the hero loop
+			repairNonFinite(creature, ['minion_stamina_pool', 'minion_stamina_pool_max']);
 			creature.isHero = false;
 
 			// Initialize instances (:249-343).
@@ -463,6 +586,7 @@ export function parse(input: unknown, _raw: string): EncounterData {
 								`Instance at index ${instanceIndex} of creature '${creature.name}' in group '${group.name}' is missing or has an invalid 'id' field.`,
 							);
 						}
+						repairNonFinite(instance, ['current_stamina', 'temp_stamina']); // SC-393
 						instance.current_stamina = instance.current_stamina ?? creature.max_stamina;
 						instance.temp_stamina = instance.temp_stamina ?? 0;
 						instance.conditions = normalizeConditions(
@@ -516,7 +640,7 @@ function groupDto(group: EnemyGroup): object {
 		const dto = creature.instances
 			? { ...creature, instances: creature.instances.map((instance) => omitUntouchedDefaults(instance, withConditionShape(instance))) }
 			: creature;
-		return omitUntouchedDefaults(creature, dto, keep);
+		return omitUntouchedDefaults(creature, withKeptMax(creature, dto), keep);
 	});
 	return omitUntouchedDefaults(group, { ...group, creatures }, groupKeep);
 }
@@ -524,7 +648,7 @@ function groupDto(group: EnemyGroup): object {
 export function serialize(model: EncounterData): string {
 	// SC-485: nested DTO walk, innermost first (see the header). A model the plugin built itself has no
 	// record, so every level returns its object unchanged and the output is the whole model, as before.
-	const heroes = model.heroes.map((hero) => omitUntouchedDefaults(hero, withConditionShape(hero)));
+	const heroes = model.heroes.map((hero) => omitUntouchedDefaults(hero, withKeptMax(hero, withConditionShape(hero))));
 	const enemy_groups = model.enemy_groups.map(groupDto);
 	const dto = omitUntouchedDefaults(model, { ...model, heroes, enemy_groups });
 	// SC-377: a title added by the in-card editor lands LAST in key-insertion order; write it

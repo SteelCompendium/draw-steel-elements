@@ -68,6 +68,19 @@ export function recordAbsentDefaults(owner: object, absentKeys: readonly string[
 	filled.set(owner, snapshot);
 }
 
+/** SC-393: after a fill that gave `keys` of `owner` a value the SOURCE never wrote (the Stamina a "Set max Stamina" click derives),
+ *  record that value as "the default the parser filled in", so the key is still left out of the next write. Only the named keys are
+ *  touched: every other key keeps the snapshot it had, so an edit the user made to them in between is still written. The caller names
+ *  only keys it knows were absent from the source and still untouched. */
+export function adoptAsDefault(owner: object, keys: readonly string[]): void {
+	const snapshot = new Map(filled.get(owner) ?? []);
+	for (const key of keys) {
+		const json = JSON.stringify((owner as Record<string, unknown>)[key]);
+		if (json !== undefined) snapshot.set(key, json);
+	}
+	filled.set(owner, snapshot);
+}
+
 /** True when writing `key` of `owner` would add nothing: its value is `undefined`, or it was recorded absent
  *  from the source and still JSON-equals its parse-time snapshot. SC-485: lets a caller ask the question
  *  per key (the initiative squad pool unit is written all-or-nothing). */

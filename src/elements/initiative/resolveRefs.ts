@@ -35,8 +35,20 @@
 //      parse's keys where legacy inserted them mid-object — a value-neutral key-order
 //      divergence on the first write-back of a ref-bearing block, accepted by Plan 06.)
 import type { ReferenceService, ResolvedRef } from '@/framework/seams/refs';
-import type { EncounterData } from './model';
-import { initMinionPool, minionPoolOf, reconcileOrphanedCaptainBonus, snapshotFilledDefaults } from './model';
+import type { Creature, EncounterData, Hero } from './model';
+import {
+	clearStaminaNotSet,
+	initMinionPool,
+	markRefused,
+	markStaminaNotSet,
+	minionPoolOf,
+	reconcileOrphanedCaptainBonus,
+	refusalOf,
+	snapshotFilledDefaults,
+	staminaNotSetOf,
+} from './model';
+import { mergeStatblockStamina } from '@model/StatblockStamina';
+import { heroSideKindOf, heroSideRefusal } from '@model/HeroSide';
 
 /** The fields the legacy merge reads off a resolved statblock payload. */
 interface StatblockFields {
@@ -48,6 +60,8 @@ interface StatblockFields {
 	 *  `parseWithCaptainStamina`. Copied onto heroes too, purely to keep the hero/creature
 	 *  merge blocks in the same shape — only a squad minion creature ever reads it back. */
 	with_captain?: unknown;
+	/** SC-393 — the compendium note's own `metadata.scc` (a bare-path ref into a synced note names no code in the ref string). */
+	metadata?: { scc?: unknown };
 }
 
 // SC-134: matches the SAME shape the built-in "scc" provider slot and SccRefProvider
@@ -101,6 +115,15 @@ async function resolveStatblockRef(refs: ReferenceService, raw: string): Promise
 	return refs.resolveBarePath(raw);
 }
 
+/** SC-393: the statblock merge for one entry. An entry with its own maximum keeps it (`== null`, not falsy: an explicit value always
+ *  wins). Otherwise the statblock's number is used (`N | N` is N per minion), and its TEXT (`= yours`, `SPECIAL`) marks the entry
+ *  "Stamina not set", quoting what the statblock said. */
+function mergeStamina(actor: Hero | Creature, statblockStamina: unknown): void {
+	const text = mergeStatblockStamina(actor, statblockStamina);
+	if (text) markStaminaNotSet(actor, text.text);
+	else if (actor.max_stamina != null) clearStaminaNotSet(actor);
+}
+
 export async function resolveInitiativeRefs(
 	model: EncounterData,
 	refs: ReferenceService,
@@ -119,7 +142,7 @@ export async function resolveInitiativeRefs(
 				const data = resolved?.data as StatblockFields | null | undefined;
 				if (data) {
 					if (!hero.name && data.name) hero.name = data.name as string;
-					if (!hero.max_stamina && data.stamina) hero.max_stamina = +(data.stamina as string | number);
+					mergeStamina(hero, data.stamina);
 					if (!hero.image && data.image) hero.image = data.image as string;
 					if (!hero.with_captain && data.with_captain) hero.with_captain = data.with_captain as string;
 				}
@@ -155,7 +178,10 @@ Are there multiple instances of the '${hero.statblock}' file in your vault? If s
 					const data = resolved?.data as StatblockFields | null | undefined;
 					if (data) {
 						if (!creature.name && data.name) creature.name = data.name as string;
-						if (!creature.max_stamina && data.stamina) creature.max_stamina = +(data.stamina as string | number);
+						// SC-393: a statblock that belongs to a hero is refused in an Enemy group; its Stamina is not read at all.
+						const kind = heroSideKindOf(resolved?.scc ?? data.metadata?.scc);
+						if (kind) markRefused(creature, heroSideRefusal(creature.name ?? '', kind));
+						else mergeStamina(creature, data.stamina);
 						if (!creature.image && data.image) creature.image = data.image as string;
 						if (!creature.with_captain && data.with_captain) creature.with_captain = data.with_captain as string;
 					}
@@ -184,7 +210,7 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
 		if (!hero.name) {
 			throw new Error(`Hero at index ${index} is missing the 'name' field.`);
 		}
-		if (typeof hero.max_stamina !== 'number') {
+		if (typeof hero.max_stamina !== 'number' && !staminaNotSetOf(hero)) {
 			throw new Error(`Hero '${hero.name}' is missing or has an invalid 'max_stamina' field.`);
 		}
 	}
@@ -195,7 +221,8 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
 					`Creature at index ${creatureIndex} in group '${group.name}' is missing the 'name' field.`,
 				);
 			}
-			if (typeof creature.max_stamina !== 'number') {
+			// SC-393: a refused creature never reaches the tracker's numbers, and "not set" is a state, not an error.
+			if (typeof creature.max_stamina !== 'number' && !staminaNotSetOf(creature) && refusalOf(creature) === undefined) {
 				throw new Error(
 					`Creature '${creature.name}' in group '${group.name}' is missing or has an invalid 'max_stamina' field.`,
 				);
@@ -213,6 +240,7 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
 	}
 	for (const group of model.enemy_groups) {
 		for (const creature of group.creatures) {
+			if (refusalOf(creature) !== undefined) continue; // SC-393: nothing about a refused creature is filled or moved
 			if (group.is_squad && creature.squad_role === 'minion') {
 				// parse's NaN-guard deliberately left the pool unset when max_stamina was
 				// still statblock-sourced; with max merged + validated, apply the legacy

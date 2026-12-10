@@ -85,6 +85,7 @@ import { StaminaEditModal } from '@views/StaminaEditModal';
 import { ResetEncounterModal } from '@views/ResetEncounterModal';
 import { ConditionsModal } from '@views/ConditionsModal';
 import { MinionStaminaPoolModal } from '@views/MinionStaminaPoolModal';
+import { SetMaxStaminaModal } from '@views/SetMaxStaminaModal';
 import {
 	Creature,
 	CreatureInstance,
@@ -98,21 +99,27 @@ import {
 	EMPTY_SQUAD_ACTIONS,
 	foldedCaptainStaminaBonus,
 	isCaptainDown,
+	liveCreatures,
 	maliceValueOf,
 	minionCreatures,
 	minionPoolMaxOf,
 	minionPoolOf,
 	promoteCaptain,
+	refusalOf,
+	refusedCreatures,
 	relieveCaptain,
 	resetEncounter,
 	resetRound as resetRoundModel,
 	parse as parseModel,
 	serialize as serializeModel,
+	setMaxStamina,
 	squadOfCaptain,
+	staminaNotSetOf,
 	withCaptainStaminaN,
 } from './model';
 import type { ActorActions, MaliceLogEntry, SquadActions } from './model';
 import { resolveInitiativeRefs } from './resolveRefs';
+import { buildRefusedRow, buildStaminaNotSet } from './stateRows';
 
 /** SC-588: the one control of the tracker that changes id when pressed. Make captain is rebuilt as Relieve captain (and back), so
  *  a keyboard user's focus follows the badge of the same place, not the id it had. */
@@ -1348,6 +1355,8 @@ export class InitiativeView extends ElementView<EncounterData> {
 		creature?: Creature,
 		group?: EnemyGroup,
 	): { values: StaminaBarValues; gauge: StaminaGaugeOptions; pool: boolean } | null {
+		// SC-393: no maximum, no instrument: the row draws "Stamina not set" instead (buildStaminaNotSet), never a bar over NaN.
+		if (this.notSetOf(character, creature)) return null;
 		if (group?.is_squad && creature?.squad_role === 'minion') {
 			if ((character as CreatureInstance).isDead) return null;
 			const amount = creature.amount ?? 0;
@@ -1788,6 +1797,12 @@ export class InitiativeView extends ElementView<EncounterData> {
 		// repaints BOTH readouts (text + instrument) in place.
 		const rightEl = rowEl.createDiv({ cls: 'dse-init__right' });
 		const healthEl = rightEl.createDiv({ cls: 'dse-init__health' });
+		// SC-393: no maximum Stamina (a companion's `= yours`, a champion's `SPECIAL`, a hand-typed 0): the row keeps its turn, conditions
+		// and actions; the Stamina lane says so and offers Set max Stamina. No readout, no bar, no Stamina window.
+		if (staminaNotSetOf(character)) {
+			this.buildNotSet(healthEl, character, name, owner);
+			return;
+		}
 		let barEl: HTMLElement | null = null;
 		const openHeroStamina = (): void => {
 			const staminaBar = StaminaBar.fromHero(character);
@@ -1858,6 +1873,18 @@ export class InitiativeView extends ElementView<EncounterData> {
 	private buildEnemyGroupRow(entry: HTMLElement, group: EnemyGroup, owner: Component): void {
 		const groupEl = entry.createDiv({ cls: 'dse-init__groupbody' });
 
+		// SC-393: creatures that belong to a hero are refused here, row by row. A group whose creatures are ALL refused (or a squad with
+		// any refused creature: a squad is one pool, one captain, one bonus) draws only its name and the messages: no turn control, no
+		// Stamina, no conditions. In a group that is not a squad, the refused creatures are listed under the header and every other
+		// creature runs as usual.
+		const refused = refusedCreatures(group);
+		if (refused.length > 0 && liveCreatures(group).length === 0) {
+			groupEl.setAttribute('data-refused', 'on');
+			groupEl.createDiv({ cls: 'dse-init__grouphead' }).createEl('h4', { text: group.name });
+			this.buildRefusals(groupEl, group, refused);
+			return;
+		}
+
 		const { captains, anyDown } = this.squadCaptains(group);
 		if (group.is_squad) groupEl.setAttribute('data-squad', 'on');
 		if (captains.length > 0) groupEl.setAttribute('data-captain', anyDown ? 'down' : 'up');
@@ -1894,6 +1921,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 			'init.group.turn',
 		);
 		groupHeader.createEl('h4', { text: group.name });
+		if (refused.length > 0) this.buildRefusals(groupEl, group, refused);
 
 		// Detailed Creature Row Container
 		const detailRowContainer = groupEl.createDiv({ cls: 'dse-init__detail' });
@@ -1905,6 +1933,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 		if (group.selectedInstanceKey != null) {
 			for (let creatureIndex = 0; creatureIndex < group.creatures.length; creatureIndex++) {
 				const creature = group.creatures[creatureIndex];
+				if (refusalOf(creature) !== undefined) continue; // SC-393
 				if (creature.instances) {
 					const instance = creature.instances.find((inst) => {
 						const instanceKey = `${creatureIndex}-${inst.id}`;
@@ -1921,6 +1950,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 			// If no selected instance, default to the first instance
 			for (let creatureIndex = 0; creatureIndex < group.creatures.length; creatureIndex++) {
 				const creature = group.creatures[creatureIndex];
+				if (refusalOf(creature) !== undefined) continue; // SC-393
 				if (creature.instances && creature.instances.length > 0) {
 					const instance = creature.instances[0];
 					selectedInstance = { creature, instance, key: `${creatureIndex}-${instance.id}` };
@@ -1942,7 +1972,8 @@ export class InitiativeView extends ElementView<EncounterData> {
 		}
 
 		// If the enemy group contains a single creature, no need for a grid (:271).
-		if (group.creatures.length === 1 && group.creatures[0].amount === 1) {
+		const live = liveCreatures(group);
+		if (live.length === 1 && live[0].amount === 1) {
 			return;
 		}
 
@@ -1956,6 +1987,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 		const cellHandles: { handle: IconButtonHandle; label: string }[] = [];
 
 		group.creatures.forEach((creature, creatureIndex) => {
+			if (refusalOf(creature) !== undefined) return; // SC-393: no cell, no key, nothing to select
 			creature.instances?.forEach((instance) => {
 				const instanceKey = `${creatureIndex}-${instance.id}`;
 				const selected = group.selectedInstanceKey === instanceKey;
@@ -2031,6 +2063,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 
 					// Double-click: edit STAMINA (legacy :321).
 					owner.registerDomEvent(cellEl, 'dblclick', () => {
+						if (staminaNotSetOf(creature)) return; // SC-393: no maximum, no Stamina window
 						if (group.is_squad && creature.squad_role === 'minion') {
 							// The Task-3 decoupled modal: it mutates the shared model, then the
 							// injected persist callback must BOTH refresh the owner UI AND save.
@@ -2089,6 +2122,17 @@ export class InitiativeView extends ElementView<EncounterData> {
 		});
 	}
 
+	/** SC-393: the refusal rows of a group, in order. A squad that is not tracked because one of its creatures is refused says so once. */
+	private buildRefusals(groupEl: HTMLElement, group: EnemyGroup, refused: ReturnType<typeof refusedCreatures>): void {
+		for (const { creature, message } of refused) buildRefusedRow(groupEl, creature.name, message);
+		if (group.is_squad && refused.length < group.creatures.length) {
+			groupEl.createDiv({
+				cls: 'dse-init__refused-note',
+				text: "The rest of this squad isn't tracked while it holds a creature that can't be an enemy.",
+			});
+		}
+	}
+
 	// ------------------------------------------------------------------ detail row
 
 	private buildDetailedCreatureRow(
@@ -2144,6 +2188,11 @@ export class InitiativeView extends ElementView<EncounterData> {
 		// while a hero's stayed right. Same markup now, same behaviour.
 		const rightEl = container.createDiv({ cls: 'dse-init__right' });
 		const healthEl = rightEl.createDiv({ cls: 'dse-init__health' });
+		// SC-393: see buildCharacterRow. For a squad the maximum is the PER-MINION Stamina; the pool is built from it by Set max Stamina.
+		if (staminaNotSetOf(creature)) {
+			this.buildNotSet(healthEl, creature, creature.name, owner, group);
+			return;
+		}
 		// SC-183: one modal-open closure shared by the numeric control and the row bar
 		// (same move as buildCharacterRow) — pool modal for squad minions, the unified
 		// stamina modal for everything else.
@@ -2321,6 +2370,13 @@ export class InitiativeView extends ElementView<EncounterData> {
 			else staminaEl.removeAttribute('data-state');
 		};
 
+		// SC-393: a grid cell of an entry whose Stamina is "not set" has no number to show.
+		if (this.notSetOf(character, creature)) {
+			staminaEl.textContent = '\u2014';
+			setState(null);
+			return;
+		}
+
 		if (group?.is_squad && creature?.squad_role === 'minion') {
 			// For minions in squads, display the minion stamina pool or DEAD
 			if ((character as CreatureInstance).isDead) {
@@ -2337,7 +2393,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 				// PERSISTED flag (`foldedCaptainStaminaBonus`), never the live gate — see
 				// that helper's doc comment for the two failure scenarios this replaces.
 				const max = minionPoolMaxOf(creature);
-				const effectivePer = creature.max_stamina + foldedCaptainStaminaBonus(creature);
+				const effectivePer = (creature.max_stamina ?? 0) + foldedCaptainStaminaBonus(creature);
 				staminaEl.textContent = `${currentStamina}/${max} (${effectivePer})`;
 				setState(null);
 			}
@@ -2469,6 +2525,31 @@ export class InitiativeView extends ElementView<EncounterData> {
 			},
 			owner,
 		).buttonEl.addClass('dse-cond--add');
+	}
+
+	/** SC-393: the "Stamina not set" record of the entry `character` belongs to (the hero itself, or its creature). */
+	private notSetOf(character: Hero | CreatureInstance, creature?: Creature) {
+		return this.isHero(character) ? staminaNotSetOf(character) : creature ? staminaNotSetOf(creature) : undefined;
+	}
+
+	/** SC-393: the "Stamina not set" block in an entry's health column, with the Set max Stamina button on a writable host. */
+	private buildNotSet(parent: HTMLElement, actor: Hero | Creature, name: string, owner: Component, group?: EnemyGroup): void {
+		buildStaminaNotSet(parent, {
+			text: staminaNotSetOf(actor)?.text,
+			name,
+			owner,
+			onSetMax: this.canWrite ? () => this.openSetMax(actor, name, group) : null,
+		});
+	}
+
+	/** SC-393: the prompt behind the Set max Stamina button. Opened by the click only, never on load. */
+	private openSetMax(actor: Hero | Creature, name: string, group?: EnemyGroup): void {
+		this.openModal(
+			new SetMaxStaminaModal(this.cx.app, name, staminaNotSetOf(actor)?.text, (value) => {
+				setMaxStamina(actor, value, group);
+				void this.rebuildAndPersist();
+			}),
+		);
 	}
 
 	private isHero(character: Hero | CreatureInstance): character is Hero {

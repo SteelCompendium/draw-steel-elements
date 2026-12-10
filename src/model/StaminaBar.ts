@@ -85,11 +85,12 @@ export class StaminaBar extends ComponentWrapper{
 
 	// TODO - should this be in Hero and CreatureInstance instead?  probably, but those are interfaces
 	public static fromHero(hero: Hero) {
-		return new StaminaBar(false, false, hero.max_stamina, hero.current_stamina ?? 0, hero.temp_stamina ?? 0, 1);
+		// SC-393: an entry whose Stamina is "not set" has no maximum; NaN makes StaminaEditModal refuse to open on it rather than invent one.
+		return new StaminaBar(false, false, hero.max_stamina ?? NaN, hero.current_stamina ?? 0, hero.temp_stamina ?? 0, 1);
 	}
 
 	public static fromCreature(being: CreatureInstance, creature: Creature) {
-		return new StaminaBar(false, false, creature.max_stamina, being.current_stamina ?? 0, being.temp_stamina ?? 0, 1);
+		return new StaminaBar(false, false, creature.max_stamina ?? NaN, being.current_stamina ?? 0, being.temp_stamina ?? 0, 1);
 	}
 
 	constructor(

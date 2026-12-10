@@ -17,6 +17,17 @@ import { renderStaminaGauge, staminaState, updateStaminaGauge } from './staminaG
 import type { StaminaGaugeOptions } from './staminaGauge';
 import { stampControl } from './controlId';
 
+/** SC-393: the numbers a bar can draw. A non-finite one (NaN from a malformed `max_stamina`, or the `.nan` the old tracker bug wrote) is
+ *  drawn as 0 and `known` is false: the bar then says NO state word, instead of "Steady" for a number that is not one. */
+function sanitize(s: StaminaBarValues): { values: StaminaBarValues; known: boolean } {
+	const finite = (n: number | undefined): number => (typeof n === 'number' && Number.isFinite(n) ? n : 0);
+	const ok = (n: number | undefined): boolean => n === undefined || (typeof n === 'number' && Number.isFinite(n));
+	return {
+		values: { current: finite(s.current), temp: finite(s.temp), max: finite(s.max) },
+		known: ok(s.current) && ok(s.temp) && ok(s.max),
+	};
+}
+
 /** The three numbers a stamina bar renders — deliberately NOT the `StaminaBar` model
  *  (kit stays decoupled from element-owned model shapes); callers map their model's
  *  `current_stamina`/`temp_stamina`/`max_stamina` (or hero equivalents) onto this. */
@@ -204,8 +215,9 @@ function makeKeyboardOperable(bar: HTMLElement, s: StaminaBarValues, owner: Comp
 
 /** The keyboard bar's accessible name, kept current by `updateStaminaBar`. Only the bars
  *  `makeKeyboardOperable` stamped carry a `tabindex`, so that attribute is the gate. */
-function updateBarLabel(bar: HTMLElement, s: StaminaBarValues): void {
+function updateBarLabel(bar: HTMLElement, raw: StaminaBarValues): void {
 	if (!bar.hasAttribute('tabindex')) return;
+	const s = sanitize(raw).values;
 	const temp = s.temp ?? 0;
 	bar.setAttribute(
 		'aria-label',
@@ -219,7 +231,8 @@ function updateBarLabel(bar: HTMLElement, s: StaminaBarValues): void {
  * re-expresses the SFC's barColor/overlayWidth/calculatePercentFromStamina computeds in
  * place, without rebuilding the DOM. `bar` is the element `renderStaminaBar` returned.
  */
-export function updateStaminaBar(bar: HTMLElement, s: StaminaBarValues): void {
+export function updateStaminaBar(bar: HTMLElement, raw: StaminaBarValues): void {
+	const { values: s, known } = sanitize(raw);
 	const fillEl = bar.querySelector<HTMLElement>(':scope > .dse-stamina__track > .dse-stamina__fill');
 	const tempEl = bar.querySelector<HTMLElement>(':scope > .dse-stamina__track > .dse-stamina__temp');
 	const trackEl = bar.querySelector<HTMLElement>(':scope > .dse-stamina__track');
@@ -241,7 +254,7 @@ export function updateStaminaBar(bar: HTMLElement, s: StaminaBarValues): void {
 	// SFC's `?? 0 > 0` operator-precedence bug.
 	numPillEl.setText(`(${current}/${max}${temp > 0 ? ' + ' + temp : ''})`);
 
-	updateCluster(bar, s);
+	updateCluster(bar, s, known);
 	updateBarLabel(bar, s);
 }
 
@@ -322,7 +335,7 @@ function buildCluster(bar: HTMLElement, gaugeOpts: StaminaGaugeOptions): HTMLEle
 }
 
 /** Targeted refresh of the cluster (no rebuild). No-op when no cluster was built. */
-function updateCluster(bar: HTMLElement, s: StaminaBarValues): void {
+function updateCluster(bar: HTMLElement, s: StaminaBarValues, known: boolean): void {
 	const cluster = bar.querySelector<HTMLElement>(':scope > .dse-stamina__cluster');
 	if (!cluster) return;
 
@@ -342,7 +355,7 @@ function updateCluster(bar: HTMLElement, s: StaminaBarValues): void {
 		glyph.empty();
 		setIcon(glyph, STATE_ICON[state]);
 	}
-	cluster.querySelector<HTMLElement>('.dse-stamina__cstate')?.setText(STATE_LABEL[state]);
+	cluster.querySelector<HTMLElement>('.dse-stamina__cstate')?.setText(known ? STATE_LABEL[state] : '');
 	cluster.querySelector<HTMLElement>('.dse-stamina__ccur')?.setText(String(current));
 	cluster.querySelector<HTMLElement>('.dse-stamina__cmax')?.setText(String(max));
 	const tempEl = cluster.querySelector<HTMLElement>('.dse-stamina__ctemp');

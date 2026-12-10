@@ -378,7 +378,8 @@ export class MinionStaminaPoolModal extends DseModal {
 	 *  gate — a pre-upgrade captained squad (flag absent) or a bound-but-down captain
 	 *  (flag true, live gate 0) made the two disagree, corrupting the ladder. */
 	private poolNumbers() {
-		const minionMaxStamina = this.creature.max_stamina;
+		// SC-393: a squad whose per-minion Stamina is not set never opens this modal (the tracker draws "Stamina not set" instead); 0 keeps the maths finite if one ever did.
+		const minionMaxStamina = this.creature.max_stamina ?? 0;
 		const aliveMinions = this.creature.instances?.filter((inst) => !inst.isDead).length ?? 0;
 		const poolMaxStamina = minionPoolMaxOf(this.creature);
 		const poolCurrentStamina = this.currentPool();

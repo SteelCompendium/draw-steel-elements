@@ -325,14 +325,25 @@ export class StaminaEditModal extends DseModal {
 	onOpen() {
 		this.setDseTitle(this.name ? `${this.name} Stamina` : 'Stamina');
 
+		// SC-393: with no usable maximum every number below is NaN: Healing and Full Heal would turn a valid Stamina into NaN and Apply
+		// would write it. The callers do not open this window on an entry whose Stamina is "not set"; this is the backstop, so no caller
+		// can reach the heal buttons without a maximum. Nothing here can write.
+		if (!Number.isFinite(this.staminaBar.max_stamina)) {
+			this.body.createEl('p', { text: 'Max Stamina is not set, so Stamina cannot be edited here. Set max Stamina first.' });
+			return;
+		}
+
 		// Adjust maxStamina and negativeStaminaLimit based on character type (legacy
 		// verbatim; the hero floor is ceil(-0.5 × max)).
 		const maxStamina = this.staminaBar.max_stamina;
-		const currentStamina = this.staminaBar.current_stamina ?? maxStamina;
+		// SC-393: a stored non-finite current (the `.nan` the old bug wrote) reads as full, as an absent one does: the heal buttons never see NaN.
+		const storedCurrent = this.staminaBar.current_stamina;
+		const currentStamina = storedCurrent !== undefined && Number.isFinite(storedCurrent) ? storedCurrent : maxStamina;
 		// SC-433 (review LOW-1): a hand-edited NEGATIVE stored temp counts as 0 for all the modal's math
 		// (field start, Damage absorption, Kill, Full Heal, labels, Apply) — never a "Gain 3 Temp Stamina"
 		// from Damage. Opening and cancelling writes nothing; an Apply writes the clamped result.
-		const currentTempStamina = Math.max(0, this.staminaBar.temp_stamina ?? 0);
+		const storedTemp = this.staminaBar.temp_stamina;
+		const currentTempStamina = Math.max(0, storedTemp !== undefined && Number.isFinite(storedTemp) ? storedTemp : 0);
 		const negativeStaminaLimit = this.isHero ? Math.ceil(-0.5 * maxStamina) : 0;
 		this.staminaFrame = { current: currentStamina, floor: negativeStaminaLimit, max: maxStamina };
 		// FOLLOWUPS #27b (fixed by #27-fix-round finding 2): gated on `recoveries_max`

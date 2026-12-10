@@ -1,6 +1,7 @@
 import {App, parseYaml} from "obsidian";
 import {DSESettings} from "@model/Settings";
 import {ReferenceResolver} from "@utils/ReferenceResolver";
+import {isUsableStamina, mergeStatblockStamina, normalizeAuthoredMax, repairNonFinite} from "@model/StatblockStamina";
 
 /** Narrow an unknown `catch` binding down to a displayable message without assuming
  *  it's an `Error` (thrown values aren't guaranteed to be). Mirrors
@@ -57,7 +58,10 @@ export const EMPTY_SQUAD_ACTIONS = (): SquadActions => ({
 
 export interface Hero {
     name: string;
-    max_stamina: number;
+    /** SC-393: ABSENT means "Stamina not set" (the statblock says `= yours`/`SPECIAL`, or the note says `max_stamina: 0`). The tracker draws
+     *  that row with a badge and no Stamina controls; nothing ever stores NaN here. A hero the tracker loaded always has this OR a "not set"
+     *  record (`staminaNotSetOf`, initiative/model.ts). */
+    max_stamina?: number;
     current_stamina?: number;
     temp_stamina?: number;
     image?: string;
@@ -89,7 +93,8 @@ export interface CreatureInstance {
 
 export interface Creature {
     name: string;
-    max_stamina: number;
+    /** SC-393: ABSENT means "Stamina not set", exactly as on `Hero.max_stamina`. */
+    max_stamina?: number;
     amount: number;
     instances?: CreatureInstance[];
     image?: string;
@@ -315,7 +320,7 @@ export function captainStaminaBonus(group: EnemyGroup, minion: Creature): number
  *  from the alive count while the row bar and print readout always used the original
  *  `amount`). */
 export function minionPoolMaxOf(creature: Creature): number {
-    return creature.minion_stamina_pool_max ?? creature.max_stamina * creature.amount;
+    return creature.minion_stamina_pool_max ?? (creature.max_stamina ?? 0) * creature.amount;
 }
 
 /** SC-195 fix round (HIGH-1) — the per-minion Stamina bonus actually FOLDED INTO this
@@ -347,6 +352,8 @@ export function foldedCaptainStaminaBonus(minion: Creature): number {
  *  or a captain with no Stamina bonus) therefore never grows these keys at all, keeping
  *  every pre-SC-195 fixture byte-identical. */
 export function initMinionPool(group: EnemyGroup, creature: Creature): void {
+    // SC-393: a squad whose per-minion Stamina is not set has no pool to build (it would be NaN); "Set max Stamina" builds it.
+    if (!isUsableStamina(creature.max_stamina)) return;
     const bonus = captainStaminaBonus(group, creature);
     const max = (creature.max_stamina + bonus) * creature.amount;
     setMinionPool(group, creature, max);
@@ -370,6 +377,7 @@ export function initMinionPool(group: EnemyGroup, creature: Creature): void {
  *  Returns true iff the pool actually moved (so a caller can decide whether the extra
  *  repaint/rebuild this implies is owed). */
 export function applyCaptainBonusTransition(group: EnemyGroup, minion: Creature): boolean {
+    if (!isUsableStamina(minion.max_stamina)) return false; // SC-393: no per-minion Stamina, no pool to move
     const wasActive = minion.captain_bonus_active ?? false;
     const nowActive = captainStaminaBonus(group, minion) > 0;
     if (wasActive === nowActive) return false;
@@ -412,6 +420,7 @@ export function applyCaptainBonusTransition(group: EnemyGroup, minion: Creature)
  *  N). Returns true iff the pool actually moved. */
 export function reconcileOrphanedCaptainBonus(group: EnemyGroup, minion: Creature): boolean {
     if (!minion.captain_bonus_active) return false;
+    if (!isUsableStamina(minion.max_stamina)) return false; // SC-393: see applyCaptainBonusTransition
     if (captainOfSquad(group, minion) != null) return false;
 
     const n = minion.captain_bonus_n ?? withCaptainStaminaN(minion) ?? 0;
@@ -705,12 +714,19 @@ export async function parseEncounterData(source: string, app: App, settings: DSE
 
     // Initialize heroes
     for (const [index, hero] of data.heroes.entries()) {
+        // SC-393 (lockstep with elements/initiative/model.ts + resolveRefs.ts, which draw the "Stamina not set" row from
+        // `notSet`): a quoted "60" reads as 60; 0 / negative / `.nan` is "not set"; `.nan` the old bug wrote into the
+        // derived fields is repaired so the fills below run again.
+        let notSet = normalizeAuthoredMax(hero).kind === 'unset';
+        repairNonFinite(hero, ['current_stamina', 'temp_stamina']);
         if (typeof hero.statblock === 'string') {
             try {
                 const resolved = await resolver.resolveReferences(hero.statblock) as StatblockFields | null | undefined;
                 if (resolved) {
                     if (!hero.name && resolved.name) hero.name = resolved.name as string;
-                    if (!hero.max_stamina && resolved.stamina) hero.max_stamina = +(resolved.stamina as string | number);
+                    // SC-393: `== null`, not falsy, and one reader for the statblock's text (`= yours`, `N | N`).
+                    if (mergeStatblockStamina(hero, resolved.stamina)) notSet = true;
+                    else if (hero.max_stamina != null) notSet = false;
                     if (!hero.image && resolved.image) hero.image = resolved.image as string;
                 }
             } catch (e: unknown) {
@@ -727,7 +743,7 @@ Are there multiple instances of the '${hero.statblock}' file in your vault? If s
         if (!hero.name) {
             throw new Error(`Hero at index ${index} is missing the 'name' field.`);
         }
-        if (typeof hero.max_stamina !== "number") {
+        if (typeof hero.max_stamina !== "number" && !notSet) {
             throw new Error(`Hero '${hero.name}' is missing or has an invalid 'max_stamina' field.`);
         }
 
@@ -770,6 +786,7 @@ Are there multiple instances of the '${hero.statblock}' file in your vault? If s
 
         group.has_taken_turn = group.has_taken_turn ?? false;
         group.is_squad = group.is_squad ?? false;
+        repairNonFinite(group, ['minion_stamina_pool']); // SC-393
 
         if (group.is_squad) {
             // Squad-specific validation. SC-183 r3 / GH #67: the "at most two creatures"
@@ -783,12 +800,15 @@ Are there multiple instances of the '${hero.statblock}' file in your vault? If s
         }
 
         for (const [creatureIndex, creature] of group.creatures.entries()) {
+            let notSet = normalizeAuthoredMax(creature).kind === 'unset'; // SC-393, see the hero loop
+            repairNonFinite(creature, ['minion_stamina_pool', 'minion_stamina_pool_max']);
             if (typeof creature.statblock === 'string') {
                 try {
                     const resolved = await resolver.resolveReferences(creature.statblock) as StatblockFields | null | undefined;
                     if (resolved) {
                         if (!creature.name && resolved.name) creature.name = resolved.name as string;
-                        if (!creature.max_stamina && resolved.stamina) creature.max_stamina = +(resolved.stamina as string | number);
+                        if (mergeStatblockStamina(creature, resolved.stamina)) notSet = true;
+                        else if (creature.max_stamina != null) notSet = false;
                         if (!creature.image && resolved.image) creature.image = resolved.image as string;
                     }
                 } catch (e: unknown) {
@@ -812,7 +832,7 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
                     `Creature '${creature.name}' in group '${group.name}' is missing or has an invalid 'amount' field.`
                 );
             }
-            if (typeof creature.max_stamina !== "number") {
+            if (typeof creature.max_stamina !== "number" && !notSet) {
                 throw new Error(
                     `Creature '${creature.name}' in group '${group.name}' is missing or has an invalid 'max_stamina' field.`
                 );
@@ -828,7 +848,7 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
                 // one-squad group's value on the GROUP (its historical home, so the block
                 // serializes to the same bytes) and only materializes a per-creature pool
                 // once a group actually holds more than one squad.
-                if (minionPoolOf(group, creature) == null) {
+                if (minionPoolOf(group, creature) == null && isUsableStamina(creature.max_stamina)) {
                     // Initialize the pool to total stamina (max_stamina * amount)
                     setMinionPool(group, creature, creature.max_stamina * creature.amount);
                 }
@@ -897,6 +917,7 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
                                 `Instance at index ${instanceIndex} of creature '${creature.name}' in group '${group.name}' is missing or has an invalid 'id' field.`
                             );
                         }
+                        repairNonFinite(instance, ['current_stamina', 'temp_stamina']); // SC-393
                         instance.current_stamina = instance.current_stamina ?? creature.max_stamina;
                         instance.temp_stamina = instance.temp_stamina ?? 0;
                         // Update conditions handling
