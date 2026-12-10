@@ -10,7 +10,7 @@ import type { App } from 'obsidian';
 import { setIcon } from 'obsidian';
 import { DseModal, setPressedState, stampControl } from '@/framework/kit';
 import { FOCUS_AT_ATTR } from '@/framework/kit/controlFocus';
-import type { MontageDifficulty, MontageHeroRemoval, MontageLimitPair } from './model';
+import type { MontageDifficulty, MontageHeroRemoval } from './model';
 import { montageLimitsForHeroes } from './model';
 
 export class MontageAddHeroModal extends DseModal {
@@ -214,7 +214,7 @@ export class MontageSetLimitsModal extends DseModal {
 			setIcon(name.createSpan({ cls: 'dse-mt__sheet-chipglyph' }), 'check');
 			name.createSpan({ text: label });
 			const nums = chip.createSpan({ cls: 'dse-mt__sheet-diffnums' });
-			return { chip, nums, value, label, pair: { success: 0, failure: 0 } as MontageLimitPair };
+			return { chip, nums, value, label, pair: { success: 0, failure: 0 } };
 		});
 		const hint = diffControl.createDiv({ cls: 'dse-mt__sheet-hint' });
 		const drawChips = (heroes: number): void => {
