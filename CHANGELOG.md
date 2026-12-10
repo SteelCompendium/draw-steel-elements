@@ -65,6 +65,12 @@ for what needs action.
   The start of a block's opening line and the end of its closing line count as outside: the new block lands above or below the old one. With several cursors, one of them inside is enough to refuse. A note that starts with a `---` line that is never closed has no properties, so inserts there work as before. Running an insert twice in a row under a list item is now refused the second time, because the first one leaves the cursor inside the new block.
   Not covered: the `/ds` list still appears in those places (SC-676); picking from it there is refused with the same message.
 
+- [FEATURE] **Montage Test: Set limits… has difficulty buttons** (SC-691, from an RC user's request).
+  The **Set limits…** window, in the montage's menu, has a new row of three buttons above the two number fields: **Easy**, **Moderate** and **Hard**. Each shows the success limit and failure limit the book gives for the number of heroes on the board, for example **Moderate 4 / 2** for three heroes.
+  Press one and the two fields fill in. Nothing is saved until you press **Save**, and you can still type your own numbers. A button shows a check while the two fields hold its numbers. A line under the buttons says how many heroes the numbers are for.
+  The numbers follow the book: Easy 5 / 5, Moderate 6 / 4 and Hard 7 / 3 for five heroes, 1 less on both for each hero under five (never below 2) and 1 more on both for each hero over five. With no heroes on the board the buttons show the numbers for five heroes, and the line says so.
+  The limits do not change on their own when you add or remove a hero later; press the button again for new numbers. The labels and fields in the window now line up.
+
 - [FEATURE] **Montage Test: you can now remove a hero** (SC-690, from an RC user's request).
   The montage's menu (the panel that shows when you hover the card) has a new item, **Remove a hero**, right after **Add a hero**. It opens a small window listing the heroes on the board.
   Pick one and the window says how many logged actions go with them, and the button reads **Remove** and the hero's name. Press it and the hero's row, their skills and every action logged for them are taken out of the note, and the successes and failures totals drop to match.
