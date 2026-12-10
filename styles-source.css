@@ -5823,6 +5823,28 @@ Shared globals
 	flex-direction: column;
 	gap: 0.4em;
 }
+/* SC-691 — the "Set limits…" rows share ONE label column wide enough for the longest label ("Success limit") on one line, so the Difficulty
+   buttons, the Success limit field and the Failure limit field all start at the same x. Scoped to these rows by the modifier: the Log an
+   action sheet's rows keep the 4.6em column they were drawn with. In a phone-width window (the sheet is `100vw - 4em` there) a label
+   goes above its field instead of taking a column. */
+.dse-mt__sheet-field--limits > .dse-mt__sheet-label {
+	flex: 0 0 9.4em;
+	white-space: nowrap;
+}
+@media (max-width: 520px) {
+	.dse-mt__sheet-field--limits {
+		flex-wrap: wrap;
+		gap: 0.2em;
+	}
+	.dse-mt__sheet-field--limits > .dse-mt__sheet-label {
+		flex: 0 0 100%;
+		padding-top: 0;
+	}
+	.dse-mt__sheet-field--limits > .dse-mt__sheet-control,
+	.dse-mt__sheet-field--limits > .dse-mt__sheet-input {
+		flex: 1 1 100%;
+	}
+}
 /* The Result chips carry a glyph beside the word (colourblind rule) — reuses the
    board's own seal vocabulary via inherited colour on data-kind, never a bespoke hue. */
 .dse-mt__sheet-resultchip {

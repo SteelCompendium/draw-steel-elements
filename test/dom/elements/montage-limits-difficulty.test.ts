@@ -1,6 +1,8 @@
 // SC-691 — the "Set limits…" window's Difficulty chips: three chips (Easy, Moderate, Hard) that show the two limits each would set for the
 // heroes on the board now, a press that only fills the two fields, a pressed state (aria-pressed and a check) that follows what the fields
 // hold, and Save writing what the fields hold. No chip writes anything by itself.
+import fs from 'fs';
+import path from 'path';
 import { ElementPipeline } from '../../../src/framework/pipeline';
 import type { ElementPipelineDeps } from '../../../src/framework/pipeline';
 import type { BlockHost, RenderMode } from '../../../src/framework/host/BlockHost';
@@ -36,6 +38,7 @@ function makeDeps(): ElementPipelineDeps {
 }
 
 async function mount(source: string) {
+	let view: any;
 	const containerEl = document.body.appendChild(document.createElement('div'));
 	const replaceSource = jest.fn(async (_body: string) => true);
 	const host = {
@@ -43,13 +46,13 @@ async function mount(source: string) {
 		sourcePath: 'Note.md',
 		containerEl,
 		canPersist: true,
-		addChild: (child: unknown) => child,
+		addChild: (child: unknown) => ((view = child), child),
 		getBlockInfo: () => ({ language: 'ds-montage', lineStart: 0, lineEnd: 12 }),
 		replaceSource,
 		blockKey: () => 'Note.md::ds-montage::0',
 	} as unknown as BlockHost;
 	await new ElementPipeline(makeDeps()).run(montageElement, source, host);
-	return { replaceSource, root: containerEl.firstElementChild as HTMLElement };
+	return { replaceSource, view, root: containerEl.firstElementChild as HTMLElement };
 }
 
 const windowEl = (): HTMLElement => document.querySelector('.modal-container') as HTMLElement;
@@ -146,5 +149,40 @@ describe('SC-691: the "Set limits…" Difficulty chips', () => {
 		(windowEl().querySelector('[data-dse-control="montage.limits.cancel"]') as HTMLButtonElement).click();
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 		expect(replaceSource).not.toHaveBeenCalled();
+	});
+
+	test('the hero count is asked again on every press: a hero added from outside while the window is open redraws the chips, their names and the line, and the press fills the numbers now shown', async () => {
+		const { view } = await open(heroes(3)); // Easy 3 / 3, Moderate 4 / 2, Hard 5 / 2
+		expect(chip('moderate').textContent).toBe('Moderate4 / 2');
+		view.model.participants.push({ name: 'Newcomer' }); // an outside edit, now 4 heroes: Easy 4 / 4, Moderate 5 / 3, Hard 6 / 2
+		chip('moderate').click();
+		expect(['easy', 'moderate', 'hard'].map((d) => chip(d).textContent)).toEqual(['Easy4 / 4', 'Moderate5 / 3', 'Hard6 / 2']);
+		expect(chip('moderate').getAttribute('aria-label')).toBe('Moderate: success limit 5, failure limit 3');
+		expect(hint()).toBe('For the 4 heroes on the board.');
+		expect([field('Success limit').value, field('Failure limit').value]).toEqual(['5', '3']);
+		expect(pressed()).toEqual(['moderate']);
+	});
+
+	test('a hero taken off from outside, down to none, redraws to the five-hero numbers and the line says so; with no change in the count a press leaves the chips alone', async () => {
+		const { view } = await open(heroes(2));
+		chip('easy').click();
+		expect(hint()).toBe('For the 2 heroes on the board.');
+		expect([field('Success limit').value, field('Failure limit').value]).toEqual(['2', '2']);
+		view.model.participants.length = 0;
+		chip('hard').click();
+		expect(hint()).toBe("No heroes on the board yet, so these are the book's numbers for five heroes.");
+		expect([field('Success limit').value, field('Failure limit').value]).toEqual(['7', '3']);
+		expect(chip('hard').getAttribute('aria-label')).toBe('Hard: success limit 7, failure limit 3');
+	});
+
+	test('the three rows carry the shared-label-column modifier (so they line up) and the Log an action rows do not', async () => {
+		await open();
+		const rows = Array.from(windowEl().querySelectorAll('.dse-mt__sheet-field'));
+		expect(rows).toHaveLength(3);
+		expect(rows.every((r) => r.classList.contains('dse-mt__sheet-field--limits'))).toBe(true);
+		// Source-text contract (jsdom has no layout): one label column wide enough for "Success limit" on one line, scoped by the modifier.
+		const sheet = fs.readFileSync(path.join(__dirname, '../../../styles-source.css'), 'utf8');
+		expect(sheet).toMatch(/\.dse-mt__sheet-field--limits > \.dse-mt__sheet-label \{[^}]*flex:\s*0 0 9\.4em;[^}]*white-space:\s*nowrap;/);
+		expect(sheet).not.toMatch(/\.dse-mt__sheet-field \{[^}]*9\.4em/);
 	});
 });

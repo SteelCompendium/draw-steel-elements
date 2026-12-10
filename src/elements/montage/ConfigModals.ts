@@ -10,7 +10,7 @@ import type { App } from 'obsidian';
 import { setIcon } from 'obsidian';
 import { DseModal, setPressedState, stampControl } from '@/framework/kit';
 import { FOCUS_AT_ATTR } from '@/framework/kit/controlFocus';
-import type { MontageDifficulty, MontageHeroRemoval } from './model';
+import type { MontageDifficulty, MontageHeroRemoval, MontageLimitPair } from './model';
 import { montageLimitsForHeroes } from './model';
 
 export class MontageAddHeroModal extends DseModal {
@@ -197,29 +197,39 @@ export class MontageSetLimitsModal extends DseModal {
 		// Difficulty chips (SC-691): each shows the two limits it would set for the heroes on the board now. A chip is pressed whenever the
 		// two fields equal its numbers, so the check follows what the Director types as well as what they press. The check is the same
 		// glyph the hero chips use, shown only while pressed, so the state never rests on colour alone.
-		const heroes = this.heroCount();
-		const limits = montageLimitsForHeroes(heroes);
-		const diffRow = this.body.createDiv({ cls: 'dse-mt__sheet-field' });
+		// The count is the LIVE board's (SC-627's rule): asked when the window opens and again on every press, because an outside edit can
+		// add or take off a hero while the window is open. A press that finds a new count redraws the chips and the line first, then fills
+		// the fields with the numbers the chips now show, so a press never writes numbers other than the ones its chip displays.
+		const diffRow = this.body.createDiv({ cls: 'dse-mt__sheet-field dse-mt__sheet-field--limits' });
 		diffRow.createSpan({ cls: 'dse-mt__sheet-label', text: 'Difficulty' });
 		const diffControl = diffRow.createDiv({ cls: 'dse-mt__sheet-control' });
 		const diffGroup = diffControl.createDiv({ cls: 'dse-mt__sheet-difficulty' });
 		diffGroup.setAttribute('role', 'group');
 		diffGroup.setAttribute('aria-label', 'Difficulty');
 		const chips = DIFFICULTY_CHIPS.map(({ value, label }) => {
-			const pair = limits[value];
 			const chip = diffGroup.createEl('button', { cls: 'dse-optchip dse-mt__sheet-diffchip' });
 			chip.setAttribute('type', 'button');
-			chip.setAttribute('aria-label', `${label}: success limit ${pair.success}, failure limit ${pair.failure}`);
 			stampControl(chip, `montage.limits.difficulty.${value}`);
 			const name = chip.createSpan({ cls: 'dse-mt__sheet-diffname' });
 			setIcon(name.createSpan({ cls: 'dse-mt__sheet-chipglyph' }), 'check');
 			name.createSpan({ text: label });
-			chip.createSpan({ cls: 'dse-mt__sheet-diffnums', text: `${pair.success} / ${pair.failure}` });
-			return { chip, pair };
+			const nums = chip.createSpan({ cls: 'dse-mt__sheet-diffnums' });
+			return { chip, nums, value, label, pair: { success: 0, failure: 0 } as MontageLimitPair };
 		});
-		diffControl.createDiv({ cls: 'dse-mt__sheet-hint', text: difficultyHint(heroes) });
+		const hint = diffControl.createDiv({ cls: 'dse-mt__sheet-hint' });
+		const drawChips = (heroes: number): void => {
+			const limits = montageLimitsForHeroes(heroes);
+			for (const c of chips) {
+				c.pair = limits[c.value];
+				c.chip.setAttribute('aria-label', `${c.label}: success limit ${c.pair.success}, failure limit ${c.pair.failure}`);
+				c.nums.setText(`${c.pair.success} / ${c.pair.failure}`);
+			}
+			hint.setText(difficultyHint(heroes));
+		};
+		let drawnFor = this.heroCount();
+		drawChips(drawnFor);
 
-		const successRow = this.body.createDiv({ cls: 'dse-mt__sheet-field' });
+		const successRow = this.body.createDiv({ cls: 'dse-mt__sheet-field dse-mt__sheet-field--limits' });
 		successRow.createSpan({ cls: 'dse-mt__sheet-label', text: 'Success limit' });
 		const successInput = successRow.createEl('input', { cls: 'dse-mt__sheet-input', type: 'number' });
 		successInput.value = String(this.successLimit);
@@ -227,7 +237,7 @@ export class MontageSetLimitsModal extends DseModal {
 		successInput.setAttribute('aria-label', 'Success limit');
 		stampControl(successInput, 'montage.limits.success');
 
-		const failureRow = this.body.createDiv({ cls: 'dse-mt__sheet-field' });
+		const failureRow = this.body.createDiv({ cls: 'dse-mt__sheet-field dse-mt__sheet-field--limits' });
 		failureRow.createSpan({ cls: 'dse-mt__sheet-label', text: 'Failure limit' });
 		const failureInput = failureRow.createEl('input', { cls: 'dse-mt__sheet-input', type: 'number' });
 		failureInput.value = String(this.failureLimit);
@@ -240,10 +250,15 @@ export class MontageSetLimitsModal extends DseModal {
 			const now = { success: Number(successInput.value) || 0, failure: Number(failureInput.value) || 0 };
 			chips.forEach(({ chip, pair }) => setPressedState(chip, pair.success === now.success && pair.failure === now.failure));
 		};
-		chips.forEach(({ chip, pair }) =>
-			this.lifecycle.registerDomEvent(chip, 'click', () => {
-				successInput.value = String(pair.success);
-				failureInput.value = String(pair.failure);
+		chips.forEach((c) =>
+			this.lifecycle.registerDomEvent(c.chip, 'click', () => {
+				const heroes = this.heroCount();
+				if (heroes !== drawnFor) {
+					drawnFor = heroes;
+					drawChips(heroes);
+				}
+				successInput.value = String(c.pair.success);
+				failureInput.value = String(c.pair.failure);
 				reflect();
 			}),
 		);
