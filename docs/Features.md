@@ -255,8 +255,8 @@ easy way to get one is **Insert Draw Steel: compendium reference** (see
 
 ### Putting it together
 
-This is the example `/ds` writes. Copy it with the button in its top-right corner and paste
-it into a note.
+This is the example `/ds` writes. (`/ds` starts the block with `ds-ft`, the short name. Both
+names work.) Copy it with the button in its top-right corner and paste it into a note.
 
 ````markdown
 ```ds-feature
