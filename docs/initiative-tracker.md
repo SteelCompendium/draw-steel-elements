@@ -10,7 +10,7 @@ minion squads and Malice for you, and saves every click back into your note.
 | **Block name** | `ds-initiative`. Shorter names that do the same thing: `ds-it`, `ds-init`, `ds-initiative-tracker` |
 | **Fastest way to make one** | Type `/ds` in a note and pick **Initiative tracker** |
 | **Where your changes go** | Into the block itself. Close the note, come back tomorrow, and the fight is where you left it |
-| **Needs the compendium?** | Only if you pull monsters from it ([Compendium Sync](compendium-sync.md)) |
+| **Needs the compendium?** | Only if you pull monsters from it ([Sync the compendium](compendium-sync.md), [Compendium reference](compendium-reference.md)) |
 
 <div class="grid cards" markdown>
 
@@ -120,7 +120,7 @@ and **+** and its own box underneath.
 | Button | What it does |
 |---|---|
 | **Kill** | Creatures: sets Stamina to 0. Heroes: sets Stamina to minus half their maximum. Removes all temporary Stamina. |
-| **Full Heal** | Sets Stamina back to the maximum. |
+| **Full Heal** | Sets Stamina back to the maximum and removes all temporary Stamina. |
 | **Heal Recovery Value** (heroes) | Heals one third of the hero's maximum Stamina. The tracker does not keep count of a hero's Recoveries, so this spends none. The first time you press it in a Stamina window, it asks you to confirm that; **Cancel** (or ++escape++) changes nothing. |
 | **Spend Recovery** (creatures) | Always greyed out: creatures have no Recoveries in Draw Steel. Hover it to see the reason. |
 
@@ -326,7 +326,9 @@ removes the title.
 ## Set up an encounter
 
 Everything you saw above comes from a few lines of text inside the block. Switch to
-**Editing view** to change them, and back to **Reading view** to see the result.
+**Editing view** to change them, and back to **Reading view** to see the result. While you
+type, Obsidian suggests the fields this block accepts (see
+[Autocomplete inside a block](writing-blocks.md#autocomplete-inside-a-block)).
 
 !!! tip "Never written YAML before?"
     The text inside the block is called **YAML**. You only need three rules for this page:
@@ -512,11 +514,11 @@ Put it on its own line at the top of the block. You can also set it at the table
 
 ### Putting it together
 
-This is the example `/ds` writes. Copy it with the button in its top-right corner and paste
-it into a note.
+This is the example `/ds` writes. It uses the short block name `ds-it`; the longer names work
+too. Copy it with the button in its top-right corner and paste it into a note.
 
 ````markdown
-```ds-initiative
+```ds-it
 name: "The Ford of Bruinen"
 heroes:
   - name: "Frodo Baggins"
@@ -667,11 +669,11 @@ A blank `icon:` means the default icon.
   [Blocks inside callouts and quotes](writing-blocks.md#blocks-inside-callouts-and-quotes).
 - Printing and PDF export. The Malice log prints open; the "Untitled encounter" prompt
   doesn't print.
+- Field suggestions while you type, including inside each hero and each creature. See
+  [Autocomplete inside a block](writing-blocks.md#autocomplete-inside-a-block).
 
 **Doesn't work yet, or works differently than you might expect**
 
-- **No autocomplete inside this block.** Typing a field name inside a `ds-initiative`
-  block doesn't suggest anything yet. Copy the examples on this page.
 - **On a Canvas the tracker is read-only.** It draws, but you can't click to change it.
   See [Build a character sheet in Canvas](canvas-character-sheet.md).
 - **Inside a list item, nothing saves.** A tracker indented under a `-` or `1.` bullet

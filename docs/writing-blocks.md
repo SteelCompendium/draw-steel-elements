@@ -113,25 +113,23 @@ mcdm.heroes.v1/kit/panther
 Nothing is copied into your note but the code, so the card always shows the currently
 synced version of that entry. This is what you want for official content you just need to
 look at. For a statblock, an ability or a featureblock, the block uses that element's own
-name (`ds-statblock`, `ds-feature`, `ds-featureblock`) instead of `ds-scc`.
+name (`ds-sb`, `ds-feature`, `ds-featureblock`) instead of `ds-scc`.
 
 While the search list is open, hold ++shift++ when you pick an entry to insert an inline
 link instead, or ++ctrl++ (++cmd++ on a Mac) to copy just the code.
 
 ### Insert Draw Steel: compendium block (snapshot)
 
-Searches statblocks, features and featureblocks, and pastes the entry's **full YAML** into
+Searches statblocks, features and featureblocks, and pastes the entry's YAML into
 your note as an editable copy.
 
 **Why you'd want that:** it's the starting point for homebrew. Drop in a goblin, change its
-Stamina, give it a new ability, rename it — and it's yours. What lands in your note is the
-entry's content, without the `metadata:` block the compendium keeps beside it. For an ability
-that block repeated most of the entry a second time — its name, its effects, its flavor text,
-its action type — and the card was always built from the real fields, so editing the copy
-changed nothing. Leaving it out keeps that trap out of your note. A snapshot deliberately does
-*not* keep up with the compendium afterwards; your edits are the whole point, and a sync that
-overwrote them would defeat it. If you want content that keeps updating, use **Insert
-compendium reference** instead.
+Stamina, give it a new ability, rename it — and it's yours. Most of the compendium's `metadata:`
+block is left out of the copy, because editing it changes nothing on the card. A few
+`metadata:` lines stay, because the card reads them (the entry's code, for one). Leave those
+alone. A snapshot deliberately does *not* keep up with the compendium afterwards; your edits
+are the whole point, and a sync that overwrote them would defeat it. If you want content that
+keeps updating, use **Insert compendium reference** instead.
 
 Snapshots are offered for statblocks, features and featureblocks only.
 

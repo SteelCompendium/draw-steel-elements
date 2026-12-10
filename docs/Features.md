@@ -259,7 +259,7 @@ This is the example `/ds` writes. (`/ds` starts the block with `ds-ft`, the shor
 names work.) Copy it with the button in its top-right corner and paste it into a note.
 
 ````markdown
-```ds-feature
+```ds-ft
 type: feature
 feature_type: ability
 name: Coverage Strike

@@ -155,7 +155,7 @@ This is the example `/ds` writes. (`/ds` starts the block with `ds-fb`, the shor
 names work.) Copy it with the button in its top-right corner and paste it into a note.
 
 ````markdown
-```ds-featureblock
+```ds-fb
 type: featureblock
 featureblock_type: Malice Features
 name: Angulotl Malice

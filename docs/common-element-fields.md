@@ -126,7 +126,7 @@ the menu: the [horizontal rule](horizontal-rule.md) (`ds-hr`).
 
 ### Blocks that aren't a list of fields
 
-A [compendium reference](compendium-sync.md#referencing-a-compendium-entry-in-your-notes)
+A [compendium reference](compendium-reference.md)
 block has no list of `field: value` lines to add one more to — its body is only the entry's
 code.
 

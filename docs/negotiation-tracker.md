@@ -260,11 +260,11 @@ These are the rows in the Interest list. Any you leave out show a placeholder su
 
 ### Putting it together
 
-This is the example `/ds` writes. Copy it with the button in its top-right corner and paste
-it into a note.
+This is the example `/ds` writes. It uses the short block name `ds-nt`; the longer names work
+too. Copy it with the button in its top-right corner and paste it into a note.
 
 ````markdown
-```ds-negotiation
+```ds-nt
 name: "Convincing Frodo to remember the taste of strawberries"
 initial_interest: 3
 initial_patience: 3

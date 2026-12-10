@@ -225,11 +225,11 @@ height: 1.5   # (1)!
 
 ### Putting it together
 
-This is the example `/ds` writes. Copy it with the button in its top-right corner and paste
-it into a note.
+This is the example `/ds` writes. It uses the short block name `ds-stam`; the longer names work
+too. Copy it with the button in its top-right corner and paste it into a note.
 
 ````markdown
-```ds-stamina-bar
+```ds-stam
 max_stamina: 20
 current_stamina: 15
 temp_stamina: 5
@@ -281,13 +281,13 @@ recoveries_max: 10
   two lines: the numbers and gauge on one, the Recovery markers and **Catch Breath** on the
   next.
 - Keyboard use: the bar, the marker row and the Stamina window all work without a mouse.
+- Field suggestions while you type. See
+  [Autocomplete inside a block](writing-blocks.md#autocomplete-inside-a-block).
 
 **Doesn't work yet, or works differently than you might expect**
 
 - **`style: sheet` shows a notice instead of a bar.** It reads "Sheet style is not
   implemented, use default style". Leave `style` out, or set it to `default`.
-- **No autocomplete inside this block.** The block doesn't suggest field names as you type
-  yet. Copy the examples on this page.
 - **On a Canvas the bar is read-only.** It draws, but you can't click it to change it. See
   [Build a character sheet in Canvas](canvas-character-sheet.md).
 - **Inside a list item, nothing saves.** A bar indented under a `-` or `1.` bullet draws, but

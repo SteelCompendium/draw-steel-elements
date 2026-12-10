@@ -140,7 +140,7 @@ Guides: [Getting started](./docs/getting-started.md) ·
   inside a plain quote, and a block inside a list item can't save your clicks. Reading view
   has none of these limits. Each element's page ends with what works and what doesn't yet.
 - The compendium's file layout is still developing; a future sync may rename or move a
-  compendium file you linked to. [Reference entries by code](./docs/compendium-sync.md#referencing-a-compendium-entry-in-your-notes)
+  compendium file you linked to. [Reference entries by code](./docs/compendium-reference.md)
   if you want links that survive that.
 
 ## Third-party fonts
