@@ -167,8 +167,8 @@ style: chips    # (1)!
 | `chips` | Each group is a thin titled band over a run of small tags. Skills the hero has are raised tags with a solid diamond. The rest are faint. The whole list fits in about one screen. |
 | `list` | The classic one-column checklist, with no tallies. |
 
-<!-- SC419-MEDIA: skills-style-chips.png | The Skills element with style: chips, a few skills marked as owned | kind: note, source: browser harness, body: a ds-skills block with style: chips and skills Heal, Sneak -->
-<!-- SC419-MEDIA: skills-style-list.png | The Skills element with style: list, a few skills marked as owned | kind: note, source: browser harness, body: a ds-skills block with style: list and skills Heal, Sneak -->
+![The Skills element with style chips: five titled groups of small tags, with Heal and Sneak raised and marked with a solid diamond and every other skill faint](Media/skills-style-chips.png)
+![The Skills element with style list: five titled groups as a one-column checklist, with the boxes for Heal and Sneak filled in](Media/skills-style-list.png)
 
 ### 4. Hide the skills a hero doesn't have (optional)
 

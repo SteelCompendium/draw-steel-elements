@@ -131,7 +131,7 @@ instead.
 - **Just logged the wrong thing.** Press **Undo**. It removes only the single most recent
   action. For anything older, click its cell.
 
-<!-- SC419-MEDIA: montage-correct-and-back.gif | clicking a logged cell opens the Correct window, the result is changed and saved, then Back to round 2 is pressed | gif/obsidian/body: a montage in round 3 with logged actions -->
+![Clicking Bram's logged round 2 cell opens the Correct window with the recorded failure. Choosing Success and pressing Save changes it, then Back to round 2 steps the montage back to round 2](Media/montage-correct-and-back.gif)
 
 ### End a round, or go back
 

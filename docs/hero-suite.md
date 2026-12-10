@@ -4,7 +4,7 @@ Build a session note for your hero in about ten minutes. When you're done, it sh
 hero's Characteristics, a Stamina bar with Recoveries, and a counter for Victories. Everything
 you click saves back into the note, so it's all still there next session.
 
-<!-- SC419-MEDIA: hero-session-note.png | a note headed Aria with a Characteristics row, a Stamina bar with a row of Recovery markers, and a counter named Victories | note/obsidian/body: the finished note from this tutorial -->
+![The finished note in Obsidian: a heading "Aria", a Characteristics row, a Stamina bar at 45 of 45 with a row of eight Recovery markers and the Catch Breath button, and a counter named Victories at 0](Media/hero-session-note.png)
 
 You'll make three things:
 

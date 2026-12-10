@@ -19,7 +19,7 @@ adds your edges, banes and bonuses, and lights up the tier you got.
 
 Cards that are already open in a note pick up the change straight away.
 
-<!-- SC419-MEDIA: rolling-settings.png | The Rolling settings page: Enable rolling, Roller and Click ability to roll | kind:'settings', page:'Rolling' -->
+![The Rolling settings page with Enable rolling, Roller and Click ability to roll](Media/rolling-settings.png)
 
 The Rolling page has three settings:
 
@@ -50,7 +50,7 @@ every number that went into the total:
   **Critical! · 22** and adds "Natural 19–20: you gain an additional main action this turn."
   If the ability has a `crit` line, that row lights up too.
 
-<!-- SC419-MEDIA: rolling-result-card.png | An ability card after a roll, with the result card, Reroll and Clear buttons under the lit tier row | kind:'note' (open the card with rolling enabled, then click the dice button) -->
+![An ability card after a roll: one tier row is highlighted and the others are dimmed, and a result card under the roll strip shows the tier, the total, the dice, and Reroll and Clear buttons](Media/rolling-result-card.png)
 
 ## Add edges, banes and bonuses
 
@@ -70,7 +70,7 @@ A line under the steppers says what your edges and banes do right now: **No edge
 **Edge +2**, **Bane −2**, **Double edge — tier ↑**, **Double bane — tier ↓** or
 **Edges & banes cancel**.
 
-<!-- SC419-MEDIA: rolling-modifiers-open.png | The roll strip with Modifiers open: characteristic stepper, Edges and Banes steppers, the two checkboxes and Reset modifiers | kind:'note' (card with rolling enabled, click the dice button, then open Modifiers) -->
+![The roll strip with Modifiers open: a Reason stepper, Edges and Banes steppers, the line "No edges or banes", the Skill applies (+2) and Main action checkboxes, and Reset modifiers](Media/rolling-modifiers-open.png)
 
 Your last modifiers for each ability are remembered until you close Obsidian. They are never
 saved in the note.

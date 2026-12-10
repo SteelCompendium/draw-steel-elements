@@ -84,7 +84,7 @@ you write is stable; the card it produces is not specified.
 | "**…**" **has no renderer in this plugin** | The entry is a kind the plugin can't draw yet | Nothing to fix. Read it in the synced note instead |
 | "**…**" **found but not renderable** … **re-sync** | The synced file is from an older compendium release | Sync again |
 
-<!-- SC419-MEDIA: scc-not-installed.png | A ds-scc block that shows "Not installed locally." with the View on steelcompendium.io link and the sync hint | kind:'note' (body: an SCC code that is not in the demo vault) -->
+![A card reading "Not installed locally." with a "View on steelcompendium.io" link and the line Run "Sync compendium" to embed it here.](Media/scc-not-installed.png)
 
 If the body of the block isn't a single code, you get a short message that starts with what is
 wrong and ends with "Run "Insert Draw Steel: compendium reference" to search the compendium and

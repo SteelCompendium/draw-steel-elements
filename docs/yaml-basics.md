@@ -178,7 +178,7 @@ Without the space, YAML reads `max_stamina:20` as one piece of text, not a name 
 value. On a Stamina bar the card lists `type: must be object` three times. If you see
 `type: must be object`, look for a missing space after a colon.
 
-<!-- SC419-MEDIA: yaml-error-missing-space.png | The Stamina bar's error card titled "Stamina bar: failed to render (schema)", with "type: must be object" listed three times, for a block whose only line is max_stamina:20 | kind:'note', source:browser, body: ds-stamina-bar with the single line "max_stamina:20" -->
+![The Stamina bar's error card, titled "Stamina bar: failed to render (schema)", listing "type: must be object" three times](Media/yaml-error-missing-space.png)
 
 ### A word where a number goes
 
@@ -194,7 +194,7 @@ The card names the field and says what it wants: **max_stamina must be a whole, 
 number.** Numbers must be whole (no `1.5`) and written as digits. A number in quotes
 (`"20"`) counts as text, so it gets the same card.
 
-<!-- SC419-MEDIA: yaml-error-wrong-type.png | The Stamina bar's error card with the line "max_stamina: max_stamina must be a whole, positive number." | kind:'note', source:browser, body: ds-stamina-bar with "max_stamina: twenty" -->
+![The Stamina bar's error card, titled "Stamina bar: failed to render (schema)", with one problem that ends "max_stamina must be a whole, positive number."](Media/yaml-error-wrong-type.png)
 
 ### A line is missing
 
@@ -212,7 +212,7 @@ When a required line is left out, the card says which one. For the Stamina bar i
 bar**. Each element page has a field table with a **Needed?** column, so you can check
 what a block must have.
 
-<!-- SC419-MEDIA: yaml-error-missing-field.png | The Stamina bar's error card saying max_stamina is required, for a block that only has current_stamina | kind:'note', source:browser, body: ds-stamina-bar with "current_stamina: 5" -->
+![The Stamina bar's error card, titled "Stamina bar: failed to render (schema)", with one problem that ends "max_stamina is required - please specify the maximum stamina value for this stamina bar"](Media/yaml-error-missing-field.png)
 
 ### Lines pushed in by accident
 
@@ -229,7 +229,7 @@ current_stamina: 5
 A line pushed in under a plain `name: value` line has nothing to belong to. YAML can't read
 it, so you get a `parse` card instead of the element. Line it up with the line above.
 
-<!-- SC419-MEDIA: yaml-error-parse.png | The Stamina bar's error card titled "Stamina bar: failed to render (parse)" with Obsidian's explanation of the crooked indentation | kind:'note', source:browser, body: ds-stamina-bar with "max_stamina: 20" then "  current_stamina: 5" -->
+![The Stamina bar's error card, titled "Stamina bar: failed to render (parse)", saying "Nested mappings are not allowed in compact mappings at line 1, column 14" above the line max_stamina: 20 with a caret under it](Media/yaml-error-parse.png)
 
 ### An unquoted colon
 

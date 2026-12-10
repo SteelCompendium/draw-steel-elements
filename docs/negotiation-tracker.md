@@ -171,7 +171,7 @@ When that happens:
 
 Nothing is locked. If you set a level wrong, move the seal back and the banner goes away.
 
-<!-- SC419-MEDIA: negotiation-over.gif | the last Patience seal is clicked, the Negotiation over banner appears under the Interest list and Complete Argument switches off | gif/browser/body: negotiation fixture-ended style, Patience at 1 -->
+![Moving the Patience seal to 0 shows a Final offer banner under the Interest list and switches off Complete Argument. Moving Patience back to 3 removes the banner. Moving Interest to 5 shows a Negotiation over banner](Media/negotiation-over.gif)
 
 ### Start over
 

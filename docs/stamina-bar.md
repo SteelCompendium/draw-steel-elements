@@ -92,7 +92,7 @@ Stamina window opens.
 
 ![The Stamina window: an Apply box with Damage and Healing buttons on the left, the Stamina and Temporary Stamina steppers in the middle, quick buttons on the right, Reset at the bottom left and an apply button at the bottom right](Media/stamina-bar-modal.png)
 
-<!-- SC419-MEDIA: stamina-bar-modal.png | the Stamina window for a bar that tracks Recoveries, so the quick button reads Spend Recovery | modal/obsidian/body: a stamina bar with recoveries and recoveries_max -->
+
 
 The window has three parts. **Nothing is saved until you press the button in the
 bottom-right corner.** That button's label tells you what it will do (for example

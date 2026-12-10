@@ -22,6 +22,10 @@ below ships as 7.0.0.
 Upgrading from 5.x or 6.0.x? See the [migration guide](docs/migrating-to-7.md)
 for what needs action.
 
+- [FEATURE] **The docs site is rewritten for people who have never written YAML** (SC-419).
+  There is a YAML in 5 minutes page, a glossary, and a page for each element that shows how to use it at the table first and how to set it up second. New pages cover rolling, compendium references, "Reference or copy?", compendium links, troubleshooting and a known-limitations page that collects what doesn't work yet.
+  The docs now also say that blocks draw in Live Preview when your cursor is outside them, and every screenshot and GIF is regenerated from the plugin.
+
 - [FIX] **Typing inside an initiative tracker block now suggests its fields, including the fields inside each hero and creature; other blocks suggest nested fields too** (SC-707).
   Before: a `ds-initiative` block offered nothing while you typed, and no block offered a field that sits inside another one (a hero's `max_stamina`, a creature's `amount`).
   Now the list opens in the initiative tracker for `name`, `round`, `heroes`, `enemy_groups` and `malice`, and inside a hero, an enemy group, a creature and `malice` for the fields you write yourself (`max_stamina`, `squad_role`, `round_gain` and so on; `squad_role:` also lists `minion`, `captain` and `attached`). Fields the tracker keeps for itself while you play (turn marks, stamina pools, the instances list, the Malice log) are not offered. Other blocks do the same inside their nested fields, for example a Skills block's `custom_skills` entries.

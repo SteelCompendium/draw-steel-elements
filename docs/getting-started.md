@@ -42,7 +42,7 @@ In Reading view you see what that text draws:
 
 ![The same note in Reading view, showing a goblin statblock drawn from that text](Media/tutorial-reading-mode.png)
 
-<!-- SC419-MEDIA: getting-started-live-preview.png | A note in Live Preview with a statblock drawn where the cursor is outside the block | kind:'note', source:obsidian, body: tutorial note with the statblock block, opened in Live Preview (needs a livePreview option that sets state.source:false) -->
+![A note in Live Preview: a heading and a line of text, then a goblin statblock drawn below them. A small code button sits at the block's top-right corner](Media/getting-started-live-preview.png)
 
 If you ever see grey text where you expected a card, one of three things is going on:
 

@@ -33,7 +33,7 @@ You can also reach it from the keyboard: Tab into an element and the panel appea
 Click the collapse chevron and the whole element folds down to a single line: its type, its
 name, and an expand button (a chevron pointing down) on the right.
 
-<!-- SC419-MEDIA: common-fields-collapsed.png | Four collapsed elements stacked, each one line with its type, name or number, and an expand chevron on the right: a statblock, a Stamina bar, a montage tracker and a Skills block | kind:'note', source:browser, bodies with collapsed: true -->
+![Four collapsed elements, one line each: a statblock named Human Bandit Chief, a Stamina bar reading 15/20, a montage named Cross the Ashfall Wastes at round 1, and a Skills block reading 3 selected. Each line ends with a downward chevron](Media/common-fields-collapsed.png)
 
 What each line shows:
 
