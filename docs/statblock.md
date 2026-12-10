@@ -222,8 +222,8 @@ To get an editable copy of a creature instead, use **Insert Draw Steel: compendi
 
 ### Putting it together
 
-This is the example `/ds` writes. Copy it with the button in its top-right corner and paste
-it into a note.
+This is the example `/ds` writes. (`/ds` starts the block with `ds-sb`, the short name. Both
+names work.) Copy it with the button in its top-right corner and paste it into a note.
 
 ````markdown
 ```ds-statblock
