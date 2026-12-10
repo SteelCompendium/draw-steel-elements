@@ -1,129 +1,302 @@
-# Stamina Bar Element
+# Stamina Bar
 
-The Stamina Bar Element is a tool designed to parse and display a character's stamina within Obsidian.
-It allows you to define a character's maximum stamina, current stamina, and temporary stamina using 
-YAML syntax, and then renders this information as an interactive stamina bar for easy tracking during 
-gameplay or writing.
+A hero's Stamina in one glance: current, maximum and temporary Stamina, plus Recoveries, Catch
+Breath, and the Winded and Dying states. It works in a session note or on a
+[Canvas character sheet](canvas-character-sheet.md), and it saves every change back into your
+note.
 
-## Usage
+![The Stamina bar in use: the Stamina window opens, damage is applied, and a Recovery is spent to catch a breath](Media/stamina-bar.gif)
 
-To use the Stamina Bar Element, insert a code block with the language identifier
-`ds-stamina-bar` (or the shorter `ds-stamina` / `ds-stam`) in your Obsidian note, and then
-define your stamina values using YAML syntax inside the code block.
+| | |
+|---|---|
+| **Block name** | `ds-stamina-bar`. Shorter names that do the same thing: `ds-stamina`, `ds-stam` |
+| **Fastest way to make one** | Type `/ds` in a note and pick **Stamina bar** |
+| **Where your changes go** | Into the block itself. Close the note, come back tomorrow, and your Stamina is where you left it |
+| **Needs the compendium?** | No |
 
-### Example stamina bar:
+<div class="grid cards" markdown>
 
+-   **[Use it at the table](#use-it-at-the-table)**
+
+    Take damage, heal, spend Recoveries and catch your breath.
+
+-   **[Set it up](#set-it-up)**
+
+    Write the block, one step at a time.
+
+-   **[Field reference](#field-reference)**
+
+    Every line the block understands, in a table.
+
+-   **[What works and what doesn't yet](#what-works-and-what-doesnt-yet)**
+
+    Known limits, so you don't have to guess.
+
+</div>
+
+Building a whole hero in one note? Follow [Track your hero](hero-suite.md).
+
+## Make one in 30 seconds
+
+1. Open a note in **Editing view**.
+2. On an empty line, type `/ds`, then keep typing `stam` and pick **Stamina bar**.
+   (Or open the command palette, ++ctrl+p++ / ++cmd+p++, and run
+   **Insert Draw Steel: Stamina bar**.)
+3. Switch to **Reading view** with ++ctrl+e++ (++cmd+e++ on a Mac).
+
+You now have a working bar. Click it: nothing you do can break it. To track your own hero,
+go to [Set it up](#set-it-up).
+
+---
+
+## Use it at the table
+
+![A Stamina bar showing 31 of 48 with 4 temporary Stamina, and below it a row of ten Recovery markers, six of them filled, and a Catch Breath button](Media/stamina-bar.png)
+
+From top to bottom:
+
+1. **The crest and the word "Stamina"**, with the state beside it when it matters: **Winded**
+   or **Dying**.
+2. **The numbers**: current Stamina large, a slash, then the maximum. Temporary Stamina
+   shows as a small **+4** chip beside them.
+3. **The gauge**.
+4. **Recoveries** (only if you set them up): a row of markers, and the **Catch Breath**
+   button at the right.
+
+!!! info "Every change is saved in your note"
+    The bar writes Stamina and Recoveries back into the block's text. Close Obsidian and
+    reopen it, or open the note on another device that syncs your vault, and the numbers are
+    exactly where you left them.
+
+### Read the gauge
+
+The gauge isn't a plain left-to-right fill, on purpose.
+
+- **Zero is a marked line, not the left edge.** Stamina fills to the right of it. The
+  engraved stretch to its left is the range below zero that a hero has (down to minus half
+  their maximum). It only fills once you're actually in it, so a full bar always means
+  Stamina you have.
+- **Temporary Stamina is a plate at the end of the fill**, on the same scale. When you have
+  some, the scale widens to the maximum plus the temporary Stamina, and a small mark shows
+  where your real maximum sits.
+- **The state is never only a color.** The crest changes shape: a shield (steady), a shield
+  with an alert mark (**Winded**), and a skull (**Dying**). The state word says it too.
+
+**Winded** means your Stamina is half your maximum or below (rounded down). **Dying** means
+0 or below.
+
+### Change Stamina (damage, healing, temporary Stamina)
+
+**Click the bar.** (From the keyboard: Tab to it and press ++enter++ or ++space++.) The
+Stamina window opens.
+
+![The Stamina window: an Apply box with Damage and Healing buttons on the left, the Stamina and Temporary Stamina steppers in the middle, quick buttons on the right, Reset at the bottom left and an apply button at the bottom right](Media/stamina-bar-modal.png)
+
+<!-- SC419-MEDIA: stamina-bar-modal.png | the Stamina window for a bar that tracks Recoveries, so the quick button reads Spend Recovery | modal/obsidian/body: a stamina bar with recoveries and recoveries_max -->
+
+The window has three parts. **Nothing is saved until you press the button in the
+bottom-right corner.** That button's label tells you what it will do (for example
+"Lose 7 Stamina" or "Gain 4 Temp Stamina"). While nothing has changed it reads **No Stamina
+Change**. **Reset** (bottom left) undoes what you've set up so far, and closing the window
+saves nothing.
+
+**To apply damage or healing:**
+
+1. Type the amount in the **Apply** box.
+2. Click **Damage** or **Healing**. Damage uses up temporary Stamina first, then Stamina.
+3. Press the bottom-right button.
+
+**To set a number directly:** use the **−** and **+** buttons beside the Stamina value (one
+point at a time), or type a new value into the box. **Temporary Stamina** has its own **−**
+and **+** and its own box underneath. Stamina can't go above your maximum, or below minus half
+of it.
+
+**Quick buttons** on the right:
+
+| Button | What it does |
+|---|---|
+| **Kill** | Sets Stamina to minus half your maximum. Removes all temporary Stamina |
+| **Full Heal** | Sets Stamina back to the maximum. Removes all temporary Stamina |
+| **Spend Recovery** (when the bar tracks Recoveries) | Heals one third of your maximum Stamina (rounded down) and spends one Recovery. Greyed out, with the reason as its tooltip, when you have none left or nothing to heal |
+| **Heal Recovery Value** (when the bar doesn't track Recoveries) | Heals the same amount and spends nothing. The first time you press it in a window, it asks you to confirm. **Cancel** changes nothing |
+
+These buttons stage a change like the others. Press the bottom-right button to save it.
+
+<a id="recoveries-and-winded"></a>
+
+### Change Recoveries
+
+Add Recoveries to your block (see [Set it up](#3-recoveries)) and a row of markers appears
+under the bar. Filled markers are Recoveries you still have. Markers come in groups of four.
+
+- **Click a marker to set the count.** Click the last filled marker to spend exactly one.
+  Click the first empty one to get exactly one back. Click further along to change several in
+  one click, because the game can take Recoveries in multiples.
+- **With the keyboard:** Tab to the row, then use the arrow keys to step by one (right and up
+  add, left and down subtract). ++home++ empties it and ++end++ fills it. A click leaves the
+  keyboard on the row, so you can carry on with the keys.
+- **Every change offers an Undo** in the notice that appears, for example
+  "Recoveries: 6 → 5".
+
+Prefer a safer way to edit? Turn on **Settings → Draw Steel Elements → Element defaults →
+Advanced → Edit Recoveries with a popover**. Then a click on the row (or an arrow key) opens a
+small **−** / **+** popover instead of changing the count straight away, so no single stray
+input can change it.
+
+### Catch Breath
+
+**Catch Breath** (the button with the wind icon at the right of the Recoveries row) spends
+one Recovery to heal one third of your maximum Stamina (rounded down), up to your maximum.
+Hover it to see its name. The notice that follows offers **Undo**, for example "Caught breath:
++16 Stamina, −1 Recovery".
+
+It's greyed out, and the tooltip says why, when:
+
+- you have no Recoveries left;
+- you're **Dying** (at 0 Stamina or below);
+- you're already at maximum Stamina;
+- the Recovery value is 0 (a maximum of 2 or less).
+
+So it never spends a Recovery for nothing. The popover's **Catch breath** button follows the
+same rule.
+
+### Collapse it
+
+Hover the bar and use the collapse chevron at the top-right corner. Collapsed, the bar reads
+as one line, `STAMINA (31/48)`. See
+[The element menu, and collapsing a block](common-element-fields.md).
+
+---
+
+## Set it up
+
+Everything above comes from a few lines of text inside the block. Switch to **Editing view**
+to change them, and back to **Reading view** to see the result.
+
+!!! tip "Never written YAML before?"
+    The text inside the block is called **YAML**. You only need three rules for this page:
+
+    1. Each line is a **name, a colon, a space, and a value**: `max_stamina: 48`.
+    2. A line starting with **`-`** begins a new item in a list. You won't need one here.
+    3. **Indentation matters.** Lines pushed in by the same number of spaces belong
+       together. This block has none: every line starts at the left edge.
+
+    The longer version, with pictures: [YAML in 5 minutes](yaml-basics.md).
+
+### 1. Maximum Stamina
+
+```yaml title="Inside the block"
+max_stamina: 48   # (1)!
 ```
-~~~ds-stamina-bar
+
+1. The only line you must write: a whole number. It's what a full bar means.
+
+### 2. Where you are now
+
+```yaml title="Inside the block"
+current_stamina: 31   # (1)!
+temp_stamina: 4       # (2)!
+```
+
+1. Stamina right now. **Write it:** if you leave it out, the bar starts at 0.
+2. Optional: temporary Stamina, on top of the current Stamina. Leave it out for none.
+
+### 3. Recoveries
+
+```yaml title="Inside the block"
+recoveries: 6        # (1)!
+recoveries_max: 10   # (2)!
+```
+
+1. How many Recoveries you have left.
+2. The size of your pool. This line is what **turns Recoveries on**: it adds the marker row
+   and the **Catch Breath** button.
+
+Leave out `recoveries_max` and the bar shows no markers and no button. If you write
+`recoveries_max` but not `recoveries`, you start with none left.
+
+### 4. Bar thickness (optional)
+
+```yaml title="Inside the block"
+height: 1.5   # (1)!
+```
+
+1. A multiplier for how thick the bar is. `1` is normal.
+
+### Putting it together
+
+This is the example `/ds` writes. Copy it with the button in its top-right corner and paste
+it into a note.
+
+````markdown
+```ds-stamina-bar
 max_stamina: 20
 current_stamina: 15
 temp_stamina: 5
-~~~
 ```
+````
 
-This code block will render the stamina bar with the specified stamina values.
+A bar with 15 of 20 Stamina and 5 temporary. It has no Recoveries. Here's a hero with the
+lot:
 
-![stamina-bar](Media/stamina-bar.png)
-
-This interactive bar visually represents the character's stamina, including any temporary stamina. 
-Clicking on the bar allows you to adjust the stamina values directly.
-
-![The stamina bar in use: open the editor, apply damage, catch a breath](Media/stamina-bar.gif)
-
-![stamina bar modal](Media/stamina-bar-modal.png)
-
-## Field Definitions
-
-The Stamina Bar can be collapsed from its standard menu panel (hover the bar; the control is
-at the top-right), and honours `collapsible:`, `collapsed:` and `collapse_default:` from the
-[Common Element Fields](common-element-fields.md). Collapsed, it reads as one line —
-`STAMINA (31/48)`.
-
-> **Changed in 7.0.0.** The bar used to carry its own "Stamina Bar" disclosure header. That
-> header is gone; the menu panel does the same job the same way every other card element
-> does. Existing blocks are unaffected — `collapse_default: true` still starts the element
-> collapsed — with one exception: `collapsible: false` used to be silently ignored here and
-> is honoured now.
-
-Below is a detailed description of each field used in the stamina bar element, including their types, 
-default values, and whether they are required.
-
-| Field             | Type      | Description                                                   | Required | Default Value          |
-|-------------------|-----------|---------------------------------------------------------------|----------|------------------------|
-| `max_stamina`     | `integer` | The maximum stamina value of the character.                   | **Yes**  | N/A                    |
-| `current_stamina` | `integer` | The current stamina value of the character.                   | No       | Value of `max_stamina` |
-| `temp_stamina`    | `integer` | Temporary stamina added to the character (e.g., from buffs).  | No       | `0`                    |
-| `recoveries`      | `integer` | Recoveries remaining in the pool.                              | No       | Not tracked if omitted |
-| `recoveries_max`  | `integer` | The size of the Recoveries pool.                               | No       | Not tracked if omitted |
-| `height`          | `number`  | Adjusts the height of the stamina bar in the rendered output. | No       | `1`                    |
-
-### Notes:
-
-- **`current_stamina`** defaults to the value of **`max_stamina`** if not specified.
-- **`temp_stamina`** represents any temporary stamina the character has gained and is added on top of the current stamina.
-- **`height`** allows you to customize the visual height of the stamina bar to suit your preferences.
-- **`recoveries`** / **`recoveries_max`** are both optional and additive: set `recoveries_max` (with `recoveries` for the starting count) to add a Recoveries pip row and a **Catch Breath** button under the bar. Omit both and the bar renders exactly as before — no pips, no button.
-
-## Recoveries and Winded
-
-When `recoveries_max` is set, the bar gains:
-
-- A row of Recovery markers showing how many remain out of the pool. **Clicking a marker
-  sets the count** — clicking the last available one spends exactly one, clicking the
-  first spent one restores exactly one, and any distance is a single click (Draw Steel
-  loses Recoveries in multiples, e.g. "the target loses 1d3 Recoveries"). The row is also
-  a keyboard control: arrow keys step it, Home/End empty and refill it, and a click on a
-  marker leaves the keyboard on the row so you can carry on with the keys. Every change
-  offers an **Undo** in the notice that follows.
-- A **Catch Breath** button that spends one Recovery to heal 1/3 of max Stamina (rounded
-  down), capped at `max_stamina`. Disabled — with the reason as its tooltip — while Dying,
-  with no Recoveries left, at full Stamina, or when the recovery value is 0 (a `max_stamina`
-  of 2 or less), so it never spends a Recovery for nothing. The popover's "Catch breath"
-  button follows the same rule. It is icon-only; hover it for the label.
-- A **Winded**/**Dying** state, per the core rules ("Stamina and Death"): Winded at half
-  Stamina max or below, Dying at 0 Stamina or below. The whole cluster carries it — the
-  frame's colour, the crest's silhouette (shield → alert shield → skull), the state word,
-  and the colour of the current-Stamina numeral — so it is never a colour alone. In print
-  and PDF export it falls back to the badge beside the markers.
-
-If you would rather not edit by clicking a marker, turn on **Settings → Element defaults
-→ Advanced → "Edit Recoveries with a popover"**: a marker click — or an arrow key on the
-row — then opens a small − / + popover instead of committing straight away, so no single
-stray input can change the count.
-
-```
-~~~ds-stamina-bar
+````markdown
+```ds-stamina-bar
 max_stamina: 48
 current_stamina: 31
 temp_stamina: 0
 recoveries: 6
 recoveries_max: 10
-~~~
 ```
+````
 
-## Interaction
+---
 
-- **Clicking** on the stamina bar opens an editor where you can adjust the `current_stamina`, `max_stamina`, and `temp_stamina` values directly.
-- The editor's **Spend Recovery** quick action heals 1/3 of max Stamina and spends one Recovery, when the bar
-  tracks Recoveries (`recoveries_max` is set). On a bar that tracks none there is nothing to spend, so the button
-  reads **Heal Recovery Value** instead (it heals the same amount and spends nothing), and the first press in an
-  editor window asks you to confirm that before it heals. Cancel or Escape closes just that question.
-- The stamina bar **automatically updates** to reflect any changes in the stamina values.
-- The bar displays different colors or overlays to indicate various states (e.g., low stamina, temporary stamina).
+## Field reference
 
-## How to read the gauge
+**Needed?** says whether you have to write the field.
 
-The bar is a forged gauge rather than a plain left-to-right fill, and it reads differently
-on purpose:
+| Field | What it is | Needed? | Example |
+|---|---|---|---|
+| `max_stamina` | Maximum Stamina. A whole number | Yes | `max_stamina: 48` |
+| `current_stamina` | Stamina right now. Starts at 0 if you leave it out | No, but write it | `current_stamina: 31` |
+| `temp_stamina` | Temporary Stamina, added on top. Starts at 0 | No | `temp_stamina: 5` |
+| `recoveries` | Recoveries left. If `recoveries_max` is set and this isn't, you start with none | No | `recoveries: 6` |
+| `recoveries_max` | The size of the Recoveries pool. Writing it turns on the markers and **Catch Breath** | No | `recoveries_max: 10` |
+| `height` | A multiplier for how thick the bar is. Defaults to 1 | No | `height: 1.5` |
+| `style` | `default`, or `sheet`. Defaults to `default`. `sheet` isn't available yet: see below | No | `style: default` |
+| `collapsible` | `false` stops the bar from collapsing. See [the element menu](common-element-fields.md) | No | `collapsible: false` |
+| `collapsed` | `true` starts the bar collapsed. `collapse_default` is an older spelling of the same thing | No | `collapsed: true` |
 
-- **Zero is a marked bulkhead, not the left edge.** Stamina pours rightward from it, and
-  the engraved reserve to its left is the negative range the rules give a hero (down to
-  −max/2). That reserve only fills once you are actually in it, so green always means
-  "Stamina you have" and red always means "how far past zero you are" — they never share
-  the same stretch of bar.
-- **Temporary Stamina is a plate bolted on past the pour**, sharing its origin and scale.
-  When temp is present the scale widens to `max + temp` and a separate mark shows where
-  your real maximum sits, so the plate is always visible and never overflows.
-- In a narrow pane (a sidebar leaf, roughly 400px or less) the whole cluster collapses to
-  a two-line **rail**: the readout and gauge on one line, the Recovery markers and Catch
-  Breath on the next.
+---
+
+## What works and what doesn't yet
+
+**Works**
+
+- Reading view and Live Preview. In Live Preview the block is drawn when your cursor is
+  outside it.
+- A bar inside a callout. Clicking saves back into the callout. See
+  [Blocks inside callouts and quotes](writing-blocks.md#blocks-inside-callouts-and-quotes).
+- Narrow panes. In a pane about 400 pixels wide or less (a split view, say), the bar folds into
+  two lines: the numbers and gauge on one, the Recovery markers and **Catch Breath** on the
+  next.
+- Keyboard use: the bar, the marker row and the Stamina window all work without a mouse.
+
+**Doesn't work yet, or works differently than you might expect**
+
+- **`style: sheet` shows a notice instead of a bar.** It reads "Sheet style is not
+  implemented, use default style". Leave `style` out, or set it to `default`.
+- **No autocomplete inside this block.** The block doesn't suggest field names as you type
+  yet. Copy the examples on this page.
+- **On a Canvas the bar is read-only.** It draws, but you can't click it to change it. See
+  [Build a character sheet in Canvas](canvas-character-sheet.md).
+- **Inside a list item, nothing saves.** A bar indented under a `-` or `1.` bullet draws, but
+  clicks aren't saved. Move it out of the list, or into a callout.
+- **The bar doesn't work out your maximum or Recovery count.** It doesn't know your class, kit
+  or level, so type the numbers in.
+
+## See also
+
+- [Track your hero](hero-suite.md): a Stamina bar, a Counter and Characteristics in one note
+- [Initiative tracker](initiative-tracker.md): the same Stamina window, for a whole encounter
+- [Settings](settings.md#element-defaults): **Edit Recoveries with a popover**
