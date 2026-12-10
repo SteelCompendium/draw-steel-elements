@@ -29,7 +29,8 @@ export class SetMaxStaminaModal extends DseModal {
 					? `${this.name}'s max Stamina is not set. Enter it as a whole number.`
 					: `${this.name}'s statblock says "${this.statblockText}", which is not a number. Enter its max Stamina as a whole number.`,
 		});
-		const input = this.body.createEl('input', { cls: 'dse-init__setmax-input', attr: { type: 'number', min: '1', step: '1', inputmode: 'numeric' } });
+		// The class is the Stamina windows' own number field (`.dse-sedit__apply-input`, already re-grounded against the host: SC-202).
+		const input = this.body.createEl('input', { cls: 'dse-sedit__apply-input', attr: { type: 'number', min: '1', step: '1', inputmode: 'numeric' } });
 		input.setAttribute('aria-label', `Max Stamina for ${this.name}`);
 		input.setAttribute('aria-required', 'true');
 		stampControl(input, 'init.setmax.input');
