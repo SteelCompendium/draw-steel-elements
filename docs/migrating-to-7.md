@@ -243,7 +243,7 @@ keywords:
   stamina bar and a small icon panel appears at its top-right, carrying
   collapse/expand. Collapsed, an element is one line: type, name, expand. Block keys:
   `collapsed:`, `collapse_default:` and `collapsible:` — see
-  [Common Element Fields](common-element-fields.md).
+  [The element menu and collapsing](common-element-fields.md).
   **One thing to know:** the Stamina Bar's own "Stamina Bar" disclosure header
   is gone, replaced by that panel. Your blocks need no change —
   `collapse_default: true` still starts collapsed — except that
@@ -258,4 +258,4 @@ an element this release doesn't include (a beta build may have let you write one
 a small card reading "`ds-…` is not available in this release" instead of the element. The
 block's text in your note is left exactly as you wrote it.
 
-See the [changelog](../CHANGELOG.md) for the full list of 7.0.0 changes.
+See the [changelog](https://github.com/SteelCompendium/draw-steel-elements/blob/main/CHANGELOG.md) for the full list of 7.0.0 changes.
