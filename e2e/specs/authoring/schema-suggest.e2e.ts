@@ -348,7 +348,7 @@ describe('in-fence key autocomplete', () => {
 		expect((await editorState()).cursor).toEqual({ line: 2, ch: 0 });
 		await expectNoList(2000);
 	};
-	it('[AUTH-K18] Live Preview, `max_sta` with the list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => keyThenEnter('live-preview', 'Authoring/key-burst-two-lp.md'));
-	it('[AUTH-K19] Source mode, `max_sta` with the list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => keyThenEnter('source', 'Authoring/key-burst-two-src.md'));
+	it('[AUTH-K23] Live Preview, `max_sta` with the list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => keyThenEnter('live-preview', 'Authoring/key-burst-two-lp.md'));
+	it('[AUTH-K24] Source mode, `max_sta` with the list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => keyThenEnter('source', 'Authoring/key-burst-two-src.md'));
 
 });

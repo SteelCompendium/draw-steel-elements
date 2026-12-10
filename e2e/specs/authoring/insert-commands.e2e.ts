@@ -380,7 +380,7 @@ describe('insert commands: the r3 fixes of SC-687', () => {
 		expect(await savedText(rel)).toBe('---\ntags: a\n/dscounter\n---\nbody\n');
 	});
 
-	it('[AUTH-I43] a `/ds` pick refused in the properties, made in a burst (`/dscounte`, then `r` + Enter): one Notice, the token stays, no list comes back, and the next Enter is a plain new line with no second Notice (SC-693)', async () => {
+	it('[AUTH-I51] a `/ds` pick refused in the properties, made in a burst (`/dscounte`, then `r` + Enter): one Notice, the token stays, no list comes back, and the next Enter is a plain new line with no second Notice (SC-693)', async () => {
 		const before = '---\ntags: a\n\n---\nbody\n';
 		const rel = 'Authoring/ds-refused-burst.md';
 		await openEditor(rel, before, 'source', { line: 2, ch: 0 });
