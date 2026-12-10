@@ -77,7 +77,7 @@ plugins:
 
 # SC-419: an explicit nav (it used to be the directory tree). Section names follow the
 # reader's question, not the file name; file names are unchanged so published URLs keep
-# working. Pages proposed but not written yet are left out until they exist.
+# working. `docs/superpowers/` is excluded above.
 nav:
     - Home: index.md
     - Start here:
@@ -85,12 +85,14 @@ nav:
           - YAML in 5 minutes: yaml-basics.md
           - Writing and editing blocks: writing-blocks.md
           - The element menu and collapsing: common-element-fields.md
+          - Words used in these docs: glossary.md
     - Guides:
           - Run an encounter: running-an-encounter.md
           - Customize a monster: customizing-a-monster.md
           - Track your hero: hero-suite.md
           - Build a character sheet in Canvas: canvas-character-sheet.md
           - Style your statblocks: styling-statblocks.md
+          - Roll dice on ability cards: rolling.md
     - Running the game:
           - Initiative tracker: initiative-tracker.md
           - Negotiation tracker: negotiation-tracker.md
@@ -100,6 +102,7 @@ nav:
           - Statblock: statblock.md
           - Ability card (feature): Features.md
           - Featureblock: featureblock.md
+          - Compendium reference (ds-scc): compendium-reference.md
           - Horizontal rule: horizontal-rule.md
     - Character sheet pieces:
           - Characteristics: characteristics-element.md
@@ -107,13 +110,18 @@ nav:
           - Values row: values-row-element.md
           - Counter: counter.md
     - Compendium:
-          - Compendium sync and references: compendium-sync.md
+          - Sync the compendium: compendium-sync.md
+          - Compendium links: compendium-links.md
+          - Reference or copy?: reference-vs-snapshot.md
     - Settings:
           - Settings: settings.md
-          - Advanced usage: advanced-usage.md
+          - Per-block overrides, print and narrow panes: advanced-usage.md
+    - Help:
+          - What works and what doesn't yet: known-limitations.md
+          - Something isn't working: troubleshooting.md
     - Upgrading:
           - Migrating to 7.0.0: migrating-to-7.md
-          - Compendium migration map: compendium-migration-map.md
+          - Compendium migration map (technical): compendium-migration-map.md
 
 extra:
     homepage: https://steelcompendium.io
