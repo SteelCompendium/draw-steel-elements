@@ -3776,6 +3776,17 @@ const HOSTLEAK_MODAL_SCENARIOS = [
 		},
 	},
 	{
+		// SC-393: "Set max Stamina", opened by the button of a "Stamina not set" row (never on load).
+		id: 'SetMaxStaminaModal',
+		modal: 'SetMaxStaminaModal',
+		title: /^Set max Stamina: /,
+		mustHave: ['dse-btn--accent'],
+		query: { element: 'initiative', fixture: 'not-set' },
+		open: async (page) => {
+			await page.click('[data-dse-control="init.setmax"]', { timeout: 8000 });
+		},
+	},
+	{
 		id: 'FormModal',
 		modal: 'FormModal',
 		title: /^Edit /,

@@ -120,6 +120,8 @@ describe('harness compendium (SC-362)', () => {
 	test('only the by-SCC fixtures declare a compendium; every other fixture mounts with neither service', () => {
 		expect(Object.keys(FIXTURE_COMPENDIUM).sort()).toEqual([
 			'condition/by-scc',
+			// SC-393: the initiative tracker's "Stamina not set" / refused-row fixtures resolve bare-path statblock notes.
+			...['not-set', 'not-set-live', 'refused-companion', 'refused-minion', 'rival-squad'].map((n) => `initiative/${n}`),
 			...['chapter', 'chapter-empty', 'god', 'monster', 'movement', 'negotiation', 'project', 'saint', 'skill', 'skill-group'].map((n) => `prose/${n}`),
 			'rule/by-scc',
 		]);

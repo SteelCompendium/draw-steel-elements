@@ -868,6 +868,97 @@ malice:
   value: 3
 `;
 
+// SC-393 -- the initiative tracker's two explicit states for a Stamina it does not have, and the rows it refuses. All four fixtures
+// resolve bare-path statblock NOTES seeded by the `statblocks` harness mode (HARNESS_STATBLOCKS, below), shaped like the compendium's own
+// notes (`stamina: = yours`, `metadata.scc`).
+//   not-set        a beastheart companion and a summoner champion under HEROES: "Stamina not set", the badge quotes the statblock, an empty
+//                  grey bar, a Set max Stamina button; Kaela, beside them, is an ordinary hero with a number;
+//   not-set-live   the same companion AFTER Set max Stamina (the note then carries `max_stamina: 40`): a live row;
+//   refused-companion / refused-minion   a beastheart companion, and a summoner's minion squad, wrongly listed under ENEMY GROUPS: their
+//                  rows name them and say why not, with no controls, while the goblins beside them run as usual;
+//   rival-squad    the Rival Summoner's `6 | 6 | 6` Ceaseless Mournlings x 3: read as 6 per minion, a pool of 18.
+const initiativeNotSet = `heroes:
+  - name: "Kaela"
+    max_stamina: 40
+    current_stamina: 31
+  - statblock: Wolf
+  - statblock: Aspect
+enemy_groups:
+  - name: "Goblin Gang"
+    creatures:
+      - name: "Goblin"
+        max_stamina: 10
+        amount: 2
+malice:
+  value: 2
+`;
+const initiativeNotSetLive = `heroes:
+  - name: "Kaela"
+    max_stamina: 40
+    current_stamina: 31
+  - statblock: Wolf
+    max_stamina: 40
+    current_stamina: 40
+enemy_groups:
+  - name: "Goblin Gang"
+    creatures:
+      - name: "Goblin"
+        max_stamina: 10
+        amount: 2
+malice:
+  value: 2
+`;
+const initiativeRefusedCompanion = `heroes:
+  - name: "Kaela"
+    max_stamina: 40
+    current_stamina: 31
+enemy_groups:
+  - name: "Wolf"
+    creatures:
+      - statblock: Wolf
+        amount: 1
+  - name: "Goblin Gang"
+    creatures:
+      - name: "Goblin"
+        max_stamina: 10
+        amount: 3
+malice:
+  value: 2
+`;
+const initiativeRefusedMinion = `heroes:
+  - name: "Kaela"
+    max_stamina: 40
+    current_stamina: 31
+enemy_groups:
+  - name: "Gorrre"
+    is_squad: true
+    creatures:
+      - statblock: Gorrre
+        amount: 3
+        squad_role: minion
+  - name: "Goblin Gang"
+    creatures:
+      - name: "Goblin"
+        max_stamina: 10
+        amount: 3
+malice:
+  value: 2
+`;
+const initiativeRivalSquad = `heroes:
+  - name: "Kaela"
+    max_stamina: 40
+    current_stamina: 31
+enemy_groups:
+  - name: "Rival's Echoes"
+    is_squad: true
+    creatures:
+      - statblock: Mournling
+        amount: 3
+        squad_role: minion
+malice:
+  value: 4
+`;
+
 // SC-202 r3 fix round (HIGH-1) — a real gallery node for `.dse-md-inline > ul`
 // (`renderFeature.ts`'s `md()` helper wraps EVERY markdown-rendered feature section body in
 // this class): the Effect field's own markdown carries a two-bullet list, which no fixture
@@ -1053,6 +1144,11 @@ export const FIXTURES: Record<string, Record<string, string>> = {
 		roster: initiativeRoster,
 		squads: initiativeSquads,
 		'captain-bonus': initiativeCaptainBonus,
+		'not-set': initiativeNotSet,
+		'not-set-live': initiativeNotSetLive,
+		'refused-companion': initiativeRefusedCompanion,
+		'refused-minion': initiativeRefusedMinion,
+		'rival-squad': initiativeRivalSquad,
 	},
 	kit: { default: kitDefault, collapsed: kitCollapsed },
 	montage: {
@@ -2051,6 +2147,30 @@ export const HARNESS_COMPENDIUM: Record<string, string> = {
 };
 
 /**
+ * SC-393 -- the bare-path statblock notes the `initiative/not-set*`, `refused-*` and `rival-squad` fixtures reference (`statblock: Wolf`),
+ * seeded by the `statblocks` mode into the vault ROOT. Shaped like the compendium's own notes: a `ds-statblock` block with the real
+ * statblock's `stamina` text and `metadata.scc`. Each note carries the real SCC code of the statblock it stands for.
+ */
+export const HARNESS_STATBLOCKS: Record<string, string> = Object.fromEntries(
+	(
+		[
+			['Wolf', 'Wolf', '= yours', 'mcdm.beastheart.v1/monster.companion.beastheart.statblock/wolf'],
+			['Aspect', "Demon Lord's Aspect", 'SPECIAL', 'mcdm.summoner.v1/monster.champion.summoner.demon.statblock/demon-lords-aspect'],
+			['Gorrre', 'Gorrre', '17 | 17', 'mcdm.summoner.v1/monster.minion.summoner.fey.statblock/gorrre'],
+			[
+				'Mournling',
+				'Ceaseless Mournling',
+				'6 | 6 | 6',
+				'mcdm.summoner.v1/monster.rival.2nd-echelon.summoner.minion.statblock/ceaseless-mournling',
+			],
+		] as const
+	).map(([file, name, stamina, scc]) => [
+		`${file}.md`,
+		['```ds-statblock', `name: ${JSON.stringify(name)}`, `stamina: ${stamina}`, 'metadata:', `  scc: ${scc}`, '```', ''].join('\n'),
+	]),
+);
+
+/**
  * SC-391 -- the prose fixtures' entries (one real note per prose type), seeded ONLY in the
  * `prose` mode below, on top of HARNESS_COMPENDIUM. Kept out of HARNESS_COMPENDIUM itself so
  * the two frozen by-SCC shots' contract (exactly the two files above) cannot move.
@@ -2077,16 +2197,25 @@ export const PROSE_COMPENDIUM: Record<string, string> = {
  *  - `fixtures`: resolver + index over `HARNESS_COMPENDIUM` — a seeded code renders its
  *    card; a code that is not seeded falls through to the web card (`sccWebFallback`).
  *  - `prose` (SC-391): `fixtures` plus PROSE_COMPENDIUM -- the by-SCC prose-card fixtures.
+ *  - `statblocks` (SC-393): ONLY seeds the vault with HARNESS_STATBLOCKS (bare-path statblock notes in the vault root, shaped
+ *    like the compendium's own); no resolver, no index, no `sccAnchors`, so the tracker resolves `statblock: Wolf` the way it does for
+ *    a hand-made vault note.
  *  - `anchors-only`: the resolver without the index — `RefUnwrapView` stops at "Compendium
  *    not installed". Together with `fixtures` and an unseeded code this is the seam SC-469
  *    reuses for the ds-scc degrade cards (no such fixture is added here).
  */
-export type HarnessCompendiumMode = 'none' | 'fixtures' | 'prose' | 'anchors-only';
+export type HarnessCompendiumMode = 'none' | 'fixtures' | 'prose' | 'anchors-only' | 'statblocks';
 
 /** `${element}/${fixture}` → mode. Absent = `none`. Only the by-SCC fixtures declare one. */
 export const FIXTURE_COMPENDIUM: Record<string, HarnessCompendiumMode> = {
 	'rule/by-scc': 'fixtures',
 	'condition/by-scc': 'fixtures',
+	// SC-393 -- the initiative tracker's "Stamina not set" and refused rows resolve bare-path statblock notes.
+	'initiative/not-set': 'statblocks',
+	'initiative/not-set-live': 'statblocks',
+	'initiative/refused-companion': 'statblocks',
+	'initiative/refused-minion': 'statblocks',
+	'initiative/rival-squad': 'statblocks',
 	// SC-391 -- every prose fixture but the inline `default` resolves a real entry by code.
 	'prose/skill': 'prose',
 	'prose/skill-group': 'prose',
@@ -2107,6 +2236,10 @@ export const FIXTURE_COMPENDIUM: Record<string, HarnessCompendiumMode> = {
 export function attachHarnessCompendium(deps: ElementPipelineDeps, mode: HarnessCompendiumMode): void {
 	if (mode === 'none') return;
 	const app = deps.app as unknown as App;
+	if (mode === 'statblocks') {
+		for (const [rel, text] of Object.entries(HARNESS_STATBLOCKS)) app.vault.setFile(rel, text);
+		return;
+	}
 	for (const [rel, text] of Object.entries(HARNESS_COMPENDIUM)) {
 		app.vault.setFile(`${deps.settings.compendiumDestinationDirectory}/${rel}`, text);
 	}
