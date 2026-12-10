@@ -160,7 +160,7 @@ list. They were always ability-card settings, so this is where they belong.)
 - Under **Advanced**: **Edit Recoveries with a popover**: clicking a Recovery marker opens
   a small − / + popover instead of setting the count straight away. Off by default, when a
   click sets the count and every change offers an Undo. See
-  [Stamina Bar](stamina-bar.md#recoveries-and-winded).
+  [Stamina Bar](stamina-bar.md#change-recoveries).
 
 ## Rolling
 
