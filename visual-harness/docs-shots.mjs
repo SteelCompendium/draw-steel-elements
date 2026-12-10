@@ -128,11 +128,16 @@ async function runBrowserShots() {
 			const params = { theme: 'steel', bg: shot.bg ?? 'dark' };
 			// `gallery: true` = every element; `gallery: [ids]` = just those, in order.
 			if (shot.gallery) params.gallery = Array.isArray(shot.gallery) ? shot.gallery.join(',') : '1';
-			else {
+			else if (shot.stack) {
+				// SC-419: several elements in one image, `<element>:<fixture>` each (entry.ts parseStackParam).
+				params.stack = shot.stack.join(',');
+			} else {
 				params.element = shot.element;
 				params.fixture = shot.fixture ?? 'default';
 			}
 			if (shot.width) params.width = String(shot.width);
+			// SC-419: `collapse` clicks each element's real collapse control after mounting (entry.ts).
+			if (shot.collapse) params.collapse = '1';
 			if (shot.prefs) {
 				params.prefs = Object.entries(shot.prefs)
 					.map(([k, v]) => `${k}:${v}`)

@@ -860,7 +860,11 @@ async function main() {
 		};
 
 		/** Open a Harness note in the given mode and wait for it to be the active file. */
+		// `mode`: 'preview' (Reading view), 'source' (Source mode, as the vault's editor default has it) or
+		// 'live' (SC-419: Live Preview, i.e. the editor with `source: false`; Obsidian's mode name for both
+		// editing modes is 'source').
 		const openNote = async (name, mode) => {
+			const viewState = mode === 'live' ? "mode: 'source', source: false" : `mode: '${mode}'`;
 			await evaluate(
 				cdp,
 				`(async () => {
@@ -868,7 +872,7 @@ async function main() {
 					const leaf = window.app.workspace.getMostRecentLeaf();
 					await leaf.setViewState({
 						type: 'markdown',
-						state: { file: 'Harness/${name}.md', mode: '${mode}' },
+						state: { file: 'Harness/${name}.md', ${viewState} },
 						active: true,
 					});
 				})()`,
@@ -2091,7 +2095,7 @@ async function main() {
 						await sleep(400);
 					}
 					await openNote(noteName, noteMode);
-					if (noteMode === 'preview') {
+					if (noteMode !== 'source') {
 						await waitFor(
 							cdp,
 							`(() => { const el = ${elSel}; if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`,
@@ -2099,7 +2103,10 @@ async function main() {
 						);
 					}
 					await sleep(600); // settle: compendium resolves, fonts, images
-					if (noteMode === 'preview') await setPluginTheme(elSel, 'steel');
+					// SC-419: an error card's root never gets `data-dse-theme` (the pipeline stamps it only after a
+					// successful parse, and the card's own styles sit outside the theme scope), so a docs image of one
+					// sets `unthemed: true` instead of waiting for a theme that will never arrive.
+					if (noteMode !== 'source' && !entry.unthemed) await setPluginTheme(elSel, 'steel');
 					await clearNotices();
 
 					if (entry.kind === 'modal') {
@@ -2183,6 +2190,16 @@ async function main() {
 							: rectOf(elSel),
 						frameLeaf ? `note (${noteMode}, leaf)` : 'note',
 					);
+					if (noteMode === 'live') {
+						// SC-419: a leaf that has shown the note in Live Preview keeps the editor's widget DOM (hidden) behind
+						// the reading view of every note opened in it afterwards, and the `elSel` waits find that hidden copy
+						// first (a zero-size rect). Reset the leaf so the next note starts from a fresh view.
+						await evaluate(
+							cdp,
+							`window.app.workspace.getMostRecentLeaf()?.setViewState({ type: 'empty', state: {} })`,
+						);
+						await sleep(400);
+					}
 					if (entry.pref && entry.kind === 'note') {
 						// Restore explicitly: not every pref is a boolean (printPreview is an
 						// 'on'/'off' string, so `!value` would write `false` and leave the

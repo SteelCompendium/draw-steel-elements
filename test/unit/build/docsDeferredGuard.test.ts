@@ -30,6 +30,13 @@ describe('SC-407 docs-shots deferred-element guard', () => {
 		expect(() => assertNoDeferredBrowserShots([{ out: 'all.png', source: 'browser', gallery: true }], repo)).toThrow(/all\.png -> gallery: true/);
 	});
 
+	// SC-419: `stack: ['<element>:<fixture>', …]` mounts several elements in one browser image; every one is checked.
+	test('rejects a browser stack that names a deferred element', () => {
+		const stack = (...parts: string[]) => [{ out: 's.png', source: 'browser', stack: parts }];
+		expect(() => assertNoDeferredBrowserShots(stack('statblock:default', 'skills'), repo)).not.toThrow();
+		expect(() => assertNoDeferredBrowserShots(stack('statblock:default', 'surges:default'), repo)).toThrow(/s\.png -> surges/);
+	});
+
 	// SC-411 (O8): a GIF scripts an interaction with an element, so a gif entry for a deferred element is
 	// refused from EITHER source (the Obsidian half would animate the switch-OFF placeholder card), and a
 	// gif entry that names no element cannot be checked at all.

@@ -27,11 +27,16 @@
 //                        which mounts the real ElementPipeline in Chromium. Fast, needs no
 //                        display, deterministic.
 //     { out, source: 'browser', element, fixture?, bg?, width?, prefs?, gallery? }
+//     { out, source: 'browser', stack: ['<element>:<fixture>', …], collapse? }   several elements in
+//                        one image; `collapse: true` clicks each one's real collapse control first
 //
 //   source: 'obsidian' — captured from a real Obsidian instance driven over CDP
 //                        (obsidian-camera.mjs --docs). Needed for anything that is not an
 //                        element card: settings, modals, canvas, sidebar.
-//     kind: 'note'     { out, note? | body?, element, mode? }        a rendered note
+//     kind: 'note'     { out, note? | body?, element, mode?, frame?, unthemed? }  a rendered note.
+//                        mode: 'preview' (Reading view, default) | 'live' (Live Preview) | 'source'
+//                        frame: 'leaf' clips the whole editor pane instead of the element
+//                        unthemed: true for an error card (its root never gets data-dse-theme)
 //     kind: 'settings' { out, page? }                                the settings tab
 //     kind: 'modal'    { out, note? | body?, trigger, ready, then?, pref?, clip? }
 //     kind: 'sidebar'  { out, note? | body?, element? } | { out, panels: [{note,element}, …] }
@@ -280,6 +285,48 @@ features:
 `,
 );
 
+// SC-419 — the finished note of docs/hero-suite.md ("Track your hero"): a heading, then the three
+// blocks the tutorial builds, with the same numbers it tells the reader to type.
+const HERO_NOTE = `# Aria
+
+${fence('ds-characteristics', 'might: 2\nagility: 1\nreason: 1\nintuition: 0\npresence: -1')}
+${fence('ds-stamina-bar', 'max_stamina: 45\ncurrent_stamina: 45\ntemp_stamina: 0\nrecoveries: 8\nrecoveries_max: 8')}
+${fence('ds-counter', 'name: Victories\ncurrent_value: 0\nmin_value: 0')}`;
+
+// SC-419 — docs/stamina-bar.md "Change Stamina": a bar that tracks Recoveries, so the Stamina window
+// shows the **Spend Recovery** quick button (a bar without Recoveries shows **Heal Recovery Value**).
+const STAMINA_WITH_RECOVERIES = fence(
+	'ds-stamina-bar',
+	'max_stamina: 48\ncurrent_stamina: 22\ntemp_stamina: 0\nrecoveries: 6\nrecoveries_max: 10',
+);
+
+// SC-419 — docs/rolling.md: the card the page itself tells the reader to paste.
+const MIND_SPIKE = fence(
+	'ds-feature',
+	`
+name: Mind Spike
+keywords:
+  - Magic
+  - Ranged
+usage: Main action
+distance: Ranged 8
+target: One creature
+effects:
+  - roll: Power Roll + Reason
+    tier1: 4 psychic damage
+    tier2: 7 psychic damage
+    tier3: 10 psychic damage
+`,
+);
+
+// SC-419 — docs/yaml-basics.md: the four mistakes the page shows, each a Stamina bar so the four error
+// cards are comparable. The last one has a line pushed in under a plain `name: value` line.
+const stamina = (body) => fence('ds-stamina-bar', body);
+// An error card's root carries no `data-dse-theme`, so the camera must not wait for one (`unthemed`).
+
+// SC-419 — docs/skills-element.md "A layout": the same two skills in the two layouts the page names.
+const skillsStyled = (style) => fence('ds-skills', `style: ${style}\nskills:\n  - Heal\n  - Sneak`);
+
 /** SC-142 phase 2b: compendium entries the docs captures need present in the demo vault,
  *  copied from `test/fixtures/md-dse/` (itself a verbatim slice of data-unified) into the
  *  git-ignored `demo-vault/DS Compendium/` before the camera runs. `notes-gen.mjs` seeds
@@ -307,8 +354,8 @@ export const DOCS_SHOTS = [
 		source: 'browser',
 		element: 'statblock',
 		fixture: 'columns-wide',
-		width: 1200,
-		// Already 1200 CSS px wide; 2x busts the byte budget anyway (see docs-shots.mjs).
+		width: 1380,
+		// Already 1380 CSS px wide (the two columns open at 72rem of content, so 1200 stayed single-column); 2x busts the byte budget anyway (see docs-shots.mjs).
 		dpr: 1,
 	},
 	{ out: 'feature.png', source: 'browser', element: 'feature' },
@@ -366,7 +413,8 @@ export const DOCS_SHOTS = [
 		out: 'stamina-bar-modal.png',
 		source: 'obsidian',
 		kind: 'modal',
-		note: 'stamina-bar',
+		// SC-419: a bar WITH Recoveries, so the quick buttons are the ones docs/stamina-bar.md names.
+		body: STAMINA_WITH_RECOVERIES,
 		element: 'stamina-bar',
 		trigger: '[data-dse-element="stamina-bar"] .dse-stamina--clickable',
 		ready: '.dse-modal .dse-modal__body',
@@ -476,6 +524,81 @@ export const DOCS_SHOTS = [
 		body: TUTORIAL_SNAPSHOT,
 		element: 'statblock',
 		mode: 'source',
+	},
+
+	// ————————————————————————————— SC-419: the rewritten docs ————————————————————————————
+	// docs/yaml-basics.md: what each of the four mistakes looks like. A real error card is the picture,
+	// so these go through the real plugin like everything else.
+	{ out: 'yaml-error-missing-space.png', source: 'obsidian', kind: 'note', body: stamina('max_stamina:20'), element: 'stamina-bar', unthemed: true },
+	{ out: 'yaml-error-wrong-type.png', source: 'obsidian', kind: 'note', body: stamina('max_stamina: twenty'), element: 'stamina-bar', unthemed: true },
+	{ out: 'yaml-error-missing-field.png', source: 'obsidian', kind: 'note', body: stamina('current_stamina: 5'), element: 'stamina-bar', unthemed: true },
+	{
+		out: 'yaml-error-parse.png',
+		source: 'obsidian',
+		kind: 'note',
+		body: stamina('max_stamina: 20\n  current_stamina: 5'),
+		element: 'stamina-bar',
+		unthemed: true,
+	},
+	// docs/getting-started.md: the same tutorial note in Live Preview (the cursor is on the first line,
+	// so the block is drawn). `mode: 'live'` is the editor with `source: false`.
+	{
+		out: 'getting-started-live-preview.png',
+		source: 'obsidian',
+		kind: 'note',
+		body: TUTORIAL_NOTE,
+		element: 'statblock',
+		mode: 'live',
+		frame: 'leaf',
+	},
+	// docs/common-element-fields.md "Collapsing": four elements folded to one line each, by clicking the
+	// real collapse control (entry.ts `collapse`), not by a fixture.
+	{
+		out: 'common-fields-collapsed.png',
+		source: 'browser',
+		stack: ['statblock:default', 'stamina-bar:default', 'montage:default', 'skills:default'],
+		collapse: true,
+	},
+	// docs/hero-suite.md: the note the tutorial ends with, in Obsidian.
+	{ out: 'hero-session-note.png', source: 'obsidian', kind: 'note', body: HERO_NOTE, element: 'stamina-bar', frame: 'leaf' },
+	// docs/skills-element.md "A layout"
+	{ out: 'skills-style-chips.png', source: 'obsidian', kind: 'note', body: skillsStyled('chips'), element: 'skills' },
+	{ out: 'skills-style-list.png', source: 'obsidian', kind: 'note', body: skillsStyled('list'), element: 'skills' },
+	// docs/compendium-reference.md "When you see a message instead of a card": a code the demo vault's
+	// compendium does not have, with the web fallback on (the default).
+	{
+		out: 'scc-not-installed.png',
+		source: 'obsidian',
+		kind: 'note',
+		body: fence('ds-scc', 'mcdm.heroes.v1/kit/not-a-real-kit'),
+		element: 'scc',
+	},
+	// docs/rolling.md. Rolling is off by default, so each entry turns the pref on (and the camera turns it
+	// back off). The dice are not seeded in this camera, so the numbers on the result card differ from run
+	// to run; the page's text never quotes them.
+	{ out: 'rolling-settings.png', source: 'obsidian', kind: 'settings', page: 'Rolling' },
+	{
+		out: 'rolling-result-card.png',
+		source: 'obsidian',
+		kind: 'modal',
+		body: MIND_SPIKE,
+		element: 'feature',
+		pref: ['rollingEnabled', true],
+		trigger: '[data-dse-element="feature"] button.dse-roll-btn',
+		ready: '[data-dse-element="feature"] .dse-rollcard',
+		clip: '.workspace-leaf.mod-active [data-dse-element="feature"]',
+	},
+	{
+		out: 'rolling-modifiers-open.png',
+		source: 'obsidian',
+		kind: 'modal',
+		body: MIND_SPIKE,
+		element: 'feature',
+		pref: ['rollingEnabled', true],
+		pre: ['[data-dse-element="feature"] button.dse-roll-btn'],
+		trigger: '[data-dse-element="feature"] .dse-rollbar__mods .dse-collapse__header',
+		ready: '[data-dse-element="feature"] .dse-rollbar__mods .dse-collapse__header[aria-expanded="true"]',
+		clip: '.workspace-leaf.mod-active [data-dse-element="feature"]',
 	},
 
 	// ======================================================================================
@@ -622,8 +745,45 @@ export const DOCS_SHOTS = [
 			{ click: 'modal:button[aria-label="Add condition"]', hold: 800, what: 'combobox opens' },
 			{ type: 'Ble', into: 'modal:input.dse-condal__input', every: 2, hold: 300, what: 'typing to filter' },
 			{ press: 'Enter', write: true, hold: 1200, what: 'Bleeding added' },
-			{ click: 'modal:button[aria-label="Done"]', hold: 900, what: 'combobox closed, Bleeding listed' },
+			// SC-419: Enter in the combobox already closes it (the list is showing Bleeding), so the one Done that
+			// is left closes the modal; the second Done this script used to click matched nothing.
 			{ click: 'modal:button[aria-label="Done"]', hold: 2000, what: 'modal closed: the condition icon sits on Frodo\'s row' },
+		],
+	},
+
+	// SC-419 docs/gm-trackers.md "Fix a mistake": click a logged cell, change its result, save, then step
+	// back a round. MONTAGE_GIF is in round 3 (five rounds, two actions logged); Bram's round-2 failure
+	// becomes a success.
+	{
+		out: 'montage-correct-and-back.gif',
+		kind: 'gif',
+		source: 'obsidian',
+		element: 'montage',
+		viewport: { width: 1100, height: 1000 },
+		body: MONTAGE_GIF,
+		steps: [
+			{ hold: 1500, what: 'resting (round 3 open)' },
+			{ click: '.dse-mt__cell[aria-label^="Bram, round 2"]', hold: 400, what: 'the logged cell is clicked' },
+			{ waitFor: 'modal:.dse-modal__body', hold: 1200, what: 'Correct window, showing the recorded failure' },
+			{ click: 'modal:button[aria-label="Success"]', hold: 900, what: 'Success chosen' },
+			{ click: 'modal:button[aria-label="Save"]', write: true, hold: 1400, what: 'saved' },
+			{ click: 'button[aria-label="Back to round 2"]', write: true, hold: 2000, what: 'back to round 2' },
+		],
+	},
+	// SC-419 docs/negotiation-tracker.md "How it ends": Patience to 0 (Final offer), back up (the banner goes),
+	// then Interest to 5 (Negotiation over).
+	{
+		out: 'negotiation-over.gif',
+		kind: 'gif',
+		source: 'browser',
+		element: 'negotiation',
+		fixture: 'default',
+		viewport: { width: 1000, height: 1600 }, // the banner grows the card past the default 1400 px frame
+		steps: [
+			{ hold: 1500, what: 'resting' },
+			{ click: '.dse-track__slot[aria-label="Patience 0"]', write: true, hold: 1800, what: 'Patience 0: Final offer banner' },
+			{ click: '.dse-track__slot[aria-label="Patience 3"]', write: true, hold: 1200, what: 'Patience back to 3: banner gone' },
+			{ click: '.dse-track__slot[aria-label^="Interest 5"]', write: true, hold: 2000, what: 'Interest 5: Negotiation over banner' },
 		],
 	},
 ];

@@ -36,7 +36,7 @@ function deferredElementIds(repo) {
 }
 
 /** Throws when a docs manifest entry renders a deferred element:
- *   - a browser-source entry (`element:` or any `gallery:` id) — that half renders with the switch ON;
+ *   - a browser-source entry (`element:`, any `gallery:` id or any `stack:` id) — that half renders with the switch ON;
  *   - ANY `kind: 'gif'` entry, from EITHER source (SC-411). A GIF scripts an interaction with the
  *     element, so the entry must name it (`element:` is required — a gif entry without one cannot be
  *     checked and is refused), and the Obsidian half's switch-OFF placeholder card would otherwise be
@@ -72,7 +72,9 @@ function assertNoDeferredBrowserShots(shots, repo) {
 			deferredHit = true;
 			reasons.add(BROWSER);
 		}
-		const ids = [shot.element, ...(Array.isArray(shot.gallery) ? shot.gallery : [])].filter(Boolean);
+		// SC-419: `stack: ['statblock:default', 'skills:default']` mounts several elements in one image.
+		const stackIds = (Array.isArray(shot.stack) ? shot.stack : []).map((part) => String(part).split(':')[0]);
+		const ids = [shot.element, ...(Array.isArray(shot.gallery) ? shot.gallery : []), ...stackIds].filter(Boolean);
 		for (const id of ids) {
 			if (deferred.has(id)) {
 				bad.push(`${shot.out} -> ${id}`);

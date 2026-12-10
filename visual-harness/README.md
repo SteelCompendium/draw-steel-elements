@@ -316,6 +316,12 @@ command, and a review of the diff.
   instead of `shots/`. Kinds: `note`, `settings` (with an optional page to navigate into),
   `modal` (real affordance clicks, with `pre:` clicks for controls that only exist after
   another one is used), `sidebar` (via the real command), `canvas`.
+  A `note` entry's `mode` is `preview` (Reading view, the default), `live` (Live Preview: the editor
+  with `source: false`, cursor on the first line, so a block below it is drawn) or `source` (Source
+  mode); `frame: 'leaf'` clips the whole editor pane instead of the element.
+- A browser entry can also be a `stack` (`['statblock:default', 'skills:default']`, several elements
+  in one image) with `collapse: true` (click each element's real collapse control first). The deferred
+  guard checks every id in a stack.
 
 Two properties are deliberate:
 

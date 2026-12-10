@@ -2614,6 +2614,10 @@ export async function mountFromParams(
 	// what makes the element lay out at sidebar width. Always reset it (the page is
 	// re-navigated per shot, but mountFromParams is also called directly by tests).
 	mount.style.width = params.width ? `${params.width}px` : '';
+	// SC-419: the harness CSS caps #mount at 760px (vars.css), so a `width` above that never took effect and
+	// the docs' side-by-side statblock came out single-column. A wider request lifts the cap; no narrower
+	// capture (every shot in the sweep) is affected. Reset like the width.
+	mount.style.maxWidth = params.width && params.width > 760 ? 'none' : '';
 	// SC-160: the scroll-state captures. Always RESET both properties — the page is
 	// re-navigated per shot, but mountFromParams is also called directly by tests, where a
 	// leftover scroller would silently change what the next mount lays out in.
