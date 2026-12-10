@@ -52,6 +52,14 @@ Live Preview it is drawn whenever your cursor is outside the block. Requires **O
 
     Lay your hero's pieces out on an Obsidian Canvas.
 
+-   **[Fix something that isn't working](troubleshooting.md)**
+
+    A block that shows as plain code, an error card, a compendium that won't show up.
+
+-   **[See what works and what doesn't yet](known-limitations.md)**
+
+    Every element's known limits in one place, so you don't have to guess.
+
 -   **[Upgrade from an older version](migrating-to-7.md)**
 
     Read this before your first sync if you have used the plugin before.
