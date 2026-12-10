@@ -122,6 +122,8 @@ of it.
 
 These buttons stage a change like the others. Press the bottom-right button to save it.
 
+<a id="recoveries-and-winded"></a>
+
 ### Change Recoveries
 
 Add Recoveries to your block (see [Set it up](#3-recoveries)) and a row of markers appears
