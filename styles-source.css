@@ -1341,6 +1341,11 @@ code.dsa {
         align-items: center;
         justify-content: flex-end;
         gap: 4px 8px;
+        /* A bounded column: the health lane is `nowrap`, and a badge that quotes the statblock would otherwise stretch to one long
+           line and squeeze the name column to a letter wide. */
+        white-space: normal;
+        width: 18em;
+        max-width: 100%;
         min-width: 0;
     }
 
@@ -1355,6 +1360,7 @@ code.dsa {
 
     .dse-init__nostamina-badge {
         color: var(--dse-fg-muted);
+        flex: 1 1 8em;
         text-align: right;
     }
 
@@ -13628,6 +13634,27 @@ body.theme-light [data-dse-theme='steel']:not([data-dse-print="on"])[data-dse-el
 [data-dse-theme='steel']:not([data-dse-print="on"])[data-dse-element='initiative'] .dse-init__group--heroes .dse-init__row > .dse-init__bar {
 	grid-row: 2;
 	grid-column: 3;
+}
+/* SC-393: a "Stamina not set" row has no bar, so its health column (badge + Set max Stamina button) takes the bar's lane. */
+[data-dse-theme='steel']:not([data-dse-print="on"])[data-dse-element='initiative'] .dse-init__group--heroes .dse-init__row > .dse-init__right--notset {
+	grid-row: 2;
+	grid-column: 3;
+	margin-left: 0;
+	min-width: 0;
+}
+[data-dse-theme='steel']:not([data-dse-print="on"])[data-dse-element='initiative'] .dse-init__detail.dse-init__row > .dse-init__right--notset {
+	grid-row: 2;
+	grid-column: 2;
+	margin-left: 0;
+	min-width: 0;
+}
+[data-dse-theme='steel']:not([data-dse-print="on"])[data-dse-element='initiative'] .dse-init__right--notset .dse-init__nostamina {
+	width: 100%;
+	justify-content: flex-start;
+}
+[data-dse-theme='steel']:not([data-dse-print="on"])[data-dse-element='initiative'] .dse-init__right--notset .dse-init__nostamina-badge {
+	flex: 0 1 auto;
+	text-align: left;
 }
 /* The detail row: same two lanes, no turn box column. */
 [data-dse-theme='steel']:not([data-dse-print="on"])[data-dse-element='initiative'] .dse-init__detail.dse-init__row {

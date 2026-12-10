@@ -2534,6 +2534,8 @@ export class InitiativeView extends ElementView<EncounterData> {
 
 	/** SC-393: the "Stamina not set" block in an entry's health column, with the Set max Stamina button on a writable host. */
 	private buildNotSet(parent: HTMLElement, actor: Hero | Creature, name: string, owner: Component, group?: EnemyGroup): void {
+		// The Steel row is a grid that places the row bar in its lower lane; this column takes that lane (see styles-source.css, SC-393).
+		parent.parentElement?.addClass('dse-init__right--notset');
 		buildStaminaNotSet(parent, {
 			text: staminaNotSetOf(actor)?.text,
 			name,
