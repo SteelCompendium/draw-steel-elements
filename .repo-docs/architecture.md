@@ -181,6 +181,18 @@ written all-or-nothing, because a written pool stops re-parse from re-deriving t
 `instances` list is written whole once it changes. Hero still writes its parser defaults
 (deliberate). The encounter view's render-time `_computed` write is a separate question (SC-486).
 
+Initiative Stamina (SC-393): Stamina is read through ONE place, `src/model/StatblockStamina.ts` (the tracker's `resolveRefs`/`model.ts`, the
+legacy oracle in `EncounterData.ts` and the encounter builder all import it): a number, `N | N[ | N]` (N per minion, every cell equal), or
+TEXT (`= yours`, `SPECIAL`). Text, a hand-typed `max_stamina: 0` and a statblock the tracker cannot read give an entry NO `max_stamina`
+plus a "not set" record (`staminaNotSetOf`, a module-private WeakMap in `elements/initiative/model.ts`, never an own property, so it is
+never written); `view.ts` draws that as the badge + Set max Stamina block (`stateRows.ts`). `setMaxStamina` is the only writer: it makes
+`max_stamina` the user's key (written) and adopts what it derives (a hero's current Stamina, the instances, a squad's pool) as parser
+defaults through `adoptAsDefault` (`shared/undeclaredDefaults.ts`), so the write adds one key. Non-finite numbers (`.nan`) never survive
+`parse` (`repairNonFinite`), and the guards in `EncounterData.ts`'s pool helpers stop NaN at the source. A statblock whose SCC code is hero
+side (`src/model/HeroSide.ts`: `monster.companion.|champion.|retainer.|summon.|minion.summoner.`) is REFUSED in an Enemy group
+(`markRefused`/`refusalOf`/`liveCreatures`): the row shows the message, the creature is never filled, and a squad with any refused
+creature runs none of its creatures. Summoner-minion squads have no home yet (SC-715).
+
 Each element directory follows the same shape: `definition.ts` (the `ElementDefinition`,
 registered in `main.ts`'s `registerFrameworkElementDefinitions`), `view.ts` (the
 `ElementView` subclass), and — for Skills/Stamina Bar — `model.ts` (a thin `parse`/
