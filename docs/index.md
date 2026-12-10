@@ -1,142 +1,128 @@
 # Draw Steel Elements Plugin for Obsidian
 
 Statblocks, ability cards, initiative, negotiation and montage trackers, a Stamina bar and a
-synced copy of the Draw Steel Compendium — all inside your Obsidian vault.
+synced copy of the Draw Steel Compendium, all inside your Obsidian vault.
 
 _The Draw Steel Elements Obsidian Plugin is an independent product published under the DRAW STEEL Creator License and is not affiliated with MCDM Productions, LLC. DRAW STEEL © 2024 MCDM Productions, LLC._
 
-**Reading mode only.** The plugin renders in Obsidian's Reading view; blocks show as plain
-code in Live Preview. Switch a note to Reading view (`Ctrl/Cmd + E`) to see your elements.
+![A statblock, an ability card and an initiative tracker drawn inside an Obsidian note](Media/sample.png)
 
-![sample.png](Media/sample.png)
+**Works in Reading view and Live Preview.** In Reading view an element is always drawn. In
+Live Preview it is drawn whenever your cursor is outside the block. Requires **Obsidian
+1.13.0 or newer**.
 
-## Start here
+## What do you want to do?
 
-**New to the plugin? [Getting started](getting-started.md)** takes you from installing it to
-running a fight, assuming no YAML or markdown knowledge.
+<div class="grid cards" markdown>
 
-### Guides
+-   **[Get set up](getting-started.md)**
 
-- **[Getting started](getting-started.md)** — install, sync, your first element, your first fight
-- **[Run an encounter](running-an-encounter.md)** — set up the fight, then run it
-- **[Track your hero](hero-suite.md)** — the Stamina bar
-- **[Customize a monster](customizing-a-monster.md)** — the homebrew loop
-- **[Style your statblocks](styling-statblocks.md)** — presets and the display settings
-- **[Advanced usage](advanced-usage.md)** — per-block overrides, canvas, print, rolling
+    Install the plugin, sync the compendium and make your first element, in about fifteen
+    minutes. No YAML or markdown knowledge needed.
 
-### Reference
+-   **[Run a fight](running-an-encounter.md)**
 
-- **[Writing and editing blocks](writing-blocks.md)** — type `/ds`, pick an element, and
-  the plugin writes the block for you. Also: the insert commands and per-block overrides.
-- **[Compendium Sync](compendium-sync.md)** — download the official
-  [Draw Steel Compendium](https://steelcompendium.io/compendium) into your vault and
-  reference an entry by its code.
-- **[Settings](settings.md)** — what every settings page does, and the statblock presets.
-- **[Migrating from 5.x to 7.0.0](migrating-to-7.md)** — read this before your first sync
-  if you have used the plugin before.
+    Build an encounter from compendium monsters, then run it with the initiative tracker.
 
-Requires **Obsidian 1.13.0 or newer**.
+-   **[Track my hero](hero-suite.md)**
+
+    A session note with a Stamina bar, a Counter and your Characteristics.
+
+-   **[Use official monsters and abilities](compendium-sync.md)**
+
+    Download the compendium into your vault and drop any entry into a note.
+
+-   **[Make my own monster](customizing-a-monster.md)**
+
+    Copy a compendium creature, change it, and it's yours.
+
+-   **[Roll dice on ability cards](rolling.md)**
+
+    Turn on rolling and click a power roll.
+
+-   **[Understand the text in a block](yaml-basics.md)**
+
+    YAML in 5 minutes, and what to do when a card says something is wrong.
+
+-   **[Change how things look](styling-statblocks.md)**
+
+    Presets and display settings for statblocks, and a tour of [Settings](settings.md).
+
+-   **[Build a character sheet in Canvas](canvas-character-sheet.md)**
+
+    Lay your hero's pieces out on an Obsidian Canvas.
+
+-   **[Upgrade from an older version](migrating-to-7.md)**
+
+    Read this before your first sync if you have used the plugin before.
+
+</div>
+
+New words? [Words used in these docs](glossary.md) explains block, fence, alias, Reading
+view and the rest in a sentence each.
 
 ## Elements
 
-Everything below is a fenced code block whose language is one of the listed names. Each
-element accepts YAML inside the block; the extra names are shorter aliases for the same
-element.
+Every element is a fenced code block whose language is one of its block names. The extra
+names are shorter aliases for the same element: use whichever you like. The fastest way to
+make one is to type `/ds` in a note and pick it from the list
+([Writing and editing blocks](writing-blocks.md)).
 
 ### Content you write or reference
 
-**[Statblock](statblock.md)** — `ds-statblock`, `ds-sb`
-
-A full creature statblock: characteristics, stats, traits, abilities and villain actions.
-The body can be your own YAML, or a reference to a compendium creature.
-
-![Statblock.png](Media/statblock.png)
-
-**[Feature / ability card](Features.md)** — `ds-feature`, `ds-ft`, `ds-feat`
-
-One ability, trait, test or custom power roll, rendered as a card with its power-roll
-tiers.
-
-![feature.png](Media/feature.png)
-
-**[Featureblock](featureblock.md)** — `ds-featureblock`, `ds-fb`
-
-A group of features shown together — Malice features, Dynamic Terrain, and similar.
-
-![featureblock example](./Media/featureblocks.png)
-
-**[Compendium reference](compendium-sync.md#referencing-a-compendium-entry-in-your-notes)** — `ds-scc`
-
-Renders most entries from your synced compendium (statblocks, features, kits and the rest;
-[what renders](compendium-sync.md#what-renders-and-what-doesnt-yet)).
-The body is the entry's SCC code and nothing else, so the card always reflects the currently
-synced version.
-
-**[Horizontal rule](horizontal-rule.md)** — `ds-hr`, `ds-horizontal-rule`
-
-A section divider styled like the ones in the book.
+| Element | Block names | What it is |
+|---|---|---|
+| **[Statblock](statblock.md)** | `ds-statblock`, `ds-sb` | A full creature statblock: characteristics, stats, traits, abilities and villain actions. The body can be your own YAML, or a reference to a compendium creature. |
+| **[Ability card (feature)](Features.md)** | `ds-feature`, `ds-ft`, `ds-feat` | One ability, trait, test or custom power roll, drawn as a card with its power-roll tiers. |
+| **[Featureblock](featureblock.md)** | `ds-featureblock`, `ds-fb` | A group of features shown together: Malice features, Dynamic Terrain and similar. |
+| **[Compendium reference](compendium-reference.md)** | `ds-scc` | Draws an entry from your synced compendium. The body is the entry's code and nothing else, so the card always shows the version you have synced. |
+| **[Horizontal rule](horizontal-rule.md)** | `ds-hr`, `ds-horizontal-rule` | A section divider styled like the ones in the book. |
 
 ### Running the game
 
-**[Initiative tracker](initiative-tracker.md)** — `ds-initiative`, `ds-it`, `ds-init`
+| Element | Block names | What it is |
+|---|---|---|
+| **[Initiative tracker](initiative-tracker.md)** | `ds-initiative`, `ds-it`, `ds-init`, `ds-initiative-tracker` | Run an encounter: heroes and enemy groups, turn order, Stamina, conditions, minion pools, the Malice pool with its log, and a per-actor action checklist. |
+| **[Negotiation tracker](negotiation-tracker.md)** | `ds-negotiation`, `ds-nt`, `ds-negotiation-tracker` | Run a negotiation: interest and patience, motivations and pitfalls, and the argument power roll. |
+| **[Montage Test tracker](gm-trackers.md)** | `ds-montage` | Successes, failures, rounds and who used which skill during a montage test. |
 
-Run an encounter: heroes and enemy groups, turn order, Stamina, conditions, minion pools,
-the Malice pool with its log, and a per-actor action checklist.
+### Your hero
 
-![Initiative Tracker.png](Media/initiative-tracker.png)
-
-**[Negotiation tracker](negotiation-tracker.md)** — `ds-negotiation`, `ds-nt`
-
-Run a negotiation: interest and patience, motivations and pitfalls, and the argument
-power roll.
-
-![Initiative Tracker.png](Media/negotiation.png)
-
-**[Montage Test tracker](gm-trackers.md)** — `ds-montage`
-
-Successes, failures, rounds and who used which skill during a montage test.
-
-### Hero tracker
-
-**[Stamina bar](stamina-bar.md)** — `ds-stamina-bar`, `ds-stamina`, `ds-stam`
-
-Current, maximum and temporary Stamina, with an optional Recoveries row, a Catch Breath
-button, and the Winded and Dying states.
-
-![stamina-bar](Media/stamina-bar.png)
+| Element | Block names | What it is |
+|---|---|---|
+| **[Stamina bar](stamina-bar.md)** | `ds-stamina-bar`, `ds-stamina`, `ds-stam` | Current, maximum and temporary Stamina, with an optional Recoveries row, a Catch Breath button, and the Winded and Dying states. |
 
 ### Character sheet pieces
 
-Various elements are provided to support building
-[character sheets in Canvas](canvas-character-sheet.md). Canvas cards are **read-only** —
-good for a sheet you look at, not one you click:
+These suit a [character sheet in Canvas](canvas-character-sheet.md). On a Canvas they are
+**read-only**: good for a sheet you look at, not one you click.
 
-- **[Characteristics](characteristics-element.md)** — `ds-characteristics`, `ds-char`
-- **[Skills](skills-element.md)** — `ds-skills`
-- **[Values row](values-row-element.md)** — `ds-values-row`, `ds-vr`
-- **[Counter](counter.md)** — `ds-counter`, `ds-ct`
+| Element | Block names | What it is |
+|---|---|---|
+| **[Characteristics](characteristics-element.md)** | `ds-characteristics`, `ds-char` | The five characteristic scores. |
+| **[Skills](skills-element.md)** | `ds-skills` | Your hero's skills, standard and custom, in one list. |
+| **[Values row](values-row-element.md)** | `ds-values-row`, `ds-vr`, `ds-value-row` | A row of named values, such as Size, Speed and Stability. |
+| **[Counter](counter.md)** | `ds-counter`, `ds-ct` | A named number you step up and down, with an optional minimum and maximum. |
 
-![canvas character sheet](Media/canvas-character-sheet.png)
+## The compendium
 
-## Compendium Sync
+[Compendium sync](compendium-sync.md) manages a local, up-to-date copy of the
+[Draw Steel Compendium](https://steelcompendium.io/compendium) in your vault. Once it is
+synced, a [`ds-scc` block](compendium-reference.md) draws most entries in it, and the body
+is just the entry's code. Statblocks (including beastheart companions), features,
+featureblocks, kits and the prose entries (skills, skill groups, saints, gods, chapters,
+projects, movement, negotiation and monster-group lore) all draw.
 
-[Compendium Sync](compendium-sync.md) manages a local, up-to-date copy of the
-[Draw Steel Compendium](https://steelcompendium.io/compendium) in your Obsidian Vault.
-
-Once it's synced, a [`ds-scc` block](compendium-sync.md#referencing-a-compendium-entry-in-your-notes)
-renders most entries in it — the body is just the entry's SCC code. Statblocks (including
-beastheart companions), features, featureblocks, kits, and the prose entries (skills, skill
-groups, saints, gods, chapters, projects, movement, negotiation and monster-group lore) all
-render; see [what renders](compendium-sync.md#what-renders-and-what-doesnt-yet).
-
-Upgrading from before 7.0.0? The compendium tree was reorganised, and the plugin can move
-your existing copy to the new paths so Obsidian keeps your links working — see
+Upgrading from before 7.0.0? The compendium tree was reorganized, and the plugin can move
+your existing copy to the new paths so Obsidian keeps your links working. See
 [Migrating from 5.x to 7.0.0](migrating-to-7.md) and
 [the migration map's review report](compendium-migration-map.md).
 
-## Shared behaviour
+## Shared behavior
 
-- [The element menu, and collapsing a block](common-element-fields.md) — the hover menu every
+- [The element menu, and collapsing a block](common-element-fields.md): the hover menu every
   element carries, and the three fields that control folding.
-- [Settings](settings.md) — appearance, fonts, statblock layout presets, rolling, and the
-  per-block `prefs:` override for advanced users.
+- [Settings](settings.md): appearance, fonts, statblock layout presets, rolling, and the
+  defaults every element starts from.
+- [Per-block overrides, print and narrow panes](advanced-usage.md): the `prefs:` line that
+  changes one block's look.
