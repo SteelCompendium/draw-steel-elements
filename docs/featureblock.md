@@ -151,8 +151,8 @@ Steel: compendium reference** writes one for you. See
 
 ### Putting it together
 
-This is the example `/ds` writes. Copy it with the button in its top-right corner and paste
-it into a note.
+This is the example `/ds` writes. (`/ds` starts the block with `ds-fb`, the short name. Both
+names work.) Copy it with the button in its top-right corner and paste it into a note.
 
 ````markdown
 ```ds-featureblock
