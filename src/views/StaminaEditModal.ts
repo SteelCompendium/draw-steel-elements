@@ -272,6 +272,9 @@ function showsFocusRing(el: HTMLElement): boolean {
 	}
 }
 
+/** SC-393: what the window says instead of opening on a maximum that is not a number (Draw Steel's own capitalised terms, so a constant). */
+const NO_MAX_MESSAGE = 'Max Stamina is not set, so Stamina cannot be edited here. Set max Stamina first.';
+
 export class StaminaEditModal extends DseModal {
 	private staminaBar: StaminaBar;
 	private isHero: boolean;
@@ -329,7 +332,7 @@ export class StaminaEditModal extends DseModal {
 		// would write it. The callers do not open this window on an entry whose Stamina is "not set"; this is the backstop, so no caller
 		// can reach the heal buttons without a maximum. Nothing here can write.
 		if (!Number.isFinite(this.staminaBar.max_stamina)) {
-			this.body.createEl('p', { text: 'Max Stamina is not set, so Stamina cannot be edited here. Set max Stamina first.' });
+			this.body.createEl('p', { text: NO_MAX_MESSAGE });
 			return;
 		}
 

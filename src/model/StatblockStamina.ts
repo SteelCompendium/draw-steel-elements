@@ -34,7 +34,7 @@ const INT_RE = /^\d+$/;
 export function readStatblockStamina(raw: unknown): StatblockStamina | null {
 	if (raw === undefined || raw === null) return null;
 	if (typeof raw === 'number') return isUsableStamina(raw) ? { kind: 'number', value: raw } : { kind: 'text', text: String(raw) };
-	const text = typeof raw === 'string' ? raw.trim() : String(raw as string);
+	const text = typeof raw === 'string' ? raw.trim() : (JSON.stringify(raw) ?? '');
 	if (text === '') return null;
 	if (typeof raw === 'string') {
 		if (INT_RE.test(text)) {
