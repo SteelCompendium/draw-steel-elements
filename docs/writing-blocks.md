@@ -1,26 +1,54 @@
 # Writing and Editing Blocks
 
 Every Draw Steel element is a fenced code block whose language is a `ds-` name, with YAML
-inside it. You don't have to remember the names or the fields — the plugin can write the
-block for you and complete the fields as you type.
+inside it. You don't have to remember the names or the fields. The plugin can write the
+block for you, and for some elements it completes the fields as you type.
 
-Never done this before? [Getting started](getting-started.md) walks the whole loop with
-screenshots; this page is the reference.
+This page is the one place for the ways to put a block into a note and to edit it: `/ds`,
+the Insert commands, autocomplete, and blocks inside callouts and lists.
+
+- Never done this before? [Getting started](getting-started.md) walks the whole loop with
+  screenshots.
+- Never seen YAML? [YAML in 5 minutes](yaml-basics.md) explains the text inside a block.
+- Not sure what a word means? [Words used in these docs](glossary.md).
 
 ## Insert a block
 
 ### Type `/ds`
 
-In the editor, type **`/ds`** on an empty line. A list of every element appears; keep
-typing to filter it (`/dsstat`, `/dsinit`, …). Pick one and the trigger is replaced with a
-complete, filled-in example block you can edit.
+In the editor, type **`/ds`** on an empty line. A list of every element appears, each with
+its name and its block name. Keep typing to narrow it (`/dsstat`, `/dsinit`, and so on): the
+list matches the element's name or any of its block names. Pick one with the arrow keys and
+++enter++, or click it. The `/ds` is replaced with a complete, filled-in example block you
+can edit.
+
+The list does not appear while your cursor is inside a code block, so typing `/ds` in the
+middle of a block never rewrites it.
 
 ### Or use the command palette
 
 Every element also has its own command: open the
-[command palette](https://help.obsidian.md/Plugins/Command+palette) and search for
-**Insert Draw Steel:** — for example *Insert Draw Steel: Statblock*, *Insert Draw Steel:
-Initiative tracker*, *Insert Draw Steel: Featureblock*. The block is inserted at your cursor.
+[command palette](https://help.obsidian.md/Plugins/Command+palette) with ++ctrl+p++
+(++cmd+p++ on a Mac) and search for **Insert Draw Steel:**. The block is inserted at your
+cursor. The commands are:
+
+| Command | Writes |
+|---|---|
+| **Insert Draw Steel: Statblock** | a [statblock](statblock.md) |
+| **Insert Draw Steel: Feature** | an [ability card](Features.md) |
+| **Insert Draw Steel: Featureblock** | a [featureblock](featureblock.md) |
+| **Insert Draw Steel: SCC reference** | a compendium reference block (`ds-scc`) |
+| **Insert Draw Steel: Horizontal rule** | a [horizontal rule](horizontal-rule.md) |
+| **Insert Draw Steel: Initiative tracker** | an [initiative tracker](initiative-tracker.md) |
+| **Insert Draw Steel: Negotiation tracker** | a [negotiation tracker](negotiation-tracker.md) |
+| **Insert Draw Steel: Montage Test tracker** | a [montage test tracker](gm-trackers.md) |
+| **Insert Draw Steel: Stamina bar** | a [Stamina bar](stamina-bar.md) |
+| **Insert Draw Steel: Characteristics** | a [Characteristics](characteristics-element.md) block |
+| **Insert Draw Steel: Skills** | a [Skills](skills-element.md) block |
+| **Insert Draw Steel: Values row** | a [values row](values-row-element.md) |
+| **Insert Draw Steel: Counter** | a [counter](counter.md) |
+| **Insert Draw Steel: compendium reference** | searches the compendium and writes a reference ([below](#insert-draw-steel-compendium-reference)) |
+| **Insert Draw Steel: compendium block (snapshot)** | searches the compendium and writes an editable copy ([below](#insert-draw-steel-compendium-block-snapshot)) |
 
 Both routes insert; neither ever overwrites text you already wrote.
 
@@ -28,7 +56,7 @@ The block always gets lines of its own. If there is text before the cursor, the 
 next line; if there is text after the cursor, it moves to a line below the block (a `/ds` pick keeps
 the text after it the same way). Inside a callout every line of the block keeps the callout's `>`,
 and inside a list item every line is indented under the item. The same goes for the
-**Insert Draw Steel: compendium reference / full block** commands. (A block inside a list item
+two compendium commands (**compendium reference** and **compendium block (snapshot)**). (A block inside a list item
 draws, but can't save yet, see [Blocks inside callouts and quotes](#blocks-inside-callouts-and-quotes) below.)
 
 With several cursors (Alt-click in the editor), each cursor gets its own block, laid out for its own line:
@@ -40,16 +68,17 @@ With the cursor inside an existing block (on any line of it, whatever the langua
 under a list item too), or inside the note's properties at the top, nothing is inserted and a message
 tells you so: *"The cursor is inside another block, so nothing was inserted"* (or *"…inside the note's
 properties…"*). Move the cursor to a line outside the block or below the properties and run the
-command again. This holds for the insert commands, for the compendium reference and full block commands
+command again. This holds for the insert commands, for the two compendium commands
 (they say so before the search opens) and for picking something from the `/ds` list. The start of the
 block's opening line and the end of its closing line count as outside: there the new block lands above
 or below the existing one. With several cursors, one of them inside a block or the properties is enough to refuse.
 
 ## Autocomplete inside a block
 
-With your cursor inside a `ds-` block, start typing a field name and Obsidian suggests the
-fields that element accepts. After a field that only allows certain values (for example
-`style:` in a [skills block](skills-element.md#layouts-style)), the suggestions become that field's allowed values.
+With your cursor inside a block, start typing a field name and Obsidian suggests the fields
+that element accepts. After a field that only allows certain values (for example `style:`
+in a [skills block](skills-element.md#layouts-style)), the suggestions become that field's
+allowed values.
 
 Pick a suggestion with Enter or a click. The cursor lands right after it and the list closes, even when
 you had typed nothing yet, so the next Enter starts a new line.
@@ -60,6 +89,11 @@ Fields inside another field are suggested too. Inside a hero in an initiative bl
 Nothing is suggested where the plugin can't tell which field you are in: inside `{ }` or `[ ]`, in
 `|` or `>` text, after a Tab, on an oddly indented line, or in a list of plain words (a condition
 name, a skill name).
+
+!!! note "Only three elements have field suggestions"
+    Autocomplete works in the [initiative tracker](initiative-tracker.md), the
+    [Stamina bar](stamina-bar.md) and [Skills](skills-element.md). In the other elements
+    nothing is suggested yet, so copy an example from the element's page instead.
 
 ## Insert content from the compendium
 
@@ -78,8 +112,11 @@ mcdm.heroes.v1/kit/panther
 
 Nothing is copied into your note but the code, so the card always shows the currently
 synced version of that entry. This is what you want for official content you just need to
-look at. While the search list is open, hold **Shift** when you pick an entry to insert an
-inline link instead, or **Ctrl/Cmd** to copy just the code.
+look at. For a statblock, an ability or a featureblock, the block uses that element's own
+name (`ds-statblock`, `ds-feature`, `ds-featureblock`) instead of `ds-scc`.
+
+While the search list is open, hold ++shift++ when you pick an entry to insert an inline
+link instead, or ++ctrl++ (++cmd++ on a Mac) to copy just the code.
 
 ### Insert Draw Steel: compendium block (snapshot)
 
@@ -97,6 +134,9 @@ overwrote them would defeat it. If you want content that keeps updating, use **I
 compendium reference** instead.
 
 Snapshots are offered for statblocks, features and featureblocks only.
+
+Not sure which command to use? [Reference or copy?](reference-vs-snapshot.md) explains the
+choice.
 
 ## Blocks inside callouts and quotes
 
@@ -119,8 +159,7 @@ Nothing else in the callout or the note is touched.
 - A block in a callout (`> [!note]`), in a plain quote (`> text`), and in a callout inside a
   callout (`> > `). The space after the `>` is optional.
 - Several blocks in the same callout, even identical ones.
-- **Reading view** and **Live Preview** (for callouts), and the [sidebar](gm-trackers.md): put the
-  cursor in the block and run **Send block to sidebar**.
+- **Reading view** and **Live Preview** (for callouts).
 - A list inside a callout (`> - item` with the block indented under it), in Reading view.
 
 **What doesn't work yet**
@@ -136,19 +175,8 @@ One thing to expect in Live Preview: clicking a control in a block inside a call
 callout as its source text, which is how Obsidian treats any click inside a callout. The change is
 saved; move the cursor out of the callout and the block is drawn again.
 
-## Per-block appearance overrides (advanced)
+## Changing how one block looks
 
-Most appearance settings are global (see [Settings](settings.md)), but a single block can
-pin its own look with a reserved `prefs:` key:
-
-```yaml
-prefs:
-  sbDensity: compact
-  sbFeatureStyle: flat
-```
-
-The key is stripped before the block is parsed, so it never collides with the element's own
-fields, and it survives interaction with a tracker. Settings that change a card's structure
-rather than its styling — Characteristics, Boxed first letter, Villain actions — and the
-typography settings are global only: naming one here logs a warning to Obsidian's developer
-console and the block renders normally.
+Most appearance settings are global (see [Settings](settings.md)). A single block can pin
+its own look with a `prefs:` line. That is covered in
+[Per-block appearance overrides](advanced-usage.md#per-block-appearance-overrides).
