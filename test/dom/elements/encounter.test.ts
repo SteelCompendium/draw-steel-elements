@@ -539,3 +539,61 @@ describe('SC-134: builder -> tracker round trip actually resolves through the SC
 		expect(root.textContent).not.toContain('full path');
 	});
 });
+
+// SC-393 — the builder reads Stamina the way the tracker does, and refuses what the tracker refuses.
+describe('SC-393: the builder hands the tracker a Stamina it can use, and refuses creatures that belong to a hero', () => {
+	const PANTHER_REL = 'monster/companion/beastheart/statblock/panther.md';
+	const PANTHER_CODE = 'mcdm.beastheart.v1/monster.companion.beastheart.statblock/panther';
+
+	/** Press "Create tracker block" and return the ds-initiative body the builder wrote into the note. */
+	async function handedOff(vault: any, deps: any, rows: string): Promise<string> {
+		vault.setFile('Note.md', `\`\`\`ds-encounter\n${encounterBody({ partyYaml: CONFIGURED_PARTY, monstersYaml: rows })}\n\`\`\`\n`);
+		const host = makeHost('ds-encounter');
+		await new ElementPipeline(deps).run(encounterElement, encounterBody({ partyYaml: CONFIGURED_PARTY, monstersYaml: rows }), host);
+		const root = host.containerEl.firstElementChild as HTMLElement;
+		root.querySelector<HTMLButtonElement>('[aria-label="Create initiative tracker block"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		for (let i = 0; i < 6; i++) await Promise.resolve();
+		return /```ds-initiative\n([\s\S]+?)\n```/.exec(vault.getContent('Note.md') ?? '')?.[1] ?? '';
+	}
+
+	/** goblin-stinker's real file with its Stamina replaced (both the frontmatter's and the block's). */
+	function loadGoblinWithStamina(vault: any, stamina: string): void {
+		const text = fs
+			.readFileSync(path.join(__dirname, '../../fixtures/md-dse', GOBLIN_REL), 'utf8')
+			.replace(/^stamina: "10"$/gm, `stamina: ${stamina}`);
+		vault.setFile(`DS Compendium/${GOBLIN_REL}`, text);
+	}
+
+	test('a statblock with no Stamina number is handed off without max_stamina (never 0); the tracker then shows it as "not set"', async () => {
+		const { vault, deps } = makeCompendiumDeps();
+		loadGoblinWithStamina(vault, '= yours');
+		const body = await handedOff(vault, deps, GOBLIN_ROW);
+		expect(body).toContain('statblock: scc.v1:' + GOBLIN_CODE);
+		expect(body).not.toContain('max_stamina');
+	});
+
+	test('N | N is handed off as N (per minion), read by the same parser the tracker uses', async () => {
+		const { vault, deps } = makeCompendiumDeps();
+		loadGoblinWithStamina(vault, '5 | 5');
+		const body = await handedOff(vault, deps, GOBLIN_ROW);
+		expect(body).toContain('max_stamina: 5');
+	});
+
+	test('a beastheart companion row is refused in the roster with the tracker\'s own message: no EV, nothing handed off', async () => {
+		const { vault, deps } = makeCompendiumDeps();
+		loadMdDseFixture(vault, GOBLIN_REL);
+		loadMdDseFixture(vault, PANTHER_REL);
+		const rows = `${GOBLIN_ROW}\n  - code: "scc.v1:${PANTHER_CODE}"\n    count: 1`;
+		const host = makeHost('ds-encounter');
+		await new ElementPipeline(deps).run(encounterElement, encounterBody({ partyYaml: CONFIGURED_PARTY, monstersYaml: rows }), host);
+		const root = host.containerEl.firstElementChild as HTMLElement;
+		const degraded = root.querySelector('.dse-enc__row--degraded') as HTMLElement;
+		expect(degraded.textContent).toContain(
+			"Panther is a beastheart companion. It belongs to a hero, so it can't be an enemy. Move it under heroes.",
+		);
+		expect((root.querySelector('.dse-enc__summary') as HTMLElement).textContent).toContain('Spent EV: 18'); // the goblins only
+		const body = await handedOff(vault, deps, rows);
+		expect(body).toContain('statblock: scc.v1:' + GOBLIN_CODE);
+		expect(body).not.toContain('panther');
+	});
+});

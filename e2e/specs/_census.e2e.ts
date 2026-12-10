@@ -19,6 +19,7 @@ import conditionsManifest from '../manifest/conditions-modal';
 import poolManifest from '../manifest/minion-pool-modal';
 import initiativeManifest from '../manifest/initiative';
 import resetManifest from '../manifest/reset-encounter-modal';
+import setMaxManifest from '../manifest/set-max-stamina-modal';
 import chromeManifest from '../manifest/chrome';
 import negotiationManifest from '../manifest/negotiation';
 import montageManifest from '../manifest/montage';
@@ -36,6 +37,7 @@ const ALL_IDS = new Set([
 	...idsOf(poolManifest),
 	...idsOf(initiativeManifest),
 	...idsOf(resetManifest),
+	...idsOf(setMaxManifest),
 	...idsOf(chromeManifest),
 	...idsOf(montageManifest),
 	...idsOf(montageLogManifest),
@@ -51,7 +53,7 @@ const TRACKER_SCOPE = '.markdown-reading-view [data-dse-element="initiative"] *'
 const TRACKER_IDS = new Set([
 	...idsOf(initiativeManifest),
 	...idsOf(resetManifest),
-	...[modalManifest, conditionsManifest, poolManifest].flatMap((m) => m.reach.filter((r) => r.host === 'initiative').map((r) => r.control)),
+	...[modalManifest, conditionsManifest, poolManifest, setMaxManifest].flatMap((m) => m.reach.filter((r) => r.host === 'initiative').map((r) => r.control)),
 	...idsOf(chromeManifest),
 ]);
 // SC-438: the montage is scanned by its root container too (its own chrome-panel items included). A node there may carry an id of the
@@ -150,6 +152,24 @@ describe('real-Obsidian census (pilot surfaces)', () => {
 		const ids = nodes.map((n) => n.id);
 		for (const id of ['init.reset-encounter.cancel', 'init.reset-encounter.confirm']) expect(ids).toContain(id);
 		await dse.click(modal.control('modal.close'));
+	});
+});
+
+describe('real-Obsidian census: the "Stamina not set" row and its Set max Stamina window (SC-393)', () => {
+	it('[CENSUS-09] a tracker with "Stamina not set" rows, and the open SetMaxStaminaModal: every node that listens for input is an identified control', async () => {
+		await dse.openNote('Initiative/unset-stamina.md');
+		const root = dse.block('ds-initiative');
+		const nodes = await eventfulNodes([TRACKER_SCOPE], null);
+		expect(censusFindings(nodes, TRACKER_IDS, INERT_IDS)).toEqual([]);
+		expect(nodes.map((n) => n.id)).toContain('init.setmax');
+		await dse.click(root.control('init.setmax', { nth: 0 }));
+		const modal = await dse.modal('set-max-stamina');
+		await dse.settle();
+		const open = await eventfulNodes(['.modal-container .dse-modal .modal-content *']);
+		expect(censusFindings(open, ALL_IDS)).toEqual([]);
+		const ids = open.map((n) => n.id);
+		for (const id of ['init.setmax.input', 'init.setmax.cancel', 'init.setmax.confirm']) expect(ids).toContain(id);
+		await dse.click(modal.control('init.setmax.cancel'));
 	});
 });
 

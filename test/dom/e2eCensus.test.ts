@@ -49,6 +49,8 @@ import failedYaml from '../../src/elements/montage/fixture-failed.yaml';
 import oldShapeYaml from '../../src/elements/montage/fixture-old-shape.yaml';
 import chromeManifest from '../../e2e/manifest/chrome';
 import resetManifest from '../../e2e/manifest/reset-encounter-modal';
+import setMaxManifest from '../../e2e/manifest/set-max-stamina-modal';
+import { SetMaxStaminaModal } from '../../src/views/SetMaxStaminaModal';
 import montageManifest from '../../e2e/manifest/montage';
 import montageLogManifest from '../../e2e/manifest/montage-log-modal';
 import montageAddHeroManifest from '../../e2e/manifest/montage-add-hero-modal';
@@ -270,7 +272,7 @@ describe('SC-437 census: the initiative tracker, scoped by container', () => {
 	const trackerIds = new Set([
 		...idsOf(initiativeManifest),
 		...idsOf(resetManifest),
-		...reachFromInitiative(modalManifest, conditionsManifest, poolManifest),
+		...reachFromInitiative(modalManifest, conditionsManifest, poolManifest, setMaxManifest),
 		...chromeIds,
 	]);
 	const census = (root: Element): string[] => censusProblems(root, trackerIds, INTERACTIVE, false);
@@ -318,6 +320,7 @@ describe('SC-437 census: the initiative tracker, scoped by container', () => {
 		['a captained minion squad with an attached creature', () => initFixture('captain')],
 		['a hurt minion squad (dead minions, conditions)', () => initFixture('squad-hurt')],
 		['the squad fixture of the stamina suites (a captain, minions)', () => squadYaml],
+		['SC-393: "Stamina not set" rows (a hand-typed 0 on two heroes) beside a numeric hero and an Ogre group', () => initFixture('unset-stamina')],
 	])('%s: every interactive node carries an id the manifests declare', async (_name, source) => {
 		expect(census(await mountTracker(source()))).toEqual([]);
 	});
@@ -339,6 +342,18 @@ describe('SC-437 census: the initiative tracker, scoped by container', () => {
 		idsIn(modal.contentEl).forEach((id) => seen.add(id));
 		const declared = [...Object.keys(initiativeManifest.controls), ...Object.keys(resetManifest.controls)].filter((id) => !id.startsWith('modal.'));
 		expect(declared.filter((id) => !seen.has(id))).toEqual([]);
+	});
+
+	test('SC-393: the "Stamina not set" row stamps its Set max Stamina button, the window stamps its three controls, and the manifest declares them all', async () => {
+		const root = await mountTracker(initFixture('unset-stamina'));
+		expect(root.querySelectorAll('[data-dse-control="init.setmax"]')).toHaveLength(2); // Aria and Brin; Cael has a number
+		expect(root.querySelector('[data-dse-control="init.hero.stamina"]')).not.toBeNull(); // Cael's readout is still a control
+		const modal = new SetMaxStaminaModal(new App() as any, 'Aria', undefined, () => undefined);
+		modal.open();
+		const ids = idsIn(modal.contentEl);
+		for (const id of ['init.setmax.input', 'init.setmax.cancel', 'init.setmax.confirm']) expect(ids.has(id)).toBe(true);
+		expect(censusProblems(modal.contentEl, new Set(idsOf(setMaxManifest)))).toEqual([]);
+		expect(setMaxManifest.reach.map((r) => r.control)).toEqual(['init.setmax']);
 	});
 
 	test('the stamina entry points and the roster cells are identified (hero numeric + bar, creature numeric + bar, one id per cell)', async () => {

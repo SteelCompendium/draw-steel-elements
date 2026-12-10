@@ -374,7 +374,7 @@ export class StaminaEditModal extends DseModal {
 			// Legacy geometry verbatim: percentages over max + dying zone.
 			const dyingLength = negativeStaminaLimit * -1;
 			const barLength = maxStamina + dyingLength;
-			const adjustedCurrentStamina = this.staminaBar.current_stamina + dyingLength;
+			const adjustedCurrentStamina = currentStamina + dyingLength; // SC-393: the sanitised local, never a raw NaN off the model
 			// SC-427 (R3-F5): the bar previews the change Apply WRITES (clamped into [floor, max]),
 			// the same value the Apply label states — never the raw staged sum (25 - 3 = 22 under max 20).
 			const appliedStaminaChange = this.appliedStaminaChange(this.pendingStaminaChange);
@@ -398,12 +398,12 @@ export class StaminaEditModal extends DseModal {
 			// is untouched, and so is every number Apply persists.
 			bar.setGauge(
 				{
-					current: this.staminaBar.current_stamina,
+					current: currentStamina,
 					temp: currentTempStamina,
 					max: maxStamina,
 				},
 				{
-					current: this.staminaBar.current_stamina + appliedStaminaChange,
+					current: currentStamina + appliedStaminaChange,
 					temp: currentTempStamina + this.pendingTempStaminaChange,
 					max: maxStamina,
 				},
