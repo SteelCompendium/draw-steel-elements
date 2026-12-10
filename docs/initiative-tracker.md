@@ -430,7 +430,7 @@ You can write the reference in any of these ways:
 | The full path from your vault's top folder | `Homebrew/monsters/MonsterName.md` | `.md` is optional |
 | A path inside your compendium folder | `DS Compendium/monster/goblin/statblock/goblin-stinker` | `.md` is optional |
 | Just the file name | `MonsterName` | Looks for `MonsterName.md` anywhere in the vault; `.md` is optional |
-| A link | `[[MonsterName]]` | Uses the first file that matches |
+| A link | <code>&#91;&#91;MonsterName&#93;&#93;</code> | Uses the first file that matches |
 
 !!! warning "Two files with the same name"
     With a file name or a link, if your vault has more than one file of that name, there's

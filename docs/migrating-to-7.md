@@ -48,7 +48,7 @@ The new source also reorganises the whole tree. `Rules/Careers/Disciple.md`
 is now `career/disciple.md`; `Bestiary/Monsters/Bredbeddle/Statblocks/Bredbeddle.md`
 is now `monster/bredbeddle/statblock/bredbeddle.md`; and so on for roughly
 two thousand files. If the plugin simply downloaded the new tree next to the
-old one, every `[[wikilink]]` you ever wrote into the compendium would point
+old one, every <code>&#91;&#91;wikilink&#93;&#93;</code> you ever wrote into the compendium would point
 at a file that no longer exists.
 
 So it doesn't do that. **The first sync after you update offers to move your
