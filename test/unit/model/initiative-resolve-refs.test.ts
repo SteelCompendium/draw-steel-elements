@@ -713,3 +713,61 @@ describe('T-2 / SC-195: with_captain merges only-if-unset, hero and creature ali
 		expect(minion.captain_bonus_n).toBeUndefined();
 	});
 });
+
+// SC-393: the legacy oracle (EncounterData.ts) and the live path read Stamina through the same helpers, so a statblock whose
+// `stamina` is TEXT (a companion's `= yours`, a minion's `17 | 17`), an entry with a hand-typed 0, a quoted "60" and a `.nan` the old bug
+// wrote must materialize identically in both. (The "Stamina not set" and "refused" records live in WeakMaps, not on the model, so
+// deep-equality compares exactly the numbers the note would carry.)
+describe('SC-393: text-stamina ref fixture: live path deep-equals the legacy oracle', () => {
+	const textStaminaRefs = `heroes:
+  - statblock: Wolf
+  - name: Zero
+    max_stamina: 0
+  - name: Quoted
+    max_stamina: "60"
+    current_stamina: .nan
+  - statblock: Goblin
+    max_stamina: 0
+enemy_groups:
+  - name: Pack
+    is_squad: true
+    minion_stamina_pool: .nan
+    creatures:
+      - statblock: Gorrre
+        amount: 2
+        squad_role: minion
+  - name: Odd
+    creatures:
+      - statblock: Wolf
+        amount: 2
+        max_stamina: 9
+      - statblock: Goblin
+        amount: 1`;
+
+	function seed(app: App): void {
+		app.vault.setFile('Wolf.md', dsNote(['name: Wolf', 'stamina: = yours']));
+		app.vault.setFile('Gorrre.md', dsNote(['name: Gorrre', 'stamina: 17 | 17']));
+		app.vault.setFile('Goblin.md', dsNote(['name: Goblin', 'stamina: "4"']));
+	}
+
+	test('the same models, and the same numbers', async () => {
+		const { app, refs } = makeEnv();
+		seed(app);
+		const live = await resolveLikePipeline(textStaminaRefs, refs);
+		expect(live).toEqual(await legacyMaterialize(textStaminaRefs, app));
+		// And the numbers are the ruled ones: text is not a number, a pipe is N per minion, an explicit value wins, 0 is unset.
+		expect(live.heroes.map((h) => h.max_stamina)).toEqual([undefined, undefined, 60, 4]);
+		expect(live.heroes[2].current_stamina).toBe(60);
+		const [pack, odd] = live.enemy_groups;
+		expect(pack.creatures[0].max_stamina).toBe(17);
+		expect(minionPoolOf(pack, pack.creatures[0])).toBe(34);
+		expect(odd.creatures.map((c) => c.max_stamina)).toEqual([9, 4]);
+	});
+
+	test('both paths accept a hero with no maximum when it is "not set" by design, and both still reject one that is simply missing', async () => {
+		const { app, refs } = makeEnv();
+		seed(app);
+		const missing = 'heroes:\n  - name: Nobody\nenemy_groups: []\n';
+		expect(await errorMessageOf(resolveLikePipeline(missing, refs))).toBe(await errorMessageOf(legacyMaterialize(missing, app)));
+	});
+});
