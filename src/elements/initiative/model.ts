@@ -519,6 +519,11 @@ export function parse(input: unknown, _raw: string): EncounterData {
 			validateSquad(group);
 		}
 
+		// SC-393 r8: a squad group with any `statblock:` ref cannot derive its pool or settle its captain bonus yet: which creatures are
+		// refused (and so which minion a captain binds to) is only known once resolveRefs has run, and parse would bind a captain with no
+		// `captain_of` to a minion that is about to be refused. resolveRefs phase 3 runs both derivations, after the refusals.
+		const deferSquadDerivations = !!group.is_squad && group.creatures.some((c) => typeof c.statblock === 'string');
+
 		for (const creature of group.creatures) {
 			rememberAuthored(creature); // SC-393 r6: before parse resizes, fills or repairs anything on it
 			// (Statblock merge :211-228 and the name :230 / max_stamina :240 checks are
@@ -552,7 +557,7 @@ export function parse(input: unknown, _raw: string): EncounterData {
 				// a one-squad group's pool on the GROUP (its historical home — so an
 				// existing block's bytes are untouched) and only materializes per-creature
 				// pools for a group that really holds more than one squad.
-				if (minionPoolOf(group, creature) == null && typeof creature.max_stamina === 'number') {
+				if (!deferSquadDerivations && minionPoolOf(group, creature) == null && typeof creature.max_stamina === 'number') {
 					// Initialize the pool to total stamina (max_stamina * amount), folding in
 					// the ACTIVE "With Captain" Stamina bonus if the squad is born captained
 					// (SC-195).
@@ -590,7 +595,7 @@ export function parse(input: unknown, _raw: string): EncounterData {
 				// false or a captain is still bound (down or not). MUST run AFTER instance
 				// materialization above — the alive-count it needs doesn't exist yet on a
 				// fresh squad until that block runs.
-				reconcileOrphanedCaptainBonus(group, creature);
+				if (!deferSquadDerivations) reconcileOrphanedCaptainBonus(group, creature);
 			} else {
 				// Regular creatures and captains. A statblock-sourced max_stamina is unset
 				// here, so current_stamina may be materialized as undefined — resolveRefs

@@ -194,7 +194,7 @@ side (`src/model/HeroSide.ts`: `monster.companion.|champion.|retainer.|summon.|m
 set aside: the rest of its group, a squad's other minions and captain included, keeps running (a squad with no live minion is drawn
 as an ordinary group by `InitiativeView.isSquad`). `setCreatureExclusion` hands the predicate to `EncounterData.ts`, so the squad
 helpers (`minionCreatures`, `captainOfSquad`) and `resetEncounter` skip a refused creature, and `clearTurnState` (Advance round,
-Reset turns) does too: nothing changes its entry. Parse still resizes and fills the live copy, but `serialize` writes a refused entry from `authoredCreatures` (a deep copy taken before parse touches it), so it is persisted exactly as the note had it. An authored `max_stamina` is usable iff a finite positive integer (number or
+Reset turns) does too: nothing changes its entry. Parse still resizes and fills the live copy, but `serialize` writes a refused entry from `authoredCreatures` (a deep copy taken before parse touches it), so it is persisted exactly as the note had it. A squad group with any `statblock:` ref defers its pool init and orphan-bonus reconcile from `parse` to `resolveRefs` phase 3 (`deferSquadDerivations`), after refusals are known, so a captain binds to the first LIVE minion. An authored `max_stamina` is usable iff a finite positive integer (number or
 string form); anything else is "not set" quoting the value (`readAuthoredMax`). Summoner-minion squads have no home yet (SC-715).
 
 Each element directory follows the same shape: `definition.ts` (the `ElementDefinition`,

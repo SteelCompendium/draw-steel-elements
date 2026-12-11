@@ -503,3 +503,66 @@ malice:
 		expect(serialize(model)).toBe(source);
 	});
 });
+
+describe('SC-393 r8: a refused minion listed first does not break the live squad\'s captain bonus', () => {
+	// Gorrre (a summoner minion, refused) first, then a live Goblin squad that has a captain bonus, then the Rival Summoner as its captain
+	// (no `captain_of`: it binds to the first LIVE minion once the refusal is known, not to the refused Gorrre).
+	const SQUAD = (first: string, goblinExtra = ''): string => `heroes:
+  - name: Kaela
+    max_stamina: 40
+enemy_groups:
+  - name: Squad
+    is_squad: true
+    creatures:
+${first}      - name: Goblin
+        max_stamina: 5
+        amount: 4
+        squad_role: minion
+        with_captain_stamina: 2${goblinExtra}
+      - name: Rival Summoner
+        max_stamina: 60
+        amount: 1
+        squad_role: captain`;
+	const GORRRE = `      - statblock: Gorrre
+        amount: 4
+        squad_role: minion
+`;
+
+	test('Q1: Gorrre first or second or absent, a fresh squad gets the same pool: (5 + 2) x 4 = 28, bonus on', async () => {
+		const { refs } = makeEnv();
+		const poolOf = async (source: string) => {
+			const model = await load(source, refs);
+			const group = model.enemy_groups[0];
+			const goblin = group.creatures.find((c) => c.name === 'Goblin')!;
+			return { pool: minionPoolOf(group, goblin), active: goblin.captain_bonus_active, max: goblin.minion_stamina_pool_max };
+		};
+		const expected = { pool: 28, active: true, max: 28 };
+		expect(await poolOf(SQUAD(''))).toEqual(expected); // control: no refused minion, no ref in the group
+		expect(await poolOf(SQUAD(GORRRE))).toEqual(expected); // refused minion first
+		const second = SQUAD('').replace('      - name: Goblin', '      - name: Goblin'); // refused minion second: put it after the Goblin
+		const afterGoblin = second.replace('      - name: Rival Summoner', `${GORRRE}      - name: Rival Summoner`);
+		expect(await poolOf(afterGoblin)).toEqual(expected);
+	});
+
+	test('Q5: a bonus already in the note is kept on load, and an unrelated write saves the squad byte-for-byte', async () => {
+		const { refs } = makeEnv();
+		const persisted = `
+        minion_stamina_pool: 28
+        minion_stamina_pool_max: 28
+        captain_bonus_active: true
+        captain_bonus_n: 2`;
+		const source = SQUAD(GORRRE, persisted);
+		const model = await load(source, refs);
+		const goblin = model.enemy_groups[0].creatures[1];
+		expect(minionPoolOf(model.enemy_groups[0], goblin)).toBe(28);
+		expect(goblin.captain_bonus_active).toBe(true);
+		model.heroes[0].has_taken_turn = true; // an unrelated write
+		expect(serialize(model)).toBe(source.replace('    max_stamina: 40', '    max_stamina: 40\n    has_taken_turn: true'));
+	});
+
+	test('a squad with no `statblock:` ref still builds its pool and settles its bonus in parse, exactly as before', () => {
+		const model = parse(parseYaml(SQUAD('')), SQUAD(''));
+		const group = model.enemy_groups[0];
+		expect(minionPoolOf(group, group.creatures[0])).toBe(28);
+	});
+});
