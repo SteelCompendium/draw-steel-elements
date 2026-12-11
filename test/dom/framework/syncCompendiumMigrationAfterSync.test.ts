@@ -225,23 +225,33 @@ describe('Q4 crash windows around the first real Sync after a migration', () => 
 		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
 		expect(outcomeB(w)).toEqual({ bText: 'B4 + mine', bTrashed: 0 });
 	});
-	test('X2 the migration-state write fails during a Sync → that Sync saves no manifest; the next Sync works and the ticket sequence holds', async () => {
+	test('X2r a LATER Sync whose prune fails (a second Migrate run made the list non-empty again) saves no manifest; the next Syncs keep b and update c', async () => {
 		const w = await world('migrated');
-		await syncCmd(w, rel(w, { a: 'A4', b: 'B4', c: 'C4' }));
+		await syncCmd(w, rel(w, { a: 'A4', b: 'B4' })); // c is not in the release: the moved, unedited c is trashed
 		w.h.vault.setText(at(w.b), 'B4 + mine');
+		const pc = w.pairs[2];
+		w.h.vault.setText(at(pc.oldRelative), `legacy ${pc.oldRelative}`); // c's legacy file reappears
+		await w.h.plugin.migrationService.execute(await w.h.plugin.migrationService.plan(ROOT), { writeReportNote: false });
+		expect(stateOf(w.h)!.migrated).toEqual([w.c]); // the list is non-empty again on a LATER Sync
 		const adapter = w.h.vault.adapter;
 		const realWrite = adapter.write.bind(adapter);
 		let fail = true;
+		let failed = 0;
 		jest.spyOn(adapter, 'write').mockImplementation(async (p: string, d: string) => {
-			if (p === STATE_PATH && fail) throw new Error('EIO state');
+			if (p === STATE_PATH && fail) { failed++; throw new Error('EIO state'); }
 			return realWrite(p, d);
 		});
-		w.h.server.publish('v6', rel(w, { a: 'A4', c: 'C4' }));
+		const before = w.h.vault.adapter.store.get(MANIFEST_PATH);
+		w.h.server.publish('v6', rel(w, { a: 'A4', c: 'C6' })); // b removed upstream
 		await w.h.plugin.syncCompendium().catch(() => {});
+		expect(failed).toBeGreaterThan(0); // the injected failure FIRED: the prune was attempted and failed
+		expect(w.h.vault.adapter.store.get(MANIFEST_PATH)).toBe(before); // that Sync saved no manifest
 		fail = false;
-		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
-		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C6' }), 'v6');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C6' }), 'v6');
 		expect(outcomeB(w)).toEqual({ bText: 'B4 + mine', bTrashed: 0 });
+		expect(w.h.vault.text(at(w.c))).toBe('C6');
+		expect(stateOf(w.h)!.migrated).toEqual([]);
 	});
 });
 
@@ -319,18 +329,26 @@ describe('R: moves recorded but never adopted are adopted BEFORE the Sync that f
 		expect(Object.keys(manifestOf(h)!.files).sort()).toEqual(pairs.map((p) => p.newRelative).sort());
 	});
 
-	test('R3 "Sync without moving" or "Sync now" with a failing reconcile is logged, not swallowed, and no Sync runs', async () => {
+	test.each([
+		['Sync without moving', 'migration.preview.sync-anyway'],
+		['Sync the compendium now', 'migration.summary.sync-now'],
+	])('R3 "%s" with a failing reconcile: no Sync, the failure is logged (not swallowed), nothing stays busy', async (_name, ctl) => {
 		const h = await makeSyncHarness();
 		const pairs = seedLegacyTree(h.vault, 3);
 		h.server.publish('v4', Object.fromEntries(pairs.map((p) => [p.newRelative, `official ${p.newRelative}`])));
 		await h.plugin.migrateCompendium();
-		control('migration.preview.move').click();
-		await until(() => document.querySelector('[data-dse-control="migration.summary.sync-now"]') !== null, 'the summary');
+		if (ctl === 'migration.summary.sync-now') {
+			control('migration.preview.move').click();
+			await until(() => document.querySelector('[data-dse-control="migration.summary.sync-now"]') !== null, 'the summary');
+		} else {
+			await until(() => document.querySelector('[data-dse-control="migration.preview.sync-anyway"]') !== null, 'the preview');
+		}
 		const syncSpy = jest.spyOn(h.plugin.syncService, 'sync');
 		jest.spyOn(h.plugin.migrationService, 'reconcile').mockRejectedValue(new Error('EIO reconcile'));
-		control('migration.summary.sync-now').click();
-		await settle(3);
+		control(ctl).click();
+		await settle(5);
 		expect(syncSpy).not.toHaveBeenCalled();
 		expect(console.error).toHaveBeenCalledWith('Draw Steel Elements: compendium sync could not start:', expect.objectContaining({ message: 'EIO reconcile' }));
+		expect(h.plugin.syncService.isBusy()).toBe(false);
 	});
 });
