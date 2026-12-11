@@ -90,6 +90,10 @@ for what needs action.
   The numbers follow the book: Easy 5 / 5, Moderate 6 / 4 and Hard 7 / 3 for five heroes, 1 less on both for each hero under five (never below 2) and 1 more on both for each hero over five. With no heroes on the board the buttons show the numbers for five heroes, and the line says so.
   The limits do not change on their own when you add or remove a hero later; press the button again for new numbers. The labels and fields in the window now line up.
 
+- [FEATURE] **Negotiation: you can now reset just the argument in progress** (#21).
+  The negotiation's ⋮ menu has a new item, **Reset argument**, after **Reset negotiation**. It clears the chosen motivation and pitfall chips, the three modifiers and the chosen tier, so you can start the argument over without completing it. Keys you added inside `currentArgument` go with it, as they do when an argument is completed.
+  Interest, Patience and the motivations already appealed to are not changed. Clearing only a chosen tier changes nothing in the note. The item is not offered on a read-only card.
+
 - [FEATURE] **Montage Test: you can now remove a hero** (SC-690, from an RC user's request).
   The montage's menu (the panel that shows when you hover the card) has a new item, **Remove a hero**, right after **Add a hero**. It opens a small window listing the heroes on the board.
   Pick one and the window says how many logged actions go with them, and the button reads **Remove** and the hero's name. Press it and the hero's row, their skills and every action logged for them are taken out of the note, and the successes and failures totals drop to match.

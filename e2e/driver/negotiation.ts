@@ -98,6 +98,10 @@ export const shown = (n = 0): Promise<Shown> =>
 export const tierTexts = (n = 0): Promise<string[]> =>
 	dse.page<string[]>(`[...${card(n)}.querySelectorAll('[data-dse-control="negotiation.tier.row"] .dse-pr__text')].map((e) => e.textContent)`);
 
+/** `aria-checked` of each tier row on the argument tab, Low to Crit (GH #21: Reset argument clears the chosen one). */
+export const chosenTiers = (n = 0): Promise<string[]> =>
+	dse.page<string[]>(`[...${card(n)}.querySelectorAll('[data-dse-control="negotiation.tier.row"]')].map((r) => r.getAttribute('aria-checked'))`);
+
 /** Which of a repeated control are pressed / checked: `aria-pressed` of every chip or Spent chip, in DOM order. */
 export const pressedOf = (id: string, n = 0): Promise<string[]> =>
 	dse.page<string[]>(`[...${card(n)}.querySelectorAll('[data-dse-control="${id}"]')].map((e) => e.getAttribute('aria-pressed'))`);
@@ -166,14 +170,21 @@ export async function chooseReset(note: string): Promise<number> {
 }
 
 /** SC-639: Reset chosen from the keyboard, with focus already on the card's options button: `key` (Enter or Space) opens the menu, ArrowDown selects its item,
- *  Enter chooses it. `writes: false` expects NO write (a negotiation already in its initial state). Waits for the menu to close and the plugin to be write-idle. */
-export async function resetFromKeyboard(note: string, root: Scope, opts: { key?: 'Enter' | 'Space'; writes?: boolean } = {}): Promise<void> {
+ *  Enter chooses it. `item` picks the menu's first item (Reset negotiation, the default) or its second (GH #21, Reset argument: one more ArrowDown).
+ *  `writes: false` expects NO write (a negotiation already in its initial state). Waits for the menu to close and the plugin to be write-idle. */
+export async function resetFromKeyboard(
+	note: string,
+	root: Scope,
+	opts: { key?: 'Enter' | 'Space'; writes?: boolean; item?: 'negotiation.menu.reset' | 'negotiation.menu.reset-argument' } = {},
+): Promise<void> {
 	await dse.press(opts.key ?? 'Enter', root.control('negotiation.menu'));
 	await dse.waitFor(`document.querySelectorAll('.menu').length === 1`, 'the menu to open');
 	// The menu takes its keys a moment after it shows: an ArrowDown sent 9 ms after a Space-opened menu appeared was ignored (measured, SC-639), with or without the fix.
 	await dse.page(`new Promise((r) => setTimeout(r, 300))`);
+	const item = opts.item ?? 'negotiation.menu.reset';
 	await dse.press('ArrowDown');
-	const choose = () => dse.press('Enter', dse.aimedAt('negotiation.menu.reset'));
+	if (item === 'negotiation.menu.reset-argument') await dse.press('ArrowDown');
+	const choose = () => dse.press('Enter', dse.aimedAt(item));
 	if (opts.writes === false) await dse.expectNoWrite(note, choose);
 	else await dse.waitForWrite(note, choose);
 	await dse.waitFor(`document.querySelectorAll('.menu').length === 0`, 'the menu to close');
