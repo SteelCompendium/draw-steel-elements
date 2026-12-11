@@ -785,8 +785,14 @@ export function removeMontageHero(m: MontageModel, name: string, rosterIndex?: n
 /** ⋯ "Set limits…" — the Director-set success/failure limits. Negative input is
  *  clamped to 0 (the schema's own "unset" convention, montageOutcome's `> 0` guard). */
 export function setMontageLimits(m: MontageModel, successLimit: number, failureLimit: number): void {
-	setNumber(m, 'success_limit', Math.max(0, Math.trunc(successLimit)));
-	setNumber(m, 'failure_limit', Math.max(0, Math.trunc(failureLimit)));
+	setNumber(m, 'success_limit', savedLimit(successLimit));
+	setNumber(m, 'failure_limit', savedLimit(failureLimit));
+}
+
+/** The number a typed limit is stored as: a fraction is cut off and a negative is 0 ("no limit set"). The Set limits window shows which
+ *  Difficulty button holds with this too, so its check is the number Save would write. */
+export function savedLimit(typed: number): number {
+	return Math.max(0, Math.trunc(typed));
 }
 
 /** SC-691 — the book's three Montage Test difficulties ("Montage Test Difficulty", Draw Steel Heroes). Moderate, not Medium: Medium is

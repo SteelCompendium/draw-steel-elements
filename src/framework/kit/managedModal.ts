@@ -178,9 +178,17 @@ export class DseModal extends Modal {
 		if (prefs) prefs.reflectCss(this.dialogEl(), this.lifecycle);
 		super.open();
 		if (this.anchorEl?.closest('.hover-popover')) this.keepHoverPreviewAlive();
-		// §2.6: initial focus to the first control. Escape + the focus trap stay
+		// §2.6: initial focus to the first control (or the one `initialFocus()` names). Escape + the focus trap stay
 		// Obsidian Modal defaults — only the entry focus is DSE's.
-		this.contentEl.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+		const wanted = this.initialFocus();
+		(wanted && this.contentEl.contains(wanted) ? wanted : this.contentEl.querySelector<HTMLElement>(FOCUSABLE))?.focus();
+	}
+
+	/** The control that takes focus when the window opens (§2.6). The default is the first focusable control in the content, as for every
+	 *  window before SC-691. A window whose first control is not where typing starts overrides it (Set limits: the Success limit field). The
+	 *  answer is used only while it is an element inside this window; `null` or an element that is not in it falls back to the default. */
+	protected initialFocus(): HTMLElement | null {
+		return this.contentEl.querySelector<HTMLElement>(FOCUSABLE);
 	}
 
 	/**

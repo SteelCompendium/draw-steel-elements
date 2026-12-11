@@ -185,4 +185,52 @@ describe('SC-691: the "Set limits…" Difficulty chips', () => {
 		expect(sheet).toMatch(/\.dse-mt__sheet-field--limits > \.dse-mt__sheet-label \{[^}]*flex:\s*0 0 9\.4em;[^}]*white-space:\s*nowrap;/);
 		expect(sheet).not.toMatch(/\.dse-mt__sheet-field \{[^}]*9\.4em/);
 	});
+
+	test('the window opens with focus in the Success limit field, not on a button', async () => {
+		await open();
+		expect(document.activeElement).toBe(field('Success limit'));
+		expect(['easy', 'moderate', 'hard'].some((d) => document.activeElement === chip(d))).toBe(false);
+	});
+
+	test('the check follows what Save would write: 2.5 reads as 2, a negative as 0, an empty field and a number no button has show none (decimal, negative, empty, 1e3)', async () => {
+		jest.useFakeTimers();
+		const { replaceSource } = await open(heroes(2)); // Easy 2 / 2, Moderate 3 / 2, Hard 4 / 2
+		type('Success limit', '2.5');
+		type('Failure limit', '2');
+		expect(pressed()).toEqual(['easy']); // Save writes 2 / 2
+		type('Success limit', '3.9');
+		expect(pressed()).toEqual(['moderate']); // 3
+		type('Success limit', '-3');
+		expect(pressed()).toEqual([]); // Save writes 0
+		type('Success limit', '');
+		expect(pressed()).toEqual([]);
+		type('Success limit', '1e3');
+		expect(pressed()).toEqual([]); // 1000
+		type('Success limit', '2.5');
+		(windowEl().querySelector('[data-dse-control="montage.limits.save"]') as HTMLButtonElement).click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		const written = replaceSource.mock.calls[0][0] as string;
+		expect(written).toContain('success_limit: 2');
+		expect(written).toContain('failure_limit: 2');
+	});
+
+	test('the hero count is the board\'s rows: a roster item with no name is not a hero, so the buttons and the line count two', async () => {
+		const source = ['rounds: 3', 'success_limit: 6', 'failure_limit: 3', 'participants:', '  - name: Kira', '  - player: Sam', '  - name: Bram'].join('\n');
+		const { root } = await open(source);
+		expect(root.querySelectorAll('.dse-mt__board-who')).toHaveLength(2);
+		expect(['easy', 'moderate', 'hard'].map((d) => chip(d).textContent)).toEqual(['Easy2 / 2', 'Moderate3 / 2', 'Hard4 / 2']);
+		expect(hint()).toBe('For the 2 heroes on the board.');
+	});
+
+	test('the Difficulty group is described by the line under it (a unique id per window)', async () => {
+		await open();
+		const group = windowEl().querySelector('.dse-mt__sheet-difficulty') as HTMLElement;
+		const id = group.getAttribute('aria-describedby')!;
+		expect(id).toMatch(/^dse-mt-limits-hint-\d+$/);
+		expect(windowEl().querySelector(`#${id}`)?.textContent).toBe('For the 5 heroes on the board.');
+		document.body.innerHTML = '';
+		await open();
+		const next = (windowEl().querySelector('.dse-mt__sheet-difficulty') as HTMLElement).getAttribute('aria-describedby');
+		expect(next).not.toBe(id);
+	});
 });

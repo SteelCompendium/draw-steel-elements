@@ -11,7 +11,7 @@ import { setIcon } from 'obsidian';
 import { DseModal, setPressedState, stampControl } from '@/framework/kit';
 import { FOCUS_AT_ATTR } from '@/framework/kit/controlFocus';
 import type { MontageDifficulty, MontageHeroRemoval } from './model';
-import { montageLimitsForHeroes } from './model';
+import { montageLimitsForHeroes, savedLimit } from './model';
 
 export class MontageAddHeroModal extends DseModal {
 	private readonly onAdd: (name: string) => void;
@@ -169,7 +169,11 @@ export function difficultyHint(heroCount: number): string {
 	return `For the ${heroCount} ${heroCount === 1 ? 'hero' : 'heroes'} on the board.`;
 }
 
+/** Gives each Set limits window its own id for the line under the Difficulty buttons (`aria-describedby`). */
+let limitsWindowSeq = 0;
+
 export class MontageSetLimitsModal extends DseModal {
+	private successInputEl: HTMLInputElement | undefined;
 	private readonly successLimit: number;
 	private readonly failureLimit: number;
 	private readonly heroCount: () => number;
@@ -216,7 +220,10 @@ export class MontageSetLimitsModal extends DseModal {
 			const nums = chip.createSpan({ cls: 'dse-mt__sheet-diffnums' });
 			return { chip, nums, value, label, pair: { success: 0, failure: 0 } };
 		});
+		// The line says whose numbers these are: tied to the group so a screen reader gives it with the buttons (a unique id per window).
 		const hint = diffControl.createDiv({ cls: 'dse-mt__sheet-hint' });
+		hint.id = `dse-mt-limits-hint-${++limitsWindowSeq}`;
+		diffGroup.setAttribute('aria-describedby', hint.id);
 		const drawChips = (heroes: number): void => {
 			const limits = montageLimitsForHeroes(heroes);
 			for (const c of chips) {
@@ -236,6 +243,7 @@ export class MontageSetLimitsModal extends DseModal {
 		successInput.setAttribute('min', '0');
 		successInput.setAttribute('aria-label', 'Success limit');
 		stampControl(successInput, 'montage.limits.success');
+		this.successInputEl = successInput;
 
 		const failureRow = this.body.createDiv({ cls: 'dse-mt__sheet-field dse-mt__sheet-field--limits' });
 		failureRow.createSpan({ cls: 'dse-mt__sheet-label', text: 'Failure limit' });
@@ -246,8 +254,9 @@ export class MontageSetLimitsModal extends DseModal {
 		stampControl(failureInput, 'montage.limits.failure');
 
 		const reflect = (): void => {
-			// An empty field is no number: it matches no chip (the same `Number(...) || 0` Save reads, and no chip sets a 0).
-			const now = { success: Number(successInput.value) || 0, failure: Number(failureInput.value) || 0 };
+			// The check shows what Save would write: the same reading of the field (`Number(...) || 0`, so an empty field is 0 and matches no
+			// button) and the same truncate-and-floor (`savedLimit`), so a typed 2.5 over Easy's 2 shows Easy checked, as Save stores 2.
+			const now = { success: savedLimit(Number(successInput.value) || 0), failure: savedLimit(Number(failureInput.value) || 0) };
 			chips.forEach(({ chip, pair }) => setPressedState(chip, pair.success === now.success && pair.failure === now.failure));
 		};
 		chips.forEach((c) =>
@@ -279,5 +288,11 @@ export class MontageSetLimitsModal extends DseModal {
 				},
 			},
 		]);
+	}
+
+	/** The window opens with focus in the Success limit field, where it was before the Difficulty buttons: a Director who opens it to type a number
+	 *  can type at once, and no button carries a focus ring or answers a stray Enter or Space on open (a ring on an unpressed button reads as a choice). */
+	protected initialFocus(): HTMLElement | null {
+		return this.successInputEl ?? null;
 	}
 }

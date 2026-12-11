@@ -277,6 +277,54 @@ describe('Plan 08 Task 3: kit/managedModal (D2 §2.6)', () => {
 		});
 	});
 
+	describe('open — initialFocus(): a window may name the control that takes focus (SC-691)', () => {
+		class Named extends DseModal {
+			pick: () => HTMLElement | null = () => null;
+			protected initialFocus(): HTMLElement | null {
+				return this.pick();
+			}
+		}
+		const build = (pick: (m: Named, inputs: HTMLInputElement[]) => HTMLElement | null) => {
+			const modal = new Named(new App() as any);
+			const inputs = [modal.body.createEl('input', { type: 'text' }), modal.body.createEl('input', { type: 'text' })];
+			modal.pick = () => pick(modal, inputs);
+			return { modal, inputs };
+		};
+
+		test('the default is the first focusable control, exactly as before the hook (a plain DseModal)', () => {
+			const modal = makeModal();
+			const [first] = [modal.body.createEl('input', { type: 'text' }), modal.body.createEl('input', { type: 'text' })];
+			modal.open();
+			expect(document.activeElement).toBe(first);
+			modal.close();
+		});
+
+		test('an override that names a control inside the window is honoured', () => {
+			const { modal, inputs } = build((_m, i) => i[1]);
+			modal.open();
+			expect(document.activeElement).toBe(inputs[1]);
+			modal.close();
+		});
+
+		test('an override that returns null falls back to the first control', () => {
+			const { modal, inputs } = build(() => null);
+			modal.open();
+			expect(document.activeElement).toBe(inputs[0]);
+			modal.close();
+		});
+
+		test('an override that returns an element that is not in the window falls back to the first control', () => {
+			const stray = document.body.appendChild(document.createElement('input'));
+			const detached = document.createElement('input');
+			for (const outside of [stray, detached]) {
+				const { modal, inputs } = build(() => outside);
+				modal.open();
+				expect(document.activeElement).toBe(inputs[0]);
+				modal.close();
+			}
+		});
+	});
+
 	describe('openManagedModal — the F1 §4.5 view-unload-closes-modal contract', () => {
 		test('opens the modal and returns it', () => {
 			const owner = fakeOwner();
