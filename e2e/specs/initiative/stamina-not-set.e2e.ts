@@ -2,7 +2,7 @@
 // FILE. Initiative/unset-stamina.md: Aria and Brin are heroes with a hand-typed `max_stamina: 0` (Scott's item 5: "not set"), Cael has 30, one
 // group of two Ogres; the lines ABOVE and BELOW the block must survive every write byte for byte. The compendium is not synced in the e2e
 // vault, so the statblock-text badge (`= yours`) and the refused row are pinned in jsdom (test/dom/elements/initiative-stamina-state.test.ts).
-import { expect } from '@wdio/globals';
+import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 
 const NOTE = 'Initiative/unset-stamina.md';
@@ -14,6 +14,10 @@ async function openTracker(): Promise<Scope> {
 	await dse.openNote(NOTE);
 	return dse.block(INIT);
 }
+
+/** How many Set max Stamina buttons the open tracker shows (a count, so no index runs past the end). */
+const setMaxButtons = (): Promise<number> =>
+	browser.execute("return document.querySelectorAll('.markdown-reading-view [data-dse-control=\"init.setmax\"]').length;");
 
 type HeroEntry = { name: string; max_stamina?: number; current_stamina?: number; image?: string };
 const heroesOf = async (): Promise<HeroEntry[]> => ((await dse.expectNoteBlock(NOTE, INIT).value()) as { heroes: HeroEntry[] }).heroes;
@@ -27,7 +31,7 @@ describe('initiative: Stamina not set', () => {
 		await expect(root.control('init.setmax', { nth: 1 })).toBeDisplayed();
 		// Cael has a number: his Stamina readout is the ordinary control, and he has no Set button (two rows have one, not three).
 		await expect(root.control('init.hero.stamina')).toHaveElementProperty('textContent', '30/30');
-		await expect(root.control('init.setmax', { nth: 2 })).not.toBeExisting();
+		expect(await setMaxButtons()).toBe(2);
 		await expect(dse.control({ css: '.modal-container .dse-modal' })).not.toBeExisting();
 	});
 
@@ -55,7 +59,7 @@ describe('initiative: Stamina not set', () => {
 		// The row is live now: a readout, no badge on Aria; Brin still has his.
 		await expect(root.control('init.hero.stamina', { nth: 0 })).toHaveElementProperty('textContent', '35/35');
 		await expect(root.control('init.setmax', { nth: 0 })).toBeDisplayed(); // Brin's, now the first one
-		await expect(root.control('init.setmax', { nth: 1 })).not.toBeExisting();
+		expect(await setMaxButtons()).toBe(1);
 	});
 
 	it('[INIT-U03] Cancel closes the window and writes nothing', async () => {
