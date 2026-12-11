@@ -399,4 +399,32 @@ describe('selectSuggestion with a context from before an edit (SC-693)', () => {
 			clock.mockRestore();
 		}
 	});
+
+	// The same early window for a NESTED key list (SC-707): a hero entry of a ds-initiative block.
+	test('a stale pick in a hero entry, then a second Enter: the nested key list does not open on the new line within the window, and does for a typed letter or after it', () => {
+		let now = 1000;
+		const clock = jest.spyOn(performance, 'now').mockImplementation(() => now);
+		try {
+			const editor = new CmEditor('```ds-initiative\nheroes:\n  - name: Frodo\n    max_stam');
+			editor.setCursor({ line: 3, ch: 12 });
+			const s = make();
+			expect(s.onTrigger(editor.getCursor(), editor as never, null)).toMatchObject({ query: 'max_stam' });
+			s.context = { editor: editor as never, file: null as never, start: at(3, 4), end: at(3, 11), query: 'max_sta' }; // drawn one letter ago
+			s.selectSuggestion('max_stamina'); // stale: marks, at t = 1000
+			expect(editor.getLine(3)).toBe('    max_stamina');
+			editor.replaceRange('\n    ', editor.getCursor()); // the second Enter of the burst: a new line, indented as the entry
+			editor.setCursor({ line: 4, ch: 4 });
+			now = 1100;
+			expect(s.onTrigger(editor.getCursor(), editor as never, null)).toBeNull();
+			editor.replaceRange('n', editor.getCursor());
+			editor.setCursor({ line: 4, ch: 5 });
+			expect(s.onTrigger(editor.getCursor(), editor as never, null)).toMatchObject({ query: 'n' });
+			editor.replaceRange('', at(4, 4), at(4, 5));
+			editor.setCursor({ line: 4, ch: 4 });
+			now = 1200;
+			expect(s.onTrigger(editor.getCursor(), editor as never, null)).toMatchObject({ query: '' });
+		} finally {
+			clock.mockRestore();
+		}
+	});
 });

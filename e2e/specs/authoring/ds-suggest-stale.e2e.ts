@@ -62,8 +62,15 @@ async function noMatch(mode: Mode, rel: string): Promise<void> {
 	await typeThenEnter('zzzq');
 	await dse.settle();
 	await expectNoNotice();
-	expect(await savedText(rel)).toBe(spliced(BEFORE, AT, undefined, '/dszzzq'));
-	expect((await editorState()).cursor).toEqual({ line: 2, ch: 7 });
+	// The token as typed, nothing written over it. Under load the list can refresh to no rows before the Enter lands, and Obsidian's own Enter then adds ONE
+	// new line below the token: that is accepted too (a block written over the token, or text lost, is not).
+	const saved = await savedText(rel);
+	const typed = spliced(BEFORE, AT, undefined, '/dszzzq');
+	if (saved === typed) expect((await editorState()).cursor).toEqual({ line: 2, ch: 7 });
+	else {
+		expect(saved).toBe(spliced(BEFORE, AT, undefined, '/dszzzq\n'));
+		expect((await editorState()).cursor).toEqual({ line: 3, ch: 0 });
+	}
 	await expectNoList(SETTLE_MS);
 }
 

@@ -351,4 +351,20 @@ describe('in-fence key autocomplete', () => {
 	it('[AUTH-K23] Live Preview, `max_sta` with the list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => keyThenEnter('live-preview', 'Authoring/key-burst-two-lp.md'));
 	it('[AUTH-K24] Source mode, `max_sta` with the list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => keyThenEnter('source', 'Authoring/key-burst-two-src.md'));
 
+	// SC-693 r11: the same second-Enter burst inside a NESTED key list (SC-707): a hero entry of a ds-initiative block.
+	const nestedKeyThenEnter = async (mode: 'live-preview' | 'source', rel: string): Promise<void> => {
+		const note = '```ds-initiative\nheroes:\n  - name: Frodo\n    \n```\nafter\n';
+		await openEditor(rel, note, mode, { line: 3, ch: 4 });
+		await typeKeys('max_sta', TRIGGER);
+		await waitList(1);
+		await typeThenEnter('m', undefined, 2);
+		await dse.settle();
+		const state = await editorState();
+		expect(state.value.startsWith('```ds-initiative\nheroes:\n  - name: Frodo\n    max_stamina\n')).toBe(true);
+		expect(state.value.endsWith('\n```\nafter\n')).toBe(true);
+		expect(state.value.split('\n').length).toBe(note.split('\n').length + 1); // one new line, nothing else added
+		await expectNoList(2000);
+	};
+	it('[AUTH-K25] Live Preview, `max_sta` in a hero entry with the nested list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => nestedKeyThenEnter('live-preview', 'Authoring/key-nested-burst-lp.md'));
+	it('[AUTH-K26] Source mode, `max_sta` in a hero entry with the nested list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => nestedKeyThenEnter('source', 'Authoring/key-nested-burst-src.md'));
 });
