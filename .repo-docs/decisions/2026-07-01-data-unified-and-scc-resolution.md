@@ -19,7 +19,8 @@ and SDK 3.x renamed statblock `roles`/`ancestry` to `role`/`organization`/`keywo
    robust to file moves; F2 OD-3).
 2. **Sync (replaces download-and-wipe):** `CompendiumSyncService` diffs against a
    `compendium-manifest.json` (plugin config dir). Only manifest-tracked files are
-   created/updated/trashed; removals use `FileManager.trashFile`; user files squatting on
+   created/updated/trashed; per-file removals use `FileManager.trashFile` (the folder trash
+   of the first-sync window does not, SC-653); user files squatting on
    compendium paths are skipped and reported; any incoming path that would escape the
    destination root (absolute, or a `..` segment) is rejected outright, defense-in-depth
    against a malicious or malformed archive. A missing/corrupt manifest fails safe
@@ -42,8 +43,13 @@ and SDK 3.x renamed statblock `roles`/`ancestry` to `role`/`organization`/`keywo
 
 - 6.0.0 is breaking on the `ds-sb` YAML contract and the data source; users must re-sync.
 - The first sync treats a pre-6.0 compendium as unmanaged: nothing is auto-deleted; a
-  one-time modal (`LegacyCompendiumModal`) offers trashing it, defaulting focus to "keep
-  everything" (F2 OD-6).
+  one-time modal (`LegacyCompendiumModal`) asks first, defaulting focus to the safe choice
+  (F2 OD-6). Amended by SC-653: the trash button is offered only for a folder that looks like
+  a compendium (at least 20 compendium files, `CompendiumMigrationService.assessFolder`) and
+  moves it to the vault's `.trash` with `vault.trash(folder, false)` (never a permanent
+  delete); any other folder with files gets the same class's second window, "This folder
+  already has files in it", with Cancel / Sync into and no trash button. Since SC-125 a
+  pre-7.0.0 compendium gets the migration offer before either window.
 - Cross-repo prerequisites before release: SDK 3.2.0 on npm (still pinned
   `file:../data-sdk-npm` as of 6.0.0 — Task 14 swaps the pin once published), steel-etl
   `ds-sb`/`ds-fb` emission in md-dse (landed, OD-1), data-unified release publishing

@@ -173,10 +173,19 @@ If you are writing new notes that reference the compendium, prefer them.
 ### If you keep an old compendium folder instead
 
 If your compendium folder holds files but isn't a recognisable pre-7.0.0
-compendium, the first sync falls back to the older prompt: move that folder to
-the trash, or keep it in place. Either choice is safe. Files you keep are never
-overwritten or deleted, and anything moved to the trash is recoverable through
-Obsidian like any other deleted file.
+compendium, the first sync asks a different question, and which one depends on the folder:
+
+- A folder that looks like a compendium (at least twenty compendium files) opens
+  "Existing compendium folder found". It says how many files the folder holds and how many
+  are not compendium files. **Keep everything** syncs into it as it is; **Move old compendium
+  to trash** moves the whole folder, notes of yours included, to the hidden `.trash` folder
+  at the top of your vault (never a permanent delete, whatever Obsidian's *Deleted files*
+  option says) and then syncs. You can move the folder back from `.trash`.
+- Any other folder with files, such as your own notes, opens "This folder already has files
+  in it", with no trash button. **Cancel** does nothing; **Sync into** adds the compendium
+  beside your files, which are never changed or removed.
+
+Either way files you keep are never overwritten or deleted.
 
 ## 2. Update your own statblock YAML (only if you hand-write `ds-sb` / `ds-statblock` blocks)
 

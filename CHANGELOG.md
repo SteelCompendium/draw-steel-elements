@@ -22,6 +22,10 @@ below ships as 7.0.0.
 Upgrading from 5.x or 6.0.x? See the [migration guide](docs/migrating-to-7.md)
 for what needs action.
 
+- [FIX] **"Move old compendium to trash" is only offered for a folder that looks like a compendium, and it never deletes anything for good** (SC-653).
+  Before: the first Sync into a Destination folder that held any files opened "Existing compendium folder found", whatever the files were, with a button that moved the whole folder to the trash. For a folder of your own notes that button took your notes with it. Under Obsidian's "Deleted files: Permanently delete" it deleted the folder for good, and the window did not say so. A folder that held only empty subfolders opened the window too.
+  Now the trash button appears only when the folder holds at least 20 compendium files (a file at a compendium path, or a note whose `file_dpath` and `file_basename` name its own place in the folder). The window says how many files the folder holds and how many are not compendium files, and the trash always goes to the hidden `.trash` folder at the top of your vault, whatever "Deleted files" says; a Notice says where the folder went. Any other folder that holds files (your own notes, or a parent of the compendium folder, such as `Notes` after you changed the Destination from `Notes/DS Compendium`) opens "This folder already has files in it", with no trash button: **Cancel** (the default) does nothing, and **Sync into "<folder>"** adds the compendium beside your files, which are never changed or removed. A folder with no files in it (even with empty subfolders) syncs at once, with no window. This applies to the first Sync into a folder and to a Sync after you changed the Destination folder.
+
 - [FEATURE] **The docs site is rewritten for people who have never written YAML** (SC-419).
   There is a YAML in 5 minutes page, a glossary, and a page for each element that shows how to use it at the table first and how to set it up second. New pages cover rolling, compendium references, "Reference or copy?", compendium links, troubleshooting and a known-limitations page that collects what doesn't work yet.
   The docs now also say that blocks draw in Live Preview when your cursor is outside them, and every screenshot and GIF is regenerated from the plugin.
@@ -42,7 +46,7 @@ for what needs action.
 
 - [FIX] **Sync no longer overwrites your own notes after you change the Destination folder; it asks first, like a first sync** (SC-706).
   Before: after one Sync, pointing Settings -> Draw Steel Elements -> Destination folder at another folder and syncing again wrote the compendium into it with no question, and replaced any note of yours that sat at the same path as a compendium file (a `class/shadow.md` of your own, for example), with no copy kept.
-  Now the Sync treats the new folder as a first sync into it. If it holds files, "Existing compendium folder found" opens before anything is written; if it is empty or does not exist yet, the Sync runs with no window. A file of yours at a compendium path is never overwritten there: it is skipped and counted in the "skipped to protect your changes" message. A file with exactly the compendium's text is left as it is. The compendium files in the folder you moved away from stay where they are, except files the new release no longer has, which go to the trash as before. If you moved or renamed the compendium folder yourself, files you did not edit keep updating after you choose "Keep everything"; a file you edited is skipped and reported.
+  Now the Sync treats the new folder as a first sync into it. If it holds files, a window opens before anything is written ("Existing compendium folder found" when the folder looks like a compendium, otherwise "This folder already has files in it"); if it has no files or does not exist yet, the Sync runs with no window. A file of yours at a compendium path is never overwritten there: it is skipped and counted in the "skipped to protect your changes" message. A file with exactly the compendium's text is left as it is. The compendium files in the folder you moved away from stay where they are, except files the new release no longer has, which go to the trash as before. If you moved or renamed the compendium folder yourself, files you did not edit keep updating after you choose "Sync into" (or "Keep everything"); a file you edited is skipped and reported.
 
 - [FIX] **A `ds-scc` block pointing at a skill, skill group, saint, god, chapter, project, movement, negotiation or monster-group entry now draws a card instead of saying "has no renderer in this plugin"** (SC-391).
   These nine kinds of entry are plain prose, 219 of them in the compendium. Each shows as a card with the entry's name, a small label for what it is ("Skill", "Saint", "Monster group", …) and its full text, links included. A chapter is shown compact, as its name, its first paragraph and an "Open chapter" link to the synced note, because a chapter's text can run to many pages. Projects are plain text for now. An entry of a kind the plugin has never heard of still shows the "has no renderer" card.
@@ -1256,11 +1260,13 @@ for what needs action.
   name wins that axis, everything else becomes the role) — with a console
   deprecation warning; support is removed in 8.0.0.
 - Compendium sync is now non-destructive and manifest-driven: only files the
-  plugin installed are updated or removed (removals go to the trash, never a
-  hard delete), any incoming path that isn't safely inside the destination
+  plugin installed are updated or removed (a removal only ever takes an
+  unmodified compendium file and follows Obsidian's "Deleted files" option), any incoming path that isn't safely inside the destination
   folder is rejected outright, and your own notes inside the compendium folder
-  are never touched. The first sync offers — and never forces — moving a
-  pre-7.0 compendium folder to the trash.
+  are never touched. The first sync into a folder that already holds files
+  asks first: a folder that looks like a compendium may be moved to the
+  vault's `.trash` folder (never deleted for good), and any other folder gets
+  the compendium added beside its files, which are never changed.
 - New: `scc.v1:` links resolve everywhere — in compendium notes, inside element
   text, and as references (e.g. initiative tracker
   `statblock: scc.v1:mcdm.monsters.v1/monster.goblin.statblock/goblin-stinker`).

@@ -76,7 +76,9 @@ export type BusyListener = (kind: CompendiumBusyKind | null) => void;
 /**
  * F2 §3.4 — non-destructive, manifest-driven compendium sync.
  * Design principles: never touch a file we didn't put there; never hard-delete
- * user modifications; all removals go through FileManager.trashFile (recoverable).
+ * user modifications; every removal goes through FileManager.trashFile, which follows
+ * Obsidian's "Deleted files" option (a removal is only ever of an unmodified compendium
+ * file, which can be downloaded again; under "Permanently delete" it is gone for good).
  *
  * `applySync` is pure vault mechanics — no network. Release fetch + zip extraction
  * that produce the `incoming` map are Task 10's `sync`/`checkForUpdates`; the
@@ -268,7 +270,7 @@ export class CompendiumSyncService {
 			if (!(existing instanceof TFile)) continue; // already gone — nothing to do
 			const currentHash = await sha256Hex(await this.app.vault.readBinary(existing));
 			if (currentHash === oldManifest!.files[relativePath]) {
-				await this.app.fileManager.trashFile(existing); // recoverable — never vault.delete
+				await this.app.fileManager.trashFile(existing); // follows "Deleted files" (permanent under "Permanently delete"); only an unmodified compendium file
 				report.trashed.push(relativePath);
 			} else {
 				report.keptModified.push(relativePath); // user modified it — leave in place

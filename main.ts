@@ -716,9 +716,13 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
 
     /**
      * F2 Task 10 — the command/settings-button entry point. OD-6: on a genuinely
-     * first sync (no manifest yet) where the configured root already holds files,
-     * offer the confirmed legacy-folder choice before touching anything; every other
-     * call goes straight to `syncService.sync` (itself non-destructive by
+     * first sync (no manifest for THIS folder: none at all, or one written for another
+     * Destination, SC-706) where the configured root already holds files, ask before
+     * touching anything (SC-653): "Existing compendium folder found" (Keep everything /
+     * move the folder to the vault's `.trash`, never a permanent delete) when the folder
+     * looks like a compendium, otherwise "This folder already has files in it" (Cancel /
+     * Sync into, no trash). A folder with no files syncs with no window (SC-701). Every
+     * other call goes straight to `syncService.sync` (itself non-destructive by
      * construction — see CompendiumSyncService.applySync, Task 9).
      *
      * SC-243/O2/B1/B3: busy-locked for its WHOLE span, prelude included — the token is

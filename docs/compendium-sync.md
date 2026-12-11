@@ -11,8 +11,10 @@ them from a sentence, or copy one to build your own version.
 !!! info "It never touches your own notes"
     Only files the plugin itself installed are ever created, updated or removed. Your own
     notes in the destination folder, and any file that happens to sit at a compendium path,
-    are never touched. A collision is skipped and reported instead of overwritten. When
-    a file is removed upstream, it goes to Obsidian's trash, so it is always recoverable.
+    are never touched. A collision is skipped and reported instead of overwritten. A file
+    removed upstream is only ever an unmodified compendium file, which you can download
+    again, and it follows Obsidian's *Deleted files* option (the trash, unless you chose
+    *Permanently delete*).
 
 | | |
 |---|---|
@@ -61,7 +63,9 @@ Before your first sync it reads "No compendium synced yet."
 
 - **Sync** downloads the selected release and updates only the files the plugin manages.
   New files are created, changed files are updated, and files removed upstream (that you
-  haven't edited) are trashed. Files you added yourself, and upstream files you've edited,
+  haven't edited) are trashed. Only an unmodified compendium file is ever removed (you can
+  download it again), and the removal follows Obsidian's *Deleted files* option: the trash,
+  unless you chose *Permanently delete*. Files you added yourself, and upstream files you've edited,
   are left alone. Anything skipped is listed in a notice and in the developer console.
 - **A note you edited is kept.** If the new release changes a note that you edited after Sync
   installed it, Sync leaves your version as it is and tells you. The summary adds "N kept (you
@@ -98,12 +102,25 @@ syncs straight away, like a first sync.) Which question it asks depends on what'
   [Migrating from 5.x to 7.0.0 → Your links to compendium notes keep working](migrating-to-7.md#your-links-to-compendium-notes-keep-working)
   for what the dialog shows and what it will and won't do. The command **Migrate compendium
   from the pre-7.0.0 layout** runs the same thing at any time.
-- **Anything else** (your own homebrew at that path, a partial copy). You're asked to either
-  move that folder to the trash first (**Move old compendium to trash**) or keep everything
-  in place (**Keep everything**).
+- **A folder that looks like a compendium** (at least twenty compendium files in it: files at
+  compendium paths, or notes whose `file_dpath` and `file_basename` name their own place in the
+  folder; typically a 7.0.0 compendium whose sync record was lost). The window is **Existing
+  compendium folder found**. It says how many files the folder holds and how many of them are
+  not compendium files, and offers **Keep everything** (the default: sync into the folder as it
+  is) or **Move old compendium to trash**. The trash button moves the whole folder, including any
+  notes of yours in it, to the hidden `.trash` folder at the top of your vault, whatever
+  Obsidian's *Deleted files* option says. It is never a permanent delete, and you can move the
+  folder back from there. A notice says where it went.
+- **Any other folder with files** (your own notes, a partial copy, or the parent of the old
+  compendium folder, for example `Notes` after you changed the Destination from
+  `Notes/DS Compendium`). The window is **This folder already has files in it**. There is **no
+  trash button**: **Cancel** (the default) does nothing, and **Sync into "&lt;folder&gt;"** adds
+  the compendium beside your files. Sync never changes or removes a file that is already there.
+  A compendium file that would land on one of yours is skipped and reported.
 
-Nothing is touched automatically either way. Files you keep are still never overwritten if
-they don't collide with a compendium path, and any that do are skipped and reported. A
+A folder with no files in it, even one that holds empty subfolders, syncs straight away with no
+question. Nothing is touched automatically either way. Files you keep are still never overwritten
+if they don't collide with a compendium path, and any that do are skipped and reported. A
 **fresh install never sees either prompt**: there is no folder yet, and nothing to ask about.
 
 ### Changing the Destination folder
@@ -112,8 +129,8 @@ A file of yours at a compendium path in the new folder is never overwritten. Onl
 that still holds exactly the text the plugin last wrote is updated.
 
 So if you move or rename the compendium folder in Obsidian and then point the Destination at
-its new name, expect the question above once. Choose **Keep everything** and the unedited
-files carry on updating. A file you edited since it was installed is skipped and reported,
+its new name, expect the question above once. Choose **Sync into** (or **Keep everything**)
+and the unedited files carry on updating. A file you edited since it was installed is skipped and reported,
 as the notice says.
 
 The compendium files left in the folder you moved away from stay where they are, except

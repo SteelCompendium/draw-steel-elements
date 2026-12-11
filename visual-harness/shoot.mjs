@@ -3811,7 +3811,8 @@ const HOSTLEAK_MODALS_UNREACHABLE = {
 		'rows through production code for the text-scale gates, but never opens the modal itself); it ' +
 		'renders suggestion rows (divs) and an input, no <button> at all',
 	LegacyCompendiumModal:
-		'opened only by main.ts onload\'s first-sync flow (needs a real vault + compendium root); ' +
+		'opened only by main.ts onload\'s first-sync flow (needs a real vault + compendium root; one class, two ' +
+		'windows since SC-653: "Existing compendium folder found" and "This folder already has files in it"); ' +
 		'its controls are footer() kit buttons, whose variants the openable modals already sweep',
 	CompendiumMigrationModal:
 		'opened only by main.ts\'s 7.0.0 compendium-migration flow (needs a real migration plan); ' +
