@@ -477,6 +477,8 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
         // files as user content squatting on compendium paths and skip every one.
         this.migrationService = new CompendiumMigrationService(
             this.app, this.manifestStore, new MigrationStateStore(this.app, this.manifest.id));
+        // SC-710: a real Sync ends the migration's claim on the paths it moved (see `beforeManifestSave`).
+        this.syncService.beforeManifestSave = () => this.migrationService.forgetMovedPaths();
 
         // F2 §4.4: the scc resolver's RefProvider, registered onto the framework's
         // ReferenceService (F1 §3.7 seam — see src/refs/SccRefProvider.ts). Later-

@@ -29,7 +29,10 @@ export interface MigrationState {
 	schemaVersion: typeof MIGRATION_STATE_SCHEMA_VERSION;
 	/** Compendium root the migration ran against. */
 	root: string;
-	/** Root-relative NEW-layout paths this plugin's migration has moved. Append-only. */
+	/**
+	 * Root-relative NEW-layout paths this plugin's migration has moved since the last real Sync; every real Sync
+	 * empties it before saving its manifest (SC-710). A later run appends its own.
+	 */
 	migrated: string[];
 	/** The user answered "Not now" (or dismissed the dialog) — re-offer next time. */
 	declined: boolean;

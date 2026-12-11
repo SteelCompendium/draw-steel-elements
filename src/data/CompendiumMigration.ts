@@ -362,6 +362,21 @@ export class CompendiumMigrationService {
 		await this.stateStore.save(state);
 	}
 
+	/**
+	 * SC-710 — a real Sync is about to save its manifest: forget every path the migration moved. From now on the manifest
+	 * alone says what the plugin manages, exactly as in a vault that never migrated (owner ruling D1). Without this the
+	 * sync-start `reconcile` re-adopts, at the user's bytes, a moved note that Sync stopped managing (an edited note a
+	 * release removed, or the user's own note later written at that path) and the same Sync trashes or overwrites it.
+	 * Only the list is cleared: `root`, `declined` and `incomplete` (the offer) are untouched. A later migration run
+	 * records its own moves from an empty list. Throws when the state cannot be written (the Sync then saves nothing).
+	 */
+	public async forgetMovedPaths(): Promise<void> {
+		const state = await this.stateStore.load();
+		if (state === null || state.migrated.length === 0) return;
+		state.migrated = [];
+		await this.stateStore.save(state);
+	}
+
 	// -- detection -----------------------------------------------------------
 
 	/** Cheap, synchronous, no file reads — safe to call on every sync. */
@@ -725,7 +740,7 @@ export class CompendiumMigrationService {
 
 	/**
 	 * Bring the sync manifest up to date with everything the migration has moved,
-	 * across ALL runs. Idempotent and cheap when there is nothing to do.
+	 * since the last real Sync (a real Sync empties the list, SC-710). Idempotent and cheap when there is nothing to do.
 	 *
 	 * Without this the sync would see the renamed files, find no manifest entry, and
 	 * classify every one as "user content squatting on a compendium path" — skipping

@@ -94,6 +94,17 @@ export class CompendiumSyncService {
 	private busyToken: BusyToken | null = null;
 	private busyListeners = new Set<BusyListener>();
 
+	/**
+	 * SC-710 — awaited inside `applySync` right BEFORE a real Sync saves its manifest (main.ts wires it to
+	 * `CompendiumMigrationService.forgetMovedPaths`). A real Sync decides, for every file the 7.0.0 migration moved, whether
+	 * the plugin keeps managing it (it is in the new manifest) or not (dropped: kept because the user edited it and the
+	 * release removed it, already gone, or the user's own). From then on the migration's list must never put a dropped path
+	 * back into the manifest. Before the save, not after: a crash in between leaves the OLD manifest, which already holds
+	 * every moved file `reconcile` adopted, so nothing is lost; the other order could re-adopt a kept note and trash it.
+	 * A throw propagates: the Sync fails and saves nothing.
+	 */
+	public beforeManifestSave: (() => Promise<void>) | null = null;
+
 	constructor(
 		private app: App,
 		private store: ManifestStore,
@@ -287,6 +298,7 @@ export class CompendiumSyncService {
 			syncedAt: new Date().toISOString(),
 			files: newFiles,
 		};
+		if (this.beforeManifestSave !== null) await this.beforeManifestSave();
 		await this.store.save(manifest);
 		return { report, manifest };
 	}
