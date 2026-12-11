@@ -26,7 +26,7 @@ describe('initiative: Stamina not set', () => {
 	it('[INIT-U01] opening the note shows the badge on each hero with no maximum and Set max Stamina; nothing is asked and nothing is written', async () => {
 		const root = await openTracker();
 		await dse.expectNoWrite(NOTE, () => dse.settle());
-		await expect(root.control({ css: '.dse-init__nostamina-badge' })).toHaveText('Stamina not set');
+		await expect(root.control({ css: '.dse-init__nostamina-badge' })).toHaveText('Stamina not set: max_stamina says "0"');
 		await expect(root.control('init.setmax', { nth: 0 })).toBeDisplayed();
 		await expect(root.control('init.setmax', { nth: 1 })).toBeDisplayed();
 		// Cael has a number: his Stamina readout is the ordinary control, and he has no Set button (two rows have one, not three).
