@@ -29,8 +29,8 @@
 import { Component, setIcon } from 'obsidian';
 import { iconButton, powerRollPanel, setPressedState, stampControl, tooltip } from '@/framework/kit';
 import type { IconButtonHandle, PowerRollPanelHandle, PowerRollTier, RenderMdCallback } from '@/framework/kit';
-import { NegotiationData, addUsed, groupByName, isUsed, labelOf, removeUsed, sharedNameNotice } from '@model/NegotiationData';
-import type { Motivation, NameGroup, Pitfall } from '@model/NegotiationData';
+import { NegotiationData, addUsed, groupByName, isUsed, labelOf, removeUsed, sharedNameNotice, unknownKeysOf } from '@model/NegotiationData';
+import type { CurrentArgument, Motivation, NameGroup, Pitfall } from '@model/NegotiationData';
 import { ArgumentPowerRoll, ArgumentResult } from '@model/ArgumentPowerRolls';
 
 /** The footer hint shown while the negotiation is over (SC-379 §3). */
@@ -42,6 +42,11 @@ const ARMED_HINT = 'Applies the chosen tier to Interest and Patience';
 const MOTIVATION_TIP =
 	'If the Heroes appeal to a Motivation (w/o a Pitfall): Difficulty of the Argument Test is Medium.';
 const PITFALL_TIP = 'If the Heroes mention a Pitfall: Argument fails and the NPC may warn Heroes.';
+
+/** GH #21: whether the note holds anything of the argument in progress (a chosen entry, a ticked modifier or a Director's own key). */
+function argumentHeld(a: CurrentArgument): boolean {
+	return a.motivationsUsed.length > 0 || a.pitfallsUsed.length > 0 || a.lieUsed || a.sameArgumentUsed || a.reusedMotivation || unknownKeysOf(a).length > 0;
+}
 
 /** One modifier line: the label wrapping the native checkbox, its text and (disabled) its why. */
 interface ModLine {
@@ -104,6 +109,24 @@ export class ArgumentView {
 		this.selectedId = tier;
 		this.mountRoll();
 		this.syncFooter();
+	}
+
+	/** GH #21 (⋮ → Reset argument): drop the argument in progress without resolving it. The chosen chips, modifiers and
+	 *  tier clear; Interest, Patience and the motivations already appealed to stay. Like Complete Argument it ends through
+	 *  `CurrentArgument.resetData`, which also removes a Director's own keys inside `currentArgument` (SC-637). Writes only
+	 *  when the note held something of the argument: a chosen tier alone is session-only, so clearing just that writes nothing.
+	 *  Offered on an ended negotiation too, where the chips still toggle. */
+	public resetArgument(): void {
+		// SC-642, defensive, as Complete Argument: sync() remounts the tier rows and may disable a modifier. Chosen from the
+		// menu, focus is normally on the options button (kept) or outside the card (nothing moves).
+		this.keepFocus(() => {
+			const held = argumentHeld(this.data.currentArgument);
+			this.selectedId = null;
+			this.data.currentArgument.resetData();
+			this.refreshCards();
+			this.sync();
+			if (held) this.persist();
+		});
 	}
 
 	/** The negotiation ended / was re-opened (view.ts refreshStanding). Re-seats the roll

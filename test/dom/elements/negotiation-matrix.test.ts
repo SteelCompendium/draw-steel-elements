@@ -713,7 +713,7 @@ describe('SC-439 R: Reset negotiation, from every kind of state', () => {
 	test.each(STATES)('$name', async ({ source }) => {
 		const { root, writes, last, flush, host } = await mount(source);
 		ctl(root(), 'negotiation.menu').click();
-		expect(Menu.lastMenu!.items).toHaveLength(1);
+		expect(Menu.lastMenu!.items.map((i) => i.title)).toEqual(['Reset negotiation', 'Reset argument']); // GH #21 added the second
 		expect(writes()).toEqual([]); // opening the menu is not a write
 		Menu.lastMenu!.items[0].onClickCallback!();
 		await flush();
@@ -749,7 +749,7 @@ describe('SC-439 R: Reset negotiation, from every kind of state', () => {
 		expect(panelOf(r, 'learn-more').hidden).toBe(false);
 	});
 
-	test('the menu button and its one item exist only where a write can land (a read-only host has neither)', async () => {
+	test('the menu button and its items exist only where a write can land (a read-only host has neither)', async () => {
 		const live = await mount(src());
 		expect(ctls(live.root(), 'negotiation.menu')).toHaveLength(1);
 		document.body.innerHTML = '';
@@ -944,6 +944,8 @@ describe('SC-439 X: a write lands in its own block and nowhere else in the note'
 		{ name: 'a modifier checkbox', act: (r) => mod(r, 'lie').click() },
 		{ name: 'Complete Argument', act: (r) => { tierRow(r, 2).click(); complete(r).click(); } },
 		{ name: 'Reset negotiation', act: (r) => { seal(r, 'patience', 1).click(); ctl(r, 'negotiation.menu').click(); Menu.lastMenu!.items[0].onClickCallback!(); } },
+		// GH #21: a moved seal too, so the block still changes after the argument it clears.
+		{ name: 'Reset argument', act: (r) => { seal(r, 'patience', 1).click(); chip(r, 'motivation', 0).click(); ctl(r, 'negotiation.menu').click(); Menu.lastMenu!.items[1].onClickCallback!(); } },
 	];
 
 	test.each(ACTIONS.flatMap((a) => [0, 1].map((n) => ({ ...a, n, name: `${a.name} in block ${n}` }))))('$name: the other block, the prose, the code fence and the rule are byte-identical', async ({ act, n }) => {
@@ -1034,13 +1036,13 @@ describe('SC-439 X: a write lands in its own block and nowhere else in the note'
 		expect(outside(after, 0)).toBe(outside(OWN_NOTE, 0)); // and the prose above and below is byte-identical
 	});
 
-	// SC-637: the same block with a Director's key inside the argument under way. Writes that keep the argument keep the key; the two that end it
-	// (Complete Argument and Reset) take it with them.
+	// SC-637: the same block with a Director's key inside the argument under way. Writes that keep the argument keep the key; the three that end it
+	// (Complete Argument, Reset negotiation and Reset argument) take it with them.
 	const ARG_BODY = OWN_BODY + '\ncurrentArgument:\n  arg_note: keep me\n  motivationsUsed:\n    - Coin\n  arg_meta:\n    who: Sam\n    tags: [a, b]\n';
 	const ARG_NOTE = NOTE_BEFORE + fence(ARG_BODY) + NOTE_AFTER;
 	const CLEARED = { motivationsUsed: [], pitfallsUsed: [], lieUsed: false, sameArgumentUsed: false, reusedMotivation: false };
 
-	test.each(ACTIONS.filter((a) => !['Complete Argument', 'Reset negotiation'].includes(a.name)))('$name keeps the keys inside the argument under way, after its five known keys', async ({ act }) => {
+	test.each(ACTIONS.filter((a) => !['Complete Argument', 'Reset negotiation', 'Reset argument'].includes(a.name)))('$name keeps the keys inside the argument under way, after its five known keys', async ({ act }) => {
 		const { app, root, flush } = await mountBlock(0, ARG_NOTE);
 		act(root);
 		await flush();
@@ -1053,7 +1055,7 @@ describe('SC-439 X: a write lands in its own block and nowhere else in the note'
 		expectOwnKeysKept(bodyOf(after, 0)); // and the other levels are still there
 	});
 
-	test.each(ACTIONS.filter((a) => ['Complete Argument', 'Reset negotiation'].includes(a.name)))('$name ends the argument and the keys inside it, and keeps every other key', async ({ act }) => {
+	test.each(ACTIONS.filter((a) => ['Complete Argument', 'Reset negotiation', 'Reset argument'].includes(a.name)))('$name ends the argument and the keys inside it, and keeps every other key', async ({ act }) => {
 		const { app, root, flush } = await mountBlock(0, ARG_NOTE);
 		act(root);
 		await flush();

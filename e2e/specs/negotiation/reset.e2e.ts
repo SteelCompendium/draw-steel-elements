@@ -1,9 +1,9 @@
-// SC-439 [R]: the options button and its Reset menu (Obsidian's own Menu, with its one item "Reset negotiation"). The table of every state
-// a reset can start from is in the jsdom matrix; here a real click / Enter opens the native menu and a real click on its item resets the
-// block. Negotiation/basic.md: Interest 3 / Patience 3 (both initial). Negotiation/ended.md: Patience 0 at Interest 3, both motivations spent.
+// SC-439 [R]: the options button and its menu (Obsidian's own Menu, with "Reset negotiation" and, GH #21, "Reset argument"). The table of
+// every state a reset can start from is in the jsdom matrix; here a real click / Enter opens the native menu and a real click on an item
+// resets the block. Negotiation/basic.md: Interest 3 / Patience 3 (both initial). Negotiation/ended.md: Patience 0 at Interest 3, both motivations spent.
 import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
-import { argOf, BASIC, blockOf, chooseReset, ENDED, expectMenuAtButton, interestOf, interestSeal, menuPlacement, openMenu, openNego, patienceOf, patienceSeal, pressedOf, shown, TABS, tierTexts } from '../../driver/negotiation';
+import { argOf, BASIC, blockOf, chooseReset, chosenTiers, ENDED, expectMenuAtButton, focusState, interestOf, interestSeal, menuPlacement, mods, openMenu, openNego, patienceOf, patienceSeal, pressedOf, resetFromKeyboard, shown, TABS, tierTexts } from '../../driver/negotiation';
 
 describe('negotiation: Reset negotiation', () => {
 	it('[NEGO-R01] the options button opens the menu and Reset puts a moved negotiation back: standing, spent motivations and the argument, in one write, with a Notice', async () => {
@@ -14,8 +14,7 @@ describe('negotiation: Reset negotiation', () => {
 		await dse.waitForWrite(BASIC, () => dse.click(root.control('negotiation.appeal.motivation', { nth: 1 })));
 		expect(await shown()).toMatchObject({ patience: [1], interest: [4] });
 		await openMenu(root);
-		await expect(dse.control({ css: '.menu .menu-item' })).toHaveText('Reset negotiation');
-		expect(await dse.page<number>(`document.querySelectorAll('.menu .menu-item').length`)).toBe(1);
+		expect(await dse.page<string[]>(`[...document.querySelectorAll('.menu .menu-item')].map((i) => i.textContent.trim())`)).toEqual(['Reset negotiation', 'Reset argument']);
 		expect(await chooseReset(BASIC)).toBe(1);
 		await dse.waitFor(`[...document.querySelectorAll('.notice')].some((n) => n.textContent.includes('Negotiation reset to initial state'))`, 'the reset Notice');
 		const b = await blockOf(BASIC);
@@ -134,5 +133,48 @@ describe('negotiation: Reset negotiation', () => {
 			await dse.press('Escape');
 			await dse.waitFor(`document.querySelectorAll('.menu').length === 0`, 'the menu to close');
 		}
+	});
+});
+
+describe('negotiation: Reset argument (GH #21)', () => {
+	it('[NEGO-R09] Reset argument clears the chips, the modifier and the chosen tier in one write, and keeps the standing and the spent motivation', async () => {
+		const root = await openNego(BASIC);
+		await dse.waitForWrite(BASIC, () => dse.click(patienceSeal(root, 2)));
+		await dse.waitForWrite(BASIC, () => dse.click(root.control('negotiation.spent', { nth: 1 })));
+		await dse.waitForWrite(BASIC, () => dse.click(root.control('negotiation.appeal.motivation', { nth: 0 })));
+		await dse.waitForWrite(BASIC, () => dse.click(root.control('negotiation.mod.lie')));
+		await dse.click(root.control('negotiation.tier.row', { nth: 2 }));
+		expect((await shown()).completeDisabled).toBe(false);
+		await openMenu(root);
+		const w = await dse.waitForWrite(BASIC, () => dse.click(dse.control('negotiation.menu.reset-argument')));
+		expect(w.count).toBe(1);
+		await dse.waitFor(`document.querySelectorAll('.menu').length === 0`, 'the menu to close');
+		expect(await pressedOf('negotiation.appeal.motivation')).toEqual(['false', 'false']);
+		expect((await mods()).lie.checked).toBe(false);
+		expect(await chosenTiers()).toEqual(['false', 'false', 'false', 'false']);
+		expect(await shown()).toMatchObject({ patience: [2], interest: [3], completeDisabled: true });
+		expect(await pressedOf('negotiation.spent')).toEqual(['false', 'true']);
+		const b = await blockOf(BASIC);
+		expect([patienceOf(b), interestOf(b)]).toEqual([2, 3]);
+		expect(b.motivations!.map((m) => m.hasBeenAppealedTo ?? false)).toEqual([false, true]);
+		expect(argOf(b)).toMatchObject({ motivationsUsed: [], pitfallsUsed: [], lieUsed: false });
+	});
+
+	it('[NEGO-R10] Reset argument chosen from the keyboard (Enter on the options button, ArrowDown twice, Enter) clears only the argument; focus stays on the options button', async () => {
+		const root = await openNego(BASIC);
+		// State the menu's first item (Reset negotiation) would also clear, so a keyboard pick that landed there fails here.
+		await dse.waitForWrite(BASIC, () => dse.click(patienceSeal(root, 2)));
+		await dse.waitForWrite(BASIC, () => dse.click(root.control('negotiation.spent', { nth: 1 })));
+		await dse.waitForWrite(BASIC, () => dse.click(root.control('negotiation.appeal.pitfall', { nth: 0 })));
+		await dse.tabTo(root.control('negotiation.menu'), TABS);
+		await resetFromKeyboard(BASIC, root, { item: 'negotiation.menu.reset-argument' });
+		expect(await pressedOf('negotiation.appeal.pitfall')).toEqual(['false']);
+		expect(await shown()).toMatchObject({ patience: [2], interest: [3] });
+		expect(await pressedOf('negotiation.spent')).toEqual(['false', 'true']);
+		const b = await blockOf(BASIC);
+		expect(argOf(b).pitfallsUsed).toEqual([]);
+		expect(patienceOf(b)).toBe(2);
+		expect(b.motivations!.map((m) => m.hasBeenAppealedTo ?? false)).toEqual([false, true]);
+		expect(await focusState()).toMatchObject({ ctl: 'negotiation.menu', inCard: true });
 	});
 });
