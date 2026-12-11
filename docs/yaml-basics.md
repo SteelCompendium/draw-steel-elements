@@ -151,8 +151,10 @@ If the plugin can't draw a block, it draws a small **error card** in its place i
 the element. Your note is not changed: the block's text stays exactly as you wrote it. Go
 back to the text, fix the line the card points at, and look again.
 
-The card's title is always **`<Element name>: failed to render (<stage>)`**. The stage in
-brackets tells you what kind of problem it is:
+Most error cards are titled **`<Element name>: failed to render (<stage>)`**. (A compendium
+reference block shows a plain message instead; see
+[Compendium reference](compendium-reference.md#when-you-see-a-message-instead-of-a-card).)
+The stage in brackets tells you what kind of problem it is:
 
 | Stage | What it means |
 |---|---|
@@ -176,8 +178,11 @@ max_stamina: 20
 ```
 
 Without the space, YAML reads `max_stamina:20` as one piece of text, not a name and a
-value. On a Stamina bar the card lists `type: must be object` three times. If you see
-`type: must be object`, look for a missing space after a colon.
+value. In a block of several lines that usually gives a `parse` card, often saying
+*Implicit keys need to be on a single line* or *Implicit map keys need to be followed by
+map values*, with a caret under the line. If the block has only that one line, a Stamina
+bar lists `type: must be object` three times instead (the picture below). Either way, look
+for a missing space after a colon.
 
 ![The Stamina bar's error card, titled "Stamina bar: failed to render (schema)", listing "type: must be object" three times](Media/yaml-error-missing-space.png)
 
@@ -253,7 +258,8 @@ Some mistakes don't raise an error at all. They just fail to do what you wanted.
   recognize. It ignores the line, and that setting stays at its default. If a change
   isn't showing up, check the spelling against the element's field table. On the Stamina
   bar, for example, `max_stamna: 20` ends with the "max_stamina is required" card, because
-  the real field is missing.
+  the real field is missing. The Skills block is the exception: it shows an error card
+  that names the line it doesn't know.
 - **A misspelled block name.** If the word after the backticks isn't one the plugin
   knows (`ds-statbock`, say), Obsidian shows the block as plain grey code and the plugin
   never sees it. The names are listed on the [home page](index.md#elements).

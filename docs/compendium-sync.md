@@ -73,7 +73,7 @@ Before your first sync it reads "No compendium synced yet."
 - **Check for updates** makes a single request to see whether a newer release exists. It
   downloads nothing and changes nothing. A notice tells you whether you're up to date.
 
-Both are also in the command palette (++ctrl+p++ / ++cmd+p++):
+**Sync** is also in the command palette (++ctrl+p++ / ++cmd+p++), next to the migration command:
 
 - `Draw Steel Elements: Sync compendium`
 - `Draw Steel Elements: Migrate compendium from the pre-7.0.0 layout` (see

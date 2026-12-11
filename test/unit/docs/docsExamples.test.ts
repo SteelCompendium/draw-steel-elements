@@ -1,4 +1,4 @@
-// SC-419 -- the docs' own examples are a contract: every complete `ds-*` block a docs page shows
+// SC-419 -- the docs' own examples are a contract: every complete `ds-*` block a docs page (or the README) shows
 // (a plain fence, or one nested inside a four-backtick wrapper) must go through that element's real
 // parse path -- `prepareModel`, the same function the render pipeline runs (YAML read, `prefs:` and
 // collapse keys popped, schema validated, references resolved, `def.parse`) -- without an error.
@@ -117,11 +117,16 @@ async function parseProblem(example: DocsExample): Promise<string | undefined> {
 }
 
 // ---- the docs -------------------------------------------------------------------------------------
-const pages = fs
-	.readdirSync(DOCS_DIR)
-	.filter((name) => name.endsWith('.md') && !SKIPPED_PAGES.has(name))
-	.sort()
-	.map((name) => ({ name, examples: extractDsExamples(fs.readFileSync(path.join(DOCS_DIR, name), 'utf8')) }));
+// The repo README shows a block too (its quick-start), so it is checked alongside `docs/*.md`.
+const README_PATH = path.resolve(__dirname, '../../../README.md');
+const pages = [
+	...fs
+		.readdirSync(DOCS_DIR)
+		.filter((name) => name.endsWith('.md') && !SKIPPED_PAGES.has(name))
+		.sort()
+		.map((name) => ({ name, file: path.join(DOCS_DIR, name) })),
+	{ name: 'README.md', file: README_PATH },
+].map(({ name, file }) => ({ name, examples: extractDsExamples(fs.readFileSync(file, 'utf8')) }));
 
 describe('docs examples: every complete ds-* block parses', () => {
 	test.each(pages.filter((p) => p.examples.length > 0).map((p) => [p.name, p.examples] as const))(

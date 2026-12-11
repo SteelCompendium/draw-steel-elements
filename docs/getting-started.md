@@ -34,13 +34,16 @@ You look at a note in one of two views, and the plugin's elements work in both.
 ++ctrl+e++ (++cmd+e++ on a Mac) switches between Reading view and Editing view. You will use
 it constantly.
 
-Here is the same note in both. In Editing view you see the text you wrote:
+Here is the same note three ways. In **Source mode** you see the text you wrote:
 
 ![The same note in Source mode, showing the text of the block: the line ds-statblock, a compendium code and the closing fence](Media/tutorial-source-mode.png)
 
-In Reading view you see what that text draws:
+In **Reading view** you see what that text draws:
 
 ![The same note in Reading view, showing a goblin statblock drawn from that text](Media/tutorial-reading-mode.png)
+
+In **Live Preview**, with your cursor outside the block, it is drawn too. The small code
+button at its top-right corner takes you back to the text:
 
 ![A note in Live Preview: a heading and a line of text, then a goblin statblock drawn below them. A small code button sits at the block's top-right corner](Media/getting-started-live-preview.png)
 
@@ -90,7 +93,7 @@ statblock, `/dsinit` for an initiative tracker. Pick one with the arrow keys and
 ++enter++.
 
 The plugin writes a complete, working example into your note. Switch to Reading view
-(++ctrl+e++) and there it is:
+(++ctrl+e++) and the element is drawn. An ability card, for example, looks like this:
 
 ![A power-roll ability card](Media/simple_feature_power_roll.png)
 

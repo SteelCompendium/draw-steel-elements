@@ -156,7 +156,7 @@ list. They were always ability-card settings, so this is where they belong.)
 - **Collapsible by default**: blocks can be collapsed unless the block itself sets
   `collapsible:`. See [common element fields](common-element-fields.md).
 - **Start collapsed**: collapsible blocks start closed unless the block sets
-  `collapse_default:`.
+  `collapsed:` (or its older spelling `collapse_default:`).
 - Under **Advanced**: **Edit Recoveries with a popover**: clicking a Recovery marker opens
   a small − / + popover instead of setting the count straight away. Off by default, when a
   click sets the count and every change offers an Undo. See

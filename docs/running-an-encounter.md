@@ -46,9 +46,11 @@ A creature with a `statblock:` line takes its name, Stamina and image from that 
 you don't type them. You don't have to type the codes by hand either:
 
 - Run **Insert Draw Steel: compendium reference** from the command palette and search for the
-  creature. Drop the block it writes anywhere and copy the code out of it.
+  creature. Copy the line it writes, delete the block, and paste the line after
+  `statblock: scc.v1:`. The `scc.v1:` in front is needed: without it the tracker can't find
+  the creature.
 - Or hold ++ctrl++ (++cmd++ on a Mac) when you pick a search result. That copies the code
-  straight to your clipboard.
+  with `scc:` already in front, ready to paste after `statblock: `.
 
 Switch to **Reading view** and the fight is ready.
 
@@ -128,7 +130,9 @@ Two buttons look alike and do different jobs:
 
 Everything you did was saved in your note, so the finished fight stays there as a record. To
 run the same encounter again, choose **Reset encounter state** in the tracker's menu. It
-clears Stamina changes, conditions, turn marks and the Malice pool, and asks you to confirm.
+clears Stamina changes, conditions, turn marks and action buttons, puts the round back to 1,
+and sets Malice to 0 with an empty log. Your per-round Malice gain is kept. It asks you to
+confirm.
 
 ## See also
 

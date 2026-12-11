@@ -55,12 +55,12 @@ Find the line in the table that looks like yours:
 
 | What the card says | What it usually means | What to do |
 |---|---|---|
-| Title ends in **(parse)** | The text isn't valid YAML: a missing space after a colon, crooked indentation, or a Tab | Check each line against the [YAML rules](yaml-basics.md#when-something-goes-wrong). Copy a working example from the element's page and change it |
+| Title ends in **(parse)** | The text isn't valid YAML: a missing space after a colon (*Implicit keys need to be on a single line*), crooked indentation, or a Tab | Check each line against the [YAML rules](yaml-basics.md#when-something-goes-wrong). Copy a working example from the element's page and change it |
 | **The block did not match its schema:** and a list such as **max_stamina must be a whole, positive number.** | A value is the wrong kind, such as a word where a number goes | Fix the field the line names. The element's field table shows what it wants |
 | **`max_stamina is required - please specify the maximum stamina value for this stamina bar`** | A needed field is missing | Add the line. The **Needed?** column in the element's field table shows what a block must have |
-| **`type: must be object`** | The block isn't a list of `name: value` lines. Usually a colon with no space after it, like `max_stamina:20` | Add the space after the colon |
+| **`type: must be object`** | The block isn't a list of `name: value` lines. Usually a colon with no space after it in a one-line block, like `max_stamina:20` | Add the space after the colon |
 | **Hero 'Aria' is missing or has an invalid 'max_stamina' field.** (initiative tracker) | A hero or creature needs a name and a whole-number `max_stamina` | Add the missing line, or point it at a statblock that has them |
-| **Failed to resolve hero statblock reference …** (initiative tracker) | The note or code after `statblock:` couldn't be found | Check the spelling and the full path. For a compendium creature, [sync the compendium](compendium-sync.md) and copy the code with the **compendium reference** command |
+| **Failed to resolve hero statblock reference …** (initiative tracker) | The note or code after `statblock:` couldn't be found | Check the spelling and the full path. A compendium code must start with `scc.v1:` (or `scc:`). [Sync the compendium](compendium-sync.md), then hold ++ctrl++ (++cmd++ on a Mac) as you pick the creature in **Insert Draw Steel: compendium reference** to copy it with the prefix |
 | **Unknown SCC code** followed by a code | The code isn't in your synced compendium | Sync again, or copy the code with **Insert Draw Steel: compendium reference** |
 | **Invalid skill …** **Must be one of the official Draw Steel skills** (Skills) | A name in `skills:` isn't on the official list | Use the official name, or put it in `custom_skills`, as the card says |
 | **Reference nesting too deep** | References inside references go too far | Remove a level of nesting |
@@ -71,7 +71,8 @@ Why the stage word matters, and how to read a card, is in
 ??? note "A mistake that shows no error at all"
     A misspelled field name is **ignored**, not reported. The card draws, but that setting
     stays at its default. If a change isn't showing up, compare the spelling with the
-    element's field table. See
+    element's field table. The Skills block is the exception: it shows an error card that
+    names the line it doesn't know. See
     [Mistakes that don't show an error card](yaml-basics.md#mistakes-that-dont-show-an-error-card).
 
 ## A card says the compendium isn't there

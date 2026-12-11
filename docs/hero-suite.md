@@ -27,10 +27,11 @@ blocks? Skim [YAML in 5 minutes](yaml-basics.md). You only need to change number
 
 1. On an empty line below the heading, type `/ds`, then keep typing `char` and pick
    **Characteristics**.
-2. The plugin writes an example block. Replace the numbers inside it with your hero's:
+2. The plugin writes an example block. Replace the lines **between** the two backtick lines
+   so they read:
 
 ````markdown
-```ds-characteristics
+```ds-char
 might: 2
 agility: 1
 reason: 1
@@ -45,10 +46,11 @@ Each line is a name, a colon, a space and a number. A hero can have a negative n
 ## 3. Add a Stamina bar
 
 1. On a new empty line below the block, type `/ds`, then `stam`, and pick **Stamina bar**.
-2. Replace the contents so it describes your hero, with Recoveries turned on:
+2. Replace the lines **between** the two backtick lines so they read, with Recoveries
+   turned on:
 
 ````markdown
-```ds-stamina-bar
+```ds-stam
 max_stamina: 45
 current_stamina: 45
 temp_stamina: 0
@@ -66,10 +68,10 @@ recoveries_max: 8
 ## 4. Add a counter for Victories
 
 1. On a new empty line, type `/ds`, then `count`, and pick **Counter**.
-2. Replace the contents:
+2. Replace the lines **between** the two backtick lines so they read:
 
 ````markdown
-```ds-counter
+```ds-ct
 name: Victories
 current_value: 0
 min_value: 0

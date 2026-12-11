@@ -42,7 +42,7 @@ What each line shows:
 | Statblock | type and name | Statblock: Human Bandit Chief |
 | Ability card | type and name | Feature: Coverage Strike |
 | Featureblock | type, name and how many features it holds | Featureblock: Malice Features (4) |
-| Compendium reference | the entry's type and real name | Kit: Panther |
+| Compendium reference | the entry's type and real name | KIT: Panther |
 | Initiative tracker | type, title, the round, and heroes against enemy groups | Initiative: Ambush at the Ford (round 2 · 2v1) |
 | Negotiation tracker | type, name, and the Interest and Patience levels | Negotiation: Trade Talks (Interest 3 · Patience 4) |
 | Montage test tracker | type, title, the round and successes against the limit | Montage: Cross the Ashfall Wastes (round 2 · 3/6) |
@@ -83,11 +83,11 @@ Collapsing is a reading convenience, not a content decision, so it never reaches
 
 You can set any of these on the block itself, as a top-level line:
 
-| Field              | Type      | What it does                                                                               | Required | Default |
-|--------------------|-----------|--------------------------------------------------------------------------------------------|----------|---------|
-| `collapsible`      | `boolean` | If `false`, the element can't be collapsed at all — no collapse control is shown.           | No       | `true`  |
-| `collapsed`        | `boolean` | If `true`, the element starts collapsed when you open the note.                             | No       | `false` |
-| `collapse_default` | `boolean` | Exactly the same as `collapsed`, in an older spelling. Kept so existing notes keep working. | No       | `false` |
+| Field | What it is | Needed? | Example |
+|---|---|---|---|
+| `collapsible` | `false` removes the collapse control, so the element can't be folded. Default `true` | No | `collapsible: false` |
+| `collapsed` | `true` starts the element folded when you open the note. Default `false` | No | `collapsed: true` |
+| `collapse_default` | The older spelling of `collapsed`, kept so existing notes keep working | No | `collapse_default: true` |
 
 For example:
 
@@ -96,7 +96,7 @@ For example:
 collapsed: true
 type: statblock
 name: Human Bandit Chief
-...
+# …the rest of the statblock…
 ```
 ````
 
@@ -106,8 +106,8 @@ wins.
 If you collapse or expand a block by clicking, **your click wins** over what the block says,
 for the rest of the session.
 
-If `collapsible: false` would leave the menu with nothing in it, no menu is shown either — the
-element renders exactly as it would have before this feature existed.
+If `collapsible: false` would leave the menu with nothing in it, the element draws with no
+menu at all.
 
 ### Setting it once for your whole vault
 

@@ -9,10 +9,10 @@ New to the plugin? Start with [Getting started](getting-started.md).
 
 The plugin can put a compendium creature in your note two ways:
 
-- **Insert compendium reference** writes a short code. The card always shows the creature
-  as last synced, and you can't edit it.
-- **Insert compendium block (snapshot)** writes the creature's full text. It is yours to
-  edit, and it stays as you leave it when the compendium updates.
+- **Insert Draw Steel: compendium reference** writes a short code. The card always shows
+  the creature as last synced, and you can't edit it.
+- **Insert Draw Steel: compendium block (snapshot)** writes the creature's full text. It
+  is yours to edit, and it stays as you leave it when the compendium updates.
 
 Reference the monsters you're running as written. Snapshot the ones you intend to change.
 This page uses a snapshot. For the full comparison, see

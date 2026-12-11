@@ -3,7 +3,7 @@
 Once you have [synced the compendium](compendium-sync.md), two commands put an entry in
 your note. They make **opposite promises**, so pick on purpose.
 
-| | **Insert compendium reference** | **Insert compendium block (snapshot)** |
+| | **Insert Draw Steel: compendium reference** | **Insert Draw Steel: compendium block (snapshot)** |
 |---|---|---|
 | What lands in your note | A code: one short line inside a block | The entry's full text, as YAML |
 | When the compendium updates | Your card updates too | Your copy stays as you left it |

@@ -136,11 +136,12 @@ Guides: [Getting started](./docs/getting-started.md) ·
 
 ## Known limitations
 
-- Live Preview draws a block only when your cursor is outside it, doesn't draw blocks
-  inside a plain quote, and a block inside a list item can't save your clicks. Reading view
-  has none of these limits. Each element's page ends with what works and what doesn't yet.
+- Live Preview draws a block only when your cursor is outside it, and doesn't draw blocks
+  inside a plain quote; Reading view has neither limit. A block inside a list item draws but
+  can't save your clicks in either view. Each element's page ends with what works and what
+  doesn't yet.
 - The compendium's file layout is still developing; a future sync may rename or move a
-  compendium file you linked to. [Reference entries by code](./docs/compendium-reference.md)
+  compendium file you linked to. [Link to entries by code](./docs/compendium-links.md)
   if you want links that survive that.
 
 ## Third-party fonts

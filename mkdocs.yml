@@ -14,8 +14,8 @@ theme:
         accent: blue
     logo: Media/favicon.ico
     favicon: Media/favicon.ico
-    # SC-419: Material built-ins only (no new pip package, so the CI `pip install` list in
-    # .github/workflows/ci.yml is unchanged). Each one is there for a non-technical reader:
+    # SC-419: Material built-ins only (no new pip package; CI pins mkdocs-material 9.8.2, so the CI
+    # `pip install` list in .github/workflows/ci.yml is unchanged). Each one is there for a non-technical reader:
     features:
         - navigation.sections   # top-level nav groups render as labelled sections
         - navigation.top        # "back to top" button on long element pages

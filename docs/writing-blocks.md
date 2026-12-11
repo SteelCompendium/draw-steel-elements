@@ -87,7 +87,7 @@ Fields inside another field are suggested too. Inside a hero in an initiative bl
 `max_stamina`; inside a Skills block's `custom_skills` entry, `name` and `has_skill`.
 
 Nothing is suggested where the plugin can't tell which field you are in: inside `{ }` or `[ ]`, in
-`|` or `>` text, after a Tab, on an oddly indented line, or in a list of plain words (a condition
+`|` or `>` text, after a Tab, on an oddly indented line, on a line inside a callout, or in a list of plain words (a condition
 name, a skill name).
 
 !!! note "Only three elements have field suggestions"
@@ -129,7 +129,7 @@ block is left out of the copy, because editing it changes nothing on the card. A
 `metadata:` lines stay, because the card reads them (the entry's code, for one). Leave those
 alone. A snapshot deliberately does *not* keep up with the compendium afterwards; your edits
 are the whole point, and a sync that overwrote them would defeat it. If you want content that
-keeps updating, use **Insert compendium reference** instead.
+keeps updating, use **Insert Draw Steel: compendium reference** instead.
 
 Snapshots are offered for statblocks, features and featureblocks only.
 

@@ -97,9 +97,9 @@ effects:
     tier3: 10 psychic damage
 ```
 
-1. The first of **might**, **agility**, **reason**, **intuition** or **presence** in this
-   line becomes the characteristic stepper. With no characteristic, a number at the end
-   (`Power Roll + 2`) is added for you as a bonus. If the line has the word **test**
+1. If the line names a characteristic (**might**, **agility**, **reason**, **intuition** or
+   **presence**), that becomes the characteristic stepper. With no characteristic, a
+   number at the end (`Power Roll + 2`) is added for you as a bonus. If the line has the word **test**
    (`Might test`), it rolls as a test, which can't be a critical hit.
 
 A complete card you can paste into a note:
@@ -153,8 +153,9 @@ or fails, the next roll quietly uses the built-in dice.
 - **A named characteristic wins over a number.** If the roll line has both
   (`Power Roll + Reason + 2`), only the characteristic stepper is offered; add the extra 2
   to the stepper, or tick **Skill applies (+2)** if it is a skill.
-- **Only the first characteristic is used.** `Power Roll + Might or Agility` offers
-  **Might**.
+- **Only one characteristic is used.** If the line names more than one, the stepper is the
+  first in the order Might, Agility, Reason, Intuition, Presence, wherever they sit in the
+  line. `Power Roll + Agility or Might` offers **Might**.
 - **Click ability to roll is a setting.** With it off, only the dice button rolls.
 
 ## See also
