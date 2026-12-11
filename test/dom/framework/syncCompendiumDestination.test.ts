@@ -6,7 +6,7 @@
 // count. Nothing here touches a real vault or the network.
 import DrawSteelAdmonitionPlugin from 'main';
 import { App, Notice, requestUrl, flushAsync, type FakeVault } from '../../mocks/obsidian';
-import { DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE } from '@model/CompendiumDestination';
+import { DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_NOTICE } from '@model/CompendiumDestination';
 import type { MigrationPlan } from '@/data/CompendiumMigration';
 import { MANIFEST_SCHEMA_VERSION, type CompendiumManifest } from '@/data/manifest';
 import { compendiumLikePaths, seedMockCompendiumFolder } from '../../fakes/compendiumLike';
@@ -340,6 +340,75 @@ describe('SC-643 (review L1) — the Destination folder changed to ANOTHER real 
 		expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
 		expect(sync).toHaveBeenCalledTimes(1);
 		expect(Notice.notices).not.toContain(DESTINATION_CHANGED_NOTICE);
+	});
+});
+
+// SC-653 (review LOW-1) — the window describes the folder as it was when it opened. At the trash click the folder is looked at again.
+describe('SC-653 (review LOW-1) — the folder changed while the trash window was open', () => {
+	async function openTrashWindow() {
+		const plugin = await makeLoadedPlugin('');
+		const vault = plugin.app.vault as unknown as FakeVault;
+		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
+		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		await plugin.syncCompendium();
+		expect(LegacyCompendiumModal).toHaveBeenCalledTimes(1);
+		const [, , facts, onChoice] = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0] as
+			[unknown, string, { filesInRoot: number; compendiumFiles: number }, (trash: boolean) => void];
+		expect(facts).toMatchObject({ filesInRoot: 20, compendiumFiles: 20 }); // "All of them look like compendium files"
+		Notice.notices.length = 0;
+		return { plugin, vault, folder, sync, onChoice };
+	}
+
+	test('files of the user\'s arrive while the window is open: the click trashes nothing and syncs nothing, and a Notice says to run Sync again', async () => {
+		const { plugin, vault, folder, sync, onChoice } = await openTrashWindow();
+		for (let i = 0; i < 200; i++) folder.children.push(vault.setFile(`DS Compendium/Mine/note-${i}.md`, `mine ${i}`));
+		const before = vaultSnapshot(plugin);
+
+		onChoice(true);
+		await flushAsync(3);
+
+		expectNothingTrashed(plugin);
+		expect(sync).not.toHaveBeenCalled();
+		expect(Notice.notices).toContain(FOLDER_CHANGED_NOTICE);
+		expect(vaultSnapshot(plugin)).toEqual(before);
+		expect(plugin.syncService.isBusy()).toBe(false);
+	});
+
+	test('the folder is renamed while the window is open (Obsidian moves the captured folder in place): the click trashes nothing, not even the renamed folder', async () => {
+		const { plugin, vault, folder, sync, onChoice } = await openTrashWindow();
+		folder.path = 'Kept Compendium';
+		const before = vaultSnapshot(plugin);
+
+		onChoice(true);
+		await flushAsync(3);
+
+		expectNothingTrashed(plugin);
+		expect(sync).not.toHaveBeenCalled();
+		expect(Notice.notices).toContain(FOLDER_CHANGED_NOTICE);
+		expect(vaultSnapshot(plugin)).toEqual(before);
+		expect(vault.trashCalls).toEqual([]);
+	});
+
+	test('the folder lost compendium files and no longer looks like a compendium: the trash is refused the same way', async () => {
+		const { plugin, vault, folder, sync, onChoice } = await openTrashWindow();
+		for (const child of folder.children.slice(0, 5)) await vault.delete(child as never);
+
+		onChoice(true);
+		await flushAsync(3);
+
+		expectNothingTrashed(plugin);
+		expect(sync).not.toHaveBeenCalled();
+		expect(Notice.notices).toContain(FOLDER_CHANGED_NOTICE);
+	});
+
+	test('"Keep everything" is not affected: the answer still syncs into the changed folder', async () => {
+		const { plugin, vault, folder, sync, onChoice } = await openTrashWindow();
+		for (let i = 0; i < 5; i++) folder.children.push(vault.setFile(`DS Compendium/Mine/n-${i}.md`, 'mine'));
+		onChoice(false);
+		await flushAsync(3);
+		expect(sync).toHaveBeenCalledTimes(1);
+		expectNothingTrashed(plugin);
+		expect(Notice.notices).not.toContain(FOLDER_CHANGED_NOTICE);
 	});
 });
 

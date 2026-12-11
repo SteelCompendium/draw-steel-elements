@@ -393,7 +393,7 @@ export class CompendiumMigrationService {
 	/**
 	 * SC-653 — does this folder look like a compendium? A compendium file is one at a path `detect()` counts
 	 * (`legacyPaths` + `newLayoutPaths`, relative to `root`), or one whose frontmatter `file_dpath` + `file_basename`
-	 * spell the path it sits at (data-unified writes them on 3070 of its 3093 files: the path map alone leaves most of
+	 * spell the path it sits at (data-unified writes them on 3092 of its 3093 files: the path map alone leaves most of
 	 * a 7.0.0 tree uncounted, which would make "N of them are not compendium files" wrong). At least
 	 * LEGACY_DETECTION_THRESHOLD of them make a compendium: the same 20 as the SC-125 migration check.
 	 *

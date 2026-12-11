@@ -326,6 +326,30 @@ describe('"Existing compendium folder found", driven through its buttons', () =>
 		expect(notices()).toContain('moved "DS Compendium" to the ".trash" folder at the top of your vault');
 	});
 
+	test('SC-653 (review LOW-3): trashing a second time never overwrites the first: Obsidian 1.14.4 names the FOLDER "DS Compendium 2" in .trash and both keep their bytes', async () => {
+		const { h, seeded } = await legacyVault();
+		control('sync.legacy.trash').click();
+		await until(() => notices().includes('compendium v1 synced'), 'the first sync');
+		// the sync record is lost again (a plugin reinstall) and the folder looks like a compendium once more
+		h.vault.adapter.store.delete(MANIFEST_PATH);
+		h.vault.setText(`${ROOT}/second-time.md`, 'a note of the user\'s, second time');
+		seedCompendiumLikeTree(h.vault, 20, ROOT);
+		Notice.notices.length = 0;
+		h.server.calls.length = 0;
+		await h.plugin.syncCompendium();
+		await until(() => windowTitles().includes(LEGACY_WINDOW), 'the window to open again');
+		control('sync.legacy.trash').click();
+		await until(() => notices().includes('compendium v1 synced'), 'the second sync');
+		expect(h.vault.trashCalls).toEqual([{ path: ROOT, system: false }, { path: ROOT, system: false }]);
+		// the first folder is where it was, whole; the second landed beside it under a suffixed FOLDER name, not file by file
+		expect(h.vault.text('.trash/DS Compendium/old-download.md')).toBe('from an older plugin');
+		for (const p of seeded) expect(h.vault.text(`.trash/${p}`)).toBe(`compendium ${p.slice(ROOT.length + 1)}`);
+		expect(h.vault.text('.trash/DS Compendium 2/second-time.md')).toBe('a note of the user\'s, second time');
+		expect(h.vault.text('.trash/DS Compendium 2/class/a.md')).toBe('A1');
+		expect([...h.vault.files.keys()].filter((p) => p.startsWith('.trash/') && / \d\.md$/.test(p))).toEqual([]);
+		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A1');
+	});
+
 	test('SC-653: under "Permanently delete" (Obsidian\'s other trash setting) the same choice STILL lands in .trash: nothing is deleted for good', async () => {
 		const { h, seeded } = await legacyVault();
 		h.fileManager.trashMode = 'permanent';

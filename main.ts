@@ -3,7 +3,7 @@ import type {Editor, MarkdownFileInfo, MarkdownView} from 'obsidian';
 import {DseSettingTab} from "@views/SettingsTab";
 import {LegacyCompendiumModal} from "@views/LegacyCompendiumModal";
 import {DSESettings, migrateSettings} from "@model/Settings";
-import {DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
+import {DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_NOTICE, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
 import {CompendiumSyncService, SyncOptions, SYNC_BUSY_NOTICE} from "@/data/CompendiumSyncService";
 import {CompendiumMigrationService} from "@/data/CompendiumMigration";
 import type {MigrationPlan, MigrationReport} from "@/data/CompendiumMigration";
@@ -862,6 +862,20 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                                     // whatever path got us here.
                                     if (isVaultRootFolder(root)) {
                                         new Notice(DESTINATION_REFUSED_NOTICE, 8000);
+                                        return;
+                                    }
+                                    // SC-653 (review LOW-1): the window described the folder as it was when it
+                                    // opened. Something outside Obsidian (a sync, a file manager, a git pull) can
+                                    // change it while the window sits open, and a rename moves the captured folder
+                                    // in place. So at the click: the folder must still be at the path the window
+                                    // named, and must still look like a compendium with no more other files than
+                                    // the window said. Otherwise nothing is moved or synced.
+                                    const now = this.app.vault.getAbstractFileByPath(normalizePath(options.root));
+                                    const again = this.migrationService.assessFolder(options.root);
+                                    if (!(now instanceof TFolder) || now.path !== normalizePath(options.root) || root.path !== now.path
+                                        || !again.looksLikeCompendium
+                                        || again.filesInRoot - again.compendiumFiles > folder.filesInRoot - folder.compendiumFiles) {
+                                        new Notice(FOLDER_CHANGED_NOTICE, 8000);
                                         return;
                                     }
                                     // SC-653 (D2): never a permanent delete. `fileManager.trashFile`

@@ -82,3 +82,10 @@ export const DESTINATION_REFUSED_NOTICE =
  *  always goes to the vault's own `.trash` folder (never a permanent delete), whatever "Deleted files" says. */
 export const folderTrashedNotice = (root: string): string =>
 	`Draw Steel Elements: moved "${root}" to the ".trash" folder at the top of your vault.`;
+
+/** SC-653 (review LOW-1): the Notice when the folder the "Existing compendium folder found" window described
+ *  changed while the window was open (renamed, or no longer a compendium, or more files of yours in it). Nothing
+ *  was moved or synced. */
+export const FOLDER_CHANGED_NOTICE =
+	'Draw Steel Elements: the folder changed while that window was open, so nothing was moved or synced. ' +
+	'Run Sync again.';

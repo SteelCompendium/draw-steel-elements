@@ -74,20 +74,33 @@ export class HarnessVault extends FakeVault {
 
 	/** Every `vault.trash(...)` call: the file or folder path and the `system` flag. */
 	trashCalls: Array<{ path: string; system: boolean }> = [];
-	/** Obsidian's `Vault.trash`: with `system` false a plain move into the vault's own `.trash/` (never overwriting: `<name> 1`, ...), never a delete. */
+	/**
+	 * Obsidian 1.14.4's `Vault.trash(file, false)` (`trashLocal`): ONE rename of the item into the vault's own `.trash/`, keeping its name; when
+	 * `.trash/<name>` already exists the NAME takes a suffix (`DS Compendium 2`, `DS Compendium 3`, ...; for a file the suffix goes before the
+	 * extension), so the FOLDER lands whole under the new name and nothing is overwritten. Never a delete.
+	 */
 	async trash(file: { path: string }, system: boolean): Promise<void> {
 		this.trashCalls.push({ path: file.path, system });
 		const prefix = `${file.path}/`;
+		const isFile = this.files.has(file.path);
 		const moves: Array<[string, Uint8Array]> = [];
 		for (const [p, content] of this.files) if (p === file.path || p.startsWith(prefix)) moves.push([p, content]);
+		const taken = (target: string): boolean => this.files.has(target) || this.folders.has(target)
+			|| [...this.files.keys()].some((p) => p.startsWith(`${target}/`));
+		const name = file.path.slice(file.path.lastIndexOf('/') + 1);
+		const dot = isFile ? name.lastIndexOf('.') : -1;
+		const [base, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+		let target = `.trash/${name}`;
+		for (let n = 2; taken(target); n++) target = `.trash/${base} ${n}${ext}`;
 		for (const [p] of moves) this.files.delete(p);
 		for (const f of [...this.folders]) if (f === file.path || f.startsWith(prefix)) this.folders.delete(f);
+		this.folders.add('.trash');
 		for (const [p, content] of moves) {
-			let target = `.trash/${p}`;
-			for (let n = 1; this.files.has(target); n++) target = `.trash/${p} ${n}`;
-			this.files.set(target, content);
-			this.folders.add(target.split('/').slice(0, -1).join('/'));
+			const to = `${target}${p.slice(file.path.length)}`;
+			this.files.set(to, content);
+			for (let dir = to.slice(0, to.lastIndexOf('/')); dir !== '' && dir !== '.trash'; dir = dir.slice(0, Math.max(dir.lastIndexOf('/'), 0))) this.folders.add(dir);
 		}
+		if (!isFile && moves.length === 0) this.folders.add(target);
 	}
 
 	getAbstractFileByPath(path: string): TFile | TFolder | null {
