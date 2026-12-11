@@ -600,6 +600,8 @@ describe('the migration window, driven through its buttons over the shipped map'
 		await until(() => notices().includes(`compendium v4 synced`), 'the sync after the move');
 		for (const p of pairs) expect(h.vault.text(`${ROOT}/${p.newRelative}`)).toBe(`official ${p.newRelative}`);
 		expect(notices()).toContain(`compendium v4 synced — 0 new, ${N} updated, 0 removed.`);
+		// SC-710: the real Sync ended the migration's claim on the moved paths (the offer's flags are untouched)
+		expect(stateOf(h)).toMatchObject({ migrated: [], declined: false, incomplete: false });
 		expect(h.vault.text(`${ROOT}/My own note.md`)).toBe('the user\'s own note, no 7.0.0 counterpart');
 		const before = treeOf(h.vault);
 		Notice.notices.length = 0;

@@ -1,0 +1,268 @@
+// SC-710 — a note you edited is never trashed by Sync, on the second Sync or any later one, in a vault that ran the
+// 7.0.0 migration. The REAL plugin (onload over the harness vault, fixture release server). Every scenario runs twice
+// where it can: in a vault that ran the migration ("migrated") and in a vault that never did ("never", the control).
+// Owner ruling D1: after the first real Sync the two behave the same. D2: a user's own note at a path a real Sync
+// stopped managing is never adopted by the sync-start reconcile either.
+import { Notice } from '../../mocks/obsidian';
+import {
+	MANIFEST_PATH, STATE_PATH, captureWindows, control, makeSyncHarness, seedLegacyTree, settle, until, windowTitles,
+} from '../../fakes/syncHarness';
+import type { SyncHarness } from '../../fakes/syncHarness';
+import { migrationMap } from '@/data/CompendiumMigration';
+
+const ROOT = 'DS Compendium';
+const MIGRATION_PREVIEW = 'Move your compendium to the 7.0.0 layout';
+let windows: ReturnType<typeof captureWindows>;
+beforeEach(() => {
+	Notice.notices.length = 0;
+	document.body.innerHTML = '';
+	windows = captureWindows();
+	jest.spyOn(console, 'error').mockImplementation(() => {});
+	jest.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => {
+	windows.restore();
+	jest.restoreAllMocks();
+});
+
+type Kind = 'migrated' | 'never';
+interface World { h: SyncHarness; a: string; b: string; c: string; pairs: Array<{ oldRelative: string; newRelative: string }> }
+const at = (rel: string): string => `${ROOT}/${rel}`;
+const stateOf = (h: SyncHarness): { migrated: string[]; incomplete: boolean; declined: boolean } | null => {
+	const raw = h.vault.adapter.store.get(STATE_PATH);
+	return raw === undefined ? null : JSON.parse(raw);
+};
+const manifestOf = (h: SyncHarness): { releaseTag: string; files: Record<string, string> } | null => {
+	const raw = h.vault.adapter.store.get(MANIFEST_PATH);
+	return raw === undefined ? null : JSON.parse(raw);
+};
+
+/** Three compendium notes a, b, c. "migrated": moved from their legacy paths by the real migration engine (no Sync yet).
+ *  "never": nothing yet — the first Sync creates them. */
+async function world(kind: Kind): Promise<World> {
+	const h = await makeSyncHarness();
+	const pairs = kind === 'migrated'
+		? seedLegacyTree(h.vault, 3)
+		: Object.entries(migrationMap().paths).slice(0, 3).map(([oldRelative, entry]) => ({ oldRelative, newRelative: entry[0] }));
+	const [a, b, c] = pairs.map((p) => p.newRelative);
+	if (kind === 'migrated') {
+		const plan = await h.plugin.migrationService.plan(ROOT);
+		await h.plugin.migrationService.execute(plan, { writeReportNote: false });
+		expect(h.vault.files.has(at(b))).toBe(true);
+	}
+	return { h, a, b, c, pairs };
+}
+let tagN = 0;
+/** Publish a release and run the user's Sync command (main.syncCompendium: reconcile, then sync). */
+async function syncCmd(w: World, files: Record<string, string>, tag?: string): Promise<void> {
+	const t = tag ?? `v${100 + tagN++}`;
+	w.h.server.publish(t, files);
+	await w.h.plugin.syncCompendium();
+	await settle(2);
+}
+/** The bare `syncService.sync` the migration window's "Sync the compendium now" calls (no reconcile first). */
+async function syncBare(w: World, files: Record<string, string>): Promise<void> {
+	w.h.server.publish(`v${100 + tagN++}`, files);
+	await w.h.plugin.syncService.sync({ root: ROOT, locale: w.h.plugin.settings.compendiumLocale });
+}
+const rel = (w: World, which: { a?: string; b?: string; c?: string }): Record<string, string> => {
+	const out: Record<string, string> = {};
+	if (which.a !== undefined) out[w.a] = which.a;
+	if (which.b !== undefined) out[w.b] = which.b;
+	if (which.c !== undefined) out[w.c] = which.c;
+	return out;
+};
+const outcomeB = (w: World) => ({
+	bText: w.h.vault.text(at(w.b)),
+	bTrashed: w.h.fileManager.trashed.filter((p) => p === at(w.b)).length,
+});
+
+const KINDS: Kind[] = ['migrated', 'never'];
+
+describe('ticket repro (P8c/P8d): an edited note a release removes is kept, and the next Sync keeps it too', () => {
+	test.each(KINDS)('P8c (%s): v4, edit b, v5 changes b (kept), v6 removes b (kept), v6 again → b untouched, never trashed', async (kind) => {
+		const w = await world(kind);
+		await syncCmd(w, rel(w, { a: 'A4', b: 'B4', c: 'C4' }));
+		w.h.vault.setText(at(w.b), 'B4 + mine');
+		await syncCmd(w, rel(w, { a: 'A4', b: 'B5', c: 'C4' }));
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		expect(outcomeB(w)).toEqual({ bText: 'B4 + mine', bTrashed: 0 });
+		Notice.notices.length = 0;
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		expect(outcomeB(w)).toEqual({ bText: 'B4 + mine', bTrashed: 0 });
+		expect(Notice.notices.join('\n')).toContain('0 removed');
+	});
+	test.each(KINDS)('P8d (%s): v4, edit b, v6 removes b (kept), v6 again, v7 again → b untouched, never trashed', async (kind) => {
+		const w = await world(kind);
+		await syncCmd(w, rel(w, { a: 'A4', b: 'B4', c: 'C4' }));
+		w.h.vault.setText(at(w.b), 'B4 + mine');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		await syncCmd(w, rel(w, { a: 'A7', c: 'C4' }));
+		expect(outcomeB(w)).toEqual({ bText: 'B4 + mine', bTrashed: 0 });
+	});
+	test.each(KINDS)('P8e (%s): the FIRST Sync is the window\'s bare "Sync now" (no reconcile), then the P8d sequence', async (kind) => {
+		const w = await world(kind);
+		await syncBare(w, rel(w, { a: 'A4', b: 'B4', c: 'C4' }));
+		expect(w.h.vault.text(at(w.b))).toBe('B4');
+		w.h.vault.setText(at(w.b), 'B4 + mine');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		expect(outcomeB(w)).toEqual({ bText: 'B4 + mine', bTrashed: 0 });
+	});
+});
+
+describe('D2: a user\'s own note at a path a real Sync stopped managing is never adopted', () => {
+	test.each(KINDS)('D2a (%s): user deletes b, v6 removes b, user writes their own b, two Syncs → own b survives', async (kind) => {
+		const w = await world(kind);
+		await syncCmd(w, rel(w, { a: 'A4', b: 'B4', c: 'C4' }));
+		w.h.vault.files.delete(at(w.b));
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		w.h.vault.setText(at(w.b), 'my own b');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		expect(outcomeB(w)).toEqual({ bText: 'my own b', bTrashed: 0 });
+	});
+	test.each(KINDS)('D2b (%s): as D2a, then v7 brings b back → own b is skipped as the user\'s, never overwritten', async (kind) => {
+		const w = await world(kind);
+		await syncCmd(w, rel(w, { a: 'A4', b: 'B4', c: 'C4' }));
+		w.h.vault.files.delete(at(w.b));
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		w.h.vault.setText(at(w.b), 'my own b');
+		await syncCmd(w, rel(w, { a: 'A4', b: 'B7', c: 'C4' }), 'v7');
+		expect(outcomeB(w)).toEqual({ bText: 'my own b', bTrashed: 0 });
+		expect(Notice.notices.join('\n')).toContain('skipped to protect your changes');
+	});
+	test.each(KINDS)('D2c (%s): unedited b trashed by v6 (correct), user writes their own b, two Syncs → own b survives (b trashed exactly once)', async (kind) => {
+		const w = await world(kind);
+		await syncCmd(w, rel(w, { a: 'A4', b: 'B4', c: 'C4' }));
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		expect(outcomeB(w)).toEqual({ bText: undefined, bTrashed: 1 });
+		w.h.vault.setText(at(w.b), 'my own b');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		expect(outcomeB(w)).toEqual({ bText: 'my own b', bTrashed: 1 });
+	});
+});
+
+describe('Q2 a second migration run AFTER a real Sync', () => {
+	test('run 2 adopts ITS OWN move (c, updated by the next Sync) and does not re-adopt the dropped b', async () => {
+		const w = await world('migrated');
+		await syncCmd(w, rel(w, { a: 'A4', b: 'B4' })); // c is not in the release: the moved (unedited) c is trashed, as designed
+		expect(w.h.vault.files.has(at(w.c))).toBe(false);
+		w.h.vault.setText(at(w.b), 'B4 + mine');
+		await syncCmd(w, rel(w, { a: 'A4' }), 'v6');
+		expect(manifestOf(w.h)!.files[w.b]).toBeUndefined();
+		// c's legacy file reappears (restored from a backup) → the manual Migrate run moves it to the free path c
+		const pc = w.pairs[2];
+		w.h.vault.setText(at(pc.oldRelative), `legacy ${pc.oldRelative}`);
+		const plan = await w.h.plugin.migrationService.plan(ROOT);
+		expect(plan.renames.map((r) => r.newRelative)).toEqual([w.c]);
+		await w.h.plugin.migrationService.execute(plan, { writeReportNote: false });
+		const m = manifestOf(w.h)!;
+		expect({ cAdopted: m.files[w.c] !== undefined, bAdopted: m.files[w.b] !== undefined }).toEqual({ cAdopted: true, bAdopted: false });
+		Notice.notices.length = 0;
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C7' }), 'v7');
+		expect(w.h.vault.text(at(w.c))).toBe('C7'); // updated: adopted by run 2, not skipped as the user's
+		expect(Notice.notices.join('\n')).not.toContain('skipped to protect your changes');
+		expect(outcomeB(w)).toEqual({ bText: 'B4 + mine', bTrashed: 0 });
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C7' }), 'v7');
+		expect(outcomeB(w)).toEqual({ bText: 'B4 + mine', bTrashed: 0 });
+	});
+});
+
+describe('Q3 an interrupted migration, then "Sync without moving", then the ticket sequence', () => {
+	test('the moved files are adopted and updated by that Sync; an edited moved note later removed upstream survives two Syncs', async () => {
+		const h = await makeSyncHarness();
+		const pairs = seedLegacyTree(h.vault, 25);
+		let moves = 0;
+		h.fileManager.beforeRename = () => { moves++; };
+		const plan = await h.plugin.migrationService.plan(ROOT);
+		const report = await h.plugin.migrationService.execute(plan, { writeReportNote: false, shouldAbort: () => moves >= 2 });
+		expect(report.aborted).toBe(true);
+		expect(stateOf(h)).toMatchObject({ incomplete: true });
+		const moved = report.migrated.map((r) => r.newRelative);
+		expect(moved).toHaveLength(2);
+		const all = Object.fromEntries(pairs.map((p) => [p.newRelative, `official ${p.newRelative}`]));
+		h.server.publish('v4', all);
+		await h.plugin.syncCompendium();
+		await settle();
+		expect(windowTitles()).toEqual([MIGRATION_PREVIEW]);
+		control('migration.preview.sync-anyway').click();
+		await until(() => Notice.notices.join('\n').includes('compendium v4 synced'), 'the sync without moving');
+		for (const r of moved) expect(h.vault.text(at(r))).toBe(`official ${r}`);
+		const [x] = moved;
+		h.vault.setText(at(x), 'official + mine');
+		const v6 = { ...all };
+		delete v6[x];
+		h.server.publish('v6', v6);
+		await h.plugin.syncCompendium();
+		await h.plugin.syncCompendium();
+		await h.plugin.syncCompendium();
+		expect(h.vault.text(at(x))).toBe('official + mine');
+		expect(h.fileManager.trashed.filter((p) => p === at(x))).toEqual([]);
+	});
+});
+
+describe('Q4 crash windows around the first real Sync after a migration', () => {
+	test('X1 the manifest write fails on the first Sync → the next Sync still UPDATES the moved files (still managed), and the ticket sequence holds', async () => {
+		const w = await world('migrated');
+		const adapter = w.h.vault.adapter;
+		const realWrite = adapter.write.bind(adapter);
+		let failOnce = true;
+		jest.spyOn(adapter, 'write').mockImplementation(async (p: string, d: string) => {
+			if (p === `${MANIFEST_PATH}.tmp` && failOnce) { failOnce = false; throw new Error('EIO manifest'); }
+			return realWrite(p, d);
+		});
+		w.h.server.publish('v4', rel(w, { a: 'A4', b: 'B4', c: 'C4' }));
+		await w.h.plugin.syncCompendium().catch(() => {});
+		expect(failOnce).toBe(false);
+		await syncCmd(w, rel(w, { a: 'A4', b: 'B4', c: 'C4' }), 'v4');
+		expect(Notice.notices.join('\n')).not.toContain('skipped to protect your changes');
+		expect([w.h.vault.text(at(w.a)), w.h.vault.text(at(w.b))]).toEqual(['A4', 'B4']);
+		w.h.vault.setText(at(w.b), 'B4 + mine');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		expect(outcomeB(w)).toEqual({ bText: 'B4 + mine', bTrashed: 0 });
+	});
+	test('X2 the migration-state write fails during a Sync → that Sync saves no manifest; the next Sync works and the ticket sequence holds', async () => {
+		const w = await world('migrated');
+		await syncCmd(w, rel(w, { a: 'A4', b: 'B4', c: 'C4' }));
+		w.h.vault.setText(at(w.b), 'B4 + mine');
+		const adapter = w.h.vault.adapter;
+		const realWrite = adapter.write.bind(adapter);
+		let fail = true;
+		jest.spyOn(adapter, 'write').mockImplementation(async (p: string, d: string) => {
+			if (p === STATE_PATH && fail) throw new Error('EIO state');
+			return realWrite(p, d);
+		});
+		w.h.server.publish('v6', rel(w, { a: 'A4', c: 'C4' }));
+		await w.h.plugin.syncCompendium().catch(() => {});
+		fail = false;
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
+		expect(outcomeB(w)).toEqual({ bText: 'B4 + mine', bTrashed: 0 });
+	});
+});
+
+describe('Q4b crash between the prune and the manifest save, on the FIRST Sync after the migration', () => {
+	test('X3 b edited after the move, the first Sync (release lacks b) keeps it and the state write fails → two later Syncs keep b', async () => {
+		const w = await world('migrated');
+		w.h.vault.setText(at(w.b), 'legacy b + mine');
+		const adapter = w.h.vault.adapter;
+		const realWrite = adapter.write.bind(adapter);
+		let fail = true;
+		let failed = 0;
+		jest.spyOn(adapter, 'write').mockImplementation(async (p: string, d: string) => {
+			if (p === STATE_PATH && fail) { failed++; throw new Error('EIO state'); }
+			return realWrite(p, d);
+		});
+		w.h.server.publish('v4', rel(w, { a: 'A4', c: 'C4' }));
+		await w.h.plugin.syncCompendium().catch(() => {});
+		expect(failed).toBeGreaterThan(0); // the prune was attempted on this Sync
+		fail = false;
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v4');
+		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v4');
+		expect(outcomeB(w)).toEqual({ bText: 'legacy b + mine', bTrashed: 0 });
+	});
+});
