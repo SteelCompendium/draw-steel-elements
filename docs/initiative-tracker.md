@@ -411,7 +411,8 @@ picture can't be found, or you leave it out, the tracker uses the default image 
 ### 2. The enemies
 
 Monsters go into **enemy groups**. A group takes its turn together and has a list of
-**creatures**; `amount` is how many of that creature there are.
+**creatures**; `amount` is how many of that creature there are. Leave it out for a
+single creature.
 
 ```yaml title="Inside the block"
 enemy_groups:
@@ -639,7 +640,7 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 |---|---|---|---|
 | `name` | The creature's name | Yes, unless `statblock` gives it | `name: Goblin` |
 | `max_stamina` | Maximum Stamina of one creature (of each minion, in a squad). Same rule as a hero's ([details](#when-a-creature-has-no-stamina-number)) | Yes, unless `statblock` gives it | `max_stamina: 30` |
-| `amount` | How many of this creature | Yes | `amount: 5` |
+| `amount` | How many of this creature. Leave it out for a single creature | No | `amount: 5` |
 | `statblock` | Copies name, Stamina and image from a statblock | No | `statblock: scc.v1:mcdm.monsters.v1/…` |
 | `image` | Portrait: a vault path, an image embed, or a web address | No | `image: tokens/goblin.png` |
 | `squad_role` | In a squad: `minion`, `captain` or `attached`. Every creature in a squad needs one | In a squad | `squad_role: minion` |

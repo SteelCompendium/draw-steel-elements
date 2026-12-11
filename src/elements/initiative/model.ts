@@ -65,6 +65,7 @@ import type {
 import {
 	EMPTY_SQUAD_ACTIONS,
 	appendMaliceLogEntry,
+	defaultAmount,
 	initMinionPool,
 	minionCreatures,
 	minionPoolOf,
@@ -245,6 +246,7 @@ const HERO_KEYS = [
 const GROUP_KEYS = ['has_taken_turn', 'is_squad', 'minion_stamina_pool'] as const;
 const POOL_UNIT_KEYS = ['minion_stamina_pool_max', 'captain_bonus_active', 'captain_bonus_n'] as const;
 const CREATURE_KEYS = [
+	'amount',
 	'isHero',
 	'instances',
 	'name',
@@ -531,20 +533,24 @@ export function parse(input: unknown, _raw: string): EncounterData {
 
 		for (const creature of group.creatures) {
 			rememberAuthored(creature); // SC-393 r6: before parse resizes, fills or repairs anything on it
+			// GH #27: a missing amount defaults to the number of instances the block already lists, or 1
+			// when it lists none, so a block with an `instances` list but no `amount` keeps every creature.
+			// Like the other `??` defaults here, a bare `amount:` (null) gets it too. noteAbsent runs before
+			// the fill, so an absent amount is never written back, while a declared one is (SC-466).
+			noteAbsent(creature, CREATURE_KEYS);
+			creature.amount = creature.amount ?? defaultAmount(creature);
 			// (Statblock merge :211-228 and the name :230 / max_stamina :240 checks are
 			// deferred to resolveRefs — Task 2.) The amount check STAYS: `amount` is never
 			// statblock-sourced, so its predicate is merge-independent, and the instance
 			// materialization below depends on it being numeric. (Known edge: a creature
-			// with a statblock AND a missing amount interpolates creature.name below as
+			// with a statblock AND an invalid amount interpolates creature.name below as
 			// undefined where legacy showed the merged name — accepted, doubly-broken input.)
 			// SC-600: a non-finite amount (`.inf`, `-.inf`, `.nan`) is invalid too - the instance loop would never end.
 			if (typeof creature.amount !== 'number' || !Number.isFinite(creature.amount)) {
 				throw new Error(
-					`Creature '${creature.name}' in group '${group.name}' is missing or has an invalid 'amount' field.`,
+					`Creature '${creature.name}' in group '${group.name}' has an invalid 'amount' field.`,
 				);
 			}
-
-			noteAbsent(creature, CREATURE_KEYS);
 			normalizeMax(creature); // SC-393, see the hero loop
 			repairNonFinite(creature, ['minion_stamina_pool', 'minion_stamina_pool_max']);
 			creature.isHero = false;
