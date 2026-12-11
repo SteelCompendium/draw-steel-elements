@@ -589,7 +589,7 @@ describe('SC-393: the builder hands the tracker a Stamina it can use, and refuse
 		const root = host.containerEl.firstElementChild as HTMLElement;
 		const degraded = root.querySelector('.dse-enc__row--degraded') as HTMLElement;
 		expect(degraded.textContent).toContain(
-			"Panther is a beastheart companion. It belongs to a hero, so it can't be an enemy. Move it under heroes.",
+			"Panther is a beastheart companion. It belongs to a hero, so it can't be an enemy. Add it to the Heroes list of the generated tracker.",
 		);
 		expect((root.querySelector('.dse-enc__summary') as HTMLElement).textContent).toContain('Spent EV: 18'); // the goblins only
 		const body = await handedOff(vault, deps, rows);

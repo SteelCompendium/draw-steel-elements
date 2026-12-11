@@ -348,7 +348,7 @@ describe('SC-437 census: the initiative tracker, scoped by container', () => {
 		const root = await mountTracker(initFixture('unset-stamina'));
 		expect(root.querySelectorAll('[data-dse-control="init.setmax"]')).toHaveLength(2); // Aria and Brin; Cael has a number
 		expect(root.querySelector('[data-dse-control="init.hero.stamina"]')).not.toBeNull(); // Cael's readout is still a control
-		const modal = new SetMaxStaminaModal(new App() as any, 'Aria', undefined, () => undefined);
+		const modal = new SetMaxStaminaModal(new App() as any, 'Aria', undefined, undefined, () => undefined);
 		modal.open();
 		const ids = idsIn(modal.contentEl);
 		for (const id of ['init.setmax.input', 'init.setmax.cancel', 'init.setmax.confirm']) expect(ids.has(id)).toBe(true);

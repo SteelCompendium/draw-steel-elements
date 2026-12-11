@@ -1550,8 +1550,8 @@ export class InitiativeView extends ElementView<EncounterData> {
 	 *  squads since GH #67, so this is the group-level summary the body attribute
 	 *  carries; per-creature state is on each badge). */
 	private squadCaptains(group: EnemyGroup): { captains: Creature[]; anyDown: boolean } {
-		const captains = group.is_squad
-			? group.creatures.filter((c) => c.squad_role === 'captain')
+		const captains = this.isSquad(group)
+			? group.creatures.filter((c) => c.squad_role === 'captain' && refusalOf(c) === undefined)
 			: [];
 		return { captains, anyDown: captains.some((c) => isCaptainDown(c)) };
 	}
@@ -1873,30 +1873,29 @@ export class InitiativeView extends ElementView<EncounterData> {
 	private buildEnemyGroupRow(entry: HTMLElement, group: EnemyGroup, owner: Component): void {
 		const groupEl = entry.createDiv({ cls: 'dse-init__groupbody' });
 
-		// SC-393: creatures that belong to a hero are refused here, row by row. A group whose creatures are ALL refused (or a squad with
-		// any refused creature: a squad is one pool, one captain, one bonus) draws only its name and the messages: no turn control, no
-		// Stamina, no conditions. In a group that is not a squad, the refused creatures are listed under the header and every other
-		// creature runs as usual.
+		// SC-393: creatures that belong to a hero are refused here, row by row. A group whose creatures are ALL refused draws only its name
+		// and the messages: no turn control, no Stamina, no conditions. Otherwise the refused creatures are listed under the header and
+		// every other creature, a squad's other minions and its captain included, runs as usual.
 		const refused = refusedCreatures(group);
 		if (refused.length > 0 && liveCreatures(group).length === 0) {
 			groupEl.setAttribute('data-refused', 'on');
 			groupEl.createDiv({ cls: 'dse-init__grouphead' }).createEl('h4', { text: group.name });
-			this.buildRefusals(groupEl, group, refused);
+			this.buildRefusals(groupEl, refused);
 			return;
 		}
 
 		const { captains, anyDown } = this.squadCaptains(group);
-		if (group.is_squad) groupEl.setAttribute('data-squad', 'on');
+		if (this.isSquad(group)) groupEl.setAttribute('data-squad', 'on');
 		if (captains.length > 0) groupEl.setAttribute('data-captain', anyDown ? 'down' : 'up');
 		// SC-183 r3 / GH #67 — how many squads this group holds, so the Steel layer can
 		// tell a one-squad group (the historical shape) from a multi-squad one without
 		// counting cells.
-		if (group.is_squad) groupEl.setAttribute('data-squads', String(minionCreatures(group).length));
+		if (this.isSquad(group)) groupEl.setAttribute('data-squads', String(minionCreatures(group).length));
 		// SC-195 — state/testability hook: is ANY squad in this group currently running
 		// with its captain Stamina bonus folded in? (A group may hold several squads;
 		// this is the same group-level-summary-of-a-per-squad-fact convention `data-captain`
 		// already uses for "down".)
-		if (group.is_squad) {
+		if (this.isSquad(group)) {
 			groupEl.setAttribute(
 				'data-captain-bonus',
 				minionCreatures(group).some((m) => m.captain_bonus_active) ? 'on' : 'off',
@@ -1921,7 +1920,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 			'init.group.turn',
 		);
 		groupHeader.createEl('h4', { text: group.name });
-		if (refused.length > 0) this.buildRefusals(groupEl, group, refused);
+		if (refused.length > 0) this.buildRefusals(groupEl, refused);
 
 		// Detailed Creature Row Container
 		const detailRowContainer = groupEl.createDiv({ cls: 'dse-init__detail' });
@@ -2096,7 +2095,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 				// SC-183 r2 — the squad roster says which cell is the captain. The
 				// attribute is free (it renders no box), and the badge is base-hidden
 				// like every other r2 instrument, so print is byte-unchanged.
-				if (group.is_squad && creature.squad_role) {
+				if (this.isSquad(group) && creature.squad_role) {
 					cellEl.setAttribute('data-squad-role', creature.squad_role);
 					// The ROSTER CELL is itself a <button> (the instance selector), so it
 					// can only ever hold a STATIC badge — a nested button would be invalid
@@ -2122,15 +2121,15 @@ export class InitiativeView extends ElementView<EncounterData> {
 		});
 	}
 
-	/** SC-393: the refusal rows of a group, in order. A squad that is not tracked because one of its creatures is refused says so once. */
-	private buildRefusals(groupEl: HTMLElement, group: EnemyGroup, refused: ReturnType<typeof refusedCreatures>): void {
+	/** SC-393: the refusal rows of a group, in order. Only those rows: the rest of the group keeps running. */
+	private buildRefusals(groupEl: HTMLElement, refused: ReturnType<typeof refusedCreatures>): void {
 		for (const { creature, message } of refused) buildRefusedRow(groupEl, creature.name, message);
-		if (group.is_squad && refused.length < group.creatures.length) {
-			groupEl.createDiv({
-				cls: 'dse-init__refused-note',
-				text: "The rest of this squad isn't tracked while it holds a creature that can't be an enemy.",
-			});
-		}
+	}
+
+	/** SC-393 (r5): a squad group with at least one minion the tracker still runs. A squad whose minions were all refused is run as
+	 *  an ordinary group (its captain alone), which is how the builder already hands such a captain off. */
+	private isSquad(group: EnemyGroup): boolean {
+		return !!group.is_squad && minionCreatures(group).length > 0;
 	}
 
 	// ------------------------------------------------------------------ detail row
@@ -2151,7 +2150,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 		container.setAttribute('data-detail-key', instanceKey);
 		// SC-183 r2 — the open creature's squad role, so the detail row says "this is the
 		// captain" as plainly as the roster cell does.
-		if (group.is_squad && creature.squad_role) {
+		if (this.isSquad(group) && creature.squad_role) {
 			container.setAttribute('data-squad-role', creature.squad_role);
 		}
 
@@ -2166,7 +2165,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 		// SC-183 r3 — THE change-captain affordance. On the opened creature's name line:
 		// "Captain" (click to relieve) for the captain, "Make captain" for any other
 		// non-minion creature in the squad group. Base-hidden, so print is unchanged.
-		if (group.is_squad && creature.squad_role) {
+		if (this.isSquad(group) && creature.squad_role) {
 			this.buildCaptainBadge(nameEl, creature, group, owner);
 		}
 		const conditionsEl = infoEl.createDiv({ cls: 'dse-init__conditions' });
@@ -2251,7 +2250,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 		groupBodyEl.setAttribute('data-captain', anyDown ? 'down' : 'up');
 		// SC-195 — the group-level bonus-active summary (see the initial stamp in
 		// buildEnemyGroupRow for why this is a group-level fact about a per-squad flag).
-		if (group.is_squad) {
+		if (this.isSquad(group)) {
 			groupBodyEl.setAttribute(
 				'data-captain-bonus',
 				minionCreatures(group).some((m) => m.captain_bonus_active) ? 'on' : 'off',
@@ -2321,7 +2320,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 				// row/cell tree than this captain's own, so — like the promote/relieve
 				// control already does — a bonus crossing gets the coarse rebuild instead
 				// of trying to hand-patch every affected instrument in place.
-				if (group?.is_squad && creature.squad_role === 'captain') {
+				if (group && this.isSquad(group) && creature.squad_role === 'captain') {
 					const squad = squadOfCaptain(group, creature);
 					if (squad && applyCaptainBonusTransition(group, squad)) {
 						void this.rebuildAndPersist();
@@ -2538,6 +2537,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 		parent.parentElement?.addClass('dse-init__right--notset');
 		buildStaminaNotSet(parent, {
 			text: staminaNotSetOf(actor)?.text,
+			source: staminaNotSetOf(actor)?.source,
 			name,
 			owner,
 			onSetMax: this.canWrite ? () => this.openSetMax(actor, name, group) : null,
@@ -2547,7 +2547,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 	/** SC-393: the prompt behind the Set max Stamina button. Opened by the click only, never on load. */
 	private openSetMax(actor: Hero | Creature, name: string, group?: EnemyGroup): void {
 		this.openModal(
-			new SetMaxStaminaModal(this.cx.app, name, staminaNotSetOf(actor)?.text, (value) => {
+			new SetMaxStaminaModal(this.cx.app, name, staminaNotSetOf(actor)?.text, staminaNotSetOf(actor)?.source, (value) => {
 				setMaxStamina(actor, value, group);
 				void this.rebuildAndPersist();
 			}),

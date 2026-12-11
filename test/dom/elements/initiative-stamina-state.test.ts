@@ -60,8 +60,9 @@ const q = (root: ParentNode, sel: string, n = 0): HTMLElement => {
 const all = (root: ParentNode, sel: string): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>(sel));
 
 /** Mount `src` as the pipeline would (real compendium index, panther / gnoll gnasher / goblin stinker synced). */
-async function mount(src: string, opts: { canPersist?: boolean } = {}) {
+async function mount(src: string, opts: { canPersist?: boolean; notes?: Record<string, string> } = {}) {
 	const { deps, vault } = makeCompendiumDeps();
+	for (const [path, text] of Object.entries(opts.notes ?? {})) (vault as any).setFile(path, text);
 	loadMdDseFixture(vault, PANTHER_REL);
 	loadMdDseFixture(vault, RETAINER_REL);
 	loadMdDseFixture(vault, GOBLIN_REL);
@@ -177,15 +178,15 @@ describe('SC-393 item 3: a companion in Heroes is a "Stamina not set" row', () =
 		expect(panther.querySelector('button')).toBeNull();
 	});
 
-	test('item 5: a hand-typed max_stamina: 0 is the same row, with the bare badge', async () => {
+	test('item 5: a hand-typed max_stamina: 0 is the same row, with the badge quoting the 0', async () => {
 		const { root } = await mount(`heroes:\n  - name: Ash\n    max_stamina: 0\nenemy_groups: []`);
-		expect(q(root, '.dse-init__nostamina-badge').textContent).toBe('Stamina not set');
+		expect(q(root, '.dse-init__nostamina-badge').textContent).toBe('Stamina not set: max_stamina says "0"');
 	});
 
 	test('an enemy entry with no maximum is the same row in its detail row, its cell shows a dash, and Set max Stamina makes it live', async () => {
 		const { root, writes } = await mount(`heroes: []\nenemy_groups:\n  - name: Odd\n    creatures:\n      - name: Thing\n        max_stamina: 0\n        amount: 2`);
 		const detail = q(root, '.dse-init__detail');
-		expect(q(detail, '.dse-init__nostamina-badge').textContent).toBe('Stamina not set');
+		expect(q(detail, '.dse-init__nostamina-badge').textContent).toBe('Stamina not set: max_stamina says "0"');
 		expect(detail.querySelector('[data-dse-control="init.detail.stamina"]')).toBeNull();
 		expect(all(root, '.dse-init__cell').map((cell) => q(cell, '.dse-init__cell-stamina').textContent)).toEqual(['—', '—']);
 		expect(root.querySelector('.dse-init__cell-gauge')).toBeNull();
@@ -219,7 +220,7 @@ enemy_groups:
 	test('shows the badge (no pool, no NaN); Set max Stamina builds the pool from it, and the note gains only max_stamina', async () => {
 		const { root, writes } = await mount(SQUAD);
 		expect(root.textContent).not.toMatch(/NaN/);
-		expect(q(root, '.dse-init__detail .dse-init__nostamina-badge').textContent).toBe('Stamina not set');
+		expect(q(root, '.dse-init__detail .dse-init__nostamina-badge').textContent).toBe('Stamina not set: max_stamina says "0"');
 		expect(root.querySelector('[data-dse-control="init.detail.stamina"]')).toBeNull();
 		q(root, '[data-dse-control="init.setmax"]').click();
 		const input = q(document, '[data-dse-control="init.setmax.input"]') as HTMLInputElement;
@@ -288,6 +289,54 @@ enemy_groups:
 	test('a read-only host draws the same refused row', async () => {
 		const { root } = await mount(PACK, { canPersist: false });
 		expect(q(root, '.dse-init__refused-msg').textContent).toContain('Panther is a beastheart companion.');
+	});
+});
+
+describe('SC-393 r5: a refused creature in a squad is refused alone; the rest of the squad keeps working', () => {
+	// The Summoner book's Rival Summoner swaps in portfolio minions (Draw Steel Summoner, "can be replaced with the equivalent minions"):
+	// four Gorrre (a summoner minion, so refused in an Enemy group) with the Rival Summoner as their captain.
+	const GORRRE = ['```ds-statblock', 'name: Gorrre', 'stamina: 17 | 17', 'metadata:', '  scc: mcdm.summoner.v1/monster.minion.summoner.demon.statblock/gorrre', '```', ''].join('\n');
+	const D4 = `heroes:
+  - name: Kaela
+    max_stamina: 40
+enemy_groups:
+  - name: Rival Summoner and Gorrre
+    is_squad: true
+    creatures:
+      - statblock: Gorrre
+        max_stamina: 10
+        amount: 4
+        squad_role: minion
+      - name: Rival Summoner
+        max_stamina: 60
+        amount: 1
+        squad_role: captain`;
+
+	test('the Gorrre row is a message with no controls; the Rival Summoner captain has a row, a turn control and Stamina', async () => {
+		const { root } = await mount(D4, { notes: { 'Gorrre.md': GORRRE } });
+		const group = q(root, '.dse-init__group--enemies .dse-init__groupbody');
+		expect(group.getAttribute('data-refused')).toBeNull();
+		const refused = q(group, '.dse-init__refused');
+		expect(q(refused, '.dse-init__refused-msg').textContent).toBe(
+			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet.",
+		);
+		expect(refused.querySelector('button, input, [data-dse-control]')).toBeNull();
+		expect(group.querySelector('.dse-init__refused-note')).toBeNull();
+		// The captain runs as it would alone: its own detail row, the group's turn control, a Stamina readout and no squad furniture.
+		expect(q(group, '.dse-init__detail .dse-init__name').textContent).toBe('Rival Summoner #1');
+		expect(q(group, '[data-dse-control="init.group.turn"]')).not.toBeNull();
+		expect(q(group, '[data-dse-control="init.detail.stamina"]').textContent).toBe('60/60');
+		expect(group.getAttribute('data-squad')).toBeNull();
+		expect(group.querySelector('.dse-init__captain')).toBeNull();
+		expect(group.querySelector('.dse-init__cell')).toBeNull(); // a single creature, no roster grid
+	});
+
+	test('the group turn is taken, and the refused Gorrre entry is never written', async () => {
+		const { root, writes } = await mount(D4, { notes: { 'Gorrre.md': GORRRE } });
+		q(root, '[data-dse-control="init.group.turn"]').click();
+		await settle();
+		expect(writes()).toHaveLength(1);
+		expect(writes()[0]).toBe(`${D4}\n    has_taken_turn: true`);
 	});
 });
 

@@ -201,9 +201,18 @@ export interface EnemyGroup {
    and a multi-squad block (which could not previously parse at all, so it has no
    bytes to be compatible with) gets per-squad pools. */
 
-/** Every minion-squad creature in a group, in declaration order. */
+/** SC-393 (r5): creatures the tracker has REFUSED (they belong to a hero; initiative/model.ts decides which, from the SCC code of
+ *  their statblock) take no part in a squad: not as a minion, not as a captain, and Reset encounter leaves them alone. The decision
+ *  lives in a WeakMap in model.ts, which this file cannot see, so model.ts hands the predicate over once. Default: nobody is excluded
+ *  (the legacy oracle and every other caller never refuse anyone). */
+let isExcludedCreature: (creature: Creature) => boolean = () => false;
+export function setCreatureExclusion(predicate: (creature: Creature) => boolean): void {
+    isExcludedCreature = predicate;
+}
+
+/** Every minion-squad creature in a group, in declaration order (a refused creature is not one). */
 export function minionCreatures(group: EnemyGroup): Creature[] {
-    return group.is_squad ? group.creatures.filter((c) => c.squad_role === "minion") : [];
+    return group.is_squad ? group.creatures.filter((c) => c.squad_role === "minion" && !isExcludedCreature(c)) : [];
 }
 
 /** The live pool value for one minion squad — creature field first, group field as the
@@ -227,7 +236,7 @@ export function setMinionPool(group: EnemyGroup, creature: Creature, value: numb
  *  captain with no `captain_of` (every pre-#67 block) leads the group's first squad. */
 export function captainOfSquad(group: EnemyGroup, minion: Creature): Creature | undefined {
     if (!group.is_squad) return undefined;
-    const captains = group.creatures.filter((c) => c.squad_role === "captain");
+    const captains = group.creatures.filter((c) => c.squad_role === "captain" && !isExcludedCreature(c));
     const named = captains.find((c) => c.captain_of === minion.name);
     if (named) return named;
     return minionCreatures(group)[0] === minion
@@ -643,6 +652,8 @@ export function resetEncounter(data: EncounterData) {
         hero.conditions = Array<Condition | string>();
     });
     data.enemy_groups.forEach((group) => {
+        // SC-393 (r5): a group with nothing but refused creatures is not tracked, so a reset does not touch its entry.
+        if (group.creatures.length > 0 && group.creatures.every(isExcludedCreature)) return;
         group.has_taken_turn = undefined;
         group.selectedInstanceKey = undefined;
         if (group.is_squad) {
@@ -651,7 +662,7 @@ export function resetEncounter(data: EncounterData) {
             // so clearing only the group field would leave every squad but the first at
             // its mid-fight value after a reset.
             group.creatures.forEach((creatureType) => {
-                if (creatureType.squad_role === "minion") {
+                if (creatureType.squad_role === "minion" && !isExcludedCreature(creatureType)) {
                     creatureType.minion_stamina_pool = undefined;
                     // SC-195 fix round (HIGH-2) — these two persisted fields are runtime
                     // state in exactly the same sense as the pool itself; leaving them
@@ -671,6 +682,7 @@ export function resetEncounter(data: EncounterData) {
             });
         }
         group.creatures.forEach((creatureType) => {
+            if (isExcludedCreature(creatureType)) return; // SC-393 (r5): a refused creature's entry is never changed
             // Instances (and any per-instance `actions` they carried, D8 spec §7.3) are
             // dropped wholesale here — parse() rebuilds them fresh, unmaterialized, exactly
             // like a brand-new encounter.

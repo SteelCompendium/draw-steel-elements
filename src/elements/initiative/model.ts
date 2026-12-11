@@ -69,6 +69,7 @@ import {
 	minionCreatures,
 	minionPoolOf,
 	reconcileOrphanedCaptainBonus,
+	setCreatureExclusion,
 	validateSquad,
 } from '@drawSteelAdmonition/EncounterData';
 import { adoptAsDefault, isUntouchedDefault, omitUntouchedDefaults, recordAbsentDefaults } from '../shared/undeclaredDefaults';
@@ -276,6 +277,8 @@ function noteAbsent(obj: object, keys: readonly string[]): void {
  *  quoted by the badge; absent when the note itself said `max_stamina: 0`. */
 export interface StaminaNotSet {
 	text?: string;
+	/** Whose words `text` is: the statblock's, or the note's own `max_stamina:` (0, `"60.5"`, `5 | 6`). */
+	source?: 'statblock' | 'note';
 }
 const notSetRecords = new WeakMap<object, StaminaNotSet>();
 /** The raw `max_stamina` an author wrote that means "not set" (0, a negative): kept so a write puts the author's own text back. */
@@ -289,8 +292,8 @@ export function staminaNotSetOf(actor: Hero | Creature): StaminaNotSet | undefin
 }
 
 /** Mark an entry "Stamina not set" (resolveRefs: the statblock's text; `normalizeMax`: a hand-typed 0). */
-export function markStaminaNotSet(actor: Hero | Creature, text?: string): void {
-	notSetRecords.set(actor, text === undefined ? {} : { text });
+export function markStaminaNotSet(actor: Hero | Creature, text?: string, source: 'statblock' | 'note' = 'statblock'): void {
+	notSetRecords.set(actor, text === undefined ? {} : { text, source });
 }
 
 /** An entry that now has a number is no longer "not set". */
@@ -305,7 +308,7 @@ function normalizeMax(holder: Hero | Creature): void {
 	const raw: unknown = holder.max_stamina;
 	const read = normalizeAuthoredMax(holder);
 	if (read.kind !== 'unset') return;
-	markStaminaNotSet(holder);
+	markStaminaNotSet(holder, read.text, 'note');
 	if (read.keep) keptUnsetMax.set(holder, raw);
 }
 
@@ -319,12 +322,14 @@ export function refusalOf(creature: Creature): string | undefined {
 	return refusals.get(creature);
 }
 
-/** The creatures of `group` the tracker runs: all of them, less the refused ones. A SQUAD with any refused creature runs none: a squad's
- *  pool, captain and bonus work on the whole group, and nothing may move a refused creature's numbers. */
+/** The creatures of `group` the tracker runs: all of them, less the refused ones. Scott's item 1: "refuse just that row": the rest of the
+ *  group, a squad's other minions and its captain included, keeps working without it. The squad helpers (`minionCreatures`,
+ *  `captainOfSquad`) and Reset encounter skip a refused creature too (`setCreatureExclusion` below), so nothing moves its entry. */
 export function liveCreatures(group: EnemyGroup): Creature[] {
 	if (!group.creatures.some((c) => refusals.has(c))) return group.creatures;
-	return group.is_squad ? [] : group.creatures.filter((c) => !refusals.has(c));
+	return group.creatures.filter((c) => !refusals.has(c));
 }
+setCreatureExclusion((creature) => refusals.has(creature));
 
 /** The refused creatures of `group`, in order, with their messages. */
 export function refusedCreatures(group: EnemyGroup): Array<{ creature: Creature; message: string }> {
@@ -668,6 +673,7 @@ export function serialize(model: EncounterData): string {
  * own doc comment for why this specific reset shape (all-false, not deletion) is correct.
  */
 function clearTurnState(data: EncounterData): void {
+	const refused = (creature: Creature): boolean => refusals.has(creature);
 	data.heroes.forEach((hero) => {
 		hero.has_taken_turn = false;
 		if (hero.actions) {
@@ -676,8 +682,11 @@ function clearTurnState(data: EncounterData): void {
 	});
 
 	data.enemy_groups.forEach((group) => {
+		// SC-393 (r5): a refused creature's entry is never changed, and a group with nothing but refused creatures is not tracked.
+		if (group.creatures.length > 0 && group.creatures.every(refused)) return;
 		group.has_taken_turn = false;
 		group.creatures.forEach((creature) => {
+			if (refused(creature)) return;
 			// SC-278 — the squad's shared checklist, same materialized-only rule.
 			if (creature.actions) {
 				creature.actions = EMPTY_SQUAD_ACTIONS();

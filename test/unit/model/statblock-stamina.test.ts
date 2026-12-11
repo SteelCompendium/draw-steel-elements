@@ -35,29 +35,56 @@ describe('SC-393: readStatblockStamina', () => {
 });
 
 describe('SC-393: what an author wrote as max_stamina', () => {
-	test('a quoted "60" is accepted; 0, a negative and NaN mean "not set"; text is invalid', () => {
-		expect(readAuthoredMax('60')).toEqual({ kind: 'number', value: 60 });
-		expect(readAuthoredMax(30)).toEqual({ kind: 'number', value: 30 });
-		expect(readAuthoredMax(0)).toEqual({ kind: 'unset', keep: true });
-		expect(readAuthoredMax(-4)).toEqual({ kind: 'unset', keep: true });
-		expect(readAuthoredMax('0')).toEqual({ kind: 'unset', keep: true });
-		expect(readAuthoredMax(NaN)).toEqual({ kind: 'unset', keep: false });
-		expect(readAuthoredMax(Infinity)).toEqual({ kind: 'unset', keep: false });
-		expect(readAuthoredMax('lots')).toEqual({ kind: 'invalid' });
-		expect(readAuthoredMax(undefined)).toEqual({ kind: 'absent' });
-		expect(readAuthoredMax(null)).toEqual({ kind: 'absent' });
+	// Owner rule (r5): an authored max is usable iff it is a finite positive INTEGER, written as a number or as a string. Everything else
+	// is "not set" (never an error card) and the badge quotes what was written; '' / null is absent.
+	test.each<[unknown, string]>([
+		[60, 'number 60'],
+		['60', 'number 60'],
+		[1e3, 'number 1000'],
+		['1e3', 'number 1000'],
+		[' 8 ', 'number 8'],
+		[0, 'unset "0"'],
+		['0', 'unset "0"'],
+		[-3, 'unset "-3"'],
+		['-3', 'unset "-3"'],
+		[60.5, 'unset "60.5"'],
+		['60.5', 'unset "60.5"'],
+		['5 | 6', 'unset "5 | 6"'],
+		['6 | 6', 'unset "6 | 6"'],
+		['lots', 'unset "lots"'],
+		['0x10', 'unset "0x10"'],
+		[NaN, 'unset'],
+		[Infinity, 'unset'],
+		[-Infinity, 'unset'],
+		['', 'absent'],
+		['  ', 'absent'],
+		[null, 'absent'],
+		[undefined, 'absent'],
+	])('authored max_stamina %p is %s', (raw, expected) => {
+		const read = readAuthoredMax(raw);
+		const label = read.kind === 'number' ? `number ${read.value}` : read.kind === 'unset' ? (read.text === undefined ? 'unset' : `unset "${read.text}"`) : 'absent';
+		expect(label).toBe(expected);
+		// The author's own words are written back as written; NaN and infinity never are.
+		if (read.kind === 'unset') expect(read.keep).toBe(typeof raw !== 'number' || Number.isFinite(raw));
 	});
 
-	test('normalizeAuthoredMax rewrites the holder in place: "60" becomes 60, 0 and NaN become undefined, nothing else is touched', () => {
+	test('normalizeAuthoredMax rewrites the holder in place: "60" becomes 60, text, 0 and NaN become undefined, null and blank become absent', () => {
 		const quoted = { max_stamina: '60' as unknown, name: 'a' };
 		normalizeAuthoredMax(quoted);
 		expect(quoted).toEqual({ max_stamina: 60, name: 'a' });
-		const zero = { max_stamina: 0 as unknown };
-		normalizeAuthoredMax(zero);
-		expect(zero.max_stamina).toBeUndefined();
-		const bad = { max_stamina: 'lots' as unknown };
-		normalizeAuthoredMax(bad);
-		expect(bad.max_stamina).toBe('lots');
+		for (const raw of [0, 'lots', NaN, '5 | 6', null, '']) {
+			const holder = { max_stamina: raw as unknown };
+			normalizeAuthoredMax(holder);
+			expect(holder.max_stamina).toBeUndefined();
+		}
+	});
+
+	test('a statblock whose stamina is the number 0 is "not set" quoting "0", like the text "0" (not an error)', () => {
+		const holder = { max_stamina: undefined as number | undefined };
+		expect(mergeStatblockStamina(holder, 0)).toEqual({ kind: 'text', text: '0' });
+		expect(holder.max_stamina).toBeUndefined();
+		expect(mergeStatblockStamina({ max_stamina: undefined }, '0')).toEqual({ kind: 'text', text: '0' });
+		expect(mergeStatblockStamina({ max_stamina: undefined }, '')).toBeNull(); // nothing there at all
 	});
 
 	test('an entry with its own maximum keeps it (== null, not falsy); an unset one takes the statblock number, and its text is reported', () => {
@@ -108,6 +135,11 @@ describe('SC-393: which statblocks belong to a hero', () => {
 			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet.",
 		);
 		expect(heroSideRefusal('Violent', 'retainer')).toContain('is a retainer.');
+		// The builder has no heroes section: it says where the fix is made.
+		expect(heroSideRefusal('Wolf', 'companion', 'builder')).toBe(
+			"Wolf is a beastheart companion. It belongs to a hero, so it can't be an enemy. Add it to the Heroes list of the generated tracker.",
+		);
+		expect(heroSideRefusal('Gorrre', 'summoner-minion', 'builder')).toContain("Summoner minions can't be tracked yet.");
 		expect(heroSideRefusal('Earth', 'summon')).toContain('is a summon.');
 		expect(heroSideRefusal('Aspect', 'champion')).toContain('is a summoner champion.');
 	});

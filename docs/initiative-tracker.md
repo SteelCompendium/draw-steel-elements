@@ -124,6 +124,30 @@ and **+** and its own box underneath.
 | **Heal Recovery Value** (heroes) | Heals one third of the hero's maximum Stamina. The tracker does not keep count of a hero's Recoveries, so this spends none. The first time you press it in a Stamina window, it asks you to confirm that; **Cancel** (or ++escape++) changes nothing. |
 | **Spend Recovery** (creatures) | Always greyed out: creatures have no Recoveries in Draw Steel. Hover it to see the reason. |
 
+### When a creature has no Stamina number
+
+Some statblocks don't carry a number. A beastheart companion's Stamina says `= yours` and a
+summoner champion's says `SPECIAL`: either one has the same maximum as the hero it belongs
+to, which the statblock can't know. The tracker never guesses (and never shows `NaN`). Put
+that statblock under **heroes**, and its row reads **Stamina not set: statblock says "= yours"**:
+
+- The turn mark, conditions and actions still work.
+- The Stamina bar is empty and grey, and there is no Stamina number to click.
+- **Set max Stamina** asks for a whole number above 0 and writes `max_stamina:` onto that
+  entry in your note. Nothing is asked until you press it. On a Canvas, where the note can't
+  be edited, the badge shows without the button.
+- Or type it yourself: add `max_stamina: 40` to the entry. A number you write always wins
+  over the statblock.
+
+A `max_stamina` you wrote that isn't a whole number above 0 (`0`, `-3`, `60.5`, `lots`) is
+the same row, and the badge quotes what you wrote: **Stamina not set: max_stamina says
+"0"**. Your own line stays in the note until you set a real number. A number in quotes
+(`"60"`) or in scientific form (`1e3`) is fine: it is read as 60 and 1000.
+
+A minion statblock may write its Stamina as `5 | 5` or `6 | 6 | 6`, one number for each
+minion that its cost summons. The tracker reads that as `5` or `6` **per minion**, so a squad
+of three minions written `6 | 6 | 6` has a pool of 18.
+
 ### Minion squads
 
 A minion squad shares **one Stamina pool** for the whole squad. To change it, double-click
@@ -180,6 +204,27 @@ block". When that benefit is extra Stamina, the tracker adds it for you:
   maximum.
 - Where the number comes from is covered under
   [Minion squads and captains](#4-minion-squads-and-captains) in the setup half.
+
+### Creatures that belong to a hero
+
+A beastheart companion, a summoner champion, a retainer, a summon or a summoner's minion is
+played by a hero's player, so it can't be an **enemy**. If a statblock like that is listed
+under **enemy_groups**, its row shows its name and a message instead of any Stamina, turn
+or condition controls. For example: *Wolf is a beastheart companion. It belongs to a hero,
+so it can't be an enemy. Move it under heroes.*
+
+- Only that creature's row is refused. The rest of the encounter works as usual, and so does
+  the rest of its group: in a minion squad, the squad's other minions and its captain keep
+  running without it.
+- Nothing in the refused entry is changed. Not by its row, and not by **Advance round**,
+  **Reset turns** or **Reset encounter state** either.
+- The statblock's compendium code decides which side it is on (`monster.companion.`,
+  `monster.champion.`, `monster.retainer.`, `monster.summon.` and `monster.minion.summoner.`
+  are the hero side). The Rival Summoner and its own summons are enemies. A statblock you
+  wrote inline in your note has no code and isn't checked.
+- A companion, champion, retainer or summon can go under **heroes**. **Summoner minions
+  can't be tracked yet:** a squad can only live in an enemy group, and heroes are single
+  characters, so the tracker has no place for a summoner's minions. Their row says so.
 
 ### Tick off actions as they're used
 
@@ -568,8 +613,8 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 | Field | What it is | Needed? | Example |
 |---|---|---|---|
 | `name` | The hero's name | Yes, unless `statblock` gives it | `name: Aria` |
-| `max_stamina` | Maximum Stamina | Yes, unless `statblock` gives it | `max_stamina: 60` |
-| `statblock` | Copies name, Stamina and image from a statblock ([how to write it](#3-monsters-from-the-compendium-or-from-your-own-notes)) | No | `statblock: "Aria"` |
+| `max_stamina` | Maximum Stamina: a whole number above 0, written `60` or `"60"`. Anything else is the "not set" row ([details](#when-a-creature-has-no-stamina-number)) | Yes, unless `statblock` gives it | `max_stamina: 60` |
+| `statblock` | Copies name, Stamina and image from a statblock ([how to write it](#3-monsters-from-the-compendium-or-from-your-own-notes)). Heroes take companions, champions, retainers and summons here | No | `statblock: "Aria"` |
 | `current_stamina` | Stamina right now. Starts at `max_stamina` | No | `current_stamina: 45` |
 | `temp_stamina` | Temporary Stamina. Starts at 0 | No | `temp_stamina: 5` |
 | `image` | Portrait: a vault path, an image embed, or a web address | No | `image: Portraits/aria.png` |
@@ -593,7 +638,7 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 | Field | What it is | Needed? | Example |
 |---|---|---|---|
 | `name` | The creature's name | Yes, unless `statblock` gives it | `name: Goblin` |
-| `max_stamina` | Maximum Stamina of one creature | Yes, unless `statblock` gives it | `max_stamina: 30` |
+| `max_stamina` | Maximum Stamina of one creature (of each minion, in a squad). Same rule as a hero's ([details](#when-a-creature-has-no-stamina-number)) | Yes, unless `statblock` gives it | `max_stamina: 30` |
 | `amount` | How many of this creature | Yes | `amount: 5` |
 | `statblock` | Copies name, Stamina and image from a statblock | No | `statblock: scc.v1:mcdm.monsters.v1/…` |
 | `image` | Portrait: a vault path, an image embed, or a web address | No | `image: tokens/goblin.png` |
@@ -683,6 +728,9 @@ A blank `icon:` means the default icon.
   spending one. Keep track of Recoveries on the hero's [Stamina bar](stamina-bar.md).
 - **Only Stamina "With Captain" bonuses are automatic.** Other "With Captain" benefits are
   yours to remember.
+- **Summoner minions can't be tracked yet.** A summoner's minions belong to a hero, and the
+  tracker has no place for a hero's squad. Listed under enemy groups, their row says so
+  ([details](#creatures-that-belong-to-a-hero)).
 - **`statblock:` takes text only.** It must be a code, path, file name or link. You can't
   write a whole statblock inside it.
 

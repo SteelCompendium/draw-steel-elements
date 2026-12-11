@@ -12,13 +12,15 @@ import type { Component } from 'obsidian';
 import { iconButton } from '@/framework/kit';
 
 /** The badge's words: `Stamina not set`, then the statblock's own text when it said any. */
-export function notSetBadgeText(statblockText: string | undefined): string {
-	return statblockText === undefined ? 'Stamina not set' : `Stamina not set: statblock says "${statblockText}"`;
+export function notSetBadgeText(text: string | undefined, source: 'statblock' | 'note' = 'statblock'): string {
+	if (text === undefined) return 'Stamina not set';
+	return source === 'note' ? `Stamina not set: max_stamina says "${text}"` : `Stamina not set: statblock says "${text}"`;
 }
 
 export interface NotSetOptions {
-	/** The statblock's own words, quoted in the badge. */
+	/** The words quoted in the badge: the statblock's, or the note's own `max_stamina:`. */
 	text?: string;
+	source?: 'statblock' | 'note';
 	/** Opens the "Set max Stamina" prompt. Null on a read-only host (canvas): the badge shows, the button does not exist. */
 	onSetMax: (() => void) | null;
 	owner: Component;
@@ -35,7 +37,7 @@ export function buildStaminaNotSet(parent: HTMLElement, opts: NotSetOptions): HT
 	el.setAttribute('data-dse-stamina', 'not-set');
 	const track = el.createDiv({ cls: 'dse-init__nostamina-track' });
 	track.setAttribute('aria-hidden', 'true');
-	el.createSpan({ cls: 'dse-init__nostamina-badge', text: notSetBadgeText(opts.text) });
+	el.createSpan({ cls: 'dse-init__nostamina-badge', text: notSetBadgeText(opts.text, opts.source) });
 	if (opts.onSetMax) {
 		const onSetMax = opts.onSetMax;
 		iconButton(

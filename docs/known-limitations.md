@@ -53,6 +53,8 @@ These limits come from Obsidian, not from one element. They apply to every eleme
   **Heal Recovery Value** heals without spending one. Keep track on the hero's Stamina bar.
 - [**Only Stamina "With Captain" bonuses are automatic.**](initiative-tracker.md#what-works-and-what-doesnt-yet)
   Other "With Captain" benefits are yours to remember.
+- [**Summoner minions can't be tracked yet.**](initiative-tracker.md#what-works-and-what-doesnt-yet)
+  A summoner's minions belong to a hero, and the tracker has no place for a hero's squad.
 - [**`statblock:` takes text only.**](initiative-tracker.md#what-works-and-what-doesnt-yet)
   A code, a path, a file name or a link. You can't write a whole statblock inside it.
 

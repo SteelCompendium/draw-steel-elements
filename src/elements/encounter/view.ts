@@ -186,7 +186,7 @@ export class EncounterView extends ElementView<EncounterModel> {
 				// SC-393: a creature that belongs to a hero can't be an enemy. It is refused like a row that does not resolve: shown with the
 				// reason, never counted in EV, never handed to the tracker.
 				const heroSide = heroSideKindOf(bareCode);
-				if (heroSide) return { kind: 'unresolved', row, reason: heroSideRefusal(statblock.name, heroSide) };
+				if (heroSide) return { kind: 'unresolved', row, reason: heroSideRefusal(statblock.name, heroSide, 'builder') };
 				return { kind: 'resolved', row, statblock };
 			}),
 		);

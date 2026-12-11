@@ -55,29 +55,37 @@ export function statblockStaminaNumber(raw: unknown): number | undefined {
 	return read?.kind === 'number' ? read.value : undefined;
 }
 
-/** What an author typed as `max_stamina:` on a hero or creature entry. */
+/** What an author typed as `max_stamina:` on a hero or creature entry. One rule (SC-393 r5): it is a usable maximum iff it is a finite
+ *  positive INTEGER, written as a number or as a string (`60`, `"60"`, `1e3`, `"1e3"` are all fine). Every other value is "not set". */
 export type AuthoredMax =
-	/** Nothing written (absent or null). */
+	/** Nothing written: absent, null, or a blank string. The statblock (if any) supplies it. */
 	| { kind: 'absent' }
-	/** A usable number (a quoted `"60"` included). */
+	/** A finite positive integer, written either way. */
 	| { kind: 'number'; value: number }
-	/** Written, but means "not set": 0, a negative, `.nan`/`.inf`. `keep` is true when the raw value is worth writing back (0, -3): it is
-	 *  the author's own text. NaN and infinity are damage, not text, and are never kept. */
-	| { kind: 'unset'; keep: boolean }
-	/** Not a number at all (`max_stamina: lots`): the entry is invalid. */
-	| { kind: 'invalid' };
+	/** Written, but means "not set": 0, a negative, a decimal, `5 | 6`, text, `.nan`, `.inf`. `text` is the value as written, quoted by the
+	 *  badge (absent for NaN and infinity, which are damage, not words). `keep` is true when the raw value is the author's own and is
+	 *  written back as it was; NaN and infinity are never kept. */
+	| { kind: 'unset'; keep: boolean; text?: string };
+
+/** A decimal number written as text (sign, digits, optional point and exponent): what `Number()` reads, minus hex/binary/`Infinity` forms. */
+const NUMERIC_TEXT_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
 export function readAuthoredMax(raw: unknown): AuthoredMax {
 	if (raw === undefined || raw === null) return { kind: 'absent' };
 	if (typeof raw === 'number') {
 		if (!Number.isFinite(raw)) return { kind: 'unset', keep: false };
-		return raw > 0 ? { kind: 'number', value: raw } : { kind: 'unset', keep: true };
+		return Number.isInteger(raw) && raw > 0 ? { kind: 'number', value: raw } : { kind: 'unset', keep: true, text: String(raw) };
 	}
-	if (typeof raw === 'string' && INT_RE.test(raw.trim())) {
-		const value = Number(raw.trim());
-		return value > 0 ? { kind: 'number', value } : { kind: 'unset', keep: true };
+	if (typeof raw === 'string') {
+		const text = raw.trim();
+		if (text === '') return { kind: 'absent' };
+		if (NUMERIC_TEXT_RE.test(text)) {
+			const value = Number(text);
+			if (Number.isInteger(value) && value > 0) return { kind: 'number', value };
+		}
+		return { kind: 'unset', keep: true, text };
 	}
-	return { kind: 'invalid' };
+	return { kind: 'unset', keep: true, text: JSON.stringify(raw) ?? String(typeof raw) };
 }
 
 /** A number that is not finite (`.nan`, `.inf`) is damage from the old bug, not a value: this is `undefined` for it, the number itself otherwise. */
@@ -88,12 +96,12 @@ export function finiteOrUndefined<T>(value: T): T | undefined {
 /**
  * Normalise the `max_stamina` an author wrote on `holder`, in place, and say what it was.
  * A usable number stays (a quoted `"60"` becomes 60); 0, a negative and `.nan`/`.inf` become `undefined` (the entry's Stamina is "not set");
- * absent and invalid are left as they are (the caller's own "missing or invalid" check is the one that speaks).
+ * absent is left as it is (the caller's own "missing" check is the one that speaks).
  */
 export function normalizeAuthoredMax(holder: { max_stamina?: unknown }): AuthoredMax {
 	const read = readAuthoredMax(holder.max_stamina);
 	if (read.kind === 'number') holder.max_stamina = read.value;
-	else if (read.kind === 'unset') holder.max_stamina = undefined;
+	else if (read.kind === 'unset' || holder.max_stamina === null || holder.max_stamina === '') holder.max_stamina = undefined; // null / '' = absent
 	return read;
 }
 
@@ -103,7 +111,7 @@ export function normalizeAuthoredMax(holder: { max_stamina?: unknown }): Authore
  * `5 | 6`) so the caller can show "Stamina not set"; `null` when the entry kept its own number, or the statblock has no Stamina.
  */
 export function mergeStatblockStamina(holder: { max_stamina?: number }, statblockStamina: unknown): { text: string } | null {
-	if (holder.max_stamina != null || !statblockStamina) return null;
+	if (holder.max_stamina != null || statblockStamina == null || statblockStamina === '') return null;
 	const read = readStatblockStamina(statblockStamina);
 	if (read?.kind === 'number') {
 		holder.max_stamina = read.value;

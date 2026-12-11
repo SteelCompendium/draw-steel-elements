@@ -1376,13 +1376,8 @@ code.dsa {
         background: var(--dse-surface-sunken);
     }
 
-    .dse-init__refused-msg,
-    .dse-init__refused-note {
+    .dse-init__refused-msg {
         color: var(--dse-fg-muted);
-    }
-
-    .dse-init__refused-note {
-        margin-top: 4px;
     }
 
     /* -- creature instances grid: cells are real toggle buttons (CB-6 keyed) -- */

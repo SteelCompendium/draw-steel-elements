@@ -39,7 +39,9 @@ export function heroSideKindOf(scc: unknown): HeroSideKind | null {
 
 /** The plain message a refused row shows (and the builder's roster says): who it is, why it cannot be an enemy, what to do.
  *  A summoner minion adds that squads of them cannot be tracked yet (they need a hero-side home that does not exist: SC-715). */
-export function heroSideRefusal(name: string, kind: HeroSideKind): string {
+export function heroSideRefusal(name: string, kind: HeroSideKind, where: 'tracker' | 'builder' = 'tracker'): string {
 	const base = `${name} is ${KIND_LABEL[kind]}. It belongs to a hero, so it can't be an enemy.`;
-	return kind === 'summoner-minion' ? `${base} Summoner minions can't be tracked yet.` : `${base} Move it under heroes.`;
+	if (kind === 'summoner-minion') return `${base} Summoner minions can't be tracked yet.`;
+	// The builder has no heroes section (it writes `heroes: []`): the fix is made in the tracker block it generates.
+	return where === 'builder' ? `${base} Add it to the Heroes list of the generated tracker.` : `${base} Move it under heroes.`;
 }

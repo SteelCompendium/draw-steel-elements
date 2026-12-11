@@ -190,8 +190,12 @@ never written); `view.ts` draws that as the badge + Set max Stamina block (`stat
 defaults through `adoptAsDefault` (`shared/undeclaredDefaults.ts`), so the write adds one key. Non-finite numbers (`.nan`) never survive
 `parse` (`repairNonFinite`), and the guards in `EncounterData.ts`'s pool helpers stop NaN at the source. A statblock whose SCC code is hero
 side (`src/model/HeroSide.ts`: `monster.companion.|champion.|retainer.|summon.|minion.summoner.`) is REFUSED in an Enemy group
-(`markRefused`/`refusalOf`/`liveCreatures`): the row shows the message, the creature is never filled, and a squad with any refused
-creature runs none of its creatures. Summoner-minion squads have no home yet (SC-715).
+(`markRefused`/`refusalOf`/`liveCreatures`): the row shows the message, the creature is never filled, and ONLY that creature is
+set aside: the rest of its group, a squad's other minions and captain included, keeps running (a squad with no live minion is drawn
+as an ordinary group by `InitiativeView.isSquad`). `setCreatureExclusion` hands the predicate to `EncounterData.ts`, so the squad
+helpers (`minionCreatures`, `captainOfSquad`) and `resetEncounter` skip a refused creature, and `clearTurnState` (Advance round,
+Reset turns) does too: nothing changes its entry. An authored `max_stamina` is usable iff a finite positive integer (number or
+string form); anything else is "not set" quoting the value (`readAuthoredMax`). Summoner-minion squads have no home yet (SC-715).
 
 Each element directory follows the same shape: `definition.ts` (the `ElementDefinition`,
 registered in `main.ts`'s `registerFrameworkElementDefinitions`), `view.ts` (the

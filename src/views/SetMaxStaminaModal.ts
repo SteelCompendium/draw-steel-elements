@@ -16,6 +16,8 @@ export class SetMaxStaminaModal extends DseModal {
 		private readonly name: string,
 		/** The statblock's own words (`= yours`), quoted in the prompt; absent when the note simply says `max_stamina: 0`. */
 		private readonly statblockText: string | undefined,
+		/** Whose words `statblockText` is (default: the statblock's). */
+		private readonly source: 'statblock' | 'note' | undefined,
 		private readonly onSet: (value: number) => void,
 	) {
 		super(app);
@@ -27,7 +29,9 @@ export class SetMaxStaminaModal extends DseModal {
 			text:
 				this.statblockText === undefined
 					? `${this.name}'s max Stamina is not set. Enter it as a whole number.`
-					: `${this.name}'s statblock says "${this.statblockText}", which is not a number. Enter its max Stamina as a whole number.`,
+					: this.source === 'note'
+						? `${this.name}'s max_stamina says "${this.statblockText}", which is not a whole number above 0. Enter its max Stamina as a whole number.`
+						: `${this.name}'s statblock says "${this.statblockText}", which is not a number. Enter its max Stamina as a whole number.`,
 		});
 		// The class is the Stamina windows' own number field (`.dse-sedit__apply-input`, already re-grounded against the host: SC-202).
 		const input = this.body.createEl('input', { cls: 'dse-sedit__apply-input', attr: { type: 'number', min: '1', step: '1', inputmode: 'numeric' } });

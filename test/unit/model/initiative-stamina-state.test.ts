@@ -12,7 +12,7 @@ import { parseYaml, App } from '../../mocks/obsidian';
 import { createReferenceService } from '../../../src/framework/seams/refs';
 import type { ReferenceService } from '../../../src/framework/seams/refs';
 import { DEFAULT_SETTINGS } from '@model/Settings';
-import { parse, serialize, setMaxStamina, staminaNotSetOf, refusalOf, liveCreatures, minionPoolOf } from '../../../src/elements/initiative/model';
+import { parse, serialize, setMaxStamina, staminaNotSetOf, refusalOf, liveCreatures, minionPoolOf, advanceRound, resetRound, resetEncounter } from '../../../src/elements/initiative/model';
 import type { EncounterData } from '../../../src/elements/initiative/model';
 import { resolveInitiativeRefs } from '../../../src/elements/initiative/resolveRefs';
 
@@ -33,6 +33,7 @@ function makeEnv(): { app: App; refs: ReferenceService } {
 	app.vault.setFile('Mournling.md', sb('Ceaseless Mournling', '6 | 6 | 6', 'mcdm.summoner.v1/monster.rival.2nd-echelon.summoner.minion.statblock/ceaseless-mournling'));
 	app.vault.setFile('Ogre.md', sb('Ogre', '"60"', 'mcdm.monsters.v1/monster.ogre.statblock/ogre'));
 	app.vault.setFile('Homebrew.md', sb('Homebrew', 'lots'));
+	app.vault.setFile('ZeroNum.md', dsNote(['name: ZeroNum', 'stamina: 0']));
 	return { app, refs };
 }
 
@@ -88,7 +89,7 @@ enemy_groups:
 		expect(serialize(model)).toBe(source);
 	});
 
-	test('in a group that is not a squad only the refused creature is set aside; a squad with a refused creature runs none of its creatures', async () => {
+	test('only the refused creature is set aside, in a plain group and in a squad (the captain keeps running)', async () => {
 		const { refs } = makeEnv();
 		const mixed = await load(
 			`heroes: []\nenemy_groups:\n  - name: Mixed\n    creatures:\n      - statblock: Wolf\n        amount: 1\n      - statblock: Ogre\n        amount: 2\n`,
@@ -99,7 +100,8 @@ enemy_groups:
 			`heroes: []\nenemy_groups:\n  - name: Squad\n    is_squad: true\n    creatures:\n      - statblock: Gorrre\n        amount: 2\n        squad_role: minion\n      - name: Captain\n        max_stamina: 40\n        amount: 1\n        squad_role: captain\n`,
 			refs,
 		);
-		expect(liveCreatures(squad.enemy_groups[0])).toEqual([]);
+		// Scott's item 1: "refuse just that row". The captain keeps running as it would alone.
+		expect(liveCreatures(squad.enemy_groups[0]).map((c) => c.name)).toEqual(['Captain']);
 	});
 
 	test('a hero-side statblock listed under heroes is fine: it is the right place', async () => {
@@ -124,7 +126,7 @@ enemy_groups: []`;
 		expect(wolf.name).toBe('Wolf');
 		expect(wolf.max_stamina).toBeUndefined();
 		expect(wolf.current_stamina).toBeUndefined();
-		expect(staminaNotSetOf(wolf)).toEqual({ text: '= yours' });
+		expect(staminaNotSetOf(wolf)).toEqual({ text: '= yours', source: 'statblock' });
 		expect(staminaNotSetOf(model.heroes[1])).toBeUndefined();
 		// Nothing about "not set" reaches the note: a write after any other edit has no NaN, no 0, no new key.
 		model.heroes[1].has_taken_turn = true;
@@ -143,7 +145,7 @@ enemy_groups: []`;
 		setMaxStamina(model.heroes[0], 40);
 		expect(model.heroes[0]).toMatchObject({ max_stamina: 40, current_stamina: 40 });
 		expect(staminaNotSetOf(model.heroes[0])).toBeUndefined();
-		expect(staminaNotSetOf(model.heroes[1])).toEqual({ text: '= yours' });
+		expect(staminaNotSetOf(model.heroes[1])).toEqual({ text: '= yours', source: 'statblock' });
 		expect(model.heroes[1].max_stamina).toBeUndefined();
 		expect(serialize(model)).toBe(`heroes:\n  - statblock: Wolf\n    max_stamina: 40\n  - statblock: Bear\nenemy_groups: []`);
 	});
@@ -184,7 +186,7 @@ enemy_groups:
         amount: 1`;
 		const model = await load(source, refs);
 		const [odd, ogre] = model.enemy_groups[0].creatures;
-		expect(staminaNotSetOf(odd)).toEqual({ text: 'lots' });
+		expect(staminaNotSetOf(odd)).toEqual({ text: 'lots', source: 'statblock' });
 		expect(staminaNotSetOf(ogre)).toBeUndefined();
 		expect(ogre.max_stamina).toBe(60);
 		setMaxStamina(odd, 25, model.enemy_groups[0]);
@@ -215,11 +217,11 @@ describe('SC-393 item 5: a hand-typed max_stamina: 0 is "not set"', () => {
     max_stamina: 0
 enemy_groups: []`;
 
-	test('it is "not set" (no quote), not a Dying hero at 0; the author\'s 0 is written back as it was', async () => {
+	test('it is "not set" (quoting the 0), not a Dying hero at 0; the author\'s 0 is written back as it was', async () => {
 		const { refs } = makeEnv();
 		const model = await load(ZERO, refs);
 		expect(model.heroes[0].max_stamina).toBeUndefined();
-		expect(staminaNotSetOf(model.heroes[0])).toEqual({});
+		expect(staminaNotSetOf(model.heroes[0])).toEqual({ text: '0', source: 'note' });
 		model.heroes[0].has_taken_turn = true;
 		expect(serialize(model)).toBe(ZERO.replace('    max_stamina: 0', '    max_stamina: 0\n    has_taken_turn: true'));
 	});
@@ -231,12 +233,14 @@ enemy_groups: []`;
 		expect(staminaNotSetOf(model.heroes[0])).toBeUndefined();
 	});
 
-	test('an explicit maximum beats the statblock, a quoted "60" is accepted as 60, and a missing one with no statblock still errors', async () => {
+	test('an explicit maximum beats the statblock, a quoted "60" is accepted as 60, text is "not set", and a missing one with no statblock still errors', async () => {
 		const { refs } = makeEnv();
 		const model = await load(`heroes:\n  - statblock: Ogre\n    max_stamina: 5\n  - name: Quoted\n    max_stamina: "60"\nenemy_groups: []\n`, refs);
 		expect(model.heroes.map((h) => h.max_stamina)).toEqual([5, 60]);
 		await expect(load(`heroes:\n  - name: Nobody\nenemy_groups: []\n`, refs)).rejects.toThrow("Hero 'Nobody' is missing or has an invalid 'max_stamina' field.");
-		await expect(load(`heroes:\n  - name: Odd\n    max_stamina: lots\nenemy_groups: []\n`, refs)).rejects.toThrow("Hero 'Odd' is missing or has an invalid 'max_stamina' field.");
+		// Text is not an error card any more: it is "not set", with the author's words quoted.
+		const odd = await load(`heroes:\n  - name: Odd\n    max_stamina: lots\nenemy_groups: []\n`, refs);
+		expect(staminaNotSetOf(odd.heroes[0])).toEqual({ text: 'lots', source: 'note' });
 	});
 });
 
@@ -290,7 +294,155 @@ enemy_groups:
 		const model = await load(`heroes:\n  - statblock: Ogre\n    max_stamina: .nan\n  - name: Bare\n    max_stamina: .nan\nenemy_groups: []\n`, refs);
 		expect(model.heroes[0].max_stamina).toBe(60);
 		expect(model.heroes[1].max_stamina).toBeUndefined();
-		expect(staminaNotSetOf(model.heroes[1])).toEqual({});
+		expect(staminaNotSetOf(model.heroes[1])).toEqual({}); // `.nan` is damage, not words: nothing to quote
 		expect(serialize(model)).not.toMatch(/nan/i);
+	});
+});
+
+describe('SC-393 r5 LOW-1: Advance round, Reset turns and Reset encounter never change a refused entry', () => {
+	// A note written before the refusal existed: a retainer (real numbers, it worked then) mid-fight in an Enemy group, beside live ones.
+	const MIDFIGHT = `heroes:
+  - name: Kaela
+    max_stamina: 40
+    has_taken_turn: true
+enemy_groups:
+  - name: Retainers
+    has_taken_turn: true
+    creatures:
+      - statblock: Violent
+        amount: 2
+        max_stamina: 30
+        instances:
+          - id: 1
+            current_stamina: 12
+            temp_stamina: 0
+            conditions:
+              - grabbed
+            actions:
+              main: true
+              maneuver: false
+              move: false
+              triggered: false
+          - id: 2
+            current_stamina: 30
+            temp_stamina: 0
+            conditions: []
+  - name: Ogres
+    has_taken_turn: true
+    creatures:
+      - name: Ogre
+        max_stamina: 60
+        amount: 1
+        instances:
+          - id: 1
+            current_stamina: 20
+            temp_stamina: 0
+            conditions: []
+malice:
+  value: 3
+round: 2`;
+
+	const refusedGroupOf = (model: EncounterData): unknown => parseYaml(serialize(model)).enemy_groups[0];
+
+	test.each([
+		['Advance round', advanceRound],
+		['Reset turns', resetRound],
+		['Reset encounter', resetEncounter],
+	])('%s leaves the refused entry exactly as the note had it, and still does its job on the rest', async (_name, action) => {
+		const { refs } = makeEnv();
+		const model = await load(MIDFIGHT, refs);
+		expect(refusalOf(model.enemy_groups[0].creatures[0])).toBeDefined();
+		const before = parseYaml(MIDFIGHT).enemy_groups[0];
+		action(model);
+		expect(refusedGroupOf(model)).toEqual(before);
+		// The live entries did change (the action is not a no-op): the hero's turn is cleared and the Ogre's group turn too.
+		const after = parseYaml(serialize(model));
+		expect(after.heroes[0].has_taken_turn).toBeFalsy();
+		expect(after.enemy_groups[1].has_taken_turn).toBeFalsy();
+	});
+
+	test('Reset encounter still resets a live creature next to a refused one in the same group', async () => {
+		const { refs } = makeEnv();
+		const source = `heroes: []
+enemy_groups:
+  - name: Mixed
+    has_taken_turn: true
+    creatures:
+      - statblock: Violent
+        amount: 1
+        instances:
+          - id: 1
+            current_stamina: 12
+      - name: Ogre
+        max_stamina: 60
+        amount: 1
+        instances:
+          - id: 1
+            current_stamina: 20
+malice:
+  value: 0`;
+		const model = await load(source, refs);
+		resetEncounter(model);
+		const out = parseYaml(serialize(model));
+		expect(out.enemy_groups[0].creatures[0].instances).toEqual([{ id: 1, current_stamina: 12 }]);
+		expect(out.enemy_groups[0].creatures[1].instances).toBeUndefined();
+	});
+});
+
+describe('SC-393 r5 LOW-3: what an author wrote as max_stamina, through parse and resolveRefs', () => {
+	// One rule: a finite positive integer, as a number or a string, is the maximum. Every other value is "not set" with its words quoted
+	// (never the error card); '' and null are absent, so the statblock supplies it.
+	test.each<[string, number | { text: string }]>([
+		['60', 60],
+		['"60"', 60],
+		['1e3', 1000],
+		['"1e3"', 1000],
+		['0', { text: '0' }],
+		['"0"', { text: '0' }],
+		['-3', { text: '-3' }],
+		['"-3"', { text: '-3' }],
+		['60.5', { text: '60.5' }],
+		['"60.5"', { text: '60.5' }],
+		['"5 | 6"', { text: '5 | 6' }],
+		['"lots"', { text: 'lots' }],
+	])('max_stamina: %s', async (written, expected) => {
+		const { refs } = makeEnv();
+		const model = await load(`heroes:\n  - name: Ash\n    max_stamina: ${written}\nenemy_groups: []\n`, refs);
+		const hero = model.heroes[0];
+		if (typeof expected === 'number') {
+			expect(hero.max_stamina).toBe(expected);
+			expect(staminaNotSetOf(hero)).toBeUndefined();
+		} else {
+			expect(hero.max_stamina).toBeUndefined();
+			expect(staminaNotSetOf(hero)).toEqual({ text: expected.text, source: 'note' });
+			// the author's own words survive a write
+			hero.has_taken_turn = true;
+			expect(serialize(model).replace(/["']/g, '')).toContain(`max_stamina: ${written.replace(/"/g, '')}`);
+		}
+	});
+
+	test.each(['.inf', '-.inf', '.nan'])('max_stamina: %s is "not set" with nothing to quote, and the damage is not written back', async (written) => {
+		const { refs } = makeEnv();
+		const model = await load(`heroes:\n  - name: Ash\n    max_stamina: ${written}\nenemy_groups: []\n`, refs);
+		expect(staminaNotSetOf(model.heroes[0])).toEqual({});
+		expect(serialize(model)).not.toMatch(/nan|inf/i);
+	});
+
+	test("'' and null are absent: the statblock supplies the maximum, and with no statblock it is the usual 'missing' error", async () => {
+		const { refs } = makeEnv();
+		for (const written of ['""', 'null', '']) {
+			const model = await load(`heroes:\n  - statblock: Violent\n    max_stamina: ${written}\nenemy_groups: []\n`, refs);
+			expect(model.heroes[0].max_stamina).toBe(30);
+			await expect(load(`heroes:\n  - name: Nobody\n    max_stamina: ${written}\nenemy_groups: []\n`, refs)).rejects.toThrow(
+				"Hero 'Nobody' is missing or has an invalid 'max_stamina' field.",
+			);
+		}
+	});
+
+	test('a statblock whose stamina is the number 0 is "not set" quoting "0", like the text "0" (it used to be an error card)', async () => {
+		const { refs } = makeEnv();
+		const model = await load(`heroes:\n  - statblock: ZeroNum\nenemy_groups: []\n`, refs);
+		expect(model.heroes[0].max_stamina).toBeUndefined();
+		expect(staminaNotSetOf(model.heroes[0])).toEqual({ text: '0', source: 'statblock' });
 	});
 });
