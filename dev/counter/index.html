@@ -27,10 +27,10 @@
         <link rel="canonical" href="https://steelCompendium.io/dev/counter/">
       
       
-        <link rel="prev" href="../compendium-sync/">
+        <link rel="prev" href="../values-row-element/">
       
       
-        <link rel="next" href="../customizing-a-monster/">
+        <link rel="next" href="../compendium-sync/">
       
       
         
@@ -41,7 +41,7 @@
     
     
       
-        <title>Counter Element - Steel Compendium: Draw Steel Elements Obsidian Plugin</title>
+        <title>Counter - Steel Compendium: Draw Steel Elements Obsidian Plugin</title>
       
     
     
@@ -67,8 +67,6 @@
       
     
     
-      <link rel="stylesheet" href="../stylesheets/extra.css">
-    
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
@@ -92,7 +90,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#counter-element" class="md-skip">
+        <a href="#counter" class="md-skip">
           Skip to content
         </a>
       
@@ -142,7 +140,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Counter Element
+              Counter
             
           </span>
         </div>
@@ -178,6 +176,8 @@
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
         </button>
       </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
       
     </form>
     <div class="md-search__output">
@@ -244,7 +244,7 @@
   <span class="md-ellipsis">
     
   
-    Draw Steel Elements Plugin for Obsidian
+    Home
   
 
     
@@ -263,15 +263,67 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start here
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start here
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../Features/" class="md-nav__link">
+      <a href="../getting-started/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Feature Element
+    Getting started
   
 
     
@@ -283,22 +335,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../advanced-usage/" class="md-nav__link">
+      <a href="../yaml-basics/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Advanced Usage
+    YAML in 5 minutes
   
 
     
@@ -310,22 +363,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../canvas-character-sheet/" class="md-nav__link">
+      <a href="../writing-blocks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Build a Character Sheet in Canvas
+    Writing and editing blocks
   
 
     
@@ -337,36 +391,10 @@
     </li>
   
 
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../characteristics-element/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Characteristics Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
+              
+            
+              
+                
   
   
   
@@ -379,7 +407,7 @@
   <span class="md-ellipsis">
     
   
-    The element menu, and collapsing a block
+    The element menu and collapsing
   
 
     
@@ -391,22 +419,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../compendium-migration-map/" class="md-nav__link">
+      <a href="../glossary/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Pre-7.0.0 compendium path map — review report
+    Words used in these docs
   
 
     
@@ -418,6 +447,14 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
@@ -425,15 +462,67 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../compendium-sync/" class="md-nav__link">
+      <a href="../running-an-encounter/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Compendium Sync
+    Run an encounter
   
 
     
@@ -445,9 +534,665 @@
     </li>
   
 
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../customizing-a-monster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Customize a monster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hero-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Track your hero
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../canvas-character-sheet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build a character sheet in Canvas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling-statblocks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Style your statblocks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rolling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roll dice on ability cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the game
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Running the game
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../initiative-tracker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Initiative tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../negotiation-tracker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Negotiation tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gm-trackers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Montage test tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../stamina-bar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stamina bar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monsters and abilities
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Monsters and abilities
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../statblock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Statblock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ability card (feature)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../featureblock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Featureblock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium reference (ds-scc)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../horizontal-rule/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Horizontal rule
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Character sheet pieces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Character sheet pieces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../characteristics-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Characteristics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../values-row-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Values row
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
   
   
     
@@ -469,7 +1214,7 @@
   <span class="md-ellipsis">
     
   
-    Counter Element
+    Counter
   
 
     
@@ -487,7 +1232,7 @@
   <span class="md-ellipsis">
     
   
-    Counter Element
+    Counter
   
 
     
@@ -513,22 +1258,55 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#usage" class="md-nav__link">
+  <a href="#make-one-in-30-seconds" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Usage
+        Make one in 30 seconds
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Usage">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-it-in-a-note" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use it in a note
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Use it in a note">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#example-counter" class="md-nav__link">
+  <a href="#change-the-number" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Example counter:
+        Change the number
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#collapse-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Collapse it
       
     </span>
   </a>
@@ -541,22 +1319,55 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#field-definitions" class="md-nav__link">
+  <a href="#set-it-up" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Field Definitions
+        Set it up
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Field Definitions">
+    <nav class="md-nav" aria-label="Set it up">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#notes" class="md-nav__link">
+  <a href="#1-a-name-and-a-starting-number" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Notes:
+        1. A name and a starting number
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-limits-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Limits (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-size-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Size (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#putting-it-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Putting it together
       
     </span>
   </a>
@@ -568,6 +1379,39 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#field-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Field reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-works-and-what-doesnt-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What works and what doesn't yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#see-also" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See also
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -575,6 +1419,14 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
@@ -582,15 +1434,67 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Compendium
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../customizing-a-monster/" class="md-nav__link">
+      <a href="../compendium-sync/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Customize a Monster
+    Sync the compendium
   
 
     
@@ -602,22 +1506,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../featureblock/" class="md-nav__link">
+      <a href="../compendium-links/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Featureblock Element
+    Compendium links
   
 
     
@@ -629,22 +1534,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../getting-started/" class="md-nav__link">
+      <a href="../reference-vs-snapshot/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Getting Started
+    Reference or copy?
   
 
     
@@ -656,30 +1562,11 @@
     </li>
   
 
-    
+              
+            
+          </ul>
+        </nav>
       
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../gm-trackers/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Montage Test Tracker (ds-montage)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -690,15 +1577,31 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../hero-suite/" class="md-nav__link">
+    
+    
+    
+    
+      
         
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Track Your Hero
+    Settings
   
 
     
@@ -706,148 +1609,22 @@
   
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../horizontal-rule/" class="md-nav__link">
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
   
-  
-  <span class="md-ellipsis">
-    
-  
-    Horizontal Rule Element
-  
-
-    
-  </span>
-  
+    Settings
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../initiative-tracker/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Initiative Tracker
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../migrating-to-7/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Migrating from 5.x to 7.0.0
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../negotiation-tracker/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Negotiation Tracker
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../running-an-encounter/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Run an Encounter
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
   
   
   
@@ -872,22 +1649,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../skills-element/" class="md-nav__link">
+      <a href="../advanced-usage/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Skills Element
+    Per-block overrides, print and narrow panes
   
 
     
@@ -899,6 +1677,14 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
@@ -906,15 +1692,67 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Help
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../stamina-bar/" class="md-nav__link">
+      <a href="../known-limitations/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Stamina Bar Element
+    What works and what doesn't yet
   
 
     
@@ -926,22 +1764,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../statblock/" class="md-nav__link">
+      <a href="../troubleshooting/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Statblock Element
+    Something isn't working
   
 
     
@@ -953,6 +1792,14 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
@@ -960,15 +1807,67 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Upgrading
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../styling-statblocks/" class="md-nav__link">
+      <a href="../migrating-to-7/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Style Your Statblocks
+    Migrating to 7.0.0
   
 
     
@@ -980,22 +1879,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../values-row-element/" class="md-nav__link">
+      <a href="../compendium-migration-map/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Values Row Element
+    Compendium migration map (technical)
   
 
     
@@ -1007,30 +1907,11 @@
     </li>
   
 
-    
+              
+            
+          </ul>
+        </nav>
       
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../writing-blocks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Writing and Editing Blocks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -1062,22 +1943,55 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#usage" class="md-nav__link">
+  <a href="#make-one-in-30-seconds" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Usage
+        Make one in 30 seconds
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Usage">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-it-in-a-note" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use it in a note
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Use it in a note">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#example-counter" class="md-nav__link">
+  <a href="#change-the-number" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Example counter:
+        Change the number
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#collapse-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Collapse it
       
     </span>
   </a>
@@ -1090,22 +2004,55 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#field-definitions" class="md-nav__link">
+  <a href="#set-it-up" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Field Definitions
+        Set it up
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Field Definitions">
+    <nav class="md-nav" aria-label="Set it up">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#notes" class="md-nav__link">
+  <a href="#1-a-name-and-a-starting-number" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Notes:
+        1. A name and a starting number
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-limits-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Limits (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-size-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Size (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#putting-it-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Putting it together
       
     </span>
   </a>
@@ -1114,6 +2061,39 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#field-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Field reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-works-and-what-doesnt-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What works and what doesn't yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#see-also" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        See also
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1134,91 +2114,246 @@
 
 
 
-<h1 id="counter-element">Counter Element<a class="headerlink" href="#counter-element" title="Permanent link">&para;</a></h1>
-<p>The Counter Element is a tool designed to parse and display a numerical counter within Obsidian. It allows you to 
-define a counter with customizable maximum and minimum values using YAML syntax, and then renders this information in 
-an interactive format for easy tracking during gameplay or writing.</p>
-<p><img alt="counter" src="../Media/counter.gif" /></p>
-<h2 id="usage">Usage<a class="headerlink" href="#usage" title="Permanent link">&para;</a></h2>
-<p>To use the Counter Element, insert a code block with the language identifier <code>ds-counter</code>
-(or the shorter <code>ds-ct</code>) in your Obsidian note, and then define your counter using YAML
-syntax inside the code block.</p>
-<h3 id="example-counter">Example counter:<a class="headerlink" href="#example-counter" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>~~~ds-counter
-name: Health
-current_value: 10
-max_value: 20
-min_value: 0
-~~~
+<h1 id="counter">Counter<a class="headerlink" href="#counter" title="Permanent link">&para;</a></h1>
+<p>Track any whole number at the table: Heroic Resource, torches, Victories, a countdown. Click
+<strong>+</strong> and <strong>−</strong>, or type a number, and the new value is saved in your note.</p>
+<p><img alt="A counter named Health: clicking the + button raises it from 10 to 13, then the number itself is clicked and 17 is typed in" src="../Media/counter.gif" /></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Block name</strong></td>
+<td><code>ds-counter</code>. Shorter name that does the same thing: <code>ds-ct</code></td>
+</tr>
+<tr>
+<td><strong>Fastest way to make one</strong></td>
+<td>Type <code>/ds</code> in a note and pick <strong>Counter</strong></td>
+</tr>
+<tr>
+<td><strong>Where your changes go</strong></td>
+<td>Into the block itself. Close the note, come back tomorrow, and the number is where you left it</td>
+</tr>
+<tr>
+<td><strong>Needs the compendium?</strong></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<div class="grid cards">
+<ul>
+<li>
+<p><strong><a href="#use-it-in-a-note">Use it in a note</a></strong></p>
+<p>Step the number, type one, collapse it.</p>
+</li>
+<li>
+<p><strong><a href="#set-it-up">Set it up</a></strong></p>
+<p>A name, a starting number and limits.</p>
+</li>
+<li>
+<p><strong><a href="#field-reference">Field reference</a></strong></p>
+<p>Every line the block understands, in a table.</p>
+</li>
+<li>
+<p><strong><a href="#what-works-and-what-doesnt-yet">What works and what doesn't yet</a></strong></p>
+<p>Known limits, so you don't have to guess.</p>
+</li>
+</ul>
+</div>
+<p>Putting a whole hero together? Follow <a href="../hero-suite/">Track your hero</a>.</p>
+<h2 id="make-one-in-30-seconds">Make one in 30 seconds<a class="headerlink" href="#make-one-in-30-seconds" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Open a note in <strong>Editing view</strong>.</li>
+<li>On an empty line, type <code>/ds</code>, then keep typing <code>counter</code> and pick <strong>Counter</strong>.
+   (Or open the command palette, <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-p">P</kbd></span> / <span class="keys"><kbd class="key-command">Cmd</kbd><span>+</span><kbd class="key-p">P</kbd></span>, and run
+   <strong>Insert Draw Steel: Counter</strong>.)</li>
+<li>Click outside the block, or switch to <strong>Reading view</strong> with <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-e">E</kbd></span> (<span class="keys"><kbd class="key-command">Cmd</kbd><span>+</span><kbd class="key-e">E</kbd></span> on a
+   Mac). Reading view is the view where blocks always draw. In Live Preview a block draws
+   when your cursor is outside it.</li>
+</ol>
+<p>You now have a working example counter called Health. Click <strong>+</strong> and <strong>−</strong>: nothing you do
+can break it. When you're ready to make your own, go to <a href="#set-it-up">Set it up</a>.</p>
+<hr />
+<h2 id="use-it-in-a-note">Use it in a note<a class="headerlink" href="#use-it-in-a-note" title="Permanent link">&para;</a></h2>
+<p><img alt="A counter named Health with a minus button, the number 10 and a plus button, and the name under them" src="../Media/counter.png" /></p>
+<p>From left to right: a <strong>−</strong> button, the <strong>number</strong>, and a <strong>+</strong> button. The counter's name,
+if it has one, sits under them.</p>
+<div class="admonition info">
+<p class="admonition-title">Every click is saved in your note</p>
+<p>The counter writes its number back into the block's text. Close Obsidian and reopen it,
+or open the note on another device that syncs your vault, and the number is where you
+left it. A quick run of clicks is saved together as one change.</p>
+</div>
+<h3 id="change-the-number">Change the number<a class="headerlink" href="#change-the-number" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Step it:</strong> click <strong>+</strong> to go up by one, <strong>−</strong> to go down by one.</li>
+<li><strong>Type it:</strong> click the number, type a new one, and press <span class="keys"><kbd class="key-enter">Enter</kbd></span> (or click anywhere
+  else). <span class="keys"><kbd class="key-escape">Esc</kbd></span> puts the old number back.</li>
+</ul>
+<p>Typing has a few rules:</p>
+<ul>
+<li>A number with a decimal point is cut to a whole number: <code>7.5</code> becomes <code>7</code>.</li>
+<li>A number past the limits is pulled back to the nearest limit.</li>
+<li>Leaving the box empty, or typing something that isn't a number, puts the old number back
+  and saves nothing.</li>
+</ul>
+<h3 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h3>
+<p>When the counter has a maximum or a minimum, the button that would go past it is greyed
+out. With no <code>max_value</code> there is no top limit. The bottom limit is 0 unless you set
+<code>min_value</code>.</p>
+<h3 id="collapse-it">Collapse it<a class="headerlink" href="#collapse-it" title="Permanent link">&para;</a></h3>
+<p>Move your mouse over the counter and the small menu appears at its top-right corner. Click
+<strong>Collapse</strong> and the counter folds to one line that reads, for example,
+<code>COUNTER: Health (10/20)</code>. With no maximum it reads <code>COUNTER: Health (10)</code>. Click the
+expand button on that line to open it again. A click is remembered until you restart
+Obsidian and is never written into your note.</p>
+<p>To make a block start collapsed, or never collapse, see
+<a href="../common-element-fields/">The element menu, and collapsing a block</a>.</p>
+<hr />
+<h2 id="set-it-up">Set it up<a class="headerlink" href="#set-it-up" title="Permanent link">&para;</a></h2>
+<div class="admonition tip">
+<p class="admonition-title">Never written YAML before?</p>
+<p>The text inside the block is called <strong>YAML</strong>. You only need three rules for this page:</p>
+<ol>
+<li>Each line is a <strong>name, a colon, a space, and a value</strong>: <code>current_value: 10</code>.</li>
+<li>A line starting with <strong><code>-</code></strong> begins a new item in a list. You won't need one here.</li>
+<li><strong>Indentation matters.</strong> Lines pushed in by the same number of spaces belong
+   together. This block has none: every line starts at the left edge.</li>
+</ol>
+<p>The longer version, with pictures: <a href="../yaml-basics/">YAML in 5 minutes</a>.</p>
+</div>
+<p>Every line is optional. You can even start from an empty block: it is a counter at 0, with
+no name and no maximum. The first click on <strong>+</strong> fills in the block for you.</p>
+<h3 id="1-a-name-and-a-starting-number">1. A name and a starting number<a class="headerlink" href="#1-a-name-and-a-starting-number" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Torches</span><span class="w">        </span><span class="c1"># (1)!</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">current_value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span><span class="w">     </span><span class="c1"># (2)!</span>
 </code></pre></div>
-<p>This code block will render the counter with interactive buttons to increment or decrement the value</p>
-<p><img alt="counter" src="../Media/counter.png" /></p>
-<h2 id="field-definitions">Field Definitions<a class="headerlink" href="#field-definitions" title="Permanent link">&para;</a></h2>
-<p>Below is a detailed description of each field used in the counter element, including their types, default values, and whether they are required.</p>
+<ol>
+<li>Shown under the number. Leave it out for a counter with no name.</li>
+<li>The number the counter starts at, and the one it saves as you click. Leave it out to
+   start at 0.</li>
+</ol>
+<h3 id="2-limits-optional">2. Limits (optional)<a class="headerlink" href="#2-limits-optional" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">max_value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span><span class="w">         </span><span class="c1"># (1)!</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">min_value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span><span class="w">         </span><span class="c1"># (2)!</span>
+</code></pre></div>
+<ol>
+<li>The counter can't go above this. Leave it out for no top limit.</li>
+<li>The counter can't go below this. If you leave it out, the limit is 0. For a number that
+   can go negative, write a lower one, such as <code>min_value: -3</code>.</li>
+</ol>
+<h3 id="3-size-optional">3. Size (optional)<a class="headerlink" href="#3-size-optional" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">value_height</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span><span class="w">      </span><span class="c1"># (1)!</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">name_height</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">       </span><span class="c1"># (2)!</span>
+</code></pre></div>
+<ol>
+<li>The size of the number. The default, <code>3</code>, is about three times the size of normal note
+   text.</li>
+<li>The size of the name under it. The default, <code>1</code>, is about the size of normal note text.</li>
+</ol>
+<h3 id="putting-it-together">Putting it together<a class="headerlink" href="#putting-it-together" title="Permanent link">&para;</a></h3>
+<p>This is the example <code>/ds</code> writes. It uses the short block name <code>ds-ct</code>; both names work.
+Copy it with the button in its top-right corner and paste it into a note.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sb">```ds-ct</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="s">name: Health</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="s">current_value: 10</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="s">max_value: 20</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="s">min_value: 0</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="sb">```</span>
+</code></pre></div>
+<hr />
+<h2 id="field-reference">Field reference<a class="headerlink" href="#field-reference" title="Permanent link">&para;</a></h2>
+<p><strong>Needed?</strong> says whether you have to write the field.</p>
 <table>
 <thead>
 <tr>
 <th>Field</th>
-<th>Type</th>
-<th>Description</th>
-<th>Required</th>
-<th>Default Value</th>
+<th>What it is</th>
+<th>Needed?</th>
+<th>Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>name</code></td>
-<td><code>string</code></td>
-<td>The name of the counter (e.g., "Health", "Mana").</td>
+<td>The counter's name, shown under the number. No name is shown if it is missing</td>
 <td>No</td>
-<td>no name shown</td>
+<td><code>name: Torches</code></td>
 </tr>
 <tr>
 <td><code>current_value</code></td>
-<td><code>integer</code></td>
-<td>The current value of the counter.</td>
+<td>The number right now. Starts at 0</td>
 <td>No</td>
-<td><code>0</code></td>
+<td><code>current_value: 3</code></td>
 </tr>
 <tr>
 <td><code>max_value</code></td>
-<td><code>integer</code></td>
-<td>The maximum value the counter can reach.</td>
+<td>The highest the counter can go. No limit if missing</td>
 <td>No</td>
-<td><code>undefined</code></td>
+<td><code>max_value: 5</code></td>
 </tr>
 <tr>
 <td><code>min_value</code></td>
-<td><code>integer</code></td>
-<td>The minimum value the counter can reach.</td>
+<td>The lowest the counter can go. Default 0</td>
 <td>No</td>
-<td><code>0</code></td>
+<td><code>min_value: -3</code></td>
 </tr>
 <tr>
 <td><code>value_height</code></td>
-<td><code>integer</code></td>
-<td>Adjusts the size of the counter value text in the rendered output.</td>
+<td>Size of the number. Default 3</td>
 <td>No</td>
-<td><code>3</code></td>
+<td><code>value_height: 4</code></td>
 </tr>
 <tr>
 <td><code>name_height</code></td>
-<td><code>integer</code></td>
-<td>Adjusts the size of the counter name text in the rendered output.</td>
+<td>Size of the name. Default 1</td>
 <td>No</td>
-<td><code>1</code></td>
+<td><code>name_height: 2</code></td>
 </tr>
 </tbody>
 </table>
-<h3 id="notes">Notes:<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h3>
+<p>The three <a href="../common-element-fields/">collapse fields</a> (<code>collapsible</code>, <code>collapsed</code> and
+<code>collapse_default</code>) work here too.</p>
+<p>A line you leave out stays out of your note until its value changes. Lines the counter doesn't know (a note to yourself, say) are left alone when it
+saves.</p>
+<hr />
+<h2 id="what-works-and-what-doesnt-yet">What works and what doesn't yet<a class="headerlink" href="#what-works-and-what-doesnt-yet" title="Permanent link">&para;</a></h2>
+<p><strong>Works</strong></p>
 <ul>
-<li>The <code>current_value</code> is the starting point of the counter when it's rendered.</li>
-<li>If <code>max_value</code> is defined, the counter cannot increment beyond this value.</li>
-<li>If <code>min_value</code> is defined, the counter cannot decrement below this value.</li>
-<li><code>value_height</code> and <code>name_height</code> are optional parameters to adjust the visual presentation of the counter in the rendered output. They are useful for customizing the display according to your preferences.</li>
-<li>You can click on the counter value to edit it directly.</li>
-<li>An empty counter block is a counter at 0: it shows no name and has no maximum, and the first click on + (or a number typed into the box) fills in the block for you.</li>
-<li>The block has to be <code>key: value</code> lines like the example above. If it holds something else (plain text, a bulleted list, a lone number), the card shows an error and leaves your note alone.</li>
+<li>Reading view and Live Preview. In Live Preview the block is drawn when your cursor is
+  outside it.</li>
+<li>A counter inside a callout. Clicking saves back into the callout. See
+  <a href="../writing-blocks/#blocks-inside-callouts-and-quotes">Blocks inside callouts and quotes</a>.</li>
+<li>An empty block. It is a counter at 0 and fills itself in on the first click.</li>
+<li>Collapsing from the element menu, and starting collapsed.</li>
+</ul>
+<p><strong>Doesn't work yet, or works differently than you might expect</strong></p>
+<ul>
+<li><strong>The block has to be <code>key: value</code> lines.</strong> If it holds anything else (plain text, a
+  bulleted list, a lone number), the card shows an error and leaves your note alone.</li>
+<li><strong>A misspelled field name is ignored.</strong> The counter doesn't check names, so
+  <code>curent_value: 5</code> does nothing and the counter starts at 0. Compare with the field table.</li>
+<li><strong>No autocomplete inside this block.</strong> Typing a field name inside a <code>ds-counter</code> block
+  doesn't suggest anything yet. Copy the example on this page.</li>
+<li><strong>On a Canvas the counter is read-only.</strong> It draws, but <strong>+</strong>, <strong>−</strong> and the number are
+  greyed out. See <a href="../canvas-character-sheet/">Build a character sheet in Canvas</a>.</li>
+<li><strong>Inside a list item, nothing saves.</strong> A counter indented under a <code>-</code> or <code>1.</code> bullet
+  draws, but clicks aren't saved (a notice tells you). Move it out of the list, or into a
+  callout.</li>
+<li><strong>A saved number outside the limits is shown as it is.</strong> If <code>current_value</code> is above
+  <code>max_value</code>, the counter shows it unchanged, and <strong>−</strong> steps it back toward the range one
+  at a time. Typing a number always keeps it inside the limits.</li>
+</ul>
+<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../hero-suite/">Track your hero</a>: a hero in a session note, step by step</li>
+<li><a href="../stamina-bar/">Stamina bar</a>: a bar for Stamina and Recoveries</li>
+<li><a href="../canvas-character-sheet/">Build a character sheet in Canvas</a></li>
+<li><a href="../common-element-fields/">The element menu, and collapsing a block</a></li>
 </ul>
 
 
@@ -1237,12 +2372,60 @@ min_value: 0
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
         
       </main>
       
         <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../values-row-element/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Values row">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Values row
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../compendium-sync/" class="md-footer__link md-footer__link--next" aria-label="Next: Sync the compendium">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Sync the compendium
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
   
   <div class="md-footer-meta md-typeset">
     <div class="md-footer-meta__inner md-grid">
@@ -1273,22 +2456,10 @@ min_value: 0
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "navigation.tracking", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-        <script src="../javascripts/mathjax.js"></script>
-      
-        <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
-      
-        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-      
-        <script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
-      
-        <script src="https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js"></script>
-      
-        <script src="../javascripts/tablesort.js"></script>
       
     
   </body>

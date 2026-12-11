@@ -27,7 +27,7 @@
         <link rel="canonical" href="https://steelCompendium.io/dev/stamina-bar/">
       
       
-        <link rel="prev" href="../skills-element/">
+        <link rel="prev" href="../gm-trackers/">
       
       
         <link rel="next" href="../statblock/">
@@ -41,7 +41,7 @@
     
     
       
-        <title>Stamina Bar Element - Steel Compendium: Draw Steel Elements Obsidian Plugin</title>
+        <title>Stamina bar - Steel Compendium: Draw Steel Elements Obsidian Plugin</title>
       
     
     
@@ -67,8 +67,6 @@
       
     
     
-      <link rel="stylesheet" href="../stylesheets/extra.css">
-    
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
@@ -92,7 +90,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#stamina-bar-element" class="md-skip">
+        <a href="#stamina-bar" class="md-skip">
           Skip to content
         </a>
       
@@ -142,7 +140,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Stamina Bar Element
+              Stamina bar
             
           </span>
         </div>
@@ -178,6 +176,8 @@
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
         </button>
       </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
       
     </form>
     <div class="md-search__output">
@@ -244,7 +244,7 @@
   <span class="md-ellipsis">
     
   
-    Draw Steel Elements Plugin for Obsidian
+    Home
   
 
     
@@ -263,15 +263,31 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../Features/" class="md-nav__link">
+    
+    
+    
+    
+      
         
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Feature Element
+    Start here
   
 
     
@@ -279,256 +295,22 @@
   
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced-usage/" class="md-nav__link">
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
   
-  
-  <span class="md-ellipsis">
-    
-  
-    Advanced Usage
-  
-
-    
-  </span>
-  
+    Start here
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../canvas-character-sheet/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Build a Character Sheet in Canvas
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../characteristics-element/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Characteristics Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../common-element-fields/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    The element menu, and collapsing a block
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../compendium-migration-map/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Pre-7.0.0 compendium path map — review report
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../compendium-sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Compendium Sync
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../counter/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Counter Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../customizing-a-monster/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Customize a Monster
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../featureblock/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Featureblock Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
   
   
   
@@ -541,7 +323,7 @@
   <span class="md-ellipsis">
     
   
-    Getting Started
+    Getting started
   
 
     
@@ -553,22 +335,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../gm-trackers/" class="md-nav__link">
+      <a href="../yaml-basics/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Montage Test Tracker (ds-montage)
+    YAML in 5 minutes
   
 
     
@@ -580,22 +363,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../hero-suite/" class="md-nav__link">
+      <a href="../writing-blocks/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Track Your Hero
+    Writing and editing blocks
   
 
     
@@ -607,22 +391,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../horizontal-rule/" class="md-nav__link">
+      <a href="../common-element-fields/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Horizontal Rule Element
+    The element menu and collapsing
   
 
     
@@ -634,22 +419,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../initiative-tracker/" class="md-nav__link">
+      <a href="../glossary/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Initiative Tracker
+    Words used in these docs
   
 
     
@@ -661,6 +447,14 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
@@ -668,15 +462,31 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../migrating-to-7/" class="md-nav__link">
+    
+    
+    
+    
+      
         
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Migrating from 5.x to 7.0.0
+    Guides
   
 
     
@@ -684,40 +494,22 @@
   
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../negotiation-tracker/" class="md-nav__link">
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
   
-  
-  <span class="md-ellipsis">
-    
-  
-    Negotiation Tracker
-  
-
-    
-  </span>
-  
+    Guides
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
   
   
   
@@ -730,7 +522,7 @@
   <span class="md-ellipsis">
     
   
-    Run an Encounter
+    Run an encounter
   
 
     
@@ -742,22 +534,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../settings/" class="md-nav__link">
+      <a href="../customizing-a-monster/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Settings
+    Customize a monster
   
 
     
@@ -769,22 +562,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../skills-element/" class="md-nav__link">
+      <a href="../hero-suite/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Skills Element
+    Track your hero
   
 
     
@@ -796,9 +590,239 @@
     </li>
   
 
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../canvas-character-sheet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build a character sheet in Canvas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling-statblocks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Style your statblocks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rolling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roll dice on ability cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the game
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Running the game
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../initiative-tracker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Initiative tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../negotiation-tracker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Negotiation tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gm-trackers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Montage test tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
   
   
     
@@ -820,7 +844,7 @@
   <span class="md-ellipsis">
     
   
-    Stamina Bar Element
+    Stamina bar
   
 
     
@@ -838,7 +862,7 @@
   <span class="md-ellipsis">
     
   
-    Stamina Bar Element
+    Stamina bar
   
 
     
@@ -864,22 +888,77 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#usage" class="md-nav__link">
+  <a href="#make-one-in-30-seconds" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Usage
+        Make one in 30 seconds
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Usage">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-it-at-the-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use it at the table
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Use it at the table">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#example-stamina-bar" class="md-nav__link">
+  <a href="#read-the-gauge" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Example stamina bar:
+        Read the gauge
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#change-stamina-damage-healing-temporary-stamina" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change Stamina (damage, healing, temporary Stamina)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#change-recoveries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change Recoveries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#catch-breath" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Catch Breath
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#collapse-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Collapse it
       
     </span>
   </a>
@@ -892,22 +971,66 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#field-definitions" class="md-nav__link">
+  <a href="#set-it-up" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Field Definitions
+        Set it up
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Field Definitions">
+    <nav class="md-nav" aria-label="Set it up">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#notes" class="md-nav__link">
+  <a href="#1-maximum-stamina" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Notes:
+        1. Maximum Stamina
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-where-you-are-now" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Where you are now
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-recoveries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Recoveries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-bar-thickness-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Bar thickness (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#putting-it-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Putting it together
       
     </span>
   </a>
@@ -920,10 +1043,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#recoveries-and-winded" class="md-nav__link">
+  <a href="#field-reference" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Recoveries and Winded
+        Field reference
       
     </span>
   </a>
@@ -931,10 +1054,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#interaction" class="md-nav__link">
+  <a href="#what-works-and-what-doesnt-yet" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Interaction
+        What works and what doesn't yet
       
     </span>
   </a>
@@ -942,10 +1065,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#how-to-read-the-gauge" class="md-nav__link">
+  <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How to read the gauge
+        See also
       
     </span>
   </a>
@@ -959,9 +1082,69 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monsters and abilities
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Monsters and abilities
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
   
   
   
@@ -974,7 +1157,7 @@
   <span class="md-ellipsis">
     
   
-    Statblock Element
+    Statblock
   
 
     
@@ -986,22 +1169,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../styling-statblocks/" class="md-nav__link">
+      <a href="../Features/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Style Your Statblocks
+    Ability card (feature)
   
 
     
@@ -1013,9 +1197,209 @@
     </li>
   
 
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../featureblock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Featureblock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium reference (ds-scc)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../horizontal-rule/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Horizontal rule
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Character sheet pieces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Character sheet pieces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../characteristics-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Characteristics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
   
   
   
@@ -1028,7 +1412,7 @@
   <span class="md-ellipsis">
     
   
-    Values Row Element
+    Values row
   
 
     
@@ -1040,22 +1424,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../writing-blocks/" class="md-nav__link">
+      <a href="../counter/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Writing and Editing Blocks
+    Counter
   
 
     
@@ -1064,6 +1449,502 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Compendium
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sync the compendium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-links/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium links
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-vs-snapshot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference or copy?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Settings
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced-usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Per-block overrides, print and narrow panes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Help
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../known-limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What works and what doesn't yet
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Something isn't working
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Upgrading
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migrating-to-7/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrating to 7.0.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-migration-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium migration map (technical)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -1095,22 +1976,77 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#usage" class="md-nav__link">
+  <a href="#make-one-in-30-seconds" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Usage
+        Make one in 30 seconds
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Usage">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-it-at-the-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use it at the table
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Use it at the table">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#example-stamina-bar" class="md-nav__link">
+  <a href="#read-the-gauge" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Example stamina bar:
+        Read the gauge
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#change-stamina-damage-healing-temporary-stamina" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change Stamina (damage, healing, temporary Stamina)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#change-recoveries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change Recoveries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#catch-breath" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Catch Breath
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#collapse-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Collapse it
       
     </span>
   </a>
@@ -1123,22 +2059,66 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#field-definitions" class="md-nav__link">
+  <a href="#set-it-up" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Field Definitions
+        Set it up
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Field Definitions">
+    <nav class="md-nav" aria-label="Set it up">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#notes" class="md-nav__link">
+  <a href="#1-maximum-stamina" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Notes:
+        1. Maximum Stamina
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-where-you-are-now" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Where you are now
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-recoveries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Recoveries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-bar-thickness-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Bar thickness (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#putting-it-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Putting it together
       
     </span>
   </a>
@@ -1151,10 +2131,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#recoveries-and-winded" class="md-nav__link">
+  <a href="#field-reference" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Recoveries and Winded
+        Field reference
       
     </span>
   </a>
@@ -1162,10 +2142,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#interaction" class="md-nav__link">
+  <a href="#what-works-and-what-doesnt-yet" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Interaction
+        What works and what doesn't yet
       
     </span>
   </a>
@@ -1173,10 +2153,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#how-to-read-the-gauge" class="md-nav__link">
+  <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How to read the gauge
+        See also
       
     </span>
   </a>
@@ -1200,162 +2180,351 @@
 
 
 
-<h1 id="stamina-bar-element">Stamina Bar Element<a class="headerlink" href="#stamina-bar-element" title="Permanent link">&para;</a></h1>
-<p>The Stamina Bar Element is a tool designed to parse and display a character's stamina within Obsidian.
-It allows you to define a character's maximum stamina, current stamina, and temporary stamina using 
-YAML syntax, and then renders this information as an interactive stamina bar for easy tracking during 
-gameplay or writing.</p>
-<h2 id="usage">Usage<a class="headerlink" href="#usage" title="Permanent link">&para;</a></h2>
-<p>To use the Stamina Bar Element, insert a code block with the language identifier
-<code>ds-stamina-bar</code> (or the shorter <code>ds-stamina</code> / <code>ds-stam</code>) in your Obsidian note, and then
-define your stamina values using YAML syntax inside the code block.</p>
-<h3 id="example-stamina-bar">Example stamina bar:<a class="headerlink" href="#example-stamina-bar" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>~~~ds-stamina-bar
-max_stamina: 20
-current_stamina: 15
-temp_stamina: 5
-~~~
+<h1 id="stamina-bar">Stamina Bar<a class="headerlink" href="#stamina-bar" title="Permanent link">&para;</a></h1>
+<p>A hero's Stamina in one glance: current, maximum and temporary Stamina, plus Recoveries, Catch
+Breath, and the Winded and Dying states. It works in a session note or on a
+<a href="../canvas-character-sheet/">Canvas character sheet</a>, and it saves every change back into your
+note.</p>
+<p><img alt="The Stamina bar in use: the Stamina window opens, damage is applied, and a Recovery is spent to catch a breath" src="../Media/stamina-bar.gif" /></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Block name</strong></td>
+<td><code>ds-stamina-bar</code>. Shorter names that do the same thing: <code>ds-stamina</code>, <code>ds-stam</code></td>
+</tr>
+<tr>
+<td><strong>Fastest way to make one</strong></td>
+<td>Type <code>/ds</code> in a note and pick <strong>Stamina bar</strong></td>
+</tr>
+<tr>
+<td><strong>Where your changes go</strong></td>
+<td>Into the block itself. Close the note, come back tomorrow, and your Stamina is where you left it</td>
+</tr>
+<tr>
+<td><strong>Needs the compendium?</strong></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<div class="grid cards">
+<ul>
+<li>
+<p><strong><a href="#use-it-at-the-table">Use it at the table</a></strong></p>
+<p>Take damage, heal, spend Recoveries and catch your breath.</p>
+</li>
+<li>
+<p><strong><a href="#set-it-up">Set it up</a></strong></p>
+<p>Write the block, one step at a time.</p>
+</li>
+<li>
+<p><strong><a href="#field-reference">Field reference</a></strong></p>
+<p>Every line the block understands, in a table.</p>
+</li>
+<li>
+<p><strong><a href="#what-works-and-what-doesnt-yet">What works and what doesn't yet</a></strong></p>
+<p>Known limits, so you don't have to guess.</p>
+</li>
+</ul>
+</div>
+<p>Building a whole hero in one note? Follow <a href="../hero-suite/">Track your hero</a>.</p>
+<h2 id="make-one-in-30-seconds">Make one in 30 seconds<a class="headerlink" href="#make-one-in-30-seconds" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Open a note in <strong>Editing view</strong>.</li>
+<li>On an empty line, type <code>/ds</code>, then keep typing <code>stam</code> and pick <strong>Stamina bar</strong>.
+   (Or open the command palette, <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-p">P</kbd></span> / <span class="keys"><kbd class="key-command">Cmd</kbd><span>+</span><kbd class="key-p">P</kbd></span>, and run
+   <strong>Insert Draw Steel: Stamina bar</strong>.)</li>
+<li>Switch to <strong>Reading view</strong> with <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-e">E</kbd></span> (<span class="keys"><kbd class="key-command">Cmd</kbd><span>+</span><kbd class="key-e">E</kbd></span> on a Mac).</li>
+</ol>
+<p>You now have a working bar. Click it: nothing you do can break it. To track your own hero,
+go to <a href="#set-it-up">Set it up</a>.</p>
+<hr />
+<h2 id="use-it-at-the-table">Use it at the table<a class="headerlink" href="#use-it-at-the-table" title="Permanent link">&para;</a></h2>
+<p><img alt="A Stamina bar showing 31 of 48 with 4 temporary Stamina, and below it a row of ten Recovery markers, six of them filled, and a Catch Breath button" src="../Media/stamina-bar.png" /></p>
+<p>From top to bottom:</p>
+<ol>
+<li><strong>The crest and the word "Stamina"</strong>, with the state beside it when it matters: <strong>Winded</strong>
+   or <strong>Dying</strong>.</li>
+<li><strong>The numbers</strong>: current Stamina large, a slash, then the maximum. Temporary Stamina
+   shows as a small <strong>+4</strong> chip beside them.</li>
+<li><strong>The gauge</strong>.</li>
+<li><strong>Recoveries</strong> (only if you set them up): a row of markers, and the <strong>Catch Breath</strong>
+   button at the right.</li>
+</ol>
+<div class="admonition info">
+<p class="admonition-title">Every change is saved in your note</p>
+<p>The bar writes Stamina and Recoveries back into the block's text. Close Obsidian and
+reopen it, or open the note on another device that syncs your vault, and the numbers are
+exactly where you left them.</p>
+</div>
+<h3 id="read-the-gauge">Read the gauge<a class="headerlink" href="#read-the-gauge" title="Permanent link">&para;</a></h3>
+<p>The gauge isn't a plain left-to-right fill, on purpose.</p>
+<ul>
+<li><strong>Zero is a marked line, not the left edge.</strong> Stamina fills to the right of it. The
+  engraved stretch to its left is the range below zero that a hero has (down to minus half
+  their maximum). It only fills once you're actually in it, so a full bar always means
+  Stamina you have.</li>
+<li><strong>Temporary Stamina is a plate at the end of the fill</strong>, on the same scale. When you have
+  some, the scale widens to the maximum plus the temporary Stamina, and a small mark shows
+  where your real maximum sits.</li>
+<li><strong>The state is never only a color.</strong> The crest changes shape: a shield (steady), a shield
+  with an alert mark (<strong>Winded</strong>), and a skull (<strong>Dying</strong>). The state word says it too.</li>
+</ul>
+<p><strong>Winded</strong> means your Stamina is half your maximum or below (rounded down). <strong>Dying</strong> means
+0 or below.</p>
+<h3 id="change-stamina-damage-healing-temporary-stamina">Change Stamina (damage, healing, temporary Stamina)<a class="headerlink" href="#change-stamina-damage-healing-temporary-stamina" title="Permanent link">&para;</a></h3>
+<p><strong>Click the bar.</strong> (From the keyboard: Tab to it and press <span class="keys"><kbd class="key-enter">Enter</kbd></span> or <span class="keys"><kbd class="key-space">Space</kbd></span>.) The
+Stamina window opens.</p>
+<p><img alt="The Stamina window: an Apply box with Damage and Healing buttons on the left, the Stamina and Temporary Stamina steppers in the middle, quick buttons on the right, Reset at the bottom left and an apply button at the bottom right" src="../Media/stamina-bar-modal.png" /></p>
+<p>The window has three parts. <strong>Nothing is saved until you press the button in the
+bottom-right corner.</strong> That button's label tells you what it will do (for example
+"Lose 7 Stamina" or "Gain 4 Temp Stamina"). While nothing has changed it reads <strong>No Stamina
+Change</strong>. <strong>Reset</strong> (bottom left) undoes what you've set up so far, and closing the window
+saves nothing.</p>
+<p><strong>To apply damage or healing:</strong></p>
+<ol>
+<li>Type the amount in the <strong>Apply</strong> box.</li>
+<li>Click <strong>Damage</strong> or <strong>Healing</strong>. Damage uses up temporary Stamina first, then Stamina.</li>
+<li>Press the bottom-right button.</li>
+</ol>
+<p><strong>To set a number directly:</strong> use the <strong>−</strong> and <strong>+</strong> buttons beside the Stamina value (one
+point at a time), or type a new value into the box. <strong>Temporary Stamina</strong> has its own <strong>−</strong>
+and <strong>+</strong> and its own box underneath. Stamina can't go above your maximum, or below minus half
+of it.</p>
+<p><strong>Quick buttons</strong> on the right:</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Kill</strong></td>
+<td>Sets Stamina to minus half your maximum. Removes all temporary Stamina</td>
+</tr>
+<tr>
+<td><strong>Full Heal</strong></td>
+<td>Sets Stamina back to the maximum. Removes all temporary Stamina</td>
+</tr>
+<tr>
+<td><strong>Spend Recovery</strong> (when the bar tracks Recoveries)</td>
+<td>Heals one third of your maximum Stamina (rounded down) and spends one Recovery. Greyed out, with the reason as its tooltip, when you have none left or nothing to heal</td>
+</tr>
+<tr>
+<td><strong>Heal Recovery Value</strong> (when the bar doesn't track Recoveries)</td>
+<td>Heals the same amount and spends nothing. The first time you press it in a window, it asks you to confirm. <strong>Cancel</strong> changes nothing</td>
+</tr>
+</tbody>
+</table>
+<p>These buttons stage a change like the others. Press the bottom-right button to save it.</p>
+<p><a id="recoveries-and-winded"></a></p>
+<h3 id="change-recoveries">Change Recoveries<a class="headerlink" href="#change-recoveries" title="Permanent link">&para;</a></h3>
+<p>Add Recoveries to your block (see <a href="#3-recoveries">Set it up</a>) and a row of markers appears
+under the bar. Filled markers are Recoveries you still have. Markers come in groups of four.</p>
+<ul>
+<li><strong>Click a marker to set the count.</strong> Click the last filled marker to spend exactly one.
+  Click the first empty one to get exactly one back. Click further along to change several in
+  one click, because the game can take Recoveries in multiples.</li>
+<li><strong>With the keyboard:</strong> Tab to the row, then use the arrow keys to step by one (right and up
+  add, left and down subtract). <span class="keys"><kbd class="key-home">Home</kbd></span> empties it and <span class="keys"><kbd class="key-end">End</kbd></span> fills it. A click leaves the
+  keyboard on the row, so you can carry on with the keys.</li>
+<li><strong>Every change offers an Undo</strong> in the notice that appears, for example
+  "Recoveries: 6 → 5".</li>
+</ul>
+<p>Prefer a safer way to edit? Turn on <strong>Settings → Draw Steel Elements → Element defaults →
+Advanced → Edit Recoveries with a popover</strong>. Then a click on the row (or an arrow key) opens a
+small <strong>−</strong> / <strong>+</strong> popover instead of changing the count straight away, so no single stray
+input can change it.</p>
+<h3 id="catch-breath">Catch Breath<a class="headerlink" href="#catch-breath" title="Permanent link">&para;</a></h3>
+<p><strong>Catch Breath</strong> (the button with the wind icon at the right of the Recoveries row) spends
+one Recovery to heal one third of your maximum Stamina (rounded down), up to your maximum.
+Hover it to see its name. The notice that follows offers <strong>Undo</strong>, for example "Caught breath:
++16 Stamina, −1 Recovery".</p>
+<p>It's greyed out, and the tooltip says why, when:</p>
+<ul>
+<li>you have no Recoveries left;</li>
+<li>you're <strong>Dying</strong> (at 0 Stamina or below);</li>
+<li>you're already at maximum Stamina;</li>
+<li>the Recovery value is 0 (a maximum of 2 or less).</li>
+</ul>
+<p>So it never spends a Recovery for nothing. The popover's <strong>Catch breath</strong> button follows the
+same rule.</p>
+<h3 id="collapse-it">Collapse it<a class="headerlink" href="#collapse-it" title="Permanent link">&para;</a></h3>
+<p>Hover the bar and use the collapse chevron at the top-right corner. Collapsed, the bar reads
+as one line, <code>STAMINA (31/48)</code>. See
+<a href="../common-element-fields/">The element menu, and collapsing a block</a>.</p>
+<hr />
+<h2 id="set-it-up">Set it up<a class="headerlink" href="#set-it-up" title="Permanent link">&para;</a></h2>
+<p>Everything above comes from a few lines of text inside the block. Switch to <strong>Editing view</strong>
+to change them, and back to <strong>Reading view</strong> to see the result.</p>
+<div class="admonition tip">
+<p class="admonition-title">Never written YAML before?</p>
+<p>The text inside the block is called <strong>YAML</strong>. You only need three rules for this page:</p>
+<ol>
+<li>Each line is a <strong>name, a colon, a space, and a value</strong>: <code>max_stamina: 48</code>.</li>
+<li>A line starting with <strong><code>-</code></strong> begins a new item in a list. You won't need one here.</li>
+<li><strong>Indentation matters.</strong> Lines pushed in by the same number of spaces belong
+   together. This block has none: every line starts at the left edge.</li>
+</ol>
+<p>The longer version, with pictures: <a href="../yaml-basics/">YAML in 5 minutes</a>.</p>
+</div>
+<h3 id="1-maximum-stamina">1. Maximum Stamina<a class="headerlink" href="#1-maximum-stamina" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">48</span><span class="w">   </span><span class="c1"># (1)!</span>
 </code></pre></div>
-<p>This code block will render the stamina bar with the specified stamina values.</p>
-<p><img alt="stamina-bar" src="../Media/stamina-bar.png" /></p>
-<p>This interactive bar visually represents the character's stamina, including any temporary stamina. 
-Clicking on the bar allows you to adjust the stamina values directly.</p>
-<p><img alt="The stamina bar in use: open the editor, apply damage, catch a breath" src="../Media/stamina-bar.gif" /></p>
-<p><img alt="stamina bar modal" src="../Media/stamina-bar-modal.png" /></p>
-<h2 id="field-definitions">Field Definitions<a class="headerlink" href="#field-definitions" title="Permanent link">&para;</a></h2>
-<p>The Stamina Bar can be collapsed from its standard menu panel (hover the bar; the control is
-at the top-right), and honours <code>collapsible:</code>, <code>collapsed:</code> and <code>collapse_default:</code> from the
-<a href="../common-element-fields/">Common Element Fields</a>. Collapsed, it reads as one line —
-<code>STAMINA (31/48)</code>.</p>
-<blockquote>
-<p><strong>Changed in 7.0.0.</strong> The bar used to carry its own "Stamina Bar" disclosure header. That
-header is gone; the menu panel does the same job the same way every other card element
-does. Existing blocks are unaffected — <code>collapse_default: true</code> still starts the element
-collapsed — with one exception: <code>collapsible: false</code> used to be silently ignored here and
-is honoured now.</p>
-</blockquote>
-<p>Below is a detailed description of each field used in the stamina bar element, including their types, 
-default values, and whether they are required.</p>
+<ol>
+<li>The only line you must write: a whole number. It's what a full bar means.</li>
+</ol>
+<h3 id="2-where-you-are-now">2. Where you are now<a class="headerlink" href="#2-where-you-are-now" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">current_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">31</span><span class="w">   </span><span class="c1"># (1)!</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">temp_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span><span class="w">       </span><span class="c1"># (2)!</span>
+</code></pre></div>
+<ol>
+<li>Stamina right now. <strong>Write it:</strong> if you leave it out, the bar starts at 0.</li>
+<li>Optional: temporary Stamina, on top of the current Stamina. Leave it out for none.</li>
+</ol>
+<h3 id="3-recoveries">3. Recoveries<a class="headerlink" href="#3-recoveries" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">recoveries</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6</span><span class="w">        </span><span class="c1"># (1)!</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">recoveries_max</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span><span class="w">   </span><span class="c1"># (2)!</span>
+</code></pre></div>
+<ol>
+<li>How many Recoveries you have left.</li>
+<li>The size of your pool. This line is what <strong>turns Recoveries on</strong>: it adds the marker row
+   and the <strong>Catch Breath</strong> button.</li>
+</ol>
+<p>Leave out <code>recoveries_max</code> and the bar shows no markers and no button. If you write
+<code>recoveries_max</code> but not <code>recoveries</code>, you start with none left.</p>
+<h3 id="4-bar-thickness-optional">4. Bar thickness (optional)<a class="headerlink" href="#4-bar-thickness-optional" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">height</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.5</span><span class="w">   </span><span class="c1"># (1)!</span>
+</code></pre></div>
+<ol>
+<li>A multiplier for how thick the bar is. <code>1</code> is normal.</li>
+</ol>
+<h3 id="putting-it-together">Putting it together<a class="headerlink" href="#putting-it-together" title="Permanent link">&para;</a></h3>
+<p>This is the example <code>/ds</code> writes. It uses the short block name <code>ds-stam</code>; the longer names work
+too. Copy it with the button in its top-right corner and paste it into a note.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="sb">```ds-stam</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="s">max_stamina: 20</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="s">current_stamina: 15</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="s">temp_stamina: 5</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="sb">```</span>
+</code></pre></div>
+<p>A bar with 15 of 20 Stamina and 5 temporary. It has no Recoveries. Here's a hero with the
+lot:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sb">```ds-stamina-bar</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="s">max_stamina: 48</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="s">current_stamina: 31</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="s">temp_stamina: 0</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="s">recoveries: 6</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="s">recoveries_max: 10</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="sb">```</span>
+</code></pre></div>
+<hr />
+<h2 id="field-reference">Field reference<a class="headerlink" href="#field-reference" title="Permanent link">&para;</a></h2>
+<p><strong>Needed?</strong> says whether you have to write the field.</p>
 <table>
 <thead>
 <tr>
 <th>Field</th>
-<th>Type</th>
-<th>Description</th>
-<th>Required</th>
-<th>Default Value</th>
+<th>What it is</th>
+<th>Needed?</th>
+<th>Example</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>max_stamina</code></td>
-<td><code>integer</code></td>
-<td>The maximum stamina value of the character.</td>
-<td><strong>Yes</strong></td>
-<td>N/A</td>
+<td>Maximum Stamina. A whole number</td>
+<td>Yes</td>
+<td><code>max_stamina: 48</code></td>
 </tr>
 <tr>
 <td><code>current_stamina</code></td>
-<td><code>integer</code></td>
-<td>The current stamina value of the character.</td>
-<td>No</td>
-<td>Value of <code>max_stamina</code></td>
+<td>Stamina right now. Starts at 0 if you leave it out</td>
+<td>No, but write it</td>
+<td><code>current_stamina: 31</code></td>
 </tr>
 <tr>
 <td><code>temp_stamina</code></td>
-<td><code>integer</code></td>
-<td>Temporary stamina added to the character (e.g., from buffs).</td>
+<td>Temporary Stamina, added on top. Starts at 0</td>
 <td>No</td>
-<td><code>0</code></td>
+<td><code>temp_stamina: 5</code></td>
 </tr>
 <tr>
 <td><code>recoveries</code></td>
-<td><code>integer</code></td>
-<td>Recoveries remaining in the pool.</td>
+<td>Recoveries left. If <code>recoveries_max</code> is set and this isn't, you start with none</td>
 <td>No</td>
-<td>Not tracked if omitted</td>
+<td><code>recoveries: 6</code></td>
 </tr>
 <tr>
 <td><code>recoveries_max</code></td>
-<td><code>integer</code></td>
-<td>The size of the Recoveries pool.</td>
+<td>The size of the Recoveries pool. Writing it turns on the markers and <strong>Catch Breath</strong></td>
 <td>No</td>
-<td>Not tracked if omitted</td>
+<td><code>recoveries_max: 10</code></td>
 </tr>
 <tr>
 <td><code>height</code></td>
-<td><code>number</code></td>
-<td>Adjusts the height of the stamina bar in the rendered output.</td>
+<td>A multiplier for how thick the bar is. Defaults to 1</td>
 <td>No</td>
-<td><code>1</code></td>
+<td><code>height: 1.5</code></td>
+</tr>
+<tr>
+<td><code>style</code></td>
+<td><code>default</code>, or <code>sheet</code>. Defaults to <code>default</code>. <code>sheet</code> isn't available yet: see below</td>
+<td>No</td>
+<td><code>style: default</code></td>
+</tr>
+<tr>
+<td><code>collapsible</code></td>
+<td><code>false</code> stops the bar from collapsing. See <a href="../common-element-fields/">the element menu</a></td>
+<td>No</td>
+<td><code>collapsible: false</code></td>
+</tr>
+<tr>
+<td><code>collapsed</code></td>
+<td><code>true</code> starts the bar collapsed. <code>collapse_default</code> is an older spelling of the same thing</td>
+<td>No</td>
+<td><code>collapsed: true</code></td>
 </tr>
 </tbody>
 </table>
-<h3 id="notes">Notes:<a class="headerlink" href="#notes" title="Permanent link">&para;</a></h3>
+<hr />
+<h2 id="what-works-and-what-doesnt-yet">What works and what doesn't yet<a class="headerlink" href="#what-works-and-what-doesnt-yet" title="Permanent link">&para;</a></h2>
+<p><strong>Works</strong></p>
 <ul>
-<li><strong><code>current_stamina</code></strong> defaults to the value of <strong><code>max_stamina</code></strong> if not specified.</li>
-<li><strong><code>temp_stamina</code></strong> represents any temporary stamina the character has gained and is added on top of the current stamina.</li>
-<li><strong><code>height</code></strong> allows you to customize the visual height of the stamina bar to suit your preferences.</li>
-<li><strong><code>recoveries</code></strong> / <strong><code>recoveries_max</code></strong> are both optional and additive: set <code>recoveries_max</code> (with <code>recoveries</code> for the starting count) to add a Recoveries pip row and a <strong>Catch Breath</strong> button under the bar. Omit both and the bar renders exactly as before — no pips, no button.</li>
+<li>Reading view and Live Preview. In Live Preview the block is drawn when your cursor is
+  outside it.</li>
+<li>A bar inside a callout. Clicking saves back into the callout. See
+  <a href="../writing-blocks/#blocks-inside-callouts-and-quotes">Blocks inside callouts and quotes</a>.</li>
+<li>Narrow panes. In a pane about 400 pixels wide or less (a split view, say), the bar folds into
+  two lines: the numbers and gauge on one, the Recovery markers and <strong>Catch Breath</strong> on the
+  next.</li>
+<li>Keyboard use: the bar, the marker row and the Stamina window all work without a mouse.</li>
+<li>Field suggestions while you type. See
+  <a href="../writing-blocks/#autocomplete-inside-a-block">Autocomplete inside a block</a>.</li>
 </ul>
-<h2 id="recoveries-and-winded">Recoveries and Winded<a class="headerlink" href="#recoveries-and-winded" title="Permanent link">&para;</a></h2>
-<p>When <code>recoveries_max</code> is set, the bar gains:</p>
+<p><strong>Doesn't work yet, or works differently than you might expect</strong></p>
 <ul>
-<li>A row of Recovery markers showing how many remain out of the pool. <strong>Clicking a marker
-  sets the count</strong> — clicking the last available one spends exactly one, clicking the
-  first spent one restores exactly one, and any distance is a single click (Draw Steel
-  loses Recoveries in multiples, e.g. "the target loses 1d3 Recoveries"). The row is also
-  a keyboard control: arrow keys step it, Home/End empty and refill it, and a click on a
-  marker leaves the keyboard on the row so you can carry on with the keys. Every change
-  offers an <strong>Undo</strong> in the notice that follows.</li>
-<li>A <strong>Catch Breath</strong> button that spends one Recovery to heal 1/3 of max Stamina (rounded
-  down), capped at <code>max_stamina</code>. Disabled — with the reason as its tooltip — while Dying,
-  with no Recoveries left, at full Stamina, or when the recovery value is 0 (a <code>max_stamina</code>
-  of 2 or less), so it never spends a Recovery for nothing. The popover's "Catch breath"
-  button follows the same rule. It is icon-only; hover it for the label.</li>
-<li>A <strong>Winded</strong>/<strong>Dying</strong> state, per the core rules ("Stamina and Death"): Winded at half
-  Stamina max or below, Dying at 0 Stamina or below. The whole cluster carries it — the
-  frame's colour, the crest's silhouette (shield → alert shield → skull), the state word,
-  and the colour of the current-Stamina numeral — so it is never a colour alone. In print
-  and PDF export it falls back to the badge beside the markers.</li>
+<li><strong><code>style: sheet</code> shows a notice instead of a bar.</strong> It reads "Sheet style is not
+  implemented, use default style". Leave <code>style</code> out, or set it to <code>default</code>.</li>
+<li><strong>On a Canvas the bar is read-only.</strong> It draws, but you can't click it to change it. See
+  <a href="../canvas-character-sheet/">Build a character sheet in Canvas</a>.</li>
+<li><strong>Inside a list item, nothing saves.</strong> A bar indented under a <code>-</code> or <code>1.</code> bullet draws, but
+  clicks aren't saved. Move it out of the list, or into a callout.</li>
+<li><strong>The bar doesn't work out your maximum or Recovery count.</strong> It doesn't know your class, kit
+  or level, so type the numbers in.</li>
 </ul>
-<p>If you would rather not edit by clicking a marker, turn on <strong>Settings → Element defaults
-→ Advanced → "Edit Recoveries with a popover"</strong>: a marker click — or an arrow key on the
-row — then opens a small − / + popover instead of committing straight away, so no single
-stray input can change the count.</p>
-<div class="highlight"><pre><span></span><code>~~~ds-stamina-bar
-max_stamina: 48
-current_stamina: 31
-temp_stamina: 0
-recoveries: 6
-recoveries_max: 10
-~~~
-</code></pre></div>
-<h2 id="interaction">Interaction<a class="headerlink" href="#interaction" title="Permanent link">&para;</a></h2>
+<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Clicking</strong> on the stamina bar opens an editor where you can adjust the <code>current_stamina</code>, <code>max_stamina</code>, and <code>temp_stamina</code> values directly.</li>
-<li>The editor's <strong>Spend Recovery</strong> quick action heals 1/3 of max Stamina and spends one Recovery, when the bar
-  tracks Recoveries (<code>recoveries_max</code> is set). On a bar that tracks none there is nothing to spend, so the button
-  reads <strong>Heal Recovery Value</strong> instead (it heals the same amount and spends nothing), and the first press in an
-  editor window asks you to confirm that before it heals. Cancel or Escape closes just that question.</li>
-<li>The stamina bar <strong>automatically updates</strong> to reflect any changes in the stamina values.</li>
-<li>The bar displays different colors or overlays to indicate various states (e.g., low stamina, temporary stamina).</li>
-</ul>
-<h2 id="how-to-read-the-gauge">How to read the gauge<a class="headerlink" href="#how-to-read-the-gauge" title="Permanent link">&para;</a></h2>
-<p>The bar is a forged gauge rather than a plain left-to-right fill, and it reads differently
-on purpose:</p>
-<ul>
-<li><strong>Zero is a marked bulkhead, not the left edge.</strong> Stamina pours rightward from it, and
-  the engraved reserve to its left is the negative range the rules give a hero (down to
-  −max/2). That reserve only fills once you are actually in it, so green always means
-  "Stamina you have" and red always means "how far past zero you are" — they never share
-  the same stretch of bar.</li>
-<li><strong>Temporary Stamina is a plate bolted on past the pour</strong>, sharing its origin and scale.
-  When temp is present the scale widens to <code>max + temp</code> and a separate mark shows where
-  your real maximum sits, so the plate is always visible and never overflows.</li>
-<li>In a narrow pane (a sidebar leaf, roughly 400px or less) the whole cluster collapses to
-  a two-line <strong>rail</strong>: the readout and gauge on one line, the Recovery markers and Catch
-  Breath on the next.</li>
+<li><a href="../hero-suite/">Track your hero</a>: a Stamina bar, a Counter and Characteristics in one note</li>
+<li><a href="../initiative-tracker/">Initiative tracker</a>: the same Stamina window, for a whole encounter</li>
+<li><a href="../settings/#element-defaults">Settings</a>: <strong>Edit Recoveries with a popover</strong></li>
 </ul>
 
 
@@ -1374,12 +2543,60 @@ on purpose:</p>
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
         
       </main>
       
         <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../gm-trackers/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Montage test tracker">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Montage test tracker
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../statblock/" class="md-footer__link md-footer__link--next" aria-label="Next: Statblock">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Statblock
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
   
   <div class="md-footer-meta md-typeset">
     <div class="md-footer-meta__inner md-grid">
@@ -1410,22 +2627,10 @@ on purpose:</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "navigation.tracking", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-        <script src="../javascripts/mathjax.js"></script>
-      
-        <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
-      
-        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-      
-        <script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
-      
-        <script src="https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js"></script>
-      
-        <script src="../javascripts/tablesort.js"></script>
       
     
   </body>

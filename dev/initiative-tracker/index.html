@@ -27,10 +27,10 @@
         <link rel="canonical" href="https://steelCompendium.io/dev/initiative-tracker/">
       
       
-        <link rel="prev" href="../horizontal-rule/">
+        <link rel="prev" href="../rolling/">
       
       
-        <link rel="next" href="../migrating-to-7/">
+        <link rel="next" href="../negotiation-tracker/">
       
       
         
@@ -41,7 +41,7 @@
     
     
       
-        <title>Initiative Tracker - Steel Compendium: Draw Steel Elements Obsidian Plugin</title>
+        <title>Initiative tracker - Steel Compendium: Draw Steel Elements Obsidian Plugin</title>
       
     
     
@@ -66,8 +66,6 @@
         <style>:root{--md-text-font:"Source Serif 4";--md-code-font:"Roboto Mono"}</style>
       
     
-    
-      <link rel="stylesheet" href="../stylesheets/extra.css">
     
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -142,7 +140,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Initiative Tracker
+              Initiative tracker
             
           </span>
         </div>
@@ -178,6 +176,8 @@
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
         </button>
       </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
       
     </form>
     <div class="md-search__output">
@@ -244,7 +244,7 @@
   <span class="md-ellipsis">
     
   
-    Draw Steel Elements Plugin for Obsidian
+    Home
   
 
     
@@ -263,15 +263,31 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../Features/" class="md-nav__link">
+    
+    
+    
+    
+      
         
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Feature Element
+    Start here
   
 
     
@@ -279,256 +295,22 @@
   
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced-usage/" class="md-nav__link">
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
   
-  
-  <span class="md-ellipsis">
-    
-  
-    Advanced Usage
-  
-
-    
-  </span>
-  
+    Start here
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../canvas-character-sheet/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Build a Character Sheet in Canvas
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../characteristics-element/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Characteristics Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../common-element-fields/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    The element menu, and collapsing a block
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../compendium-migration-map/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Pre-7.0.0 compendium path map — review report
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../compendium-sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Compendium Sync
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../counter/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Counter Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../customizing-a-monster/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Customize a Monster
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../featureblock/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Featureblock Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
   
   
   
@@ -541,7 +323,7 @@
   <span class="md-ellipsis">
     
   
-    Getting Started
+    Getting started
   
 
     
@@ -553,22 +335,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../gm-trackers/" class="md-nav__link">
+      <a href="../yaml-basics/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Montage Test Tracker (ds-montage)
+    YAML in 5 minutes
   
 
     
@@ -580,9 +363,209 @@
     </li>
   
 
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-blocks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing and editing blocks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../common-element-fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The element menu and collapsing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Words used in these docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../running-an-encounter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run an encounter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../customizing-a-monster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Customize a monster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
   
   
   
@@ -595,7 +578,7 @@
   <span class="md-ellipsis">
     
   
-    Track Your Hero
+    Track your hero
   
 
     
@@ -607,22 +590,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../horizontal-rule/" class="md-nav__link">
+      <a href="../canvas-character-sheet/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Horizontal Rule Element
+    Build a character sheet in Canvas
   
 
     
@@ -634,9 +618,127 @@
     </li>
   
 
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling-statblocks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Style your statblocks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rolling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roll dice on ability cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the game
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Running the game
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
   
   
     
@@ -658,7 +760,7 @@
   <span class="md-ellipsis">
     
   
-    Initiative Tracker
+    Initiative tracker
   
 
     
@@ -676,7 +778,7 @@
   <span class="md-ellipsis">
     
   
-    Initiative Tracker
+    Initiative tracker
   
 
     
@@ -702,10 +804,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#quick-start-example" class="md-nav__link">
+  <a href="#make-one-in-30-seconds" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quick Start Example
+        Make one in 30 seconds
       
     </span>
   </a>
@@ -713,22 +815,121 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#how-to-use" class="md-nav__link">
+  <a href="#use-it-at-the-table" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How to Use
+        Use it at the table
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="How to Use">
+    <nav class="md-nav" aria-label="Use it at the table">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#code-block-structure" class="md-nav__link">
+  <a href="#mark-who-has-acted" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Code Block Structure
+        Mark who has acted
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#change-stamina-damage-healing-temporary-stamina" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change Stamina (damage, healing, temporary Stamina)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#minion-squads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Minion squads
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#captains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Captains
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tick-off-actions-as-theyre-used" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tick off actions as they're used
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conditions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conditions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#malice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Malice
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#end-a-round-or-fix-a-mistake-mid-round" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        End a round, or fix a mistake mid-round
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#start-the-encounter-over" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start the encounter over
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#name-the-encounter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Name the encounter
       
     </span>
   </a>
@@ -741,22 +942,116 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#encounter-data-format" class="md-nav__link">
+  <a href="#set-up-an-encounter" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Encounter Data Format
+        Set up an encounter
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Encounter Data Format">
+    <nav class="md-nav" aria-label="Set up an encounter">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#name" class="md-nav__link">
+  <a href="#1-your-heroes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Name
+        1. Your heroes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-the-enemies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. The enemies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-monsters-from-the-compendium-or-from-your-own-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Monsters from the compendium, or from your own notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-minion-squads-and-captains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Minion squads and captains
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-malice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Malice
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-a-title-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. A title (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#putting-it-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Putting it together
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#field-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Field reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Field reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-whole-encounter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The whole encounter
       
     </span>
   </a>
@@ -772,53 +1067,13 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Heroes">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#hero-fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Hero Fields
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#example" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Example
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
         
           <li class="md-nav__item">
   <a href="#enemy-groups" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Enemy Groups
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Enemy Groups">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#enemy-group-fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Enemy Group Fields
+        Enemy groups
       
     </span>
   </a>
@@ -837,56 +1092,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#creature-instance-fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creature Instance Fields
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#example_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Example
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#referencing-statblocks" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Referencing Statblocks
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#minions-and-captains" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Minions and Captains
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#malice" class="md-nav__link">
+  <a href="#malice_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Malice
@@ -894,14 +1100,13 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Malice">
-      <ul class="md-nav__list">
+</li>
         
           <li class="md-nav__item">
-  <a href="#fields" class="md-nav__link">
+  <a href="#conditions-on-a-hero-or-creature" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Fields
+        Conditions on a hero or creature
       
     </span>
   </a>
@@ -909,18 +1114,13 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#example_2" class="md-nav__link">
+  <a href="#fields-the-tracker-writes-for-you" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Example
+        Fields the tracker writes for you
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
         
@@ -930,201 +1130,24 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#interacting-with-the-tracker" class="md-nav__link">
+  <a href="#what-works-and-what-doesnt-yet" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Interacting with the Tracker
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Interacting with the Tracker">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#naming-the-encounter" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Naming the encounter
+        What works and what doesn't yet
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#the-turn-mark" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The turn mark
+        See also
       
     </span>
   </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#heroes_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Heroes
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#enemy-groups_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Enemy Groups
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#stamina-pool-modal-for-minions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stamina Pool Modal for Minions
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#action-checklist" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Action Checklist
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-command-bar-malice" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The Command Bar (Malice)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#round-turn-controls" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Round / Turn Controls
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#reset-encounter-state" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Reset Encounter State
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#stamina-management" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stamina Management
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Stamina Management">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#adjusting-stamina-incrementally" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Adjusting Stamina Incrementally
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#applying-specific-damage-or-healing" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Applying Specific Damage or Healing
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#managing-temporary-stamina" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Managing Temporary Stamina
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#quick-modifiers" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Quick Modifiers
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#conditions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Conditions
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#data-persistence" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Data Persistence
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -1135,36 +1158,10 @@
     </li>
   
 
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../migrating-to-7/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Migrating from 5.x to 7.0.0
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
+              
+            
+              
+                
   
   
   
@@ -1177,7 +1174,7 @@
   <span class="md-ellipsis">
     
   
-    Negotiation Tracker
+    Negotiation tracker
   
 
     
@@ -1189,22 +1186,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../running-an-encounter/" class="md-nav__link">
+      <a href="../gm-trackers/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Run an Encounter
+    Montage test tracker
   
 
     
@@ -1216,9 +1214,610 @@
     </li>
   
 
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../stamina-bar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stamina bar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monsters and abilities
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Monsters and abilities
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../statblock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Statblock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ability card (feature)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../featureblock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Featureblock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium reference (ds-scc)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../horizontal-rule/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Horizontal rule
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Character sheet pieces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Character sheet pieces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../characteristics-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Characteristics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../values-row-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Values row
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../counter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Counter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Compendium
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sync the compendium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-links/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium links
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-vs-snapshot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference or copy?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Settings
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
   
   
   
@@ -1243,22 +1842,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../skills-element/" class="md-nav__link">
+      <a href="../advanced-usage/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Skills Element
+    Per-block overrides, print and narrow panes
   
 
     
@@ -1270,6 +1870,14 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
@@ -1277,15 +1885,67 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Help
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../stamina-bar/" class="md-nav__link">
+      <a href="../known-limitations/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Stamina Bar Element
+    What works and what doesn't yet
   
 
     
@@ -1297,22 +1957,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../statblock/" class="md-nav__link">
+      <a href="../troubleshooting/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Statblock Element
+    Something isn't working
   
 
     
@@ -1324,6 +1985,14 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
@@ -1331,15 +2000,67 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Upgrading
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../styling-statblocks/" class="md-nav__link">
+      <a href="../migrating-to-7/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Style Your Statblocks
+    Migrating to 7.0.0
   
 
     
@@ -1351,22 +2072,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../values-row-element/" class="md-nav__link">
+      <a href="../compendium-migration-map/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Values Row Element
+    Compendium migration map (technical)
   
 
     
@@ -1378,30 +2100,11 @@
     </li>
   
 
-    
+              
+            
+          </ul>
+        </nav>
       
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../writing-blocks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Writing and Editing Blocks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -1433,10 +2136,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#quick-start-example" class="md-nav__link">
+  <a href="#make-one-in-30-seconds" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quick Start Example
+        Make one in 30 seconds
       
     </span>
   </a>
@@ -1444,22 +2147,121 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#how-to-use" class="md-nav__link">
+  <a href="#use-it-at-the-table" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How to Use
+        Use it at the table
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="How to Use">
+    <nav class="md-nav" aria-label="Use it at the table">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#code-block-structure" class="md-nav__link">
+  <a href="#mark-who-has-acted" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Code Block Structure
+        Mark who has acted
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#change-stamina-damage-healing-temporary-stamina" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change Stamina (damage, healing, temporary Stamina)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#minion-squads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Minion squads
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#captains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Captains
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tick-off-actions-as-theyre-used" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tick off actions as they're used
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conditions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conditions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#malice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Malice
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#end-a-round-or-fix-a-mistake-mid-round" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        End a round, or fix a mistake mid-round
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#start-the-encounter-over" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start the encounter over
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#name-the-encounter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Name the encounter
       
     </span>
   </a>
@@ -1472,22 +2274,116 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#encounter-data-format" class="md-nav__link">
+  <a href="#set-up-an-encounter" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Encounter Data Format
+        Set up an encounter
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Encounter Data Format">
+    <nav class="md-nav" aria-label="Set up an encounter">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#name" class="md-nav__link">
+  <a href="#1-your-heroes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Name
+        1. Your heroes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-the-enemies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. The enemies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-monsters-from-the-compendium-or-from-your-own-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Monsters from the compendium, or from your own notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-minion-squads-and-captains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Minion squads and captains
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-malice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Malice
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-a-title-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. A title (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#putting-it-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Putting it together
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#field-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Field reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Field reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-whole-encounter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The whole encounter
       
     </span>
   </a>
@@ -1503,53 +2399,13 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Heroes">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#hero-fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Hero Fields
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#example" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Example
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
         
           <li class="md-nav__item">
   <a href="#enemy-groups" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Enemy Groups
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Enemy Groups">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#enemy-group-fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Enemy Group Fields
+        Enemy groups
       
     </span>
   </a>
@@ -1568,56 +2424,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#creature-instance-fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creature Instance Fields
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#example_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Example
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#referencing-statblocks" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Referencing Statblocks
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#minions-and-captains" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Minions and Captains
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#malice" class="md-nav__link">
+  <a href="#malice_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Malice
@@ -1625,14 +2432,13 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Malice">
-      <ul class="md-nav__list">
+</li>
         
           <li class="md-nav__item">
-  <a href="#fields" class="md-nav__link">
+  <a href="#conditions-on-a-hero-or-creature" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Fields
+        Conditions on a hero or creature
       
     </span>
   </a>
@@ -1640,18 +2446,13 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#example_2" class="md-nav__link">
+  <a href="#fields-the-tracker-writes-for-you" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Example
+        Fields the tracker writes for you
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
         
@@ -1661,201 +2462,24 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#interacting-with-the-tracker" class="md-nav__link">
+  <a href="#what-works-and-what-doesnt-yet" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Interacting with the Tracker
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Interacting with the Tracker">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#naming-the-encounter" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Naming the encounter
+        What works and what doesn't yet
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#the-turn-mark" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The turn mark
+        See also
       
     </span>
   </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#heroes_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Heroes
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#enemy-groups_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Enemy Groups
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#stamina-pool-modal-for-minions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stamina Pool Modal for Minions
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#action-checklist" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Action Checklist
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#the-command-bar-malice" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The Command Bar (Malice)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#round-turn-controls" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Round / Turn Controls
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#reset-encounter-state" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Reset Encounter State
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#stamina-management" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stamina Management
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Stamina Management">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#adjusting-stamina-incrementally" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Adjusting Stamina Incrementally
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#applying-specific-damage-or-healing" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Applying Specific Damage or Healing
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#managing-temporary-stamina" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Managing Temporary Stamina
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#quick-modifiers" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Quick Modifiers
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#conditions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Conditions
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#data-persistence" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Data Persistence
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -1877,401 +2501,979 @@
 
 
 <h1 id="initiative-tracker">Initiative Tracker<a class="headerlink" href="#initiative-tracker" title="Permanent link">&para;</a></h1>
-<p>The Initiative Tracker helps manage combat encounters efficiently. It provides an interactive interface to track heroes, enemy groups, their health, conditions, and turn order.</p>
-<p>The Initiative Tracker uses YAML-defined data to represent the state of an encounter, including heroes, enemy groups, and the villain's power level. The YAML codeblock is where the initial encounter data is configured, but it will also be where state is persisted for easy transfer to other systems via whatever file-sync solution you use.</p>
-<p><img alt="initiative-tracker" src="../Media/initiative-tracker.gif" /></p>
-<p>Running a fight start to finish, with pictures:
+<p>Run a fight at the table. The initiative tracker keeps turn order, Stamina, conditions,
+minion squads and Malice for you, and saves every click back into your note.</p>
+<p><img alt="The initiative tracker in use: the encounter is named, two heroes are marked as having acted, Malice goes up by two, a Malice gain is logged, and the round advances" src="../Media/initiative-tracker.gif" /></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Block name</strong></td>
+<td><code>ds-initiative</code>. Shorter names that do the same thing: <code>ds-it</code>, <code>ds-init</code>, <code>ds-initiative-tracker</code></td>
+</tr>
+<tr>
+<td><strong>Fastest way to make one</strong></td>
+<td>Type <code>/ds</code> in a note and pick <strong>Initiative tracker</strong></td>
+</tr>
+<tr>
+<td><strong>Where your changes go</strong></td>
+<td>Into the block itself. Close the note, come back tomorrow, and the fight is where you left it</td>
+</tr>
+<tr>
+<td><strong>Needs the compendium?</strong></td>
+<td>Only if you pull monsters from it (<a href="../compendium-sync/">Sync the compendium</a>, <a href="../compendium-reference/">Compendium reference</a>)</td>
+</tr>
+</tbody>
+</table>
+<div class="grid cards">
+<ul>
+<li>
+<p><strong><a href="#use-it-at-the-table">Use it at the table</a></strong></p>
+<p>Turns, Stamina, conditions, minion squads, Malice and rounds.</p>
+</li>
+<li>
+<p><strong><a href="#set-up-an-encounter">Set up an encounter</a></strong></p>
+<p>Put in your heroes and your monsters, one step at a time.</p>
+</li>
+<li>
+<p><strong><a href="#field-reference">Field reference</a></strong></p>
+<p>Every line the block understands, in tables.</p>
+</li>
+<li>
+<p><strong><a href="#what-works-and-what-doesnt-yet">What works and what doesn't yet</a></strong></p>
+<p>Known limits, so you don't have to guess.</p>
+</li>
+</ul>
+</div>
+<p>Want the whole thing in order, from an empty note to the last round? Follow
 <a href="../running-an-encounter/">Run an encounter</a>.</p>
-<h2 id="quick-start-example">Quick Start Example<a class="headerlink" href="#quick-start-example" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>~~~ds-initiative
-heroes:
-  - name: "Frodo Baggins"
-    max_stamina: 80
-    image: "images/frodo.png"
-  - name: "Samwise Gamgee"
-    max_stamina: 90
-    image: "images/sam.png"
-enemy_groups:
-  - name: "Mordor Forces"
-    creatures:
-      - name: "Orc"
-        max_stamina: 40
-        amount: 4
-        image: "images/orc.png"
-      - name: "Troll"
-        max_stamina: 150
-        amount: 1
-        image: "images/troll.png"
-malice:
-  value: 5
-~~~
-</code></pre></div>
-<p>In the above example, there are two Heroes and one Enemy Group (Initiative Groups) named "Mordor Forces," which contains 4 Orcs and 1 Troll. The Villain Power starts at <code>5</code>.</p>
-<h2 id="how-to-use">How to Use<a class="headerlink" href="#how-to-use" title="Permanent link">&para;</a></h2>
-<p>To use the Initiative Tracker, you need to include a code block with the <code>ds-initiative</code> language identifier (or the shorter <code>ds-it</code> / <code>ds-init</code>) in your Obsidian note. Inside this code block, you define your encounter data in YAML format.</p>
-<p>To save the typing, type <strong><code>/ds</code></strong> in the editor and pick <em>Initiative tracker</em> for a
-filled-in example.</p>
-<p>In the plugin settings, you can configure a <a href="../settings/#initiative-tracker">default image</a> to use if none is provided.</p>
-<h3 id="code-block-structure">Code Block Structure<a class="headerlink" href="#code-block-structure" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>~~~ds-initiative # Your encounter data here
-heroes:
-  - name: "Aragorn"
-    max_stamina: 120
-enemy_groups:
-  - name: "Orc Horde"
-    creatures:
-      - name: "Orc Warrior"
-        max_stamina: 50
-        amount: 3
-malice:
-  value: 2
-~~~
-</code></pre></div>
-<h2 id="encounter-data-format">Encounter Data Format<a class="headerlink" href="#encounter-data-format" title="Permanent link">&para;</a></h2>
-<p>The encounter data consists of three main sections, plus an optional title:</p>
+<h2 id="make-one-in-30-seconds">Make one in 30 seconds<a class="headerlink" href="#make-one-in-30-seconds" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>Name</strong> (optional): a title for the encounter, shown above the Heroes.</li>
-<li><strong>Heroes</strong>: Player characters participating in the encounter.</li>
-<li><strong>Enemy Groups</strong>: Groups of enemies, each containing one or more types of creatures.</li>
-<li><strong>Malice</strong>: The current villain power level.</li>
+<li>Open a note in <strong>Editing view</strong>.</li>
+<li>On an empty line, type <code>/ds</code>, then keep typing <code>init</code> and pick <strong>Initiative tracker</strong>.
+   (Or open the command palette, <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-p">P</kbd></span> / <span class="keys"><kbd class="key-command">Cmd</kbd><span>+</span><kbd class="key-p">P</kbd></span>, and run
+   <strong>Insert Draw Steel: Initiative tracker</strong>.)</li>
+<li>Switch to <strong>Reading view</strong> with <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-e">E</kbd></span> (<span class="keys"><kbd class="key-command">Cmd</kbd><span>+</span><kbd class="key-e">E</kbd></span> on a Mac).</li>
 </ol>
-<h3 id="name">Name<a class="headerlink" href="#name" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>name</code> (string, optional): the encounter's title, e.g. <code>name: "Ambush at the Ford"</code>. It
-    is shown as a heading at the top of the tracker, and as part of the one-line form when the
-    tracker is collapsed. Leave it out for an untitled encounter. You can also set it from the
-    tracker itself: see <a href="#naming-the-encounter">Naming the encounter</a>. Resetting the
-    encounter's state never clears it.</li>
-</ul>
-<div class="highlight"><pre><span></span><code><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Ambush</span><span class="nv"> </span><span class="s">at</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">Ford"</span>
-<span class="nt">heroes</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Aragorn"</span>
-<span class="w">    </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">120</span>
-</code></pre></div>
-<h3 id="heroes">Heroes<a class="headerlink" href="#heroes" title="Permanent link">&para;</a></h3>
-<h4 id="hero-fields">Hero Fields<a class="headerlink" href="#hero-fields" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>name</code> (string, required): The name of the hero.</li>
-<li><code>max_stamina</code> (number, required): The maximum health points (stamina) of the hero.</li>
-<li><code>statblock</code> (string or object, optional): A reference to a statblock file or an inline statblock object. If provided, <code>name</code>, <code>max_stamina</code>, and <code>image</code> will be populated from the referenced statblock if they are not explicitly set.</li>
-<li><code>current_stamina</code> (number, optional): The current health points of the hero. Defaults to <code>max_stamina</code> if not provided.</li>
-<li><code>temp_stamina</code> (number, optional): Temporary health points (stamina). Defaults to <code>0</code>.</li>
-<li><code>image</code> (string, optional): Path to the hero's image.</li>
-<li><code>conditions</code> (list of strings, optional): List of condition keys affecting the hero.</li>
-<li><code>has_taken_turn</code> (boolean, managed): Indicates if the hero has taken their turn. Managed by the tracker.</li>
-</ul>
-<h4 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><span class="nt">heroes</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Gandalf"</span>
-<span class="w">    </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
-<span class="w">    </span><span class="nt">current_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">85</span>
-<span class="w">    </span><span class="nt">temp_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
-<span class="w">    </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="s">"images/gandalf.png"</span>
-<span class="w">    </span><span class="nt">conditions</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"blinded"</span>
-</code></pre></div>
-<h3 id="enemy-groups">Enemy Groups<a class="headerlink" href="#enemy-groups" title="Permanent link">&para;</a></h3>
-<p>An enemy group represents a collection of creatures that act together in the initiative order.</p>
-<h4 id="enemy-group-fields">Enemy Group Fields<a class="headerlink" href="#enemy-group-fields" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>name</code> (string, required): The name of the enemy group.</li>
-<li><code>creatures</code> (list of creatures, required): List of creature definitions.</li>
-<li><code>is_squad</code> (boolean, optional): Indicates if the creatures in this group are a squad of minions. Defaults to <code>false</code>.</li>
-<li><code>minion_stamina_pool</code> (number, managed): The current combined stamina pool of the group's minion squad. Managed by the tracker. A group holding <strong>more than one</strong> squad keeps each squad's pool on the minion creature itself (see the creature field of the same name) and leaves this one unset.</li>
-<li><code>has_taken_turn</code> (boolean, managed): Indicates if the group has taken a turn. Managed by the tracker.</li>
-<li><code>selectedInstanceKey</code> (string, managed): The key of the currently selected creature instance. Managed by the tracker.</li>
-</ul>
-<h4 id="creatures">Creatures<a class="headerlink" href="#creatures" title="Permanent link">&para;</a></h4>
-<p>Each creature in the creatures list has the following fields:</p>
-<ul>
-<li><code>name</code> (string, required): The name of the creature.</li>
-<li><code>max_stamina</code> (number, required): The maximum health points of the creature.</li>
-<li><code>statblock</code> (string or object, optional): A reference to a statblock file or an inline statblock object. If provided, <code>name</code>, <code>max_stamina</code>, and <code>image</code> will be populated from the referenced statblock if they are not explicitly set.</li>
-<li><code>amount</code> (number, required): The number of instances of this creature. If you change it by hand in a block that already tracks instances, the existing creatures keep their stamina and conditions: raising it adds new creatures at the end (full stamina, no conditions) and lowering it removes creatures from the end of the list. A squad's shared minion stamina pool is not changed.</li>
-<li><code>instances</code> (list of CreatureInstance, managed): List of creature instances. Managed by the tracker.</li>
-<li><code>image</code> (string, optional): Path to the creature's image.</li>
-<li><code>squad_role</code> (string, optional): If this Enemy Group is a squad, the creature's role in it — <code>minion</code> (a squad sharing one stamina pool), <code>captain</code> (attached to one squad), or <code>attached</code> (travelling with the squad, not currently its captain). Every creature in a squad group must declare one.</li>
-<li><code>captain_of</code> (string, optional): For a <code>captain</code> in a group holding <strong>more than one</strong> squad, the <code>name</code> of the minion creature they lead. Omit it in a one-squad group — a captain with no <code>captain_of</code> leads the group's first squad.</li>
-<li><code>minion_stamina_pool</code> (number, managed): A <code>minion</code> creature's own shared stamina pool, used when the group holds more than one squad. Managed by the tracker; a one-squad group keeps its pool on the enemy group instead, so existing encounters are unchanged.</li>
-<li><code>actions</code> (object, managed): A <code>minion</code> creature's shared squad action checklist (<code>move</code>, <code>main</code>, <code>maneuver</code>, <code>second_move</code>, <code>triggered</code>). Managed by the tracker; see <a href="#action-checklist">Action Checklist</a>.</li>
-</ul>
-<h4 id="creature-instance-fields">Creature Instance Fields<a class="headerlink" href="#creature-instance-fields" title="Permanent link">&para;</a></h4>
-<ul>
-<li><code>id</code> (number, managed): Unique identifier for the instance.</li>
-<li><code>current_stamina</code> (number, managed): Current stamina of the instance.</li>
-<li><code>temp_stamina</code> (number, managed): Current temporary stamina of the instance.</li>
-<li><code>isDead</code> (boolean, managed): Indicates if the creature instance is dead.</li>
-<li><code>conditions</code> (list of strings, managed): Conditions affecting the instance.</li>
-</ul>
-<h4 id="example_1">Example<a class="headerlink" href="#example_1" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><span class="nt">enemy_groups</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Goblin</span><span class="nv"> </span><span class="s">Gang"</span>
-<span class="w">    </span><span class="nt">creatures</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Goblin"</span>
-<span class="w">        </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
-<span class="w">        </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
-<span class="w">        </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="s">"images/goblin.png"</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Undead</span><span class="nv"> </span><span class="s">Horde"</span>
-<span class="w">    </span><span class="nt">is_squad</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<span class="w">    </span><span class="nt">creatures</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Skeleton"</span>
-<span class="w">        </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span>
-<span class="w">        </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span>
-<span class="w">        </span><span class="nt">image</span><span class="p">:</span><span class="w"> </span><span class="s">"images/skeleton.png"</span>
-<span class="w">        </span><span class="nt">squad_role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minion</span>
-</code></pre></div>
-<p>In this example, "Goblin Gang" is a regular enemy group, while "Undead Horde" is a minion group consisting of 10 Skeletons.</p>
-<h3 id="referencing-statblocks">Referencing Statblocks<a class="headerlink" href="#referencing-statblocks" title="Permanent link">&para;</a></h3>
-<p>You can reference existing statblocks to populate creature or hero data (Name, Max Stamina, and Image). This is done using the <code>statblock</code> field.</p>
-<p>The reference supports multiple formats:</p>
+<p>You now have a working example fight with two heroes and a group of monsters. Click
+around: nothing you do can break it. When you're ready to put in your own party, go to
+<a href="#set-up-an-encounter">Set up an encounter</a>.</p>
+<hr />
+<h2 id="use-it-at-the-table">Use it at the table<a class="headerlink" href="#use-it-at-the-table" title="Permanent link">&para;</a></h2>
+<p><img alt="An initiative tracker with a title, two heroes, the Malice bar, and an enemy group of four orcs and a troll" src="../Media/initiative-tracker.png" /></p>
+<p>From top to bottom:</p>
 <ol>
-<li><strong>Compendium code</strong>: <code>scc.v1:mcdm.monsters.v1/monster.goblin.statblock/goblin-stinker</code> —
-   resolved against your <a href="../compendium-sync/">synced compendium</a>, so it doesn't depend on
-   where the file sits in your vault.</li>
-<li><strong>Full Path from vault root</strong>: <code>Homebrew/monsters/MonsterName.md</code> (with or without <code>.md</code>)</li>
-<li><strong>Path inside your compendium folder</strong>: <code>DS Compendium/monster/goblin/statblock/goblin-stinker</code>
-   (with or without <code>.md</code>)</li>
-<li><strong>File Name</strong>: <code>MonsterName</code> (with or without <code>.md</code>) looks for <code>MonsterName.md</code> anywhere in the vault </li>
-<li><strong>Link</strong>: <code>[[MonsterName]]</code> will use the first found link matching the name.  </li>
+<li><strong>The title</strong> of the encounter.</li>
+<li><strong>Heroes</strong>. The round counter and the <strong>Advance round</strong> button sit on the same line as
+   the "Heroes" heading.</li>
+<li><strong>The Malice bar</strong>: the Malice pool, its log, and a quick-add.</li>
+<li><strong>Enemy groups</strong>. Each group lists its creatures as a grid of small cells. Click a cell
+   to open that creature's details above the grid.</li>
 </ol>
-<p><strong>Important:</strong> if using File Name or Link and there are multiple files with the same name, the chosen one is not guaranteed. To ensure the correct file, specify the full path or the compendium code.</p>
-<p>When a statblock is referenced by path, name or link, the plugin will look for the first Draw Steel Element code block (<code>ds-statblock</code> or similar) in that file and use its data.</p>
-<p><strong>Example using references:</strong></p>
-<div class="highlight"><pre><span></span><code><span class="nn">...</span>
-<span class="nt">enemy_groups</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Dragon</span><span class="nv"> </span><span class="s">Encounter"</span>
-<span class="w">    </span><span class="nt">creatures</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">statblock</span><span class="p">:</span><span class="w"> </span><span class="s">"Thorn</span><span class="nv"> </span><span class="s">Dragon"</span>
-<span class="w">        </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">statblock</span><span class="p">:</span><span class="w"> </span><span class="s">"scc.v1:mcdm.monsters.v1/monster.goblin.statblock/goblin-stinker"</span>
-<span class="w">        </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
-</code></pre></div>
-<p>In this case, the <code>Thorn Dragon</code>'s name, max stamina (or stamina), and image will be automatically loaded. You can still override these values by explicitly providing them in the YAML.</p>
-<h3 id="minions-and-captains">Minions and Captains<a class="headerlink" href="#minions-and-captains" title="Permanent link">&para;</a></h3>
-<p>Minions are groups of weaker creatures that share a combined stamina pool and act together in combat. They are managed differently from regular creatures in the Initiative Tracker.</p>
-<p>To define a minion group, set the <code>is_squad</code> field to <code>true</code> in the enemy group definition.  In a <code>creature</code> object, set the <code>squad_role</code> field to <code>minion</code>.</p>
-<p><strong>More than one squad per group.</strong> A squad group may hold several <code>minion</code> creatures, and each one is its own squad with its own stamina pool — the shape published encounters use when a single group fields, say, two squads of the same minion (Delian Tomb, Encounter W1). Nothing changes for a group with one squad: its pool stays where it always was, on the enemy group.</p>
-<p><strong>Captains.</strong> Add another <code>creature</code> to the group with <code>squad_role: captain</code>. The tracker marks the captain's roster cell with a crown badge and a forged frame, pulls it to the front of the squad, and calls out "Captain down" when the captain drops to 0 — the moment the rules allow a replacement.</p>
-<p><strong>Changing the captain.</strong> Click a creature's cell to open it, then click the badge beside its name: the captain's badge reads <strong>Captain</strong> and relieves them; any other non-minion creature's reads <strong>Make captain</strong> and promotes it (naming the squad, when the group holds more than one). A relieved captain becomes <code>squad_role: attached</code> and stays in the group. Minions are never captain candidates — the rules require a non-minion creature.</p>
-<p><strong>The "With Captain" Stamina bonus (SC-195).</strong> "While a minion squad has a captain, each minion in the squad gains the benefits noted at the 'With Captain' entry on their stat block" (Draw Steel Monsters). When that benefit is a Stamina bonus, the tracker applies it automatically: with a live captain bound, the pool's per-minion Stamina is <code>base + N</code>, so the shared pool is <code>(base + N) × squad size</code> instead of the plain <code>base × squad size</code>. The bonus is per-minion and conditional — a squad whose captain is down, relieved, or never had one gets the plain pool.</p>
+<p>Every hero, and every creature you open, has the same row:</p>
 <ul>
-<li><strong>Where N comes from.</strong> If the minion creature's <code>statblock:</code> reference resolves to a stat block whose "With Captain" entry matches the shape <code>+N bonus to Stamina</code> (the shape every Stamina-flavored entry in the Monsters book uses), the tracker parses N automatically. Any other shape ("Gain an edge on strikes", a speed/damage bonus, …) is left alone — the tracker only ever acts on a Stamina bonus, silently ignoring everything else (it still displays on the statblock element's own "With Captain" cell).</li>
-<li><strong><code>with_captain_stamina</code> (number, optional).</strong> An explicit override on the minion <code>creature</code> entry, for a ref-less/homebrew squad or to override a statblock's string. Wins over a parsed value when both are present:
-  <div class="highlight"><pre><span></span><code><span class="nt">creatures</span><span class="p">:</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Hobgoblin</span><span class="nv"> </span><span class="s">Recruit"</span>
-<span class="w">    </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">9</span>
-<span class="w">    </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6</span>
-<span class="w">    </span><span class="nt">squad_role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minion</span>
-<span class="w">    </span><span class="nt">with_captain_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Hobgoblin</span><span class="nv"> </span><span class="s">Captain"</span>
-<span class="w">    </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
-<span class="w">    </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
-<span class="w">    </span><span class="nt">squad_role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">captain</span>
-</code></pre></div></li>
-<li><strong>What triggers a recompute.</strong> The pool's current AND max both move by <code>N × the number of minions currently alive</code>, applied only at the moment the bonus turns on or off: a captain is promoted or relieved, a captain's Stamina drops to 0 (down), or a down captain is healed back above 0 while still bound. A promote immediately followed by a relieve (with no deaths in between) nets to zero. The current value is never allowed to go below 0. Minion deaths never shrink the pool's max on their own (the death ladder is a fixed, absolute count from the pool's own high-water mark) — only a bonus on/off crossing moves it.</li>
-<li><strong>Where it shows.</strong> The pool's numbers (<code>current/max (per-minion)</code>) already reflect the bonus — there's no separate arithmetic shown on the row. The captain's own badge carries the "why": its word extends to <strong>"Captain +N Sta"</strong> while the bonus is active (the crown glyph and colour stay secondary channels, never the only signal).</li>
+<li>a <strong>portrait</strong> on the left (a hero's portrait is also its turn button);</li>
+<li>the <strong>name</strong>, with a small <strong>+</strong> button under it for conditions;</li>
+<li><strong>four small action buttons</strong> in the row's top-right corner;</li>
+<li>a <strong>Stamina bar</strong>, with the Stamina number (for example <strong>80 / 80</strong>) at its right end.</li>
 </ul>
-<h3 id="malice">Malice<a class="headerlink" href="#malice" title="Permanent link">&para;</a></h3>
-<h4 id="fields">Fields<a class="headerlink" href="#fields" title="Permanent link">&para;</a></h4>
+<div class="admonition info">
+<p class="admonition-title">Every click is saved in your note</p>
+<p>The tracker writes its state (Stamina, conditions, turns, Malice, the round) back into
+the block's text. Close Obsidian and reopen it, or open the note on another device that
+syncs your vault, and the fight is exactly where you left it.</p>
+</div>
+<h3 id="mark-who-has-acted">Mark who has acted<a class="headerlink" href="#mark-who-has-acted" title="Permanent link">&para;</a></h3>
+<p>Each hero and each enemy group has a <strong>turn mark</strong>:</p>
 <ul>
-<li><code>value</code> (number, required): The current villain power level.</li>
-<li><code>round_gain</code> (number, optional): Malice automatically added to the pool (and logged)
-    each time you press "Advance round". Leave unset for no auto-gain — there's no
-    built-in default, since the amount depends on your table/adventure. Trigger-based
-    gains (e.g. a monster feature that grants +3 Malice) stay manual via the quick-add
-    below instead. A negative <code>round_gain</code> is applied too, but the pool never goes below 0.</li>
-<li><code>log</code> (list, managed): The spend/gain log (<code>{round, amount, label}</code>, oldest first).
-    Managed by the tracker — populated by "Advance round" (when <code>round_gain</code> is set) and
-    the quick-add control. Capped at the 50 most recent entries; older entries drop off
-    automatically. <code>amount</code> is the change the pool actually made (negative for a spend), so
-    each entry records what the pool really did (the −/+ stepper changes Malice without a log
-    entry, so the log is not a running total). When the pool stopped at 0 and made a smaller change than was
-    asked for (the typed amount, or <code>round_gain</code>), the entry also has <code>requested</code>, the amount
-    asked for (<code>{round, amount, label, requested}</code>); an entry that was not capped has no
-    <code>requested</code> key.</li>
+<li>an <strong>empty ring</strong> means <em>has not acted yet</em>;</li>
+<li>a <strong>solid seal with a diamond on it</strong> means <em>has acted</em>;</li>
+<li>while you hover over it, the mark shows a <strong>faded seal</strong>, a preview of what a click does.</li>
 </ul>
-<h4 id="example_2">Example<a class="headerlink" href="#example_2" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code><span class="nt">malice</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
-<span class="w">  </span><span class="nt">round_gain</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
-</code></pre></div>
-<h2 id="interacting-with-the-tracker">Interacting with the Tracker<a class="headerlink" href="#interacting-with-the-tracker" title="Permanent link">&para;</a></h2>
-<p>Once your encounter is defined, the Initiative Tracker provides an interactive UI in your note.</p>
-<h3 id="naming-the-encounter">Naming the encounter<a class="headerlink" href="#naming-the-encounter" title="Permanent link">&para;</a></h3>
-<p>The title sits at the top of the tracker. Click it (or Tab to it and press Enter) to edit:
-type a name and press <strong>Enter</strong> or click away to save, or press <strong>Escape</strong> to leave it as it
-was. "Click away" means a click anywhere else: on another part of the tracker, on another
-Draw Steel card in the same note, on the same tracker in a second pane, or on the note itself.
-Clearing the field removes the title. An untitled tracker shows a small, quiet "Untitled
-encounter" prompt in that spot (on screen only — it never prints). If you write the name by
-hand, <code>name: 1984</code> or <code>name: true</code> is kept as the text "1984" / "true". In a read-only view
-(canvas, for example) the title is plain text, or absent if the encounter has none.</p>
-<h3 id="the-turn-mark">The turn mark<a class="headerlink" href="#the-turn-mark" title="Permanent link">&para;</a></h3>
-<p>Heroes and enemy groups share one turn mark, in three states: an <strong>empty engraved ring</strong>
-(has not acted), a <strong>struck steel seal</strong> bearing a diamond (has acted), and a <strong>ghosted seal</strong>
-while you hover to toggle it. The shapes differ, so the state never depends on colour alone.</p>
-<h3 id="heroes_1">Heroes<a class="headerlink" href="#heroes_1" title="Permanent link">&para;</a></h3>
+<p>The shapes are different, so you can tell them apart without relying on color.</p>
 <ul>
-<li><strong>Turn Indicator</strong>: Click a hero's <strong>portrait</strong> to mark whether they have taken their
-    turn — the ring in the portrait's lower-right corner becomes a struck steel seal once they
-    have. (With portraits turned off there is no picture to click, so the same ring/seal
-    next to the name takes over as the control instead.)</li>
-<li><strong>Stamina Management</strong>: Click on the hero's stamina display to open a modal where you can:<ul>
-<li>Apply damage or healing.</li>
-<li>Adjust temporary stamina points.</li>
+<li><strong>Heroes</strong>: click the hero's <strong>portrait</strong>. The mark sits in the portrait's lower-right corner.</li>
+<li><strong>Enemy groups</strong>: an enemy group has no portrait, so click the <strong>ring next to the group's
+  name</strong>.</li>
 </ul>
-</li>
-<li><strong>Conditions</strong>: Add or remove conditions affecting the hero.</li>
-</ul>
-<h3 id="enemy-groups_1">Enemy Groups<a class="headerlink" href="#enemy-groups_1" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Turn Indicator</strong>: An enemy group has no portrait to click, so its turn control is the
-    ring/seal button next to its name (the same mark the heroes use).</li>
-<li><strong>Creature Grid</strong>:<ul>
-<li><strong>Selection</strong>: Click on a creature instance to view its details.</li>
-<li><strong>Health Management</strong>:<ul>
-<li><strong>Regular Creatures</strong>: Double-click on a creature instance to open the health management modal.</li>
-<li><strong>Minions</strong>: Click on the stamina display of the minion group to open the Minion Stamina Pool modal.</li>
-</ul>
-</li>
-</ul>
-</li>
-</ul>
-<h3 id="stamina-pool-modal-for-minions">Stamina Pool Modal for Minions<a class="headerlink" href="#stamina-pool-modal-for-minions" title="Permanent link">&para;</a></h3>
-<p>The Stamina Pool modal for Minions allows you to manage the combined stamina of a minion group.  This modal works similarly to the Stamina Modals for normal creatures, but has some additional functionality.</p>
-<p>When the Stamina Pool of minions gets reduced to thresholds that would kill a minion, the modal will allow the user to select which minion to kill.  The modal has some guardrails in place to help ensure the Director is following minion rules, but its not perfect and there is some flexibility. </p>
-<p>Damage that is more than the squad has left (an area attack that overkills, say) simply kills every minion still standing. A dead minion stays dead: healing the squad can't lift the pool above what the living minions are worth, and the modal tells you that limit instead of applying the heal.</p>
-<p>When a group holds more than one minion squad, the window's title names the squad you opened ("Wolves - Dire Wolf - Minion Stamina Pool"). Squads of the same creature are numbered in the order the tracker lists them, top to bottom: "River - Flow of the River (squad 1) - Minion Stamina Pool", then "(squad 2)".</p>
-<p><img alt="minion-stamina-pool-modal" src="../Media/minion-stamina-pool-modal.png" /></p>
-<h3 id="action-checklist">Action Checklist<a class="headerlink" href="#action-checklist" title="Permanent link">&para;</a></h3>
-<p>Each hero and each creature instance shows a small [Main] [Maneuver] [Move] [Triggered]
-checklist below its name — click a chip to toggle it on/off as that actor spends the
-action during their turn. "Triggered" is per-round rather than per-turn (a creature gets
-at most one triggered action each round), so it clears on "Advance round" but not on
-"Reset turns (this round)". The checklist is purely a bookkeeping aid; nothing else in
-the tracker reads it.</p>
-<p><strong>Minion squads share one checklist.</strong> Minions act together, and the rules give them a
-narrower turn than everyone else: "each minion can take only a move action and a main
-action, a move action and a maneuver, or two move actions" — never a main action <em>and</em> a
-maneuver. So a <code>minion</code> creature in a squad group shows one [Move] [Main | Maneuver |
-Second move] [Triggered] checklist for the whole squad (on whichever of its minions you
-have open), and Main, Maneuver and Second move are mutually exclusive — pressing one
-releases the other two. Triggered stays, because minions can still make opportunity
-attacks. A group holding several squads gets one checklist per squad. The captain (and
-any attached creature) keeps the ordinary four-toggle checklist — "a captain … isn't
-limited in their action options as minions are."</p>
-<h3 id="the-command-bar-malice">The Command Bar (Malice)<a class="headerlink" href="#the-command-bar-malice" title="Permanent link">&para;</a></h3>
-<p>The Malice controls sit in a single full-width bar between the Heroes and the Enemy
-Groups: the pool stepper and the log disclosure on the left, the quick-add on the right,
-and the log's drawer opening full-width beneath the bar. In a narrow pane (a split view)
-the bar stacks into a single column. The round counter and <em>Advance round</em>
-live on the Heroes heading line instead (see below).</p>
-<p><strong>Adjusting the pool</strong>: the pool is a stepper — a <strong>−</strong> and a <strong>+</strong> button always shown on
-either side of the current Malice value.
-Malice never goes below 0: <strong>−</strong> is disabled at 0, a spend (or a negative <code>round_gain</code>) stops
-at 0, and a hand-edited negative <code>value</code> counts as 0. The log records the change that really
-happened (see below).</p>
-<p><strong>Malice log</strong>: Click "Malice log · N entries" to open a small read-only list of every
-gain/spend (<code>R&lt;round&gt;: +/-&lt;amount&gt; — &lt;label&gt;</code>), most recent additions preserved, oldest
-entries dropped once the log exceeds 50 entries. Printed handouts always show the log
-open. The amount is what the pool actually did, and a line the pool capped at 0 also shows
-what was asked for: from Malice 2, a quick-add of −5 reads <code>R2: -2 — Spend (-5, capped at 0)</code>,
-and from 0 a negative <code>round_gain</code> of −3 reads <code>R3: 0 — Round gain (-3, capped at 0)</code> (a change
-of zero reads <code>0</code>, not <code>+0</code>).</p>
-<p><strong>Quick-add</strong>: Enter an amount and a label (e.g. "3" / "Feytouched") and click "Add" — or
-press <strong>Enter</strong> in either field — to log a manual, trigger-based Malice gain (or spend,
-using a negative amount) without waiting for a round to advance. Amounts are whole numbers.
-If the amount is missing ("Amount required"), is not a whole number such as <code>1.5</code> or <code>1e2</code>
-("Whole numbers only"), is zero ("Not zero"), or the label is empty ("Label required"),
-nothing is added: the offending field is focused, gets a heavier edge, and the reason shows
-in the field and on a line under the row until you start typing.</p>
-<h3 id="round-turn-controls">Round / Turn Controls<a class="headerlink" href="#round-turn-controls" title="Permanent link">&para;</a></h3>
-<p>The round counter and the <strong>Advance round</strong> button sit on the same line as the "Heroes"
-heading (they wrap onto the next line in a narrow pane). The other round control lives in the
-tracker's <strong>menu</strong> — hover the tracker and look at the small icon panel above its top-right
-corner. The two are <strong>not</strong> interchangeable:</p>
-<ul>
-<li><strong>"Reset turns (this round)"</strong> (menu, circular-arrow icon): Clears every turn indicator and
-    per-actor action checklist (Main/Maneuver/Move/Triggered) back to unmarked, <strong>without</strong>
-    advancing the round counter or granting any configured Malice round gain. No confirmation —
-    a brief notice says it happened. Use this for a mid-round correction — e.g. undoing a
-    misclick, or re-running the current round from the top.</li>
-<li><strong>"Advance round"</strong> (button by the Heroes heading): The full round-boundary transition —
-    increments the round counter, clears every turn indicator and action checklist (same as
-    "Reset turns"), and (if a Malice round gain is configured) adds it to the villain power
-    pool and logs it. Use this when the round has actually ended.</li>
-</ul>
-<h3 id="reset-encounter-state">Reset Encounter State<a class="headerlink" href="#reset-encounter-state" title="Permanent link">&para;</a></h3>
-<p>Choose <strong>"Reset encounter state"</strong> (menu, eraser icon) to clear all "state" data from the
-tracker after a confirmation. All state will be lost including current stamina, conditions,
-turn tracker, and villain power; the encounter's <code>name</code> is kept. <strong>Warning: this is a
-destructive operation</strong></p>
-<p>(Both menu items are omitted in read-only views.)</p>
-<h3 id="stamina-management">Stamina Management<a class="headerlink" href="#stamina-management" title="Permanent link">&para;</a></h3>
-<p><img alt="initiative-tracker-stamina-modal.png" src="../Media/initiative-tracker-stamina-modal.png" /></p>
-<h4 id="adjusting-stamina-incrementally">Adjusting Stamina Incrementally<a class="headerlink" href="#adjusting-stamina-incrementally" title="Permanent link">&para;</a></h4>
-<ul>
-<li>Use the <strong>"+"</strong> and <strong>"-"</strong> buttons next to the stamina value to increment or decrement by 1.</li>
-<li>Alternatively, edit the stamina value directly in the input field.</li>
-</ul>
-<h4 id="applying-specific-damage-or-healing">Applying Specific Damage or Healing<a class="headerlink" href="#applying-specific-damage-or-healing" title="Permanent link">&para;</a></h4>
+<p>If you turn portraits off (<strong>Settings → Draw Steel Elements → Appearance → Initiative
+portraits</strong>), there is no picture to click: each hero gets the same ring next to its name
+instead.</p>
+<h3 id="change-stamina-damage-healing-temporary-stamina">Change Stamina (damage, healing, temporary Stamina)<a class="headerlink" href="#change-stamina-damage-healing-temporary-stamina" title="Permanent link">&para;</a></h3>
+<p><strong>Click the Stamina number</strong> at the right end of a hero's row. For a creature, either
+<strong>double-click its cell</strong> in the group's grid, or click the cell once and then click the
+Stamina number in the details row that opens.</p>
+<p><img alt="The Stamina window for Frodo Baggins: an Apply box with Damage and Healing buttons on the left, the Stamina and Temporary Stamina steppers in the middle, Kill and Full Heal on the right, Reset at the bottom left and the apply button at the bottom right" src="../Media/initiative-tracker-stamina-modal.png" /></p>
+<p>The window has three parts. <strong>Nothing is saved until you press the button in the
+bottom-right corner.</strong> That button's label tells you what it will do (for example
+"Lose 7 Stamina"); while nothing has changed it reads <strong>No Stamina Change</strong>. <strong>Reset</strong>
+(bottom left) undoes what you've set up so far, and closing the window saves nothing.</p>
+<p><strong>To apply damage or healing:</strong></p>
 <ol>
-<li><strong>Enter Amount</strong>: Input the amount in the "Apply" field.</li>
-<li><strong>Click "Damage" or "Healing"</strong>:<ul>
-<li><strong>Damage</strong>: Reduces temporary stamina first, then reduces current stamina.</li>
-</ul>
-</li>
+<li>Type the amount in the <strong>Apply</strong> box.</li>
+<li>Click <strong>Damage</strong> or <strong>Healing</strong>. Damage uses up temporary Stamina first, then Stamina.</li>
+<li>Press the bottom-right button.</li>
 </ol>
-<h4 id="managing-temporary-stamina">Managing Temporary Stamina<a class="headerlink" href="#managing-temporary-stamina" title="Permanent link">&para;</a></h4>
+<p><strong>To set a number directly:</strong> use the <strong>−</strong> and <strong>+</strong> buttons beside the Stamina value (one
+point at a time), or type a new value into the box. <strong>Temporary Stamina</strong> has its own <strong>−</strong>
+and <strong>+</strong> and its own box underneath.</p>
+<p><strong>Quick buttons</strong> on the right:</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Kill</strong></td>
+<td>Creatures: sets Stamina to 0. Heroes: sets Stamina to minus half their maximum. Removes all temporary Stamina.</td>
+</tr>
+<tr>
+<td><strong>Full Heal</strong></td>
+<td>Sets Stamina back to the maximum and removes all temporary Stamina.</td>
+</tr>
+<tr>
+<td><strong>Heal Recovery Value</strong> (heroes)</td>
+<td>Heals one third of the hero's maximum Stamina. The tracker does not keep count of a hero's Recoveries, so this spends none. The first time you press it in a Stamina window, it asks you to confirm that; <strong>Cancel</strong> (or <span class="keys"><kbd class="key-escape">Esc</kbd></span>) changes nothing.</td>
+</tr>
+<tr>
+<td><strong>Spend Recovery</strong> (creatures)</td>
+<td>Always greyed out: creatures have no Recoveries in Draw Steel. Hover it to see the reason.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="minion-squads">Minion squads<a class="headerlink" href="#minion-squads" title="Permanent link">&para;</a></h3>
+<p>A minion squad shares <strong>one Stamina pool</strong> for the whole squad. To change it, double-click
+any minion's cell, or open a minion and click the pool's Stamina number. The <strong>Minion
+Stamina Pool</strong> window opens.</p>
+<p><img alt="The Minion Stamina Pool window for the Skeleton Horde: the pool's Stamina, an &quot;Apply … damage to … minions&quot; row, and a checkbox for each skeleton" src="../Media/minion-stamina-pool-modal.png" /></p>
+<p>It works like the ordinary Stamina window, with one extra job: when damage takes the pool
+past the point where a minion dies, it tells you how many die and asks <strong>which ones</strong>,
+with a checkbox per minion. It has some guardrails to help you follow the minion rules,
+but it is not strict, and you can override it.</p>
 <ul>
-<li>Use the <strong>"+"</strong> and <strong>"-"</strong> buttons next to the temporary stamina value.</li>
-<li>Edit the temporary stamina value directly in the input field.</li>
+<li><strong>Overkill</strong>: damage greater than what the squad has left kills every minion still
+  standing.</li>
+<li><strong>Dead minions stay dead.</strong> Healing can't raise the pool above what the living minions
+  are worth. If you try, the window tells you the limit instead of applying the heal.</li>
+<li><strong>Several squads in one group</strong>: the window's title names the squad you opened, for
+  example "Wolves - Dire Wolf - Minion Stamina Pool". Squads of the same creature are
+  numbered top to bottom: "River - Flow of the River (squad 1) - Minion Stamina Pool", then
+  "(squad 2)".</li>
 </ul>
-<h4 id="quick-modifiers">Quick Modifiers<a class="headerlink" href="#quick-modifiers" title="Permanent link">&para;</a></h4>
+<h3 id="captains">Captains<a class="headerlink" href="#captains" title="Permanent link">&para;</a></h3>
+<p>A squad can have a <strong>captain</strong> (see <a href="#4-minion-squads-and-captains">Minion squads and captains</a>
+to set one up). The captain's cell shows a <strong>crown badge</strong> and a heavier frame, and it is
+moved to the front of the squad. When the captain drops to 0 Stamina, the tracker says
+<strong>"Captain down"</strong>: in the rules, that's the moment a replacement can step in.</p>
+<p><strong>To change the captain:</strong> open a creature (click its cell), then click the badge beside its
+name.</p>
 <ul>
-<li><strong>Kill</strong>: Sets current stamina to zero (creatures) or negative half maximum stamina (heroes), removes all temporary stamina.</li>
-<li><strong>Full Heal</strong>: Restores current stamina to maximum.</li>
-<li><strong>Heal Recovery Value</strong> (heroes): Increases current stamina by one-third of the maximum stamina. The
-  tracker keeps no Recoveries pool for a hero, so this spends no Recovery; the first time you press it in
-  an editor window, you are asked to confirm that. Cancel (or Escape) leaves everything as it was.</li>
-<li><strong>Spend Recovery</strong> (creatures): Disabled — creatures have no Recoveries in Draw Steel. Hover it for the reason.</li>
+<li>The current captain's badge reads <strong>Captain</strong>. Clicking it relieves them. They stay in the
+  group as an ordinary creature (<code>squad_role: attached</code>).</li>
+<li>Any other creature that isn't a minion shows <strong>Make captain</strong>. Clicking it promotes that
+  creature. If the group has more than one squad, the badge names the squad.</li>
+<li>Minions can never be captain: the rules require a creature that isn't a minion.</li>
 </ul>
+<p><strong>The "With Captain" Stamina bonus.</strong> In Draw Steel, "while a minion squad has a captain,
+each minion in the squad gains the benefits noted at the 'With Captain' entry on their stat
+block". When that benefit is extra Stamina, the tracker adds it for you:</p>
+<ul>
+<li>With a captain in place and standing, each minion is worth its base Stamina <strong>plus the
+  bonus</strong>, so the pool is bigger. With no captain, or a captain who is down or relieved,
+  the pool is the normal size.</li>
+<li>The pool's numbers already include the bonus. The captain's badge explains it: while the
+  bonus is active it reads <strong>Captain +N Sta</strong> (the crown is only a second hint, never the
+  only one).</li>
+<li>The bonus switches on or off only when something changes: a captain is promoted or
+  relieved, the captain drops to 0, or a downed captain is healed back above 0. Each time,
+  the pool's current and maximum Stamina both move by the bonus times the number of minions
+  still alive. Promoting and then relieving a captain, with no deaths in between, cancels
+  out. The pool never goes below 0, and minion deaths on their own never shrink the pool's
+  maximum.</li>
+<li>Where the number comes from is covered under
+  <a href="#4-minion-squads-and-captains">Minion squads and captains</a> in the setup half.</li>
+</ul>
+<h3 id="tick-off-actions-as-theyre-used">Tick off actions as they're used<a class="headerlink" href="#tick-off-actions-as-theyre-used" title="Permanent link">&para;</a></h3>
+<p>The four small buttons in the top-right corner of every hero and creature row are an
+<strong>action checklist</strong>. From left to right: <strong>Main</strong> (crossed swords), <strong>Maneuver</strong> (a
+wrench), <strong>Move</strong> (footprints) and <strong>Triggered</strong> (a lightning bolt). Hover a button to see
+its name. Click one when that actor uses the action; click again to undo.</p>
+<ul>
+<li><strong>Advance round</strong> and <strong>Reset turns (this round)</strong> both clear all four buttons for every
+  actor. Marking someone's turn as done does not clear them.</li>
+<li><strong>Triggered</strong> is a once-per-round action (a creature gets at most one triggered action
+  each round), so leave it ticked until the round ends.</li>
+<li>The checklist is only a memory aid. Nothing else in the tracker reads it.</li>
+</ul>
+<p><strong>Minion squads share one checklist.</strong> In the rules, "each minion can take only a move
+action and a main action, a move action and a maneuver, or two move actions". So an open
+minion shows one checklist for the whole squad: <strong>Move</strong>, then <strong>Main</strong>, <strong>Maneuver</strong> and
+<strong>Second move</strong> (only one of these three can be on at a time; pressing one releases the
+others), then <strong>Triggered</strong> (minions can still make opportunity attacks). A group with
+several squads gets one checklist per squad. A captain, and any other creature travelling
+with the squad, keeps the ordinary four-button checklist: "a captain … isn't limited in
+their action options as minions are".</p>
 <h3 id="conditions">Conditions<a class="headerlink" href="#conditions" title="Permanent link">&para;</a></h3>
-<p>Conditions represent status effects affecting heroes or creatures, such as "dazed" or "slowed".</p>
-<p><img alt="Adding a condition to a hero" src="../Media/initiative-tracker-conditions.gif" /></p>
-<p><img alt="initiative-tracker-add-conditions" src="../Media/initiative-tracker-add-conditions.png" /></p>
-<p>Click the "+" icon in the conditions section to open the <strong>Conditions</strong> manager for
-that hero or creature. It shows exactly what's currently active — not a catalog to pick
-from:</p>
-<p>Adding a Condition:</p>
+<p>Click the <strong>+</strong> under a hero's or creature's name to open the <strong>Conditions</strong> window. It
+lists only the conditions that are active right now.</p>
+<p><img alt="Adding the Bleeding condition to a hero: open the Conditions window, type &quot;Ble&quot;, press Enter, close the window, and the condition's icon appears on the hero's row" src="../Media/initiative-tracker-conditions.gif" /></p>
+<p><strong>Add a condition</strong></p>
+<ol>
+<li>Click <strong>+ Add condition</strong>, or just start typing a condition's name.</li>
+<li>Type to narrow the list, then pick one with ↑ / ↓ and <span class="keys"><kbd class="key-enter">Enter</kbd></span>, or click it.</li>
+<li>Not in the list (a homebrew condition, say)? The last row is always
+   <strong>Add custom: …</strong>, which adds whatever you typed.</li>
+</ol>
+<p>The search box stays open, so you can add several in a row.</p>
+<p><img alt="The Conditions window with its search list open: Bleeding, Dazed, Frightened, Grabbed, Prone, Restrained, Slowed and Taunted" src="../Media/initiative-tracker-add-conditions.png" /></p>
+<p><strong>Change how a condition looks or how long it lasts</strong></p>
+<p>Click the <strong>cog</strong> on a condition's row. An editor opens underneath it with four settings.
+Changes apply straight away; there is no Save button.</p>
 <ul>
-<li>Click "+ Add condition" (or just start typing a condition's name) to open the type-ahead search.</li>
-<li>Type to filter the known conditions, then press ↑/↓ and Enter (or click a match) to
-    add it.</li>
-<li>If nothing matches — a bespoke condition from a homebrew statblock, for example — the
-    list always ends with an <strong>"Add custom: ..."</strong> row that adds whatever you typed.</li>
-<li>The search box stays open afterward, so you can add several conditions in a row.</li>
+<li><strong>Icon</strong>: pick a suggested icon, or search Obsidian's icons by name. This works for
+  standard and custom conditions. <strong>Default</strong> puts the original icon back (custom
+  conditions default to a dashed circle).</li>
+<li><strong>Duration</strong>: End of Turn, Save Ends, End of Encounter, or Until Removed (the default).</li>
+<li><strong>Color</strong>: pick a swatch (Red, Amber, Green, Blue or Purple; hover one to see its name,
+  and a check mark shows which is selected), or use the eyedropper for any color.
+  <strong>Default</strong> removes the color. A color you typed into the note yourself shows as the
+  selected custom color, and the eyedropper opens at it.</li>
+<li><strong>Effect</strong>: an animated effect on the condition's icon.</li>
 </ul>
-<p>Customizing a Condition:</p>
+<p>Your choices apply only to that condition on that hero or creature, and are saved in the
+note.</p>
+<p><strong>Remove a condition</strong></p>
 <ul>
-<li>Click the "cog" icon on a condition's row to open its Icon / Duration / Color / Effect editor
-    inline, under the row.</li>
-<li><strong>Icon:</strong> choose a suggested icon or search Obsidian’s available icons by name. This works for both standard and custom conditions. <strong>Default</strong> restores the original icon (a dashed circle for custom conditions); it is the selected choice whenever the condition shows its default icon, including a note that has a blank <code>icon:</code>. The choice applies only to this condition on this actor and is saved with the note.</li>
-<li><strong>Color:</strong> choose a red, amber, green, blue, or purple swatch, or use the eyedropper for a custom color. A color you wrote by hand in the note (a name like <code>teal</code>, <code>#abc</code>, <code>rgb(0 128 128)</code>, <code>oklch(0.6 0.1 180)</code>) is the selected custom color, and the eyedropper's chooser opens at it. Hover a swatch to see its color name; a check mark marks the selected swatch. <strong>Default</strong> (the first choice) takes the color off again, so the condition goes back to no color; it is the selected choice whenever the condition has no color.</li>
-<li>Duration is End of Turn, Save Ends, End of Encounter, or Until Removed (the default).</li>
-<li>Changes apply immediately — there's no separate Save button.</li>
+<li>In the window: click the <strong>trash can</strong> on its row.</li>
+<li>Faster: click the condition's icon <strong>on the tracker row itself</strong>. Each icon there is a
+  remove button, so you don't need to open anything.</li>
 </ul>
-<p>Removing a Condition:</p>
+<p>When you're done, click <strong>Done</strong> or close the window. Everything was already applied as you
+went.</p>
+<h3 id="malice">Malice<a class="headerlink" href="#malice" title="Permanent link">&para;</a></h3>
+<p>The Malice controls sit in one bar between the heroes and the enemy groups: the pool and
+its log on the left, the quick-add on the right. The log opens full-width under the bar. In
+a narrow pane (a split view, for example) the bar stacks into a single column.</p>
 <ul>
-<li>Inside the manager: click the trash icon on the condition's row.</li>
-<li>Or skip the manager entirely: click the condition's own icon directly in the tracker
-    row (each condition icon is itself a remove button) — the fastest way to clear a
-    single condition without opening anything.</li>
+<li><strong>The pool</strong>: a <strong>−</strong> and <strong>+</strong> on either side of the current value. Malice never goes
+  below 0, so <strong>−</strong> is greyed out at 0.</li>
+<li><strong>Quick-add</strong>: for a one-off gain or spend, type an amount and a label (for example
+  <code>3</code> and <code>Feytouched</code>) and click <strong>Add</strong>, or press <span class="keys"><kbd class="key-enter">Enter</kbd></span> in either box. Use a negative
+  amount to spend. This also adds a line to the log.</li>
+<li><strong>The log</strong>: click <strong>Malice log · N entries</strong> to open a list of every gain and spend.</li>
 </ul>
-<p>When you're done, click "Done" (or just close the modal) — every change was already
-applied as you made it.</p>
-<h3 id="data-persistence">Data Persistence<a class="headerlink" href="#data-persistence" title="Permanent link">&para;</a></h3>
-<p>All interactions with the tracker update the underlying YAML data in the code block. This ensures that your encounter state is preserved even after closing and reopening the note.</p>
+<details class="note">
+<summary>How the log reads, and why it can differ from the pool</summary>
+<ul>
+<li>Each line reads <code>R&lt;round&gt;: &lt;amount&gt; — &lt;label&gt;</code>, for example <code>R2: +3 — Feytouched</code>.</li>
+<li>The amount is what the pool <strong>actually</strong> did. If the pool stopped at 0, the line also
+  shows what was asked for. From Malice 2, a quick-add of −5 reads
+  <code>R2: -2 — Spend (-5, capped at 0)</code>. From 0, a negative round gain of −3 reads
+  <code>R3: 0 — Round gain (-3, capped at 0)</code> (a change of zero reads <code>0</code>, not <code>+0</code>).</li>
+<li>The <strong>−</strong> / <strong>+</strong> buttons change Malice without adding a log line, so the log is not
+  a running total.</li>
+<li>The log keeps the 50 most recent entries; older ones drop off.</li>
+<li>A printed tracker always shows the log open.</li>
+</ul>
+</details>
+<details class="note">
+<summary>If Add does nothing</summary>
+<p>Amounts must be whole numbers. Nothing is added when the amount is missing
+("Amount required"), isn't a whole number such as <code>1.5</code> or <code>1e2</code> ("Whole numbers only"),
+is zero ("Not zero"), or the label is empty ("Label required"). The box with the problem
+is focused and gets a heavier edge, and the reason shows in the box and on a line under
+the row until you start typing.</p>
+</details>
+<p>You can also have Malice go up by itself every round: see <a href="#5-malice">Malice</a> in the setup
+half.</p>
+<h3 id="end-a-round-or-fix-a-mistake-mid-round">End a round, or fix a mistake mid-round<a class="headerlink" href="#end-a-round-or-fix-a-mistake-mid-round" title="Permanent link">&para;</a></h3>
+<p>There are two different controls. They are <strong>not</strong> interchangeable.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><strong>Advance round</strong></th>
+<th><strong>Reset turns (this round)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where</td>
+<td>The button next to the "Heroes" heading (in a narrow pane it wraps onto the next line)</td>
+<td>The tracker's menu: hover the tracker and use the small panel of icon buttons above its top-right corner (a circular-arrow icon)</td>
+</tr>
+<tr>
+<td>Clears every turn mark and action checklist</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Moves the round counter on</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Adds the per-round Malice</td>
+<td>Yes, if you set one up (hover the button to see how much)</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Use it when</td>
+<td>The round has really ended</td>
+<td>You mis-clicked, or want to replay the current round from the top</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Reset turns</strong> asks no question; a short notice confirms it happened.</p>
+<h3 id="start-the-encounter-over">Start the encounter over<a class="headerlink" href="#start-the-encounter-over" title="Permanent link">&para;</a></h3>
+<p>In the tracker's menu (the same icon panel), choose <strong>Reset encounter state</strong> (an eraser
+icon) and confirm.</p>
+<div class="admonition warning">
+<p class="admonition-title">This can't be undone</p>
+<p>Resetting clears every Stamina change, condition, turn mark and the Malice pool. The
+encounter's title is kept.</p>
+</div>
+<p>The menu's items don't appear where the tracker can't save, such as on a
+<a href="../canvas-character-sheet/">Canvas</a>.</p>
+<h3 id="name-the-encounter">Name the encounter<a class="headerlink" href="#name-the-encounter" title="Permanent link">&para;</a></h3>
+<p>Click the title at the top (or Tab to it and press <span class="keys"><kbd class="key-enter">Enter</kbd></span>), type a name, and press
+<span class="keys"><kbd class="key-enter">Enter</kbd></span> or click anywhere else to save. <span class="keys"><kbd class="key-escape">Esc</kbd></span> leaves it as it was. Clearing the box
+removes the title.</p>
+<ul>
+<li>With no title, the tracker shows a quiet <strong>Untitled encounter</strong> prompt in that spot. It's
+  on screen only and never prints.</li>
+<li>The title also shows when the tracker is <a href="../common-element-fields/">collapsed</a> to one line.</li>
+<li>Resetting the encounter never clears the title.</li>
+<li>Where the tracker can't save (on a Canvas, for example) the title is plain text, or absent
+  if there isn't one.</li>
+</ul>
+<hr />
+<h2 id="set-up-an-encounter">Set up an encounter<a class="headerlink" href="#set-up-an-encounter" title="Permanent link">&para;</a></h2>
+<p>Everything you saw above comes from a few lines of text inside the block. Switch to
+<strong>Editing view</strong> to change them, and back to <strong>Reading view</strong> to see the result. While you
+type, Obsidian suggests the fields this block accepts (see
+<a href="../writing-blocks/#autocomplete-inside-a-block">Autocomplete inside a block</a>).</p>
+<div class="admonition tip">
+<p class="admonition-title">Never written YAML before?</p>
+<p>The text inside the block is called <strong>YAML</strong>. You only need three rules for this page:</p>
+<ol>
+<li>Each line is a <strong>name, a colon, a space, and a value</strong>: <code>max_stamina: 60</code>.</li>
+<li>A line starting with <strong><code>-</code></strong> begins a new item in a list (a new hero, a new
+   creature).</li>
+<li><strong>Indentation matters.</strong> Lines pushed in by the same number of spaces belong
+   together. Copy an existing hero or creature and change it, rather than typing one
+   from scratch.</li>
+</ol>
+<p>The longer version, with pictures: <a href="../yaml-basics/">YAML in 5 minutes</a>.</p>
+</div>
+<h3 id="1-your-heroes">1. Your heroes<a class="headerlink" href="#1-your-heroes" title="Permanent link">&para;</a></h3>
+<p>Each hero needs a name and its maximum Stamina.</p>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">heroes</span><span class="p">:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Aria</span><span class="w">          </span><span class="c1"># (1)!</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">60</span><span class="w">     </span><span class="c1"># (2)!</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Brom</span><span class="w">          </span><span class="c1"># (3)!</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
+</code></pre></div>
+<ol>
+<li>A <code>-</code> starts a new hero. Quotes around the name are optional.</li>
+<li>Indented to line up with <code>name</code>, so it belongs to Aria.</li>
+<li>The second hero: another <code>-</code> at the same indentation as the first.</li>
+</ol>
+<p>Add <code>image:</code> to give a hero a portrait. It can be a file in your vault
+(<code>image: Portraits/aria.png</code>), an image embed in quotes (<code>image: "!&#91;&#91;aria.png&#93;&#93;"</code>), or a web address. If the
+picture can't be found, or you leave it out, the tracker uses the default image from
+<strong>Settings → Draw Steel Elements → <a href="../settings/#initiative-tracker">Initiative tracker</a></strong>.</p>
+<h3 id="2-the-enemies">2. The enemies<a class="headerlink" href="#2-the-enemies" title="Permanent link">&para;</a></h3>
+<p>Monsters go into <strong>enemy groups</strong>. A group takes its turn together and has a list of
+<strong>creatures</strong>; <code>amount</code> is how many of that creature there are.</p>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">enemy_groups</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Goblin Gang</span><span class="w">       </span><span class="c1"># (1)!</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">creatures</span><span class="p">:</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Goblin</span><span class="w">        </span><span class="c1"># (2)!</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">        </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">        </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span><span class="w">           </span><span class="c1"># (3)!</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Goblin Boss</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">        </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">60</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">        </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</code></pre></div>
+<ol>
+<li>The group's name, shown as its heading.</li>
+<li>Each creature in the group starts with its own <code>-</code>, indented under <code>creatures:</code>.</li>
+<li>Five goblins: the grid gets five cells, <code>Goblin #1</code> to <code>Goblin #5</code>.</li>
+</ol>
+<p><strong>Changing <code>amount</code> later</strong> keeps the creatures you already have: raising it adds new ones
+at the end (full Stamina, no conditions); lowering it removes them from the end. A minion
+squad's shared pool is not changed.</p>
+<h3 id="3-monsters-from-the-compendium-or-from-your-own-notes">3. Monsters from the compendium, or from your own notes<a class="headerlink" href="#3-monsters-from-the-compendium-or-from-your-own-notes" title="Permanent link">&para;</a></h3>
+<p>Instead of typing a creature's name and Stamina, point it at a statblock with <code>statblock:</code>.
+The tracker copies the <strong>name</strong>, <strong>Stamina</strong> and <strong>image</strong> from it.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">From the compendium</label><label for="__tabbed_1_2">From a note in your vault</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">enemy_groups</span><span class="p">:</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Goblin ambush</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nt">creatures</span><span class="p">:</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">statblock</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scc.v1:mcdm.monsters.v1/monster.goblin.statblock/goblin-stinker</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5</span>
+</code></pre></div>
+<p>The long line is the monster's <strong>compendium code</strong>. You don't need to type it: run
+<strong>Insert Draw Steel: compendium reference</strong> from the command palette, find the monster,
+and hold <span class="keys"><kbd class="key-control">Ctrl</kbd></span> (<span class="keys"><kbd class="key-command">Cmd</kbd></span> on a Mac) as you pick it. That copies the code; paste it
+after <code>statblock:</code>. You need the <a href="../compendium-sync/">compendium synced</a> for this to
+work.</p>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">enemy_groups</span><span class="p">:</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Dragon Encounter</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">creatures</span><span class="p">:</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">statblock</span><span class="p">:</span><span class="w"> </span><span class="s">"Thorn</span><span class="nv"> </span><span class="s">Dragon"</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">        </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</code></pre></div>
+<p>The tracker finds the note and uses the first Draw Steel block in it (a
+<code>ds-statblock</code>, for example).</p>
+</div>
+</div>
+</div>
+<p>You can write the reference in any of these ways:</p>
+<table>
+<thead>
+<tr>
+<th>Write</th>
+<th>Example</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A compendium code</td>
+<td><code>scc.v1:mcdm.monsters.v1/monster.goblin.statblock/goblin-stinker</code></td>
+<td>Works wherever the file sits in your vault. Must start with <code>scc.v1:</code> (or <code>scc:</code>)</td>
+</tr>
+<tr>
+<td>The full path from your vault's top folder</td>
+<td><code>Homebrew/monsters/MonsterName.md</code></td>
+<td><code>.md</code> is optional</td>
+</tr>
+<tr>
+<td>A path inside your compendium folder</td>
+<td><code>DS Compendium/monster/goblin/statblock/goblin-stinker</code></td>
+<td><code>.md</code> is optional</td>
+</tr>
+<tr>
+<td>Just the file name</td>
+<td><code>MonsterName</code></td>
+<td>Looks for <code>MonsterName.md</code> anywhere in the vault; <code>.md</code> is optional</td>
+</tr>
+<tr>
+<td>A link</td>
+<td><code>&#91;&#91;MonsterName&#93;&#93;</code></td>
+<td>Uses the first file that matches</td>
+</tr>
+</tbody>
+</table>
+<div class="admonition warning">
+<p class="admonition-title">Two files with the same name</p>
+<p>With a file name or a link, if your vault has more than one file of that name, there's
+no telling which one the tracker picks. Use the full path or the compendium code to be
+sure.</p>
+</div>
+<p>Anything you write yourself wins over the statblock. To rename a monster or change its
+Stamina, add <code>name:</code> or <code>max_stamina:</code> next to <code>statblock:</code>. Heroes accept <code>statblock:</code>
+too.</p>
+<h3 id="4-minion-squads-and-captains">4. Minion squads and captains<a class="headerlink" href="#4-minion-squads-and-captains" title="Permanent link">&para;</a></h3>
+<p>A <strong>minion squad</strong> is a group of weaker creatures sharing one Stamina pool. To make one:</p>
+<ul>
+<li>add <code>is_squad: true</code> to the enemy group, and</li>
+<li>give <strong>every</strong> creature in it a <code>squad_role</code>: <code>minion</code> for the minions, <code>captain</code> for
+  their captain.</li>
+</ul>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">enemy_groups</span><span class="p">:</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Hobgoblin squad</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="nt">is_squad</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">                </span><span class="c1"># (1)!</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nt">creatures</span><span class="p">:</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Hobgoblin Recruit</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">        </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">9</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">        </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">6</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">        </span><span class="nt">squad_role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">minion</span><span class="w">        </span><span class="c1"># (2)!</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">        </span><span class="nt">with_captain_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span><span class="w">   </span><span class="c1"># (3)!</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Hobgoblin Captain</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">        </span><span class="nt">max_stamina</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">        </span><span class="nt">amount</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">        </span><span class="nt">squad_role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">captain</span><span class="w">       </span><span class="c1"># (4)!</span>
+</code></pre></div>
+<ol>
+<li>Makes this group a squad.</li>
+<li>Six recruits sharing one pool of 9 × 6 = 54 Stamina.</li>
+<li>Optional: the extra Stamina each minion gets while the captain is in place. Usually you
+   can leave it out (see below).</li>
+<li>The captain. A creature travelling with the squad that is <em>not</em> currently the captain is
+   <code>attached</code>. You'll rarely type that yourself: relieving a captain writes it for you.</li>
+</ol>
+<p><strong>Where the "With Captain" bonus comes from.</strong> If the minion has a <code>statblock:</code> reference,
+and that statblock's "With Captain" entry reads <code>+N bonus to Stamina</code> (the wording every
+Stamina bonus in the Monsters book uses), the tracker reads N from it for you. Any other
+"With Captain" benefit (an edge on strikes, a speed or damage bonus) is left alone. It still
+shows on the statblock itself. Write <code>with_captain_stamina:</code> to set or override the number,
+for example for a homebrew squad with no statblock. It wins over the statblock's value.</p>
+<p><strong>Several squads in one group.</strong> A squad group can hold more than one <code>minion</code> creature:
+each one is its own squad with its own pool. Published encounters do this when one group
+fields, say, two squads of the same minion (Delian Tomb, Encounter W1). If the group has
+more than one squad, give each captain <code>captain_of:</code> with the <code>name</code> of the minion creature
+they lead. With only one squad, leave it out: a captain without <code>captain_of</code> leads the
+group's first squad.</p>
+<h3 id="5-malice">5. Malice<a class="headerlink" href="#5-malice" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">malice</span><span class="p">:</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span><span class="w">          </span><span class="c1"># (1)!</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">round_gain</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span><span class="w">     </span><span class="c1"># (2)!</span>
+</code></pre></div>
+<ol>
+<li>Malice at the start of the fight.</li>
+<li>Optional: Malice added (and logged) every time you press <strong>Advance round</strong>.</li>
+</ol>
+<p>There's no built-in default for <code>round_gain</code>, because it depends on your table and the
+adventure. Leave it out and Malice only changes when you change it. A negative
+<code>round_gain</code> works too, but Malice never goes below 0. One-off gains (a monster feature
+that grants 3 Malice, say) are for the <a href="#malice">quick-add</a> at the table.</p>
+<h3 id="6-a-title-optional">6. A title (optional)<a class="headerlink" href="#6-a-title-optional" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ambush at the Ford</span>
+</code></pre></div>
+<p>Put it on its own line at the top of the block. You can also set it at the table: see
+<a href="#name-the-encounter">Name the encounter</a>. A title that looks like a number or a yes/no
+(<code>name: 1984</code>, <code>name: true</code>) is kept as text.</p>
+<h3 id="putting-it-together">Putting it together<a class="headerlink" href="#putting-it-together" title="Permanent link">&para;</a></h3>
+<p>This is the example <code>/ds</code> writes. It uses the short block name <code>ds-it</code>; the longer names work
+too. Copy it with the button in its top-right corner and paste it into a note.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="sb">```ds-it</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="s">name: "The Ford of Bruinen"</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="s">heroes:</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="s">  - name: "Frodo Baggins"</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="s">    max_stamina: 80</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="s">    image: "images/frodo.png"</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="s">  - name: "Samwise Gamgee"</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="s">    max_stamina: 90</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="s">    image: "images/sam.png"</span>
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="s">enemy_groups:</span>
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="s">  - name: "Mordor Forces"</span>
+<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="s">    creatures:</span>
+<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="s">      - name: "Orc"</span>
+<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="s">        max_stamina: 40</span>
+<a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="s">        amount: 4</span>
+<a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="s">        image: "images/orc.png"</span>
+<a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a><span class="s">      - name: "Troll"</span>
+<a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a><span class="s">        max_stamina: 150</span>
+<a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="s">        amount: 1</span>
+<a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a><span class="s">        image: "images/troll.png"</span>
+<a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a><span class="s">malice:</span>
+<a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a><span class="s">  value: 5</span>
+<a id="__codelineno-7-23" name="__codelineno-7-23" href="#__codelineno-7-23"></a><span class="sb">```</span>
+</code></pre></div>
+<p>Two heroes, and one enemy group, "Mordor Forces", with four orcs and a troll. Malice starts
+at 5.</p>
+<hr />
+<h2 id="field-reference">Field reference<a class="headerlink" href="#field-reference" title="Permanent link">&para;</a></h2>
+<p><strong>Needed?</strong> says whether you have to write the field. "Tracker" means the tracker writes and
+updates it as you play: you don't need to type it, and it's safest not to edit it by hand.</p>
+<h3 id="the-whole-encounter">The whole encounter<a class="headerlink" href="#the-whole-encounter" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+<th>Needed?</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>The encounter's title</td>
+<td>No</td>
+<td><code>name: Ambush at the Ford</code></td>
+</tr>
+<tr>
+<td><code>heroes</code></td>
+<td>The list of heroes</td>
+<td>Yes</td>
+<td>see <a href="#heroes">Heroes</a></td>
+</tr>
+<tr>
+<td><code>enemy_groups</code></td>
+<td>The list of enemy groups</td>
+<td>Yes</td>
+<td>see <a href="#enemy-groups">Enemy groups</a></td>
+</tr>
+<tr>
+<td><code>malice</code></td>
+<td>The Malice pool. Starts at 0 if missing</td>
+<td>No</td>
+<td><code>malice:</code> then <code>value: 3</code> indented under it</td>
+</tr>
+<tr>
+<td><code>round</code></td>
+<td>The round counter (round 1 if missing)</td>
+<td>Tracker</td>
+<td><code>round: 3</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="heroes">Heroes<a class="headerlink" href="#heroes" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+<th>Needed?</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>The hero's name</td>
+<td>Yes, unless <code>statblock</code> gives it</td>
+<td><code>name: Aria</code></td>
+</tr>
+<tr>
+<td><code>max_stamina</code></td>
+<td>Maximum Stamina</td>
+<td>Yes, unless <code>statblock</code> gives it</td>
+<td><code>max_stamina: 60</code></td>
+</tr>
+<tr>
+<td><code>statblock</code></td>
+<td>Copies name, Stamina and image from a statblock (<a href="#3-monsters-from-the-compendium-or-from-your-own-notes">how to write it</a>)</td>
+<td>No</td>
+<td><code>statblock: "Aria"</code></td>
+</tr>
+<tr>
+<td><code>current_stamina</code></td>
+<td>Stamina right now. Starts at <code>max_stamina</code></td>
+<td>No</td>
+<td><code>current_stamina: 45</code></td>
+</tr>
+<tr>
+<td><code>temp_stamina</code></td>
+<td>Temporary Stamina. Starts at 0</td>
+<td>No</td>
+<td><code>temp_stamina: 5</code></td>
+</tr>
+<tr>
+<td><code>image</code></td>
+<td>Portrait: a vault path, an image embed, or a web address</td>
+<td>No</td>
+<td><code>image: Portraits/aria.png</code></td>
+</tr>
+<tr>
+<td><code>conditions</code></td>
+<td>Active conditions (<a href="#conditions-on-a-hero-or-creature">details</a>)</td>
+<td>No</td>
+<td><code>conditions:</code> then <code>- dazed</code></td>
+</tr>
+<tr>
+<td><code>has_taken_turn</code></td>
+<td>Whether the hero has acted this round</td>
+<td>Tracker</td>
+<td><code>has_taken_turn: true</code></td>
+</tr>
+<tr>
+<td><code>actions</code></td>
+<td>The action checklist</td>
+<td>Tracker</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="enemy-groups">Enemy groups<a class="headerlink" href="#enemy-groups" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+<th>Needed?</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>The group's name</td>
+<td>Yes</td>
+<td><code>name: Goblin Gang</code></td>
+</tr>
+<tr>
+<td><code>creatures</code></td>
+<td>The list of creatures (<a href="#creatures">details</a>)</td>
+<td>Yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>is_squad</code></td>
+<td><code>true</code> makes the group a minion squad. Off if missing</td>
+<td>No</td>
+<td><code>is_squad: true</code></td>
+</tr>
+<tr>
+<td><code>minion_stamina_pool</code></td>
+<td>The squad's shared Stamina, for a group with <strong>one</strong> squad. (A group with several squads keeps each pool on its minion creature instead, and leaves this unset)</td>
+<td>Tracker</td>
+<td></td>
+</tr>
+<tr>
+<td><code>has_taken_turn</code></td>
+<td>Whether the group has acted this round</td>
+<td>Tracker</td>
+<td></td>
+</tr>
+<tr>
+<td><code>selectedInstanceKey</code></td>
+<td>Which creature's details are open</td>
+<td>Tracker</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="creatures">Creatures<a class="headerlink" href="#creatures" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+<th>Needed?</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>The creature's name</td>
+<td>Yes, unless <code>statblock</code> gives it</td>
+<td><code>name: Goblin</code></td>
+</tr>
+<tr>
+<td><code>max_stamina</code></td>
+<td>Maximum Stamina of one creature</td>
+<td>Yes, unless <code>statblock</code> gives it</td>
+<td><code>max_stamina: 30</code></td>
+</tr>
+<tr>
+<td><code>amount</code></td>
+<td>How many of this creature</td>
+<td>Yes</td>
+<td><code>amount: 5</code></td>
+</tr>
+<tr>
+<td><code>statblock</code></td>
+<td>Copies name, Stamina and image from a statblock</td>
+<td>No</td>
+<td><code>statblock: scc.v1:mcdm.monsters.v1/…</code></td>
+</tr>
+<tr>
+<td><code>image</code></td>
+<td>Portrait: a vault path, an image embed, or a web address</td>
+<td>No</td>
+<td><code>image: tokens/goblin.png</code></td>
+</tr>
+<tr>
+<td><code>squad_role</code></td>
+<td>In a squad: <code>minion</code>, <code>captain</code> or <code>attached</code>. Every creature in a squad needs one</td>
+<td>In a squad</td>
+<td><code>squad_role: minion</code></td>
+</tr>
+<tr>
+<td><code>captain_of</code></td>
+<td>For a captain in a group with <strong>several</strong> squads: the <code>name</code> of the minion creature they lead</td>
+<td>No</td>
+<td><code>captain_of: Dire Wolf</code></td>
+</tr>
+<tr>
+<td><code>with_captain_stamina</code></td>
+<td>On a minion: extra Stamina per minion while a captain leads the squad. Wins over the statblock's value</td>
+<td>No</td>
+<td><code>with_captain_stamina: 4</code></td>
+</tr>
+<tr>
+<td><code>instances</code></td>
+<td>One entry per creature, with its own Stamina and conditions (<a href="#fields-the-tracker-writes-for-you">details</a>)</td>
+<td>Tracker</td>
+<td></td>
+</tr>
+<tr>
+<td><code>minion_stamina_pool</code></td>
+<td>On a minion, in a group with several squads: that squad's own shared Stamina</td>
+<td>Tracker</td>
+<td></td>
+</tr>
+<tr>
+<td><code>actions</code></td>
+<td>On a minion: the squad's shared checklist (<code>move</code>, <code>main</code>, <code>maneuver</code>, <code>second_move</code>, <code>triggered</code>)</td>
+<td>Tracker</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="malice_1">Malice<a class="headerlink" href="#malice_1" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+<th>Needed?</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>value</code></td>
+<td>Current Malice. A negative number counts as 0</td>
+<td>Yes</td>
+<td><code>value: 5</code></td>
+</tr>
+<tr>
+<td><code>round_gain</code></td>
+<td>Malice added on every <strong>Advance round</strong>. No default</td>
+<td>No</td>
+<td><code>round_gain: 2</code></td>
+</tr>
+<tr>
+<td><code>log</code></td>
+<td>The gain/spend log, oldest first, at most 50 entries. Each entry has <code>round</code>, <code>amount</code> (what the pool actually did) and <code>label</code>, plus <code>requested</code> when the pool stopped at 0</td>
+<td>Tracker</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="conditions-on-a-hero-or-creature">Conditions on a hero or creature<a class="headerlink" href="#conditions-on-a-hero-or-creature" title="Permanent link">&para;</a></h3>
+<p>The simplest form is just the condition's name:</p>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">conditions</span><span class="p">:</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dazed</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">slowed</span>
+</code></pre></div>
+<p>The Conditions window may write a longer form for one condition, with these fields:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>key</code></td>
+<td>The condition's name</td>
+<td><code>key: bleeding</code></td>
+</tr>
+<tr>
+<td><code>icon</code></td>
+<td>An Obsidian icon name, to replace the default icon</td>
+<td><code>icon: flame</code></td>
+</tr>
+<tr>
+<td><code>color</code></td>
+<td>Any color: a name, <code>#abc</code>, <code>rgb(0 128 128)</code>, <code>oklch(0.6 0.1 180)</code></td>
+<td><code>color: teal</code></td>
+</tr>
+<tr>
+<td><code>duration</code></td>
+<td><code>eot</code> (end of turn), <code>save-ends</code>, or <code>eoe</code> (end of encounter). Missing means until removed</td>
+<td><code>duration: save-ends</code></td>
+</tr>
+<tr>
+<td><code>effect</code></td>
+<td>An animation on the icon: <code>blink</code>, <code>glow</code>, <code>glow-pulse</code>, <code>breathing</code> or <code>blur-pulse</code></td>
+<td><code>effect: glow</code></td>
+</tr>
+</tbody>
+</table>
+<p>A color you write yourself shows up as the selected custom color in the Conditions window.
+A blank <code>icon:</code> means the default icon.</p>
+<h3 id="fields-the-tracker-writes-for-you">Fields the tracker writes for you<a class="headerlink" href="#fields-the-tracker-writes-for-you" title="Permanent link">&para;</a></h3>
+<details class="note">
+<summary>Creature instances, and the captain-bonus bookkeeping</summary>
+<p>You never need to type these. They're listed so the block's text makes sense when you
+look at it.</p>
+<p><strong><code>instances</code></strong> (on each creature): one entry per creature.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>id</code></td>
+<td>The creature's number in the group</td>
+</tr>
+<tr>
+<td><code>current_stamina</code></td>
+<td>Its Stamina right now</td>
+</tr>
+<tr>
+<td><code>temp_stamina</code></td>
+<td>Its temporary Stamina</td>
+</tr>
+<tr>
+<td><code>isDead</code></td>
+<td>Whether it is dead</td>
+</tr>
+<tr>
+<td><code>conditions</code></td>
+<td>Its active conditions</td>
+</tr>
+<tr>
+<td><code>actions</code></td>
+<td>Its action checklist</td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a minion creature, once a captain bonus has applied:</strong> <code>minion_stamina_pool_max</code>
+(the pool's maximum), <code>captain_bonus_active</code> (whether the bonus is in the pool right now)
+and <code>captain_bonus_n</code> (the bonus per minion that was added). Editing these by hand can
+put the pool's numbers out of step.</p>
+</details>
+<hr />
+<h2 id="what-works-and-what-doesnt-yet">What works and what doesn't yet<a class="headerlink" href="#what-works-and-what-doesnt-yet" title="Permanent link">&para;</a></h2>
+<p><strong>Works</strong></p>
+<ul>
+<li>Reading view and Live Preview. In Live Preview the block is drawn when your cursor is
+  outside it.</li>
+<li>A tracker inside a callout. Clicking saves back into the callout. See
+  <a href="../writing-blocks/#blocks-inside-callouts-and-quotes">Blocks inside callouts and quotes</a>.</li>
+<li>Printing and PDF export. The Malice log prints open; the "Untitled encounter" prompt
+  doesn't print.</li>
+<li>Field suggestions while you type, including inside each hero and each creature. See
+  <a href="../writing-blocks/#autocomplete-inside-a-block">Autocomplete inside a block</a>.</li>
+</ul>
+<p><strong>Doesn't work yet, or works differently than you might expect</strong></p>
+<ul>
+<li><strong>On a Canvas the tracker is read-only.</strong> It draws, but you can't click to change it.
+  See <a href="../canvas-character-sheet/">Build a character sheet in Canvas</a>.</li>
+<li><strong>Inside a list item, nothing saves.</strong> A tracker indented under a <code>-</code> or <code>1.</code> bullet
+  draws, but clicks aren't saved (a notice tells you). Move it out of the list, or into a
+  callout.</li>
+<li><strong>The tracker doesn't count a hero's Recoveries.</strong> <strong>Heal Recovery Value</strong> heals without
+  spending one. Keep track of Recoveries on the hero's <a href="../stamina-bar/">Stamina bar</a>.</li>
+<li><strong>Only Stamina "With Captain" bonuses are automatic.</strong> Other "With Captain" benefits are
+  yours to remember.</li>
+<li><strong><code>statblock:</code> takes text only.</strong> It must be a code, path, file name or link. You can't
+  write a whole statblock inside it.</li>
+</ul>
+<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../running-an-encounter/">Run an encounter</a>: a whole fight, start to finish</li>
+<li><a href="../statblock/">Statblock</a>: writing your own monsters for <code>statblock:</code> to point at</li>
+<li><a href="../common-element-fields/">The element menu, and collapsing a block</a></li>
+<li><a href="../settings/#initiative-tracker">Settings → Initiative tracker</a>: the default portrait</li>
+</ul>
 
 
 
@@ -2289,12 +3491,60 @@ applied as you made it.</p>
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
         
       </main>
       
         <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../rolling/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Roll dice on ability cards">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Roll dice on ability cards
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../negotiation-tracker/" class="md-footer__link md-footer__link--next" aria-label="Next: Negotiation tracker">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Negotiation tracker
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
   
   <div class="md-footer-meta md-typeset">
     <div class="md-footer-meta__inner md-grid">
@@ -2325,22 +3575,10 @@ applied as you made it.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "navigation.tracking", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-        <script src="../javascripts/mathjax.js"></script>
-      
-        <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
-      
-        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-      
-        <script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
-      
-        <script src="https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js"></script>
-      
-        <script src="../javascripts/tablesort.js"></script>
       
     
   </body>

@@ -27,10 +27,10 @@
         <link rel="canonical" href="https://steelCompendium.io/dev/advanced-usage/">
       
       
-        <link rel="prev" href="../Features/">
+        <link rel="prev" href="../settings/">
       
       
-        <link rel="next" href="../canvas-character-sheet/">
+        <link rel="next" href="../known-limitations/">
       
       
         
@@ -41,7 +41,7 @@
     
     
       
-        <title>Advanced Usage - Steel Compendium: Draw Steel Elements Obsidian Plugin</title>
+        <title>Per-block overrides, print and narrow panes - Steel Compendium: Draw Steel Elements Obsidian Plugin</title>
       
     
     
@@ -67,8 +67,6 @@
       
     
     
-      <link rel="stylesheet" href="../stylesheets/extra.css">
-    
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
@@ -92,7 +90,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#advanced-usage" class="md-skip">
+        <a href="#per-block-overrides-print-and-narrow-panes" class="md-skip">
           Skip to content
         </a>
       
@@ -142,7 +140,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Advanced Usage
+              Per-block overrides, print and narrow panes
             
           </span>
         </div>
@@ -178,6 +176,8 @@
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
         </button>
       </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
       
     </form>
     <div class="md-search__output">
@@ -244,7 +244,7 @@
   <span class="md-ellipsis">
     
   
-    Draw Steel Elements Plugin for Obsidian
+    Home
   
 
     
@@ -259,6 +259,683 @@
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start here
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Start here
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../yaml-basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    YAML in 5 minutes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-blocks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing and editing blocks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../common-element-fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The element menu and collapsing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Words used in these docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../running-an-encounter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run an encounter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../customizing-a-monster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Customize a monster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hero-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Track your hero
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../canvas-character-sheet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build a character sheet in Canvas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling-statblocks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Style your statblocks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rolling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roll dice on ability cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the game
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Running the game
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../initiative-tracker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Initiative tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../negotiation-tracker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Negotiation tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gm-trackers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Montage test tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../stamina-bar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stamina bar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monsters and abilities
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Monsters and abilities
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../statblock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Statblock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
   
   
   
@@ -271,7 +948,7 @@
   <span class="md-ellipsis">
     
   
-    Feature Element
+    Ability card (feature)
   
 
     
@@ -283,9 +960,497 @@
     </li>
   
 
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../featureblock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Featureblock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium reference (ds-scc)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../horizontal-rule/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Horizontal rule
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Character sheet pieces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Character sheet pieces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../characteristics-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Characteristics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../values-row-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Values row
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../counter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Counter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Compendium
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sync the compendium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-links/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium links
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-vs-snapshot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference or copy?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Settings
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
   
   
     
@@ -307,7 +1472,7 @@
   <span class="md-ellipsis">
     
   
-    Advanced Usage
+    Per-block overrides, print and narrow panes
   
 
     
@@ -325,7 +1490,7 @@
   <span class="md-ellipsis">
     
   
-    Advanced Usage
+    Per-block overrides, print and narrow panes
   
 
     
@@ -351,17 +1516,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#reference-vs-snapshot-exactly" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Reference vs. snapshot, exactly
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#per-block-appearance-overrides" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -370,6 +1524,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Per-block appearance overrides">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-settings-you-can-override" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which settings you can override
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -377,17 +1548,6 @@
     <span class="md-ellipsis">
       
         Narrow panes
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#canvas" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Canvas
       
     </span>
   </a>
@@ -406,10 +1566,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#rolling" class="md-nav__link">
+  <a href="#what-works-and-what-doesnt-yet" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Rolling
+        What works and what doesn't yet
       
     </span>
   </a>
@@ -417,21 +1577,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#writing-yaml-by-hand" class="md-nav__link">
+  <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Writing YAML by hand
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#things-that-are-deliberately-not-documented" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Things that are deliberately not documented
+        See also
       
     </span>
   </a>
@@ -445,6 +1594,14 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
@@ -452,15 +1609,67 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Help
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../canvas-character-sheet/" class="md-nav__link">
+      <a href="../known-limitations/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Build a Character Sheet in Canvas
+    What works and what doesn't yet
   
 
     
@@ -472,22 +1681,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../characteristics-element/" class="md-nav__link">
+      <a href="../troubleshooting/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Characteristics Element
+    Something isn't working
   
 
     
@@ -499,30 +1709,11 @@
     </li>
   
 
-    
+              
+            
+          </ul>
+        </nav>
       
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../common-element-fields/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    The element menu, and collapsing a block
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -533,15 +1724,31 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../compendium-migration-map/" class="md-nav__link">
+    
+    
+    
+    
+      
         
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Pre-7.0.0 compendium path map — review report
+    Upgrading
   
 
     
@@ -549,256 +1756,22 @@
   
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../compendium-sync/" class="md-nav__link">
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
   
-  
-  <span class="md-ellipsis">
-    
-  
-    Compendium Sync
-  
-
-    
-  </span>
-  
+    Upgrading
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../counter/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Counter Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../customizing-a-monster/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Customize a Monster
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../featureblock/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Featureblock Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../getting-started/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Getting Started
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../gm-trackers/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Montage Test Tracker (ds-montage)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../hero-suite/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Track Your Hero
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../horizontal-rule/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Horizontal Rule Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../initiative-tracker/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Initiative Tracker
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
   
   
   
@@ -811,7 +1784,7 @@
   <span class="md-ellipsis">
     
   
-    Migrating from 5.x to 7.0.0
+    Migrating to 7.0.0
   
 
     
@@ -823,22 +1796,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../negotiation-tracker/" class="md-nav__link">
+      <a href="../compendium-migration-map/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Negotiation Tracker
+    Compendium migration map (technical)
   
 
     
@@ -850,219 +1824,11 @@
     </li>
   
 
-    
+              
+            
+          </ul>
+        </nav>
       
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../running-an-encounter/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Run an Encounter
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../settings/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Settings
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../skills-element/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Skills Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../stamina-bar/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Stamina Bar Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../statblock/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Statblock Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../styling-statblocks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Style Your Statblocks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../values-row-element/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Values Row Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../writing-blocks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Writing and Editing Blocks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -1094,17 +1860,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#reference-vs-snapshot-exactly" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Reference vs. snapshot, exactly
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#per-block-appearance-overrides" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1113,6 +1868,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Per-block appearance overrides">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#which-settings-you-can-override" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which settings you can override
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1120,17 +1892,6 @@
     <span class="md-ellipsis">
       
         Narrow panes
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#canvas" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Canvas
       
     </span>
   </a>
@@ -1149,10 +1910,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#rolling" class="md-nav__link">
+  <a href="#what-works-and-what-doesnt-yet" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Rolling
+        What works and what doesn't yet
       
     </span>
   </a>
@@ -1160,21 +1921,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#writing-yaml-by-hand" class="md-nav__link">
+  <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Writing YAML by hand
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#things-that-are-deliberately-not-documented" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Things that are deliberately not documented
+        See also
       
     </span>
   </a>
@@ -1198,173 +1948,164 @@
 
 
 
-<h1 id="advanced-usage">Advanced Usage<a class="headerlink" href="#advanced-usage" title="Permanent link">&para;</a></h1>
-<p>For people who are comfortable in the plugin and want to know where the edges are. Nothing
-here is needed to use it — <a href="../getting-started/">Getting started</a> is the whole basic loop.</p>
-<h2 id="reference-vs-snapshot-exactly">Reference vs. snapshot, exactly<a class="headerlink" href="#reference-vs-snapshot-exactly" title="Permanent link">&para;</a></h2>
-<p>Two commands put compendium content in a note, and they make opposite promises.</p>
-<p><strong>Insert compendium reference</strong> writes a code:</p>
-<div class="highlight"><pre><span></span><code><span class="sb">```ds-scc</span>
-<span class="s">mcdm.heroes.v1/kit/panther</span>
-<span class="sb">```</span>
-</code></pre></div>
-<p>The block re-resolves every time the note renders. Nothing but the code is in your note, so
-the card always reflects the currently synced compendium. If the code isn't in your vault,
-the card says so and offers a link to steelcompendium.io.</p>
-<p><code>ds-scc</code> renders <strong>whatever the code points at</strong> — a kit, a condition, a rule, a creature —
-and its body must be a single code and nothing else. Two things follow:</p>
-<ul>
-<li><strong>The code is stable; the card is not specified.</strong> Layouts change as the plugin develops.
-  Don't build anything that depends on a particular card's shape.</li>
-<li>Statblocks, features and featureblocks accept the same reference in their own blocks
-  (<code>ds-statblock</code>, <code>ds-feature</code>, <code>ds-featureblock</code>) — as a code, a <code>[[wikilink]]</code>, or an
-  <code>@</code>-prefixed vault path. Use those when you want to be explicit about the kind of thing
-  you're embedding; use <code>ds-scc</code> when you don't care.</li>
-</ul>
-<p><strong>Insert compendium block (snapshot)</strong> writes the entry's full text instead — an editable
-copy that deliberately stops following the compendium. That divergence is the feature; see
-<a href="../customizing-a-monster/">Customize a monster</a>. Snapshots exist for statblocks, features
-and featureblocks only.</p>
-<p>A third form is worth knowing: hold <strong>Shift</strong> when picking a search result and you get an
-inline link — <code>[Panther](scc.v1:mcdm.heroes.v1/kit/panther)</code> — for use in a sentence rather
-than a block. Those resolve against your synced compendium first, and can fall back to
-steelcompendium.io (<a href="../settings/#links">Settings → Links</a>).</p>
+<h1 id="per-block-overrides-print-and-narrow-panes">Per-Block Overrides, Print and Narrow Panes<a class="headerlink" href="#per-block-overrides-print-and-narrow-panes" title="Permanent link">&para;</a></h1>
+<p>For when one block should look different from the rest, or when you care how things print or
+fit in a small pane. Nothing here is needed to use the plugin:
+<a href="../getting-started/">Getting started</a> is the whole basic loop.</p>
 <h2 id="per-block-appearance-overrides">Per-block appearance overrides<a class="headerlink" href="#per-block-appearance-overrides" title="Permanent link">&para;</a></h2>
-<p>Appearance is global by design (<a href="../settings/">Settings</a>), but a single block can pin its
-own presentation with a reserved <code>prefs:</code> key. It is stripped before the block is parsed,
-so it never collides with the element's own fields, and it survives interaction with a
-tracker.</p>
-<div class="highlight"><pre><span></span><code><span class="nt">prefs</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">sbDensity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">compact</span>
-<span class="w">  </span><span class="nt">sbFeatureStyle</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">flat</span>
+<p>Appearance is global by design: <a href="../settings/">Settings</a> restyles every block at once. When
+you want <strong>one block</strong> to differ, such as a compact statblock in a busy session note, add a
+<code>prefs:</code> line to that block.</p>
+<ol>
+<li>Open the note in <strong>Editing view</strong>.</li>
+<li>Add <code>prefs:</code> as a line of its own at the top of the block, and indent the settings you
+   want to change underneath it.</li>
+<li>Switch to <strong>Reading view</strong> to see it.</li>
+</ol>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">prefs</span><span class="p">:</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">sbDensity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">compact</span><span class="w">      </span><span class="c1"># (1)!</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">sbFeatureStyle</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">flat</span><span class="w">    </span><span class="c1"># (2)!</span>
 </code></pre></div>
+<ol>
+<li>The name of the setting (here <strong>Density</strong>), then a colon, a space and one of its values.</li>
+<li>Each setting is its own line, indented the same amount.</li>
+</ol>
+<p>Things to know:</p>
+<ul>
+<li><strong>It changes only that block.</strong> Every other block keeps following your settings.</li>
+<li><strong>The rest of the block is untouched.</strong> <code>prefs:</code> is set aside before the block is read, so
+  it never clashes with the element's own fields.</li>
+<li><strong>It survives clicks.</strong> If you use a tracker, the <code>prefs:</code> lines are still there after the
+  tracker saves.</li>
+<li><strong>Anything it can't use is skipped.</strong> A name the plugin doesn't know, or a setting that
+  can't be overridden, writes a warning to Obsidian's developer console and the block draws
+  normally. There is no error card.</li>
+</ul>
+<h3 id="which-settings-you-can-override">Which settings you can override<a class="headerlink" href="#which-settings-you-can-override" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
 <th>Key</th>
+<th>The setting it changes</th>
 <th>Values</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>sbFeatureStyle</code></td>
-<td><code>card</code>, <code>flat</code></td>
+<td><strong>Feature style</strong> (Statblock display)</td>
+<td><code>card</code> (Cards), <code>flat</code> (Flat list)</td>
 </tr>
 <tr>
 <td><code>sbDensity</code></td>
+<td><strong>Density</strong></td>
 <td><code>comfortable</code>, <code>compact</code></td>
 </tr>
 <tr>
 <td><code>sbColumns</code></td>
-<td><code>single</code>, <code>wide</code></td>
+<td><strong>Feature columns</strong></td>
+<td><code>single</code> (Single column), <code>wide</code> (Side-by-side)</td>
 </tr>
 <tr>
 <td><code>sbStats</code></td>
-<td><code>grid</code>, <code>gridc</code>, <code>ledger</code></td>
+<td><strong>Secondary stats</strong></td>
+<td><code>grid</code>, <code>gridc</code> (Grid, centered), <code>ledger</code></td>
 </tr>
 <tr>
 <td><code>kwUsage</code></td>
-<td><code>crest</code>, <code>text</code>, <code>grid</code>, <code>ledger</code></td>
+<td><strong>Keyword display</strong> (Feature display)</td>
+<td><code>crest</code> (Chips), <code>text</code> (Inline text), <code>grid</code>, <code>ledger</code></td>
 </tr>
 <tr>
 <td><code>distTarget</code></td>
-<td><code>grid</code>, <code>text</code>, <code>ledger</code></td>
+<td><strong>Distance + target</strong> (Feature display)</td>
+<td><code>grid</code>, <code>text</code> (Inline text), <code>ledger</code></td>
 </tr>
 <tr>
 <td><code>fbFeatureStyle</code></td>
+<td><strong>Feature style</strong> (Featureblock display)</td>
 <td><code>card</code>, <code>flat</code></td>
 </tr>
 <tr>
 <td><code>fbStats</code></td>
+<td><strong>Stat line</strong> (Featureblock display)</td>
 <td><code>grid</code>, <code>ledger</code></td>
 </tr>
 <tr>
 <td><code>sbSticky</code></td>
+<td><strong>Sticky mini-header</strong></td>
 <td><code>on</code>, <code>off</code></td>
 </tr>
 <tr>
 <td><code>sbStickyMeta</code></td>
+<td><strong>Sticky mini-header: include secondary stats</strong></td>
 <td><code>on</code>, <code>off</code></td>
 </tr>
 <tr>
 <td><code>reduceMotion</code></td>
+<td><strong>Reduce motion</strong> (Appearance)</td>
 <td><code>true</code>, <code>false</code></td>
 </tr>
 <tr>
 <td><code>portraits</code></td>
+<td><strong>Initiative portraits</strong> (Appearance)</td>
 <td><code>on</code>, <code>off</code></td>
 </tr>
 </tbody>
 </table>
-<p><strong>What can't be overridden per block, and why.</strong> The three settings that change a card's
-<em>structure</em> rather than its styling — <strong>Characteristics</strong> (<code>sbCharLine</code>), <strong>Boxed first
-letter</strong> (<code>sbCharBox</code>) and <strong>Villain actions</strong> (<code>sbVillain</code>) — are global only: the view
-reads them while it is building the card, so a per-block override would pair one block's
-structure with another's styling and render something corrupt. The typography settings
-(fonts and the size scales) are global for a different reason: they are applied as page-level
-styling, not per-card. Naming any of them in a block's <code>prefs:</code> logs a warning to Obsidian's
-developer console and the block renders normally.</p>
+<details class="note">
+<summary>What can't be overridden, and why</summary>
+<p>The three settings that change a card's <em>structure</em> rather than its styling are global
+only: <strong>Characteristics</strong> (<code>sbCharLine</code>), <strong>Boxed first letter</strong> (<code>sbCharBox</code>) and
+<strong>Villain actions</strong> (<code>sbVillain</code>). The view reads them while it is building the card, so
+a per-block override would pair one block's structure with another's styling and draw
+something broken.</p>
+<p>The typography settings (fonts and the size scales) are global for a different reason:
+they are applied to the whole page, not per card.</p>
+<p>Naming any of these in a block's <code>prefs:</code> is skipped, with the console warning above.</p>
+</details>
 <h2 id="narrow-panes">Narrow panes<a class="headerlink" href="#narrow-panes" title="Permanent link">&para;</a></h2>
-<p>Narrow panes are a real layout: elements reflow in a narrow pane (a split view, say) rather
-than being squeezed — the stamina cluster collapses to a two-line rail, for instance. A
-statblock's <a href="../settings/#statblock-display">sticky mini-header</a> reflows the same way: in a
-narrow pane it drops the stat pills and the secondary-stats line and keeps just the
-creature's name and role, which is the question a pinned header is there to answer.</p>
-<h2 id="canvas">Canvas<a class="headerlink" href="#canvas" title="Permanent link">&para;</a></h2>
-<p>Elements render inside <a href="../canvas-character-sheet/">Obsidian Canvas</a> text nodes, which makes
-a canvas a good way to lay out a character sheet or a session dashboard.</p>
-<p><img alt="Draw Steel elements on a canvas" src="../Media/canvas-character-sheet.png" /></p>
-<p><strong>Canvas elements are read-only, and they say so.</strong> A canvas text node gives the plugin no
-file to write back to, so anything interactive — spending a Recovery, marking a turn,
-stepping a counter — is deliberately disabled rather than silently discarded, and each card
-carries a small "Read-only" badge. Use canvas for a <strong>layout you look at</strong>; keep the blocks
-you actually click in ordinary notes.</p>
-<p>A canvas node is a fixed-size card you drag, not a scroll surface, so the statblock
-<a href="../settings/#statblock-display">sticky mini-header</a> is inert there whatever the setting says.</p>
+<p>Elements reflow in a narrow pane (a split view, say) instead of being squeezed. For example,
+in a pane about 400 pixels wide or less, the Stamina bar and its Recovery markers wrap onto
+two lines.</p>
+<p>A statblock's <a href="../settings/#statblock-display">sticky mini-header</a> reflows the same way. In a
+narrow pane it drops its second line (the secondary stats). In a very narrow pane it drops
+the stat pills too, and keeps just the creature's name and role, which is the question a
+pinned header is there to answer.</p>
 <h2 id="print-and-pdf-export">Print and PDF export<a class="headerlink" href="#print-and-pdf-export" title="Permanent link">&para;</a></h2>
-<p>Everything renders in a print layout when you print or export to PDF, and the layout you
-picked in Settings carries over.</p>
+<p>Everything draws in a print layout when you print or export to PDF, and the layout you picked
+in Settings carries over.</p>
 <ul>
-<li><strong>Text size and Card size always print at 100%</strong>, whatever you set on screen — a scale
-  that helps you read a screen ruins a page.</li>
+<li><strong>Text size and Card size always print at 100%</strong>, whatever you set on screen. A scale that
+  helps you read a screen ruins a page.</li>
 <li><strong>Villain actions are always open in print</strong>, even with the collapsible band selected.</li>
-<li>The Winded/Dying states fall back to a badge beside the Recovery markers, since the
-  on-screen treatment leans on colour and motion.</li>
+<li><strong>The Winded and Dying states fall back to a badge</strong> beside the Recovery markers, since the
+  on-screen look leans on color and motion.</li>
+<li><strong>A collapsed block prints in full</strong>, and the hover menu isn't printed. See
+  <a href="../common-element-fields/">The element menu, and collapsing a block</a>.</li>
 </ul>
-<h2 id="rolling">Rolling<a class="headerlink" href="#rolling" title="Permanent link">&para;</a></h2>
-<p>Rolling is <strong>off by default</strong> — turn it on in <a href="../settings/#rolling">Settings → Rolling</a>.
-Then:</p>
+<hr />
+<h2 id="what-works-and-what-doesnt-yet">What works and what doesn't yet<a class="headerlink" href="#what-works-and-what-doesnt-yet" title="Permanent link">&para;</a></h2>
+<p><strong>Works</strong></p>
 <ul>
-<li>Clicking a power-roll tier row on an ability card rolls it (2d10 + modifiers, tiers,
-  edges and banes, crits on a natural 19–20 for main-action power rolls).</li>
-<li>If you use the community <strong>Dice Roller</strong> plugin, the <strong>Roller</strong> setting hands it the raw
-  dice; Draw Steel's tier/edge/bane maths always stays native, and the plugin falls back to
-  its own roller automatically if that plugin is missing.</li>
-<li><strong>Results are never written to your note.</strong> They live in memory for the session and are
-  gone when Obsidian restarts. Nothing you roll can dirty a file.</li>
+<li><code>prefs:</code> on the layout settings in the table above.</li>
+<li>Printing and PDF export of every element.</li>
 </ul>
-<h2 id="writing-yaml-by-hand">Writing YAML by hand<a class="headerlink" href="#writing-yaml-by-hand" title="Permanent link">&para;</a></h2>
-<p>The three stable authoring surfaces, each fully documented:</p>
+<p><strong>Doesn't work yet, or works differently than you might expect</strong></p>
 <ul>
-<li><strong><a href="../statblock/">Statblock</a></strong> — <code>ds-statblock</code> / <code>ds-sb</code></li>
-<li><strong><a href="../Features/">Feature</a></strong> — <code>ds-feature</code> / <code>ds-ft</code> / <code>ds-feat</code>, for abilities, traits,
-  tests and custom power rolls</li>
-<li><strong><a href="../featureblock/">Featureblock</a></strong> — <code>ds-featureblock</code> / <code>ds-fb</code></li>
+<li><strong>Only the settings in the table can be set per block.</strong> Fonts, sizes and the three
+  structure settings are global only.</li>
+<li><strong>A mistake in <code>prefs:</code> doesn't show on the page.</strong> You'll find it in the developer
+  console, not in an error card.</li>
 </ul>
-<p>Plus the trackers, which are documented field by field:
-<a href="../initiative-tracker/">initiative</a>, <a href="../negotiation-tracker/">negotiation</a>,
-<a href="../gm-trackers/">montage</a> and the <a href="../stamina-bar/">Stamina bar</a>.</p>
-<p>One authoring aid worth knowing while you write: <strong>autocomplete inside a block</strong> (start
-typing a field name and Obsidian suggests the ones that element accepts — always on). It is
-described in <a href="../writing-blocks/">Writing and editing blocks</a>.</p>
-<p>Every element also accepts several aliases (<code>ds-sb</code> for <code>ds-statblock</code>, <code>ds-it</code> for
-<code>ds-initiative</code>, and so on) — the full list is in the <a href="../#elements">catalog</a>.</p>
-<h2 id="things-that-are-deliberately-not-documented">Things that are deliberately not documented<a class="headerlink" href="#things-that-are-deliberately-not-documented" title="Permanent link">&para;</a></h2>
-<p>The plugin registers a few blocks that exist as internal machinery rather than as an
-authoring surface. If you find one in the code or in a compendium file, don't build on it:
-its inline format is internal and can change without notice. <code>ds-scc</code> is the supported way
-to render a compendium entry (every kind of entry in today's compendium renders; see
-<a href="../compendium-sync/#what-renders-and-what-doesnt-yet">what renders, and what doesn't yet</a>).</p>
+<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../rolling/">Roll dice on ability cards</a></li>
+<li><a href="../canvas-character-sheet/">Build a character sheet in Canvas</a>: elements on a canvas, and why they're read-only</li>
+<li><a href="../reference-vs-snapshot/">Reference or copy?</a></li>
+<li><a href="../styling-statblocks/">Style your statblocks</a></li>
+<li><a href="../settings/">Settings</a></li>
+</ul>
 
 
 
@@ -1382,12 +2123,60 @@ to render a compendium entry (every kind of entry in today's compendium renders;
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
         
       </main>
       
         <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../settings/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Settings">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Settings
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../known-limitations/" class="md-footer__link md-footer__link--next" aria-label="Next: What works and what doesn&#39;t yet">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                What works and what doesn't yet
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
   
   <div class="md-footer-meta md-typeset">
     <div class="md-footer-meta__inner md-grid">
@@ -1418,22 +2207,10 @@ to render a compendium entry (every kind of entry in today's compendium renders;
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "navigation.tracking", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-        <script src="../javascripts/mathjax.js"></script>
-      
-        <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
-      
-        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-      
-        <script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
-      
-        <script src="https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js"></script>
-      
-        <script src="../javascripts/tablesort.js"></script>
       
     
   </body>

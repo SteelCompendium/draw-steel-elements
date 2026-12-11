@@ -27,10 +27,10 @@
         <link rel="canonical" href="https://steelCompendium.io/dev/negotiation-tracker/">
       
       
-        <link rel="prev" href="../migrating-to-7/">
+        <link rel="prev" href="../initiative-tracker/">
       
       
-        <link rel="next" href="../running-an-encounter/">
+        <link rel="next" href="../gm-trackers/">
       
       
         
@@ -41,7 +41,7 @@
     
     
       
-        <title>Negotiation Tracker - Steel Compendium: Draw Steel Elements Obsidian Plugin</title>
+        <title>Negotiation tracker - Steel Compendium: Draw Steel Elements Obsidian Plugin</title>
       
     
     
@@ -66,8 +66,6 @@
         <style>:root{--md-text-font:"Source Serif 4";--md-code-font:"Roboto Mono"}</style>
       
     
-    
-      <link rel="stylesheet" href="../stylesheets/extra.css">
     
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -142,7 +140,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Negotiation Tracker
+              Negotiation tracker
             
           </span>
         </div>
@@ -178,6 +176,8 @@
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
         </button>
       </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
       
     </form>
     <div class="md-search__output">
@@ -244,7 +244,7 @@
   <span class="md-ellipsis">
     
   
-    Draw Steel Elements Plugin for Obsidian
+    Home
   
 
     
@@ -263,15 +263,31 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../Features/" class="md-nav__link">
+    
+    
+    
+    
+      
         
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
   
   
   <span class="md-ellipsis">
     
   
-    Feature Element
+    Start here
   
 
     
@@ -279,256 +295,22 @@
   
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../advanced-usage/" class="md-nav__link">
+            <span class="md-nav__icon md-icon"></span>
+          </label>
         
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
   
-  
-  <span class="md-ellipsis">
-    
-  
-    Advanced Usage
-  
-
-    
-  </span>
-  
+    Start here
   
 
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../canvas-character-sheet/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Build a Character Sheet in Canvas
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../characteristics-element/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Characteristics Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../common-element-fields/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    The element menu, and collapsing a block
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../compendium-migration-map/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Pre-7.0.0 compendium path map — review report
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../compendium-sync/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Compendium Sync
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../counter/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Counter Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../customizing-a-monster/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Customize a Monster
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../featureblock/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Featureblock Element
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
   
   
   
@@ -541,7 +323,7 @@
   <span class="md-ellipsis">
     
   
-    Getting Started
+    Getting started
   
 
     
@@ -553,22 +335,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../gm-trackers/" class="md-nav__link">
+      <a href="../yaml-basics/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Montage Test Tracker (ds-montage)
+    YAML in 5 minutes
   
 
     
@@ -580,9 +363,209 @@
     </li>
   
 
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-blocks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing and editing blocks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../common-element-fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The element menu and collapsing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Words used in these docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../running-an-encounter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run an encounter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../customizing-a-monster/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Customize a monster
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
   
   
   
@@ -595,7 +578,7 @@
   <span class="md-ellipsis">
     
   
-    Track Your Hero
+    Track your hero
   
 
     
@@ -607,22 +590,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../horizontal-rule/" class="md-nav__link">
+      <a href="../canvas-character-sheet/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Horizontal Rule Element
+    Build a character sheet in Canvas
   
 
     
@@ -634,9 +618,127 @@
     </li>
   
 
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling-statblocks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Style your statblocks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rolling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roll dice on ability cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running the game
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Running the game
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
   
   
   
@@ -649,7 +751,7 @@
   <span class="md-ellipsis">
     
   
-    Initiative Tracker
+    Initiative tracker
   
 
     
@@ -661,36 +763,10 @@
     </li>
   
 
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../migrating-to-7/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Migrating from 5.x to 7.0.0
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
+              
+            
+              
+                
   
   
     
@@ -712,7 +788,7 @@
   <span class="md-ellipsis">
     
   
-    Negotiation Tracker
+    Negotiation tracker
   
 
     
@@ -730,7 +806,7 @@
   <span class="md-ellipsis">
     
   
-    Negotiation Tracker
+    Negotiation tracker
   
 
     
@@ -756,10 +832,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#quick-start-example" class="md-nav__link">
+  <a href="#make-one-in-30-seconds" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quick Start Example
+        Make one in 30 seconds
       
     </span>
   </a>
@@ -767,95 +843,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#how-to-use" class="md-nav__link">
+  <a href="#use-it-at-the-table" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How to Use
+        Use it at the table
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="How to Use">
+    <nav class="md-nav" aria-label="Use it at the table">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#code-block-structure" class="md-nav__link">
+  <a href="#set-interest-and-patience" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Code Block Structure
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#negotiation-data-format" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Negotiation Data Format
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Negotiation Data Format">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Fields
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Fields">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#example" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Example
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#interacting-with-the-tracker" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Interacting with the Tracker
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Interacting with the Tracker">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#negotiation-name-and-menu" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Negotiation Name and Menu
+        Set Interest and Patience
       
     </span>
   </a>
@@ -863,30 +866,35 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#patience-and-interest-tracker" class="md-nav__link">
+  <a href="#make-an-argument" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Patience and Interest Tracker
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Patience and Interest Tracker">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#adjusting-levels" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Adjusting Levels
+        Make an argument
       
     </span>
   </a>
   
 </li>
         
-      </ul>
-    </nav>
+          <li class="md-nav__item">
+  <a href="#learn-a-motivation-or-pitfall" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Learn a motivation or pitfall
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#track-which-motivations-are-spent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track which motivations are spent
+      
+    </span>
+  </a>
   
 </li>
         
@@ -902,144 +910,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#actions-tab" class="md-nav__link">
+  <a href="#start-over" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Actions Tab
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Actions Tab">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#make-an-argument" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Make an Argument
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#learn-motivationpitfall" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Learn Motivation/Pitfall
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#motivations-and-pitfalls-view" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Motivations and Pitfalls View
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Motivations and Pitfalls View">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#managing-motivations" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Managing Motivations
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#pitfalls" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Pitfalls
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#argument-process" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Argument Process
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Argument Process">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#argument-modifiers" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Argument Modifiers
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Argument Modifiers">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#example_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Example
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#power-roll" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Power Roll
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#completing-an-argument" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Completing an Argument
+        Start over
       
     </span>
   </a>
@@ -1052,10 +926,121 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#learning-motivations-or-pitfalls" class="md-nav__link">
+  <a href="#set-up-a-negotiation" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Learning Motivations or Pitfalls
+        Set up a negotiation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Set up a negotiation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-a-name-and-a-starting-point" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. A name and a starting point
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-motivations-and-pitfalls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Motivations and pitfalls
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-what-the-npc-will-agree-to" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. What the NPC will agree to
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#putting-it-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Putting it together
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#field-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Field reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Field reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-whole-negotiation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The whole negotiation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#motivations-and-pitfalls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Motivations and pitfalls
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fields-the-tracker-writes-for-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fields the tracker writes for you
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-works-and-what-doesnt-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What works and what doesn't yet
       
     </span>
   </a>
@@ -1063,10 +1048,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#additional-notes" class="md-nav__link">
+  <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Additional Notes
+        See also
       
     </span>
   </a>
@@ -1080,22 +1065,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../running-an-encounter/" class="md-nav__link">
+      <a href="../gm-trackers/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Run an Encounter
+    Montage test tracker
   
 
     
@@ -1107,9 +1093,610 @@
     </li>
   
 
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../stamina-bar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stamina bar
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monsters and abilities
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Monsters and abilities
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../statblock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Statblock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../Features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ability card (feature)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../featureblock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Featureblock
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium reference (ds-scc)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../horizontal-rule/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Horizontal rule
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Character sheet pieces
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Character sheet pieces
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../characteristics-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Characteristics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../skills-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../values-row-element/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Values row
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../counter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Counter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Compendium
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sync the compendium
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compendium-links/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compendium links
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-vs-snapshot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference or copy?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Settings
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
   
   
   
@@ -1134,22 +1721,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../skills-element/" class="md-nav__link">
+      <a href="../advanced-usage/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Skills Element
+    Per-block overrides, print and narrow panes
   
 
     
@@ -1161,6 +1749,14 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
@@ -1168,15 +1764,67 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Help
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Help
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../stamina-bar/" class="md-nav__link">
+      <a href="../known-limitations/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Stamina Bar Element
+    What works and what doesn't yet
   
 
     
@@ -1188,22 +1836,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../statblock/" class="md-nav__link">
+      <a href="../troubleshooting/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Statblock Element
+    Something isn't working
   
 
     
@@ -1215,6 +1864,14 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
@@ -1222,15 +1879,67 @@
   
   
   
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Upgrading
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
     <li class="md-nav__item">
-      <a href="../styling-statblocks/" class="md-nav__link">
+      <a href="../migrating-to-7/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Style Your Statblocks
+    Migrating to 7.0.0
   
 
     
@@ -1242,22 +1951,23 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
   
     <li class="md-nav__item">
-      <a href="../values-row-element/" class="md-nav__link">
+      <a href="../compendium-migration-map/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Values Row Element
+    Compendium migration map (technical)
   
 
     
@@ -1269,30 +1979,11 @@
     </li>
   
 
-    
+              
+            
+          </ul>
+        </nav>
       
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../writing-blocks/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Writing and Editing Blocks
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -1324,10 +2015,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#quick-start-example" class="md-nav__link">
+  <a href="#make-one-in-30-seconds" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quick Start Example
+        Make one in 30 seconds
       
     </span>
   </a>
@@ -1335,95 +2026,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#how-to-use" class="md-nav__link">
+  <a href="#use-it-at-the-table" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How to Use
+        Use it at the table
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="How to Use">
+    <nav class="md-nav" aria-label="Use it at the table">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#code-block-structure" class="md-nav__link">
+  <a href="#set-interest-and-patience" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Code Block Structure
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#negotiation-data-format" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Negotiation Data Format
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Negotiation Data Format">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Fields
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Fields">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#example" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Example
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#interacting-with-the-tracker" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Interacting with the Tracker
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Interacting with the Tracker">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#negotiation-name-and-menu" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Negotiation Name and Menu
+        Set Interest and Patience
       
     </span>
   </a>
@@ -1431,30 +2049,35 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#patience-and-interest-tracker" class="md-nav__link">
+  <a href="#make-an-argument" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Patience and Interest Tracker
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Patience and Interest Tracker">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#adjusting-levels" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Adjusting Levels
+        Make an argument
       
     </span>
   </a>
   
 </li>
         
-      </ul>
-    </nav>
+          <li class="md-nav__item">
+  <a href="#learn-a-motivation-or-pitfall" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Learn a motivation or pitfall
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#track-which-motivations-are-spent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Track which motivations are spent
+      
+    </span>
+  </a>
   
 </li>
         
@@ -1470,144 +2093,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#actions-tab" class="md-nav__link">
+  <a href="#start-over" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Actions Tab
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Actions Tab">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#make-an-argument" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Make an Argument
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#learn-motivationpitfall" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Learn Motivation/Pitfall
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#motivations-and-pitfalls-view" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Motivations and Pitfalls View
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Motivations and Pitfalls View">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#managing-motivations" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Managing Motivations
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#pitfalls" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Pitfalls
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#argument-process" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Argument Process
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Argument Process">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#argument-modifiers" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Argument Modifiers
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Argument Modifiers">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#example_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Example
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#power-roll" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Power Roll
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#completing-an-argument" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Completing an Argument
+        Start over
       
     </span>
   </a>
@@ -1620,10 +2109,121 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#learning-motivations-or-pitfalls" class="md-nav__link">
+  <a href="#set-up-a-negotiation" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Learning Motivations or Pitfalls
+        Set up a negotiation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Set up a negotiation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-a-name-and-a-starting-point" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. A name and a starting point
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-motivations-and-pitfalls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Motivations and pitfalls
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-what-the-npc-will-agree-to" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. What the NPC will agree to
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#putting-it-together" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Putting it together
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#field-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Field reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Field reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-whole-negotiation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The whole negotiation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#motivations-and-pitfalls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Motivations and pitfalls
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fields-the-tracker-writes-for-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fields the tracker writes for you
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-works-and-what-doesnt-yet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What works and what doesn't yet
       
     </span>
   </a>
@@ -1631,10 +2231,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#additional-notes" class="md-nav__link">
+  <a href="#see-also" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Additional Notes
+        See also
       
     </span>
   </a>
@@ -1659,248 +2259,507 @@
 
 
 <h1 id="negotiation-tracker">Negotiation Tracker<a class="headerlink" href="#negotiation-tracker" title="Permanent link">&para;</a></h1>
-<p>The Negotiation Tracker is a tool designed to facilitate and manage negotiations within your Obsidian notes. It provides
-an interactive interface to manage arguments, monitor patience and interest levels, and understand the motivations and
-pitfalls of the parties involved.</p>
-<p>The Negotiation Tracker uses YAML-defined data to represent the state of a negotiation, including motivations, pitfalls,
-and current levels of patience and interest. The YAML code block is where the initial negotiation data is configured and
-where the state is persisted.</p>
-<p><img alt="negotiation" src="../Media/negotiation.gif" /></p>
-<h2 id="quick-start-example">Quick Start Example<a class="headerlink" href="#quick-start-example" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>~~~ds-negotiation
-name: "Convincing Frodo to remember the taste of strawberries"
-initial_interest: 3
-initial_patience: 3
-motivations:
-<span class="w">  </span><span class="k">-</span><span class="w"> </span>name: "Higher Authority"
-    reason: "It's Frodo's duty to destroy the ring"
-<span class="w">  </span><span class="k">-</span><span class="w"> </span>name: "Peace"
-    reason: "The Shire is life"
-pitfalls:
-<span class="w">  </span><span class="k">-</span><span class="w"> </span>name: "Power"
-    reason: "The ring is too powerful to ignore"
-i5: "Remembers the taste of strawberries and cream!"
-i4: "Remembers the taste of strawberries"
-i3: "Remembers the taste of unripe strawberries"
-i2: "Remembers the smell of strawberries"
-i1: "Doesn't remember the taste of strawberries"
-i0: "Thinks you're after the ring; becomes hostile"
-~~~
-</code></pre></div>
-<p><img alt="negotiation.png" src="../Media/negotiation.png" /></p>
-<p>In the above example, we are setting up a negotiation where the heroes are trying to convince Frodo to remember the
-taste of strawberries. The initial interest and patience levels are set to <code>3</code>. Motivations and pitfalls are defined,
-along with descriptions for each interest level from <code>i0</code> to <code>i5</code>.</p>
-<h2 id="how-to-use">How to Use<a class="headerlink" href="#how-to-use" title="Permanent link">&para;</a></h2>
-<p>To use the Negotiation Tracker, include a code block with the <code>ds-negotiation</code> language
-identifier (or the shorter <code>ds-nt</code>) in your Obsidian note. Inside this code block, you
-define your negotiation data in YAML format. Typing <strong><code>/ds</code></strong> in the editor and picking
-<em>Negotiation tracker</em> writes a filled-in example for you.</p>
-<h3 id="code-block-structure">Code Block Structure<a class="headerlink" href="#code-block-structure" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code>~~~ds-negotiation
-name: "Negotiation Title"
-initial_interest: &lt;number&gt;
-initial_patience: &lt;number&gt;
-motivations:
-<span class="w">  </span><span class="k">-</span><span class="w"> </span>name: "Motivation Name"
-    reason: "Explanation of the motivation"
-pitfalls:
-<span class="w">  </span><span class="k">-</span><span class="w"> </span>name: "Pitfall Name"
-    reason: "Explanation of the pitfall"
-i5: "Interest Level 5 Description"
-i4: "Interest Level 4 Description"
-i3: "Interest Level 3 Description"
-i2: "Interest Level 2 Description"
-i1: "Interest Level 1 Description"
-i0: "Interest Level 0 Description"
-~~~
-</code></pre></div>
-<h2 id="negotiation-data-format">Negotiation Data Format<a class="headerlink" href="#negotiation-data-format" title="Permanent link">&para;</a></h2>
-<p>The negotiation data consists of several key sections:</p>
+<p>Run a negotiation with an NPC at the table. The tracker keeps the NPC's Interest and
+Patience, which motivations have been used, and the argument you're building. It saves every
+click back into your note.</p>
+<p><img alt="The negotiation tracker in use: a seal is clicked to change Interest, motivations and a pitfall are chosen for an argument, a result row is picked, and the argument is completed" src="../Media/negotiation.gif" /></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Block name</strong></td>
+<td><code>ds-negotiation</code>. Shorter names that do the same thing: <code>ds-nt</code>, <code>ds-negotiation-tracker</code></td>
+</tr>
+<tr>
+<td><strong>Fastest way to make one</strong></td>
+<td>Type <code>/ds</code> in a note and pick <strong>Negotiation tracker</strong></td>
+</tr>
+<tr>
+<td><strong>Where your changes go</strong></td>
+<td>Into the block itself. Close the note, come back tomorrow, and the negotiation is where you left it</td>
+</tr>
+<tr>
+<td><strong>Needs the compendium?</strong></td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<div class="grid cards">
+<ul>
+<li>
+<p><strong><a href="#use-it-at-the-table">Use it at the table</a></strong></p>
+<p>Interest, Patience, arguments, motivations and pitfalls.</p>
+</li>
+<li>
+<p><strong><a href="#set-up-a-negotiation">Set up a negotiation</a></strong></p>
+<p>Describe your NPC, one step at a time.</p>
+</li>
+<li>
+<p><strong><a href="#field-reference">Field reference</a></strong></p>
+<p>Every line the block understands, in tables.</p>
+</li>
+<li>
+<p><strong><a href="#what-works-and-what-doesnt-yet">What works and what doesn't yet</a></strong></p>
+<p>Known limits, so you don't have to guess.</p>
+</li>
+</ul>
+</div>
+<h2 id="make-one-in-30-seconds">Make one in 30 seconds<a class="headerlink" href="#make-one-in-30-seconds" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>Name</strong>: The title of the negotiation.</li>
-<li><strong>Initial Interest and Patience</strong>: Starting levels for the NPC.</li>
-<li><strong>Motivations</strong>: Positive aspects to appeal to during negotiation.</li>
-<li><strong>Pitfalls</strong>: Negative aspects that can hinder the negotiation if mentioned.</li>
-<li><strong>Interest Levels (i0 to i5)</strong>: Descriptions of NPC's responses at different interest levels.</li>
+<li>Open a note in <strong>Editing view</strong>.</li>
+<li>On an empty line, type <code>/ds</code>, then keep typing <code>nego</code> and pick <strong>Negotiation tracker</strong>.
+   (Or open the command palette, <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-p">P</kbd></span> / <span class="keys"><kbd class="key-command">Cmd</kbd><span>+</span><kbd class="key-p">P</kbd></span>, and run
+   <strong>Insert Draw Steel: Negotiation tracker</strong>.)</li>
+<li>Switch to <strong>Reading view</strong> with <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-e">E</kbd></span> (<span class="keys"><kbd class="key-command">Cmd</kbd><span>+</span><kbd class="key-e">E</kbd></span> on a Mac).</li>
 </ol>
-<h3 id="fields">Fields<a class="headerlink" href="#fields" title="Permanent link">&para;</a></h3>
+<p>You now have a working example negotiation. Click around: nothing you do can break it. When
+you're ready to describe your own NPC, go to <a href="#set-up-a-negotiation">Set up a negotiation</a>.</p>
+<hr />
+<h2 id="use-it-at-the-table">Use it at the table<a class="headerlink" href="#use-it-at-the-table" title="Permanent link">&para;</a></h2>
+<p><img alt="A negotiation tracker with Patience at 3 of 5, the Interest list with the third row marked &quot;now&quot;, the two action tabs, and the motivation and pitfall cards" src="../Media/negotiation.png" /></p>
+<p>From top to bottom:</p>
+<ol>
+<li><strong>The title</strong>, with a <strong>⋮</strong> button at the right (the negotiation's options).</li>
+<li><strong>Patience</strong>: a row of numbered seals from 0 to 5, with the number beside it (for
+   example <strong>3 / 5</strong>).</li>
+<li><strong>Interest</strong>: a list of six outcomes, 5 at the top down to 0, each saying what the NPC
+   will agree to at that level. The row for the current level carries a <strong>now</strong> tag.</li>
+<li><strong>Two tabs</strong>: <strong>Make an Argument</strong> and <strong>Learn Motivation/Pitfall</strong>.</li>
+<li><strong>Motivations</strong> and <strong>Pitfalls</strong> cards, with each one's reason.</li>
+</ol>
+<div class="admonition info">
+<p class="admonition-title">Every click is saved in your note</p>
+<p>The tracker writes Interest, Patience, spent motivations and the argument you're building
+back into the block's text. Close Obsidian and reopen it, or open the note on another
+device that syncs your vault, and the negotiation is exactly where you left it.</p>
+</div>
+<h3 id="set-interest-and-patience">Set Interest and Patience<a class="headerlink" href="#set-interest-and-patience" title="Permanent link">&para;</a></h3>
+<p>Both are drawn with the same round numbered seals, so you can read them without relying on
+color:</p>
 <ul>
-<li><code>name</code> (string, optional): The name of the negotiation.</li>
-<li><code>initial_interest</code> (number, optional): The NPC's starting interest level (0-5). Left out, the negotiation starts at
-  Interest <strong>2</strong> (the rulebook's starting Interest for a Neutral NPC).</li>
-<li><code>initial_patience</code> (number, optional): The NPC's starting patience level (0-5). Left out, the negotiation starts at
-  Patience <strong>5</strong>.</li>
-<li><code>current_interest</code> / <code>current_patience</code> (number, optional): Where the negotiation stands now. The tracker writes
-  these as you play; you rarely type them. Left out, they start from the <code>initial_*</code> value, or from the default above.</li>
-<li><code>motivations</code> (list, optional): A list of motivations.<ul>
-<li>Each motivation has:<ul>
-<li><code>name</code> (string, required): Name of the motivation.</li>
-<li><code>reason</code> (string, optional): Explanation or details.</li>
+<li><strong>Patience</strong> runs <strong>across</strong>, left to right. A filled steel seal is patience the NPC still
+  has. A dashed, hollow seal is patience that's been spent.</li>
+<li><strong>Interest</strong> runs <strong>down</strong> the list of outcomes. <strong>Down means lower interest.</strong></li>
+<li>On both, the <strong>current level</strong> is the solid seal with a ring around it. On Interest, the
+  row also carries the <strong>now</strong> tag.</li>
 </ul>
-</li>
-</ul>
-</li>
-<li><code>pitfalls</code> (list, optional): A list of pitfalls.<ul>
-<li>Each pitfall has:<ul>
-<li><code>name</code> (string, required): Name of the pitfall.</li>
-<li><code>reason</code> (string, optional): Explanation or details.</li>
-</ul>
-</li>
-</ul>
-</li>
-<li><code>i5</code> to <code>i0</code> (string, optional): Descriptions of the NPC's response at each interest level.</li>
-</ul>
-<h4 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h4>
-<div class="highlight"><pre><span></span><code>name: "Negotiation with the Dragon"
-initial_interest: 2
-initial_patience: 4
-motivations:
-
-<span class="k">-</span><span class="w"> </span>name: "Greed"
-  reason: "The dragon loves treasure"
-<span class="k">-</span><span class="w"> </span>name: "Pride"
-  reason: "The dragon wants to be recognized as the strongest"
-pitfalls:
-<span class="k">-</span><span class="w"> </span>name: "Insult"
-  reason: "Mentioning the dragon's age angers it"
-i5: "The dragon agrees to help and offers a gift"
-i4: "The dragon is willing to negotiate further"
-i3: "The dragon is intrigued but hesitant"
-i2: "The dragon listens but remains indifferent"
-i1: "The dragon grows impatient"
-i0: "The dragon becomes hostile"
-</code></pre></div>
-<h2 id="interacting-with-the-tracker">Interacting with the Tracker<a class="headerlink" href="#interacting-with-the-tracker" title="Permanent link">&para;</a></h2>
-<p>Once your negotiation is defined, the Negotiation Tracker provides an interactive UI in your note.</p>
-<h3 id="negotiation-name-and-menu">Negotiation Name and Menu<a class="headerlink" href="#negotiation-name-and-menu" title="Permanent link">&para;</a></h3>
-<p>At the top of the tracker, the negotiation's name is displayed beside a small shield crest. Next to it, there's a menu
-icon (<strong>⋮</strong>) which provides additional options:</p>
+<p>To change a level:</p>
 <ul>
-<li><strong>Reset Negotiation</strong>: Resets all negotiation data to its starting values. This clears any changes made during the
-  negotiation, such as used motivations or adjusted interest and patience levels. It also clears the "negotiation
-  over" banner (see <a href="#when-the-negotiation-ends">When the negotiation ends</a>), unless the block's own starting values
-  are themselves an ended state (an <code>initial_interest</code> of 0 or 5, or an <code>initial_patience</code> of 0). Interest and
-  Patience go back to the <code>initial_interest</code> / <code>initial_patience</code> values when your block writes them, and otherwise to
-  Interest 2 / Patience 5. Reset adds no key to your note: a block that only writes <code>current_interest</code> /
-  <code>current_patience</code> keeps those keys (now 2 and 5) and does not gain <code>initial_*</code> keys, so it does not return to where
-  it started.</li>
+<li><strong>Click</strong> a seal. Clicking the level that is already set does nothing.</li>
+<li><strong>Keyboard</strong>: Tab to a track once (each track is a single Tab stop), then use the
+  <strong>arrow keys</strong> to move along it. Left or up goes to the previous seal in the list, right
+  or down to the next, wrapping at the ends. <span class="keys"><kbd class="key-home">Home</kbd></span> and <span class="keys"><kbd class="key-end">End</kbd></span> jump to the first and last
+  seal. Each move sets the level.</li>
 </ul>
-<h3 id="patience-and-interest-tracker">Patience and Interest Tracker<a class="headerlink" href="#patience-and-interest-tracker" title="Permanent link">&para;</a></h3>
-<p>The tracker displays the current <strong>patience</strong> and <strong>interest</strong> levels of the NPC:</p>
+<p>You rarely need to do this by hand: <strong>Complete Argument</strong> moves both for you.</p>
+<h3 id="make-an-argument">Make an argument<a class="headerlink" href="#make-an-argument" title="Permanent link">&para;</a></h3>
+<p>Open the <strong>Make an Argument</strong> tab.</p>
+<ol>
+<li>Under <strong>Appeals to Motivation</strong>, press the button for each motivation the heroes' argument
+   appeals to. A pressed button shows a check mark.</li>
+<li>Under <strong>Mentions Pitfall</strong>, press the button for any pitfall the argument mentions.</li>
+<li>Tick the boxes under <strong>Modifiers</strong> that apply (the table below).</li>
+<li>The result rows update as you click. Roll at the table, then <strong>click the row</strong> that matches
+   the roll. The chosen row gets a ring and a <strong>✓ chosen</strong> mark.</li>
+<li>Press <strong>Complete Argument</strong>.</li>
+</ol>
+<p>The button stays switched off until you pick a row. Complete Argument applies the chosen
+row to Interest and Patience, marks the motivations you used as <strong>spent</strong>, and clears the
+buttons and boxes for the next argument. Interest and Patience always stay between 0 and 5.</p>
+<p>A row you've picked stays picked when you change a button or a box, so you can correct a
+mistake without picking again.</p>
+<p>Hover <strong>Appeals to Motivation</strong> to see the rule: if the heroes appeal to a Motivation without
+mentioning a Pitfall, the Argument Test is <strong>Medium</strong> difficulty.</p>
+<table>
+<thead>
+<tr>
+<th>Modifier</th>
+<th>When you can use it</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Reuses a Motivation that has already been appealed to</strong></td>
+<td>Only after you've appealed to a motivation that's spent. It ticks itself then, and you can untick it</td>
+<td>Interest stays, Patience drops by 1</td>
+</tr>
+<tr>
+<td><strong>NPC caught a lie and is offended</strong></td>
+<td>Any time</td>
+<td>Any result that wouldn't raise Interest costs 1 more Interest</td>
+</tr>
+<tr>
+<td><strong>Argument has already been made (w/o Motivation)</strong></td>
+<td>Not while a motivation is pressed</td>
+<td>The test automatically gets the lowest result</td>
+</tr>
+</tbody>
+</table>
+<p>A box that's greyed out says why in small italics under it.</p>
+<details class="note">
+<summary>What each result row does</summary>
+<p>The rows are the power roll results: <strong>≤11</strong>, <strong>12-16</strong>, <strong>17+</strong> and <strong>crit</strong>. The tracker
+shows the numbers that apply to your current buttons and boxes, so you never have to look
+them up. This is the whole table. The first matching line wins:</p>
+<table>
+<thead>
+<tr>
+<th>Your argument</th>
+<th>≤11</th>
+<th>12-16</th>
+<th>17+</th>
+<th>crit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mentions a pitfall</td>
+<td>−1 Interest, −1 Patience</td>
+<td>−1 Interest, −1 Patience</td>
+<td>−1 Interest, −1 Patience</td>
+<td>−1 Interest, −1 Patience</td>
+</tr>
+<tr>
+<td>Reuses a spent motivation</td>
+<td>−1 Patience</td>
+<td>−1 Patience</td>
+<td>−1 Patience</td>
+<td>−1 Patience</td>
+</tr>
+<tr>
+<td>Appeals to a motivation</td>
+<td>−1 Patience</td>
+<td>+1 Interest, −1 Patience</td>
+<td>+1 Interest</td>
+<td>+1 Interest</td>
+</tr>
+<tr>
+<td>Same argument again</td>
+<td>−1 Interest, −1 Patience</td>
+<td>−1 Interest, −1 Patience</td>
+<td>−1 Interest, −1 Patience</td>
+<td>−1 Interest, −1 Patience</td>
+</tr>
+<tr>
+<td>None of the above</td>
+<td>−1 Interest, −1 Patience</td>
+<td>−1 Patience</td>
+<td>+1 Interest, −1 Patience</td>
+<td>+1 Interest</td>
+</tr>
+</tbody>
+</table>
+<p>A result that changes nothing reads <strong>No effect</strong>. If <strong>NPC caught a lie</strong> is ticked, every
+row that doesn't raise Interest also loses 1 Interest.</p>
+</details>
+<h3 id="learn-a-motivation-or-pitfall">Learn a motivation or pitfall<a class="headerlink" href="#learn-a-motivation-or-pitfall" title="Permanent link">&para;</a></h3>
+<p>The <strong>Learn Motivation/Pitfall</strong> tab is a short reminder of the rule: what a hero rolls
+(Reason, Intuition or Presence), and what each result row means. It has no buttons. You
+decide what the heroes learn.</p>
+<h3 id="track-which-motivations-are-spent">Track which motivations are spent<a class="headerlink" href="#track-which-motivations-are-spent" title="Permanent link">&para;</a></h3>
+<p>The <strong>Motivations</strong> card lists each motivation with its reason. The header counts how many
+are still open, for example <strong>1 of 2 open</strong>. Each motivation has one button:</p>
 <ul>
-<li><strong>Patience</strong>: Indicates how willing the NPC is to continue the negotiation (0-5).</li>
-<li><strong>Interest</strong>: Reflects the NPC's inclination towards the desired outcome (0-5).</li>
+<li><strong>Mark spent</strong> records that it has already been appealed to. The diamond turns hollow.</li>
+<li>Once spent, the button reads <strong>Spent</strong>. Press it again to clear it.</li>
 </ul>
-<p>Both levels are drawn with the same round numbered seal.</p>
-<ul>
-<li><strong>Patience</strong> runs <strong>across</strong>, left to right, from 0 to 5. A filled steel seal is patience the NPC still has; a dashed,
-  hollow seal is patience that has been spent. A "3 / 5" readout sits beside the label.</li>
-<li><strong>Interest</strong> runs <strong>down</strong> the list of outcomes, from 5 at the top to 0 at the bottom. Each row shows the outcome the
-  NPC will agree to at that level. The row for the current level carries a <strong>now</strong> tag.</li>
-<li>On both, the <strong>current value is the solid teal seal</strong>, ringed in teal. The state is never colour alone: the seal fill,
-  the dashed outline, the ring and the "now" tag all say it too.</li>
-</ul>
-<h4 id="adjusting-levels">Adjusting Levels<a class="headerlink" href="#adjusting-levels" title="Permanent link">&para;</a></h4>
-<ul>
-<li><strong>Click</strong> a seal to set that level. Clicking the level that is already set does nothing.</li>
-<li><strong>Keyboard</strong>: Tab to a track once (each track is a single Tab stop), then use the <strong>arrow keys</strong> to move along it
-  (left/up goes to the previous seal in the list, right/down to the next, wrapping at the ends). <strong>Home</strong> and <strong>End</strong> jump
-  to the first and last seal. Each move sets the level.</li>
-<li>Interest 5 is the first row. <strong>Down</strong> therefore means a <em>lower</em> interest.</li>
-</ul>
+<p>Use this to correct what a past argument used. Complete Argument marks motivations spent for
+you.</p>
+<p>The <strong>Pitfalls</strong> card is for reference only. It shows how many are <strong>known</strong> and has no
+buttons.</p>
 <h3 id="when-the-negotiation-ends">When the negotiation ends<a class="headerlink" href="#when-the-negotiation-ends" title="Permanent link">&para;</a></h3>
 <p>The negotiation is over when any of these is true, checked in this order:</p>
 <ol>
 <li><strong>Interest reaches 5</strong>: a <strong>deal</strong>. The NPC agrees to the Interest 5 outcome.</li>
-<li><strong>Interest falls to 0</strong>: <strong>hostile</strong>. The NPC ends the negotiation with the Interest 0 outcome.</li>
+<li><strong>Interest falls to 0</strong>: <strong>hostile</strong>. The NPC ends it with the Interest 0 outcome.</li>
 <li><strong>Patience reaches 0</strong>: a <strong>final offer</strong> at the current Interest.</li>
 </ol>
-<p>When this happens a banner appears under the Interest list (a flag, then "Negotiation over" or "Final offer", then the
-outcome in words), the current Interest row's tag changes to read <strong>final offer</strong> or <strong>outcome</strong>, the power roll turns
-into plain, unselectable rows, and <strong>Complete Argument</strong> is switched off with a note telling you why. The banner shows
-in read-only views too.</p>
-<p>Nothing is locked: if you set a level wrong, move the seal back and the banner disappears and Complete Argument comes
-back. <strong>⋮ → Reset Negotiation</strong> starts the negotiation again.</p>
-<h3 id="actions-tab">Actions Tab<a class="headerlink" href="#actions-tab" title="Permanent link">&para;</a></h3>
-<p>The tracker includes two main actions accessible via tabs:</p>
-<h4 id="make-an-argument">Make an Argument<a class="headerlink" href="#make-an-argument" title="Permanent link">&para;</a></h4>
-<p>Allows you to make an argument to influence the NPC's interest and patience levels.</p>
-<h4 id="learn-motivationpitfall">Learn Motivation/Pitfall<a class="headerlink" href="#learn-motivationpitfall" title="Permanent link">&para;</a></h4>
-<p>Enables you to attempt to discover one of the NPC's motivations or pitfalls through a Power Roll.</p>
-<h3 id="motivations-and-pitfalls-view">Motivations and Pitfalls View<a class="headerlink" href="#motivations-and-pitfalls-view" title="Permanent link">&para;</a></h3>
-<p>Two cards at the bottom show the NPC's motivations (◆) and pitfalls (a warning triangle), each with its reason:</p>
+<p>When that happens:</p>
 <ul>
-<li><strong>Motivations</strong>: Positive aspects you can appeal to during negotiation. The header counts how many are still open
-  ("1 of 2 open").</li>
-<li><strong>Pitfalls</strong>: Negative aspects that can hinder the negotiation if mentioned. They are for reference only.</li>
+<li>a banner appears under the Interest list: a flag, then <strong>Negotiation over</strong> or
+  <strong>Final offer</strong>, then the outcome in words;</li>
+<li>the current row's tag changes from <strong>now</strong> to <strong>outcome</strong> (a deal or hostile ending) or
+  <strong>final offer</strong>;</li>
+<li>the result rows become plain text you can't pick;</li>
+<li><strong>Complete Argument</strong> switches off, with a note saying how to start again.</li>
 </ul>
-<h4 id="managing-motivations">Managing Motivations<a class="headerlink" href="#managing-motivations" title="Permanent link">&para;</a></h4>
+<p>Nothing is locked. If you set a level wrong, move the seal back and the banner goes away.</p>
+<p><img alt="Moving the Patience seal to 0 shows a Final offer banner under the Interest list and switches off Complete Argument. Moving Patience back to 3 removes the banner. Moving Interest to 5 shows a Negotiation over banner" src="../Media/negotiation-over.gif" /></p>
+<h3 id="start-over">Start over<a class="headerlink" href="#start-over" title="Permanent link">&para;</a></h3>
+<p>Click <strong>⋮</strong> and choose <strong>Reset negotiation</strong>. It asks no question, and a short notice
+confirms it.</p>
+<p>Reset puts Interest and Patience back to the <code>initial_interest</code> and <code>initial_patience</code> you
+wrote, marks every motivation unspent, and clears the argument you were building. It also
+clears the banner, unless your own starting values are already an ending (an
+<code>initial_interest</code> of 0 or 5, or an <code>initial_patience</code> of 0). If you didn't write the
+<code>initial_</code> lines, Reset goes to Interest 2 and Patience 5.</p>
+<hr />
+<h2 id="set-up-a-negotiation">Set up a negotiation<a class="headerlink" href="#set-up-a-negotiation" title="Permanent link">&para;</a></h2>
+<p>Everything above comes from a few lines of text inside the block. Switch to <strong>Editing view</strong>
+to change them, and back to <strong>Reading view</strong> to see the result.</p>
+<div class="admonition tip">
+<p class="admonition-title">Never written YAML before?</p>
+<p>The text inside the block is called <strong>YAML</strong>. You only need three rules for this page:</p>
+<ol>
+<li>Each line is a <strong>name, a colon, a space, and a value</strong>: <code>initial_interest: 3</code>.</li>
+<li>A line starting with <strong><code>-</code></strong> begins a new item in a list (a new motivation, a new
+   pitfall).</li>
+<li><strong>Indentation matters.</strong> Lines pushed in by the same number of spaces belong
+   together. Copy an existing motivation and change it, rather than typing one from
+   scratch.</li>
+</ol>
+<p>The longer version, with pictures: <a href="../yaml-basics/">YAML in 5 minutes</a>.</p>
+</div>
+<h3 id="1-a-name-and-a-starting-point">1. A name and a starting point<a class="headerlink" href="#1-a-name-and-a-starting-point" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Passage past the harbor chain</span><span class="w">   </span><span class="c1"># (1)!</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">initial_interest</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span><span class="w">                   </span><span class="c1"># (2)!</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">initial_patience</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span><span class="w">                   </span><span class="c1"># (3)!</span>
+</code></pre></div>
+<ol>
+<li>The title at the top of the tracker. Optional. With no name, the tracker's title is just
+   "Negotiation".</li>
+<li>Where Interest starts, from 0 to 5. Leave it out and it starts at <strong>2</strong>.</li>
+<li>Where Patience starts, from 0 to 5. Leave it out and it starts at <strong>5</strong>.</li>
+</ol>
+<p>Write the two <code>initial_</code> lines even when you use the defaults: <strong>Reset negotiation</strong> goes back
+to them.</p>
+<h3 id="2-motivations-and-pitfalls">2. Motivations and pitfalls<a class="headerlink" href="#2-motivations-and-pitfalls" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">motivations</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Profit</span><span class="w">                      </span><span class="c1"># (1)!</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The harbormaster takes a cut of every crossing</span><span class="w">   </span><span class="c1"># (2)!</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Duty</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Keeping the harbor safe is the one thing she is proud of</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="nt">pitfalls</span><span class="p">:</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Smugglers</span><span class="w">                   </span><span class="c1"># (3)!</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">She lost her brother to a smuggling ring</span>
+</code></pre></div>
+<ol>
+<li>A <code>-</code> starts a new motivation. This is the name on its button.</li>
+<li>Optional: the reason, shown under the name on the card.</li>
+<li>Pitfalls have the same two lines.</li>
+</ol>
+<p>Give every motivation and pitfall a <code>name</code>. One without a name draws as <strong>Unnamed
+Motivation</strong> or <strong>Unnamed Pitfall</strong>. Two with the same name (capital letters and spaces at the
+ends don't count) share one button on the Make an Argument tab, and a small line under the
+buttons tells you so.</p>
+<h3 id="3-what-the-npc-will-agree-to">3. What the NPC will agree to<a class="headerlink" href="#3-what-the-npc-will-agree-to" title="Permanent link">&para;</a></h3>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">i5</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">She lowers the chain and waves you through for free</span><span class="w">   </span><span class="c1"># (1)!</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">i4</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">She lowers the chain for a small fee</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">i3</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">She'll hear a better offer</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="nt">i2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">She wants to know who you work for</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nt">i1</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">She stalls and calls the guard</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="nt">i0</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">She orders you off the dock</span><span class="w">   </span><span class="c1"># (2)!</span>
+</code></pre></div>
+<ol>
+<li><code>i5</code> is the deal: the outcome when Interest reaches 5.</li>
+<li><code>i0</code> is the hostile ending.</li>
+</ol>
+<p>These are the rows in the Interest list. Any you leave out show a placeholder such as
+"Interest 3 result".</p>
+<h3 id="putting-it-together">Putting it together<a class="headerlink" href="#putting-it-together" title="Permanent link">&para;</a></h3>
+<p>This is the example <code>/ds</code> writes. It uses the short block name <code>ds-nt</code>; the longer names work
+too. Copy it with the button in its top-right corner and paste it into a note.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sb">```ds-nt</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="s">name: "Convincing Frodo to remember the taste of strawberries"</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="s">initial_interest: 3</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="s">initial_patience: 3</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="s">motivations:</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="s">  - name: "Higher Authority"</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="s">    reason: "It's Frodo's duty to destroy the ring"</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="s">  - name: "Peace"</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="s">    reason: "The Shire is life"</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="s">pitfalls:</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="s">  - name: "Power"</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="s">    reason: "The ring is too powerful to ignore"</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="s">i5: "Remembers the taste of strawberries and cream!"</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="s">i4: "Remembers the taste of strawberries"</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="s">i3: "Remembers the taste of unripe strawberries"</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="s">i2: "Remembers the smell of strawberries"</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="s">i1: "Doesn't remember the taste of strawberries"</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a><span class="s">i0: "Thinks you're after the ring; becomes hostile"</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a><span class="sb">```</span>
+</code></pre></div>
+<p>Interest and Patience both start at 3. There are two motivations, one pitfall, and an
+outcome for each Interest level.</p>
+<hr />
+<h2 id="field-reference">Field reference<a class="headerlink" href="#field-reference" title="Permanent link">&para;</a></h2>
+<p><strong>Needed?</strong> says whether you have to write the field. "Tracker" means the tracker writes and
+updates it as you play: you don't need to type it, and it's safest not to edit it by hand.</p>
+<h3 id="the-whole-negotiation">The whole negotiation<a class="headerlink" href="#the-whole-negotiation" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+<th>Needed?</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>The negotiation's title</td>
+<td>No</td>
+<td><code>name: Passage past the harbor chain</code></td>
+</tr>
+<tr>
+<td><code>initial_interest</code></td>
+<td>Where Interest starts, 0 to 5. <strong>Reset negotiation</strong> returns here. Defaults to 2</td>
+<td>No</td>
+<td><code>initial_interest: 3</code></td>
+</tr>
+<tr>
+<td><code>initial_patience</code></td>
+<td>Where Patience starts, 0 to 5. <strong>Reset negotiation</strong> returns here. Defaults to 5</td>
+<td>No</td>
+<td><code>initial_patience: 4</code></td>
+</tr>
+<tr>
+<td><code>motivations</code></td>
+<td>The list of motivations (<a href="#motivations-and-pitfalls">details</a>)</td>
+<td>No</td>
+<td></td>
+</tr>
+<tr>
+<td><code>pitfalls</code></td>
+<td>The list of pitfalls (<a href="#motivations-and-pitfalls">details</a>)</td>
+<td>No</td>
+<td></td>
+</tr>
+<tr>
+<td><code>i5</code> to <code>i0</code></td>
+<td>What the NPC will agree to at each Interest level. A missing one shows a placeholder such as "Interest 5 result"</td>
+<td>No</td>
+<td><code>i5: She waves you through</code></td>
+</tr>
+<tr>
+<td><code>current_interest</code></td>
+<td>Interest right now. Starts at <code>initial_interest</code></td>
+<td>Tracker</td>
+<td><code>current_interest: 3</code></td>
+</tr>
+<tr>
+<td><code>current_patience</code></td>
+<td>Patience right now. Starts at <code>initial_patience</code></td>
+<td>Tracker</td>
+<td><code>current_patience: 2</code></td>
+</tr>
+<tr>
+<td><code>currentArgument</code></td>
+<td>The argument you're building (<a href="#fields-the-tracker-writes-for-you">details</a>)</td>
+<td>Tracker</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="motivations-and-pitfalls">Motivations and pitfalls<a class="headerlink" href="#motivations-and-pitfalls" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+<th>Needed?</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>The name on its button and its card</td>
+<td>Yes, in practice: without it the card says "Unnamed Motivation" or "Unnamed Pitfall"</td>
+<td><code>name: Profit</code></td>
+</tr>
+<tr>
+<td><code>reason</code></td>
+<td>Why the NPC cares. Shown on the card</td>
+<td>No</td>
+<td><code>reason: She takes a cut</code></td>
+</tr>
+<tr>
+<td><code>hasBeenAppealedTo</code></td>
+<td>On a motivation: whether it's spent</td>
+<td>Tracker</td>
+<td><code>hasBeenAppealedTo: true</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="fields-the-tracker-writes-for-you">Fields the tracker writes for you<a class="headerlink" href="#fields-the-tracker-writes-for-you" title="Permanent link">&para;</a></h3>
+<details class="note">
+<summary>The argument you're building</summary>
+<p>You never need to type these. They're listed so the block's text makes sense when you
+look at it.</p>
+<p><strong><code>currentArgument</code></strong> holds the buttons and boxes of the argument in progress. It is
+cleared when you complete an argument or reset.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>motivationsUsed</code></td>
+<td>The names of the motivation buttons that are pressed</td>
+</tr>
+<tr>
+<td><code>pitfallsUsed</code></td>
+<td>The names of the pitfall buttons that are pressed</td>
+</tr>
+<tr>
+<td><code>lieUsed</code></td>
+<td>Whether <strong>NPC caught a lie and is offended</strong> is ticked</td>
+</tr>
+<tr>
+<td><code>sameArgumentUsed</code></td>
+<td>Whether <strong>Argument has already been made (w/o Motivation)</strong> is ticked</td>
+</tr>
+<tr>
+<td><code>reusedMotivation</code></td>
+<td>Whether <strong>Reuses a Motivation that has already been appealed to</strong> is ticked</td>
+</tr>
+</tbody>
+</table>
+</details>
+<hr />
+<h2 id="what-works-and-what-doesnt-yet">What works and what doesn't yet<a class="headerlink" href="#what-works-and-what-doesnt-yet" title="Permanent link">&para;</a></h2>
+<p><strong>Works</strong></p>
 <ul>
-<li><strong>Mark spent / ✓ Spent</strong>: Each motivation has one button. Press <strong>Mark spent</strong> to record that it has already been
-  appealed to; the diamond becomes hollow (◇) and the name is struck through. Press it again to clear it.</li>
-<li>This is where you correct what a past argument used. (Completing an argument marks its motivations spent for you.)</li>
-<li>The cards have no appeal or mention controls. Those live in the <strong>Make an Argument</strong> tab.</li>
+<li>Reading view and Live Preview. In Live Preview the block is drawn when your cursor is
+  outside it.</li>
+<li>A negotiation inside a callout. Clicking saves back into the callout. See
+  <a href="../writing-blocks/#blocks-inside-callouts-and-quotes">Blocks inside callouts and quotes</a>.</li>
+<li><a href="../common-element-fields/">Collapsing</a> to one line, which reads like
+  <code>NEGOTIATION: Passage past the harbor chain (Interest 2 · Patience 4)</code>.</li>
+<li>Extra lines you add to the block (a note to yourself, say). The tracker keeps them when it
+  saves.</li>
 </ul>
-<h4 id="pitfalls">Pitfalls<a class="headerlink" href="#pitfalls" title="Permanent link">&para;</a></h4>
+<p><strong>Doesn't work yet, or works differently than you might expect</strong></p>
 <ul>
-<li>Pitfalls are displayed for your reference to avoid mentioning them during negotiation.</li>
+<li><strong>No autocomplete inside this block.</strong> Typing a field name inside a <code>ds-negotiation</code> block
+  doesn't suggest anything yet. Copy the examples on this page.</li>
+<li><strong>On a Canvas the tracker is read-only.</strong> It draws, but you can't click to change it, and
+  the <strong>⋮</strong> menu and <strong>Complete Argument</strong> aren't there. See
+  <a href="../canvas-character-sheet/">Build a character sheet in Canvas</a>.</li>
+<li><strong>Inside a list item, nothing saves.</strong> A tracker indented under a <code>-</code> or <code>1.</code> bullet
+  draws, but clicks aren't saved. Move it out of the list, or into a callout.</li>
+<li><strong>Every motivation and pitfall is always visible.</strong> There's no "not yet discovered" state,
+  so keep your note away from your players' screen.</li>
+<li><strong>The tracker doesn't roll for you.</strong> You roll at the table and click the matching row.</li>
+<li><strong>The Learn Motivation/Pitfall tab is a reminder only.</strong> It doesn't record what the heroes
+  learned.</li>
 </ul>
-<h2 id="argument-process">Argument Process<a class="headerlink" href="#argument-process" title="Permanent link">&para;</a></h2>
-<p>When making an argument, you can apply various modifiers to influence the outcome.</p>
-<h3 id="argument-modifiers">Argument Modifiers<a class="headerlink" href="#argument-modifiers" title="Permanent link">&para;</a></h3>
-<p>In the <strong>Make an Argument</strong> tab, you can select modifiers that affect the negotiation:</p>
+<h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Appeals to Motivation</strong>: One button per motivation. Press the ones your argument appeals to. A pressed button shows a
-  check. A motivation that was used in an earlier argument is marked <strong>spent</strong> (hollow diamond, struck through).</li>
-<li><strong>Mentions Pitfall</strong>: Press a pitfall's button if your argument inadvertently mentions it.</li>
-<li><strong>Reuses Motivation</strong>: Indicates if you're reusing a motivation already appealed to.<ul>
-<li>Automatically enabled if you select a motivation that has been appealed to before.</li>
-</ul>
-</li>
-<li><strong>NPC Caught a Lie</strong>: Check if the NPC catches a lie during the negotiation.</li>
-<li><strong>Same Argument Used</strong>: Indicates if you're repeating an argument without appealing to a motivation.<ul>
-<li>Disabled if you're appealing to a motivation.</li>
-</ul>
-</li>
-</ul>
-<p>A greyed-out modifier says why, in small italics under it ("only when a spent Motivation is appealed to", "not while a
-Motivation is appealed to"). With a Motivation appealed to (and no Pitfall), the Argument Test is a <strong>medium</strong> test, as
-in the Heroes book.</p>
-<h4 id="example_1">Example<a class="headerlink" href="#example_1" title="Permanent link">&para;</a></h4>
-<p>Suppose you select the "Greed" motivation, which hasn't been appealed to yet. The "Reuses Motivation" checkbox remains
-unchecked. If you select a motivation that has already been appealed to, the "Reuses Motivation" checkbox is
-automatically enabled.</p>
-<h3 id="power-roll">Power Roll<a class="headerlink" href="#power-roll" title="Permanent link">&para;</a></h3>
-<p>After setting your modifiers, the tracker calculates the Power Roll. <strong>The tier results update the moment you press a
-button or tick a box</strong>, so what you see is always what Complete Argument will apply. After the Hero rolls for the
-Argument, click the power roll result tier corresponding to the roll to select it. The chosen row is ringed and marked
-<strong>✓ chosen</strong> (at sidebar width the word drops out and the ring and check remain), and a tier you have chosen stays chosen
-when you change a modifier. Then you can complete the Argument (see below).</p>
-<h3 id="completing-an-argument">Completing an Argument<a class="headerlink" href="#completing-an-argument" title="Permanent link">&para;</a></h3>
-<p>Once you've selected the outcome tier, click the <strong>Complete Argument</strong> button to apply the results:</p>
-<ul>
-<li><strong>Interest</strong>: Adjusted based on the outcome, and always kept between 0 and 5.</li>
-<li><strong>Patience</strong>: Adjusted based on the outcome, and always kept between 0 and 5.</li>
-<li><strong>Argument</strong>: Modifiers are reset for the next argument.</li>
-<li><strong>Motivations</strong>: Any motivations used are marked as appealed to.</li>
-</ul>
-<p><strong>Note:</strong></p>
-<ul>
-<li>The <strong>Complete Argument</strong> button is enabled (and turns accent-coloured) only after selecting an outcome tier.</li>
-<li>The selected outcome tier determines the impact on interest and patience.</li>
-<li>Complete Argument is unavailable once the negotiation is over (see
-  <a href="#when-the-negotiation-ends">When the negotiation ends</a>).</li>
-<li>After completing, the tab starts fresh: buttons and boxes cleared, no tier chosen, the motivations you used shown as spent
-  on the cards.</li>
-</ul>
-<h2 id="learning-motivations-or-pitfalls">Learning Motivations or Pitfalls<a class="headerlink" href="#learning-motivations-or-pitfalls" title="Permanent link">&para;</a></h2>
-<p>The <strong>Learn Motivation/Pitfall</strong> tab has a brief summary of the rules for Heroes attempting to discover one of the NPC's
-motivations or pitfalls.</p>
-<h2 id="additional-notes">Additional Notes<a class="headerlink" href="#additional-notes" title="Permanent link">&para;</a></h2>
-<ul>
-<li><strong>Data Persistence</strong>: All interactions with the tracker update the underlying YAML data in the code block. This
-  ensures that your negotiation state is preserved.</li>
+<li><a href="../common-element-fields/">The element menu, and collapsing a block</a></li>
+<li><a href="../gm-trackers/">Montage test tracker</a>: the other non-combat tracker</li>
+<li><a href="../running-an-encounter/">Run an encounter</a>: the initiative tracker, for fights</li>
 </ul>
 
 
@@ -1919,12 +2778,60 @@ motivations or pitfalls.</p>
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
         
       </main>
       
         <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../initiative-tracker/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Initiative tracker">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Initiative tracker
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../gm-trackers/" class="md-footer__link md-footer__link--next" aria-label="Next: Montage test tracker">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Montage test tracker
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
   
   <div class="md-footer-meta md-typeset">
     <div class="md-footer-meta__inner md-grid">
@@ -1955,22 +2862,10 @@ motivations or pitfalls.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "navigation.footer", "navigation.tracking", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-        <script src="../javascripts/mathjax.js"></script>
-      
-        <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
-      
-        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-      
-        <script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
-      
-        <script src="https://unpkg.com/tablesort@5.3.0/dist/tablesort.min.js"></script>
-      
-        <script src="../javascripts/tablesort.js"></script>
       
     
   </body>
