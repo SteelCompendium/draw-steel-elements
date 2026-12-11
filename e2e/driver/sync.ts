@@ -1,4 +1,4 @@
-// SC-441 e2e driver: the compendium sync, "Existing compendium folder found" and the pre-7.0.0 migration window, in real Obsidian.
+// SC-441 e2e driver: the compendium sync, the first-sync windows ("Existing compendium folder found" / "This folder already has files in it") and the pre-7.0.0 migration window, in real Obsidian.
 //
 // New file on purpose (SC-682 shares driver/*): it builds on dse.ts / state.ts / cleanup.ts / page.ts / settingsDrive.ts without editing them.
 // This surface MOVES and TRASHES vault files, so the first thing every scenario does (`startSyncTest`) is prove where it runs:
@@ -415,6 +415,21 @@ export async function seedLegacy(count = 25, root = 'DS Compendium'): Promise<Le
 	return pairs;
 }
 
+/**
+ * SC-653: `count` files at 7.0.0 compendium paths of the SHIPPED migration map (paths the map knows only as a destination, so they never start the
+ * migration offer), each holding `compendium <path>`, under `root`: a folder that LOOKS like a compendium to the first-sync check (at least 20 such files).
+ * Only paths one folder deep are used (few folders to account for in a tree diff), and `exclude` keeps a release's own paths free. Returns the relative paths.
+ */
+export async function seedCompendiumLike(count = 20, root = 'DS Compendium', exclude: string[] = []): Promise<string[]> {
+	const map = (migrationMapJson as unknown as { paths: Record<string, string[]> }).paths;
+	const rels = [...new Set(Object.values(map).map((entry) => entry[0]))]
+		.filter((rel) => !(rel in map) && rel.split('/').length === 2 && !exclude.includes(rel))
+		.slice(0, count);
+	if (rels.length !== count) throw new Error(`seedCompendiumLike: the shipped map has only ${rels.length} such paths, wanted ${count}`);
+	await createNotes(Object.fromEntries(rels.map((rel) => [`${root}/${rel}`, `compendium ${rel}`])));
+	return rels;
+}
+
 /** Test-side only: make the engine's map say these old paths hold exactly the fixture bytes (real paths, recomputed hash prefixes), so they count as unmodified. */
 export async function markPristine(pairs: LegacyPair[]): Promise<void> {
 	await ev(`(async () => {
@@ -451,6 +466,8 @@ export const windows = (): Promise<WindowState[]> =>
 		buttons: Array.from(m.querySelectorAll('.dse-modal__footer button')).map((b) => ({ id: b.getAttribute('data-dse-control') ?? '', label: b.getAttribute('aria-label') ?? '', disabled: b.disabled })),
 	}))`);
 export const LEGACY = 'Existing compendium folder found';
+/** SC-653: the other window of the same class: a folder with files that does NOT look like a compendium (no trash button). */
+export const FILES = 'This folder already has files in it';
 export const PREVIEW = 'Move your compendium to the 7.0.0 layout';
 export const RUNNING = 'Moving your compendium…';
 export const COMPLETE = 'Compendium moved';

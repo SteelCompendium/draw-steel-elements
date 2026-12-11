@@ -3,7 +3,7 @@
 // palette commands, a real click on "Move N file(s)", a real Stop; the error screen through a page-side `execute` that throws). Obsidian's own X and
 // backdrop sit OUTSIDE `.modal-content` (host ids `modal.close` / `modal.backdrop`: allowlisted, they carry Obsidian's listeners, not ours). Anything
 // inside that listens for input must carry an id of the window manifests.
-// (A separate file from _census.e2e.ts, like authoring/census.e2e.ts: ids continue at CENSUS-35.)
+// (A separate file from _census.e2e.ts, like authoring/census.e2e.ts: ids continue at CENSUS-35; CENSUS-41 came with SC-653's second window.)
 import { expect } from '@wdio/globals';
 import '../../driver/dse';
 import { dse } from '../../driver/dse';
@@ -11,7 +11,7 @@ import { censusFindings, eventfulNodes } from '../../driver/census';
 import { ev } from '../../driver/page';
 import { allowPageErrors } from '../../driver/settingsDrive';
 import {
-	LEGACY, createNotes, dismiss, fixtureRelease, hold, noWindows, palette, startSyncTest, waitWindow,
+	FILES, LEGACY, createNotes, dismiss, fixtureRelease, hold, noWindows, palette, seedCompendiumLike, startSyncTest, waitWindow,
 } from '../../driver/sync';
 import { DC, legacyFixture, reachError, reachPreview, reachRunning, reachStopped, reachSummary } from '../../driver/syncMigration';
 import { idsOf } from '../../manifest/surface';
@@ -33,11 +33,23 @@ async function scan(expectIds: string[]): Promise<void> {
 describe('real-Obsidian census: the compendium sync windows (SC-441)', () => {
 	it('[CENSUS-35] the open "Existing compendium folder found" window: every node that listens for input is an identified control', async () => {
 		await startSyncTest();
+		await seedCompendiumLike(20, DC);
 		await createNotes({ [`${DC}/old-download.md`]: 'from an older plugin' });
 		await fixtureRelease.publish('v1', RELEASE_A);
 		await palette.sync();
 		await waitWindow(LEGACY);
 		await scan(['sync.legacy.keep', 'sync.legacy.trash']);
+		await dismiss('legacy', 'x');
+		await noWindows();
+	});
+
+	it('[CENSUS-41] the open "This folder already has files in it" window (SC-653): every node that listens for input is an identified control', async () => {
+		await startSyncTest();
+		await createNotes({ [`${DC}/old-download.md`]: 'from an older plugin' });
+		await fixtureRelease.publish('v1', RELEASE_A);
+		await palette.sync();
+		await waitWindow(FILES);
+		await scan(['sync.legacy.cancel', 'sync.legacy.sync-into']);
 		await dismiss('legacy', 'x');
 		await noWindows();
 	});

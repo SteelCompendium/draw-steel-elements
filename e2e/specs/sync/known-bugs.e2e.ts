@@ -10,7 +10,7 @@ import { dse, knownBug } from '../../driver/dse';
 import { ev } from '../../driver/page';
 import { allowPageErrors } from '../../driver/settingsDrive';
 import {
-	COMPLETE, LEGACY, MANIFEST, PREVIEW, createFolders, createNotes, diffTrees, dismiss, fixtureRelease, hold, noWindows, noticeTexts, palette, seedLegacy, startSyncTest, waitNotice, waitWindow, windows, windowsWithin, within,
+	COMPLETE, FILES, LEGACY, MANIFEST, PREVIEW, createFolders, createNotes, diffTrees, dismiss, fixtureRelease, hold, noWindows, noticeTexts, palette, seedCompendiumLike, seedLegacy, startSyncTest, waitNotice, waitWindow, windows, windowsWithin, within,
 } from '../../driver/sync';
 import { DC, legacyFixture, planOrder, publishNewTree, reachPreview, reachRunning, reachStopped, reachSummary } from '../../driver/syncMigration';
 
@@ -34,41 +34,38 @@ function everyText(base: string): Record<string, string> {
 }
 
 describe('sync: known bugs', () => {
-	knownBug('SC-653', '[SYNC-K01] a Destination folder holding only the user\'s own notes is NOT offered "Move old compendium to trash"', async () => {
-		await startSyncTest();
+	// SC-653 (fixed): the two markers are plain tests now (ids kept).
+	it('[SYNC-K01] a Destination folder holding only the user\'s own notes is NOT offered "Move old compendium to trash"', async () => {
+		const t = await startSyncTest();
 		await createNotes({ [`${DC}/Session 1.md`]: 'my session notes', [`${DC}/NPCs/Innkeeper.md`]: 'my innkeeper' });
+		await t.rebase();
 		await fixtureRelease.publish('v1', RELEASE_A);
 		await palette.sync();
-		// Whatever SC-653 ships (the same window without the trash button, or a refusal with a Notice and no window), the trash choice must not be offered:
-		// wait for the window OR a Notice, and fail only on a trash button.
-		const seen = await within(8000, async () => (await windows()).length > 0 || (await noticeTexts()).some((n) => /Destination|sync|refus|can't/i.test(n)));
-		// a Sync that does nothing visible is not a fix: "no window" counts only when a Notice said why
-		if (!seen) throw new Error('the Sync showed neither a window nor a Notice');
+		await waitWindow(FILES);
 		const ws = await windows();
-		if (ws.some((w) => w.buttons.some((b) => b.id === TRASH_ID))) throw new Error(`the window offers "Move old compendium to trash" for a folder of the user's own notes`);
-	}, { failsWith: /offers "Move old compendium to trash" for a folder of the user's own notes/ });
+		expect(ws.map((w) => w.title)).toEqual([FILES]);
+		expect(ws[0].buttons.map((b) => b.id)).toEqual(['sync.legacy.cancel', 'sync.legacy.sync-into']);
+		expect(ws.some((w) => w.buttons.some((b) => b.id === TRASH_ID))).toBe(false);
+		await dismiss('legacy', 'escape');
+		await noWindows();
+		await t.expectChange({});
+	});
 
-	knownBug('SC-653', '[SYNC-K02] under "Permanently delete" the trash choice is not offered, or says the folder will be deleted for good, or leaves the folder recoverable under .trash', async () => {
+	it('[SYNC-K02] under "Permanently delete" the trash choice leaves the folder recoverable under .trash', async () => {
 		const t = await startSyncTest({ trash: 'none' });
+		await seedCompendiumLike(20, DC, Object.keys(RELEASE_A));
 		await createNotes({ [`${DC}/old-download.md`]: 'from an older plugin', [`${DC}/class/shadow.md`]: 'shadow, edited' });
 		await t.rebase();
 		await fixtureRelease.publish('v1', RELEASE_A);
 		await palette.sync();
-		// a refusal with a Notice (no window at all) is a fix too: wait for the window OR a Notice
-		const seen = await within(8000, async () => (await windows()).length > 0 || (await noticeTexts()).some((n) => /Destination|sync|refus|can't/i.test(n)));
-		if (!seen) throw new Error('the Sync showed neither a window nor a Notice');
-		const [w] = await windows();
-		if (w === undefined) return; // no window, but a Notice said why: no trash choice
-		const body = await dse.page<string>(`document.querySelector('.modal-container .dse-modal__body').textContent`);
-		if (!w.buttons.some((b) => b.id === TRASH_ID)) return; // no trash choice at all
-		if (/permanent/i.test(body + w.buttons.map((b) => b.label).join(' '))) return; // the window says so
-		// the posted plan: the folder always goes to the vault's own .trash, whatever "Deleted files" says. Take the choice (inside the disposable vault) and look.
+		await waitWindow(LEGACY);
 		await dse.click(dse.control(TRASH_ID));
-		await within(10000, async () => (await noticeTexts()).some((n) => /synced|failed/.test(n)));
+		await waitNotice(/compendium v1 synced/);
 		const after = await t.settled();
-		if (Object.keys(after.files).some((p) => p.startsWith('.trash/') && /old-download\.md$/.test(p))) return;
-		throw new Error('the window offers the trash button under "Permanently delete", never says the folder is deleted for good, and the folder is not under .trash afterwards');
-	}, { failsWith: /never says the folder is deleted for good, and the folder is not under \.trash afterwards/ });
+		expect(Object.keys(after.files).some((p) => p.startsWith('.trash/') && /old-download\.md$/.test(p))).toBe(true);
+		expect(t.read(`.trash/${DC}/old-download.md`)).toBe('from an older plugin');
+		expect(t.read(`.trash/${DC}/class/shadow.md`)).toBe('shadow, edited');
+	});
 
 	it('[SYNC-K03] a Sync keeps what the user wrote in a compendium file it updates (in place or copied aside)', async () => {
 		const t = await startSyncTest();
@@ -88,6 +85,7 @@ describe('sync: known bugs', () => {
 	knownBug('SC-695', '[SYNC-K04] when the Sync cannot start (the release lookup fails), "Move old compendium to trash" has trashed nothing', async () => {
 		const t = await startSyncTest();
 		allowPageErrors(/compendium sync failed/);
+		await seedCompendiumLike(20, DC); // a folder that looks like a compendium: the only kind the window offers to trash (SC-653)
 		await createNotes({ [`${DC}/old-download.md`]: 'from an older plugin', [`${DC}/My homebrew.md`]: 'mine' });
 		await t.rebase();
 		await fixtureRelease.publish('v1', RELEASE_A);
@@ -154,16 +152,16 @@ describe('sync: known bugs', () => {
 		if (asked === 0 && titles.length === 0) throw new Error(`the Sync made no request and opened no window: ${(await noticeTexts()).join(' | ').slice(0, 200)}`);
 	}, { failsWith: /the Sync made no request and opened no window/ });
 
-	knownBug('SC-701', '[SYNC-K08] a Destination folder that holds only empty folders syncs without asking about "existing" files', async () => {
+	// SC-701 (fixed, with SC-653): a folder with no FILE in it is empty for the first-sync check. The marker is a plain test now (id kept).
+	it('[SYNC-K08] a Destination folder that holds only empty folders syncs without asking about "existing" files', async () => {
 		const t = await startSyncTest();
 		await ev(`(async () => { for (const f of ['${DC}', '${DC}/class', '${DC}/rule']) if (!app.vault.getAbstractFileByPath(f)) await app.vault.createFolder(f); return true; })()`);
 		await t.rebase();
 		await fixtureRelease.publish('v1', RELEASE_A);
 		await palette.sync();
-		await windowsWithin(1, 4000);
-		const titles = (await windows()).map((w) => w.title);
-		if (titles.length > 0) throw new Error(`a folder with no file in it opened ${JSON.stringify(titles)}`);
-	}, { failsWith: /a folder with no file in it opened/ });
+		await waitNotice(/compendium v1 synced — 3 new, 0 updated, 0 removed\./);
+		await noWindows();
+	});
 
 	knownBug('SC-700', '[SYNC-K09] a Destination of ".trash" or ".obsidian" is refused with a Notice and nothing is written', async () => {
 		const accepted: string[] = [];
@@ -257,7 +255,7 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 		const t = await changedDestination({ 'Notes/class/shadow.md': MINE, 'Notes/Session 1.md': 'my session notes' });
 		try {
 			await palette.sync();
-			await waitWindow(LEGACY);
+			await waitWindow(FILES);
 			// asked first: nothing was written into the folder, and the user's text is where they left it
 			await t.expectChange({});
 			expect(t.read('Notes/class/shadow.md')).toBe(MINE);
@@ -270,12 +268,12 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 		}
 	});
 
-	it('[SYNC-D11] "Keep everything" on that window syncs into the folder: the colliding note keeps its bytes and the Notice says it was skipped', async () => {
+	it('[SYNC-D11] "Sync into" on that window syncs into the folder: the colliding note keeps its bytes and the Notice says it was skipped', async () => {
 		const t = await changedDestination({ 'Notes/class/shadow.md': MINE, 'Notes/Session 1.md': 'my session notes' });
 		try {
 			await palette.sync();
-			await waitWindow(LEGACY);
-			await dse.click(dse.control('sync.legacy.keep'));
+			await waitWindow(FILES);
+			await dse.click(dse.control('sync.legacy.sync-into'));
 			await waitNotice(/compendium v1 synced — 2 new, 0 updated, 0 removed\./);
 			await waitNotice(/1 file\(s\) skipped to protect your changes/);
 			await noWindows();
@@ -321,8 +319,8 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 			await setDestination('Compendium');
 			await fixtureRelease.publish('v2', { ...RELEASE_A, 'class/shadow.md': 'shadow B' });
 			await palette.sync();
-			await waitWindow(LEGACY);
-			await dse.click(dse.control('sync.legacy.keep'));
+			await waitWindow(FILES);
+			await dse.click(dse.control('sync.legacy.sync-into'));
 			await waitNotice(/compendium v2 synced — 0 new, 1 updated, 0 removed\./);
 			await noWindows();
 			expect((await noticeTexts()).join('\n')).not.toMatch(/skipped to protect your changes/);
@@ -422,8 +420,8 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 			await t.rebase();
 			await clearNotices();
 			await palette.sync();
-			await waitWindow(LEGACY);
-			await dse.click(dse.control('sync.legacy.keep'));
+			await waitWindow(FILES);
+			await dse.click(dse.control('sync.legacy.sync-into'));
 			await waitNotice(/compendium v4 synced/);
 			await idle();
 			await noWindows();
@@ -437,6 +435,36 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 			expect(manifest.root).toBe('Notes');
 			expect(manifest.files[target.newRelative]).toBeUndefined();
 			expect(t.read(mine)).toBe(MINE);
+		} finally {
+			await setDestination('DS Compendium');
+		}
+	});
+	it('[SYNC-D17] a Destination moved UP to the parent of the compendium folder (Notes/DS Compendium -> Notes): the window has no trash button, "Sync into" leaves the old compendium and every note alone', async () => {
+		const t = await startSyncTest();
+		try {
+			await setDestination('Notes/DS Compendium');
+			await fixtureRelease.publish('v1', RELEASE_A);
+			await palette.sync();
+			await waitNotice(/compendium v1 synced — 3 new/);
+			await seedCompendiumLike(20, 'Notes/DS Compendium', Object.keys(RELEASE_A)); // the old compendium folder is a full compendium; "Notes" around it is not
+			await createNotes({ 'Notes/Session 1.md': 'my session notes' });
+			await t.rebase();
+			await clearNotices();
+			await setDestination('Notes');
+			await palette.sync();
+			await waitWindow(FILES);
+			expect((await windows())[0].buttons.map((b) => b.id)).toEqual(['sync.legacy.cancel', 'sync.legacy.sync-into']);
+			expect(await dse.page<string>(`document.querySelector('.modal-container .dse-modal__body').textContent`)).toContain('"Notes" already holds 24 files');
+			await t.expectChange({});
+			await dse.click(dse.control('sync.legacy.sync-into'));
+			await waitNotice(/compendium v1 synced — 3 new, 0 updated, 0 removed\./);
+			await noWindows();
+			const after = await t.settled();
+			expect(Object.keys(after.files).some((p) => p.startsWith('.trash/'))).toBe(false);
+			expect(t.read('Notes/Session 1.md')).toBe('my session notes');
+			expect(t.read('Notes/DS Compendium/class/shadow.md')).toBe('shadow A'); // the old compendium folder is where it was
+			expect(t.read('Notes/class/shadow.md')).toBe('shadow A');
+			expect(JSON.parse(t.read(MANIFEST)).root).toBe('Notes');
 		} finally {
 			await setDestination('DS Compendium');
 		}
