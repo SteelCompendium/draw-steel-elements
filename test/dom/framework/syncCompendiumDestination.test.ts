@@ -389,6 +389,24 @@ describe('SC-653 (review LOW-1) — the folder changed while the trash window wa
 		expect(vault.trashCalls).toEqual([]);
 	});
 
+	test('the folder is renamed away AND another folder is created at the old path while the window is open: the click trashes neither (the captured folder is not the one at that path now)', async () => {
+		const { plugin, vault, folder, sync, onChoice } = await openTrashWindow();
+		folder.path = 'Kept Compendium'; // Obsidian moves the captured folder in place on a rename
+		const newcomer = await vault.createFolder('DS Compendium'); // a different folder now sits at the path the window named
+		expect(newcomer).not.toBe(folder);
+		// the files are still counted under that path, so the path lookup and the re-assessment alone would both pass
+		expect(plugin.migrationService.assessFolder('DS Compendium')).toMatchObject({ looksLikeCompendium: true, filesInRoot: 20 });
+		const before = vaultSnapshot(plugin);
+
+		onChoice(true);
+		await flushAsync(3);
+
+		expectNothingTrashed(plugin);
+		expect(sync).not.toHaveBeenCalled();
+		expect(Notice.notices).toContain(FOLDER_CHANGED_NOTICE);
+		expect(vaultSnapshot(plugin)).toEqual(before);
+	});
+
 	test('the folder lost compendium files and no longer looks like a compendium: the trash is refused the same way', async () => {
 		const { plugin, vault, folder, sync, onChoice } = await openTrashWindow();
 		for (const child of folder.children.slice(0, 5)) await vault.delete(child as never);
