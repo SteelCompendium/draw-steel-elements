@@ -560,6 +560,28 @@ ${first}      - name: Goblin
 		expect(serialize(model)).toBe(source.replace('    max_stamina: 40', '    max_stamina: 40\n    has_taken_turn: true'));
 	});
 
+	test('r10: the builder shape (ONE minion entry with `statblock:` + `max_stamina:`, plus a captain) builds its pool in parse alone, as the Edit form preview needs', () => {
+		const source = `heroes: []
+enemy_groups:
+  - name: Squad
+    is_squad: true
+    creatures:
+      - statblock: Goblin
+        max_stamina: 5
+        amount: 4
+        squad_role: minion
+        with_captain_stamina: 2
+      - name: Rival Summoner
+        max_stamina: 60
+        amount: 1
+        squad_role: captain`;
+		// parse only, no resolveRefs: the preview mounts exactly this
+		const model = parse(parseYaml(source), source);
+		const group = model.enemy_groups[0];
+		expect(minionPoolOf(group, group.creatures[0])).toBe(28);
+		expect(group.creatures[0].captain_bonus_active).toBe(true);
+	});
+
 	test('a squad with no `statblock:` ref still builds its pool and settles its bonus in parse, exactly as before', () => {
 		const model = parse(parseYaml(SQUAD('')), SQUAD(''));
 		const group = model.enemy_groups[0];

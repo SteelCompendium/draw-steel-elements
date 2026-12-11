@@ -519,10 +519,15 @@ export function parse(input: unknown, _raw: string): EncounterData {
 			validateSquad(group);
 		}
 
-		// SC-393 r8: a squad group with any `statblock:` ref cannot derive its pool or settle its captain bonus yet: which creatures are
-		// refused (and so which minion a captain binds to) is only known once resolveRefs has run, and parse would bind a captain with no
-		// `captain_of` to a minion that is about to be refused. resolveRefs phase 3 runs both derivations, after the refusals.
-		const deferSquadDerivations = !!group.is_squad && group.creatures.some((c) => typeof c.statblock === 'string');
+		// SC-393 r8/r10: a squad group with two or more minion entries and any `statblock:` ref cannot derive its pool or settle its captain
+		// bonus yet: which creatures are refused (and so which minion a captain binds to) is only known once resolveRefs has run, and parse
+		// would bind a captain with no `captain_of` to a minion that is about to be refused. resolveRefs phase 3 runs both derivations, after
+		// the refusals. With ONE minion entry the binding cannot change, so parse derives as it always did: the Edit form's preview
+		// (FormModal) mounts parse output without resolveRefs (SC-729) and must still show the pool of a `statblock:` + `max_stamina:` squad.
+		const deferSquadDerivations =
+			!!group.is_squad &&
+			group.creatures.filter((c) => c.squad_role === 'minion').length >= 2 &&
+			group.creatures.some((c) => typeof c.statblock === 'string');
 
 		for (const creature of group.creatures) {
 			rememberAuthored(creature); // SC-393 r6: before parse resizes, fills or repairs anything on it
