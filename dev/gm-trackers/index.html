@@ -2560,7 +2560,7 @@ one to see its name). The rightmost is the collapse chevron.</p>
 </tr>
 <tr>
 <td><strong>Set limits…</strong> (an hourglass)</td>
-<td>Opens a small form for the <strong>Success limit</strong> and <strong>Failure limit</strong></td>
+<td>Opens a small form for the <strong>Success limit</strong> and <strong>Failure limit</strong>, with <strong>Easy</strong>, <strong>Moderate</strong> and <strong>Hard</strong> buttons that fill them in for the heroes on the board (see below)</td>
 </tr>
 <tr>
 <td><strong>Reset progress</strong> (a circular arrow)</td>
@@ -2577,6 +2577,22 @@ montage that had finished because of a limit can be live again.</p>
 </div>
 <p><strong>Reset progress</strong> is the same reset as <strong>Clear all</strong>, reachable at any time. There's also a
 small <strong>+</strong> next to the <strong>Hero</strong> heading on the board, which is a shortcut to <strong>Add a hero</strong>.</p>
+<p><strong>Set limits… and the difficulty buttons.</strong> The form has a row of three buttons above the two
+number fields: <strong>Easy</strong>, <strong>Moderate</strong> and <strong>Hard</strong>. Each shows the success limit and failure limit
+the book gives for that difficulty for the number of heroes on the board, written as
+success / failure. For five heroes they are 5 / 5, 6 / 4 and 7 / 3. Each hero fewer than five
+takes 1 off both numbers (never below 2), and each hero more than five adds 1 to both. With three
+heroes, for example, the buttons read Easy 3 / 3, Moderate 4 / 2 and Hard 5 / 2. A line under the
+buttons says how many heroes the numbers are for.</p>
+<p>Press a button and the two fields fill in. Nothing is saved until you press <strong>Save</strong>, and
+<strong>Cancel</strong> (or <span class="keys"><kbd class="key-escape">Esc</kbd></span>) still changes nothing. You can type your own numbers instead, or change
+the ones a button filled in. What is in the two fields when you press <strong>Save</strong> is what's saved. A
+button shows a check while the two fields hold its numbers. With one hero, Easy and Moderate are
+the same numbers, so both show the check.</p>
+<p>The limits are filled in once, when you press the button. If a hero is added or removed later,
+the limits stay as they are. Open <strong>Set limits…</strong> and press the button again to get the numbers
+for the new group. With no heroes on the board, the buttons show the numbers for five heroes and
+the line under them says so.</p>
 <hr />
 <h2 id="set-up-a-montage">Set up a montage<a class="headerlink" href="#set-up-a-montage" title="Permanent link">&para;</a></h2>
 <p>Everything above comes from a few lines of text inside the block. Switch to <strong>Editing view</strong>
@@ -2626,7 +2642,9 @@ hero the first time you log a skill for them.</p>
    and there is no success limit.</li>
 <li>The failures that end it. Leave it out, or write <code>0</code>, and there is no failure limit.</li>
 </ol>
-<p>You can also change all three at the table with <strong>Add a round</strong> and <strong>Set limits…</strong>.</p>
+<p>You can also change all three at the table with <strong>Add a round</strong> and <strong>Set limits…</strong>. <strong>Set limits…</strong>
+can fill both limits for you from the book's table: see
+<a href="#the-montage-menu">The montage menu</a>.</p>
 <h3 id="putting-it-together">Putting it together<a class="headerlink" href="#putting-it-together" title="Permanent link">&para;</a></h3>
 <p>This is the example <code>/ds</code> writes (it also adds a line starting <code>_dse_anchor</code>, which you can
 ignore). Copy it with the button in its top-right corner and paste it into a note.</p>
@@ -2810,8 +2828,10 @@ look at it.</p>
   <a href="../canvas-character-sheet/">Build a character sheet in Canvas</a>.</li>
 <li><strong>Inside a list item, nothing saves.</strong> A tracker indented under a <code>-</code> or <code>1.</code> bullet
   draws, but clicks aren't saved. Move it out of the list, or into a callout.</li>
-<li><strong>The tracker doesn't know the difficulty.</strong> The <strong>Test tiers</strong> strip is a reminder. You
-  roll, decide whether it was a success or a failure, and log that.</li>
+<li><strong>The tracker doesn't store a difficulty.</strong> Nothing in the note records Easy, Moderate or
+  Hard, and nothing else is worked out from it. <strong>Set limits…</strong> can fill the two limits for a
+  difficulty, once, when you press its button. The <strong>Test tiers</strong> strip is a reminder. You roll,
+  decide whether it was a success or a failure, and log that.</li>
 <li><strong>Victories aren't tracked.</strong> The line under the outcome says how many the result is worth.</li>
 <li><strong>One action per hero per round.</strong> The window won't log a second one for the same cell.</li>
 <li><strong>Removing a hero can't be undone.</strong> Check the count the window shows before you press
