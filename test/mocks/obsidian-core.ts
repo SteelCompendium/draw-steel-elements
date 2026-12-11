@@ -251,6 +251,20 @@ export class FakeVault {
 		this.folders.delete(file.path);
 	}
 
+	/** SC-653: every `vault.trash(file, system)` call (the folder trash of "Existing compendium folder found"); the file or folder and its files are removed
+	 *  from the mock, as a move into `.trash` would take them out of their folder (the move itself is modeled by test/fakes/syncHarness.ts). */
+	readonly trashCalls: { path: string; system: boolean }[] = [];
+	async trash(file: TAbstractFile, system: boolean): Promise<void> {
+		this.trashCalls.push({ path: file.path, system });
+		for (const path of [...this.tfiles.keys()]) {
+			if (path === file.path || path.startsWith(`${file.path}/`)) {
+				this.tfiles.delete(path);
+				this.contents.delete(path);
+			}
+		}
+		this.folders.delete(file.path);
+	}
+
 	getResourcePath(file: TFile): string {
 		return `app://vault/${file.path}`;
 	}

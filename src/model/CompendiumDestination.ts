@@ -77,3 +77,8 @@ export const DESTINATION_CHANGED_NOTICE =
 export const DESTINATION_REFUSED_NOTICE =
 	"Draw Steel Elements: the Destination folder can't be the vault root (or outside the vault). " +
 	'Choose a folder inside the vault in Settings → Draw Steel Elements → Compendium.';
+
+/** SC-653: the Notice after "Move old compendium to trash" moved the folder: says where it went. The folder
+ *  always goes to the vault's own `.trash` folder (never a permanent delete), whatever "Deleted files" says. */
+export const folderTrashedNotice = (root: string): string =>
+	`Draw Steel Elements: moved "${root}" to the ".trash" folder at the top of your vault.`;

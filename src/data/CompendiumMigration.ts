@@ -114,6 +114,20 @@ export interface LegacyDetection {
 	isLegacyLayout: boolean;
 }
 
+/**
+ * SC-653 — what the first-sync windows need to know about a folder that already holds files: how many, and whether it
+ * looks like a compendium (so that moving it to the trash is a fair thing to offer). See `assessFolder`.
+ */
+export interface FolderAssessment {
+	root: string;
+	/** Every file (not just markdown) currently under the folder. 0 means the folder is empty, whatever empty folders it holds. */
+	filesInRoot: number;
+	/** Of those, how many look like compendium files: at a known pre-7.0.0 or 7.0.0 path, or naming their own path in their frontmatter. */
+	compendiumFiles: number;
+	/** `compendiumFiles >= LEGACY_DETECTION_THRESHOLD`. The only case in which the window offers to trash the folder. */
+	looksLikeCompendium: boolean;
+}
+
 export interface PlannedRename {
 	fromPath: string;
 	toPath: string;
@@ -374,6 +388,41 @@ export class CompendiumMigrationService {
 			newLayoutPaths,
 			isLegacyLayout: legacyPaths >= LEGACY_DETECTION_THRESHOLD,
 		};
+	}
+
+	/**
+	 * SC-653 — does this folder look like a compendium? A compendium file is one at a path `detect()` counts
+	 * (`legacyPaths` + `newLayoutPaths`, relative to `root`), or one whose frontmatter `file_dpath` + `file_basename`
+	 * spell the path it sits at (data-unified writes them on 3070 of its 3093 files: the path map alone leaves most of
+	 * a 7.0.0 tree uncounted, which would make "N of them are not compendium files" wrong). At least
+	 * LEGACY_DETECTION_THRESHOLD of them make a compendium: the same 20 as the SC-125 migration check.
+	 *
+	 * Synchronous (the metadata cache is in memory). A file the cache has nothing for yet, or whose frontmatter does not
+	 * name this exact path, counts by its path alone: that errs toward fewer hits, which means no trash offer. A user
+	 * note that merely shares a basename with a compendium file is not counted, because its folder part must match too.
+	 */
+	public assessFolder(root: string): FolderAssessment {
+		if (isVaultRootPath(root)) return { root, filesInRoot: 0, compendiumFiles: 0, looksLikeCompendium: false };
+		const prefix = `${normalizePath(root)}/`;
+		const targets = new Set(Object.values(this.map.paths).map((entry) => entry[0]));
+		let filesInRoot = 0;
+		let compendiumFiles = 0;
+		for (const file of this.filesUnder(prefix)) {
+			filesInRoot++;
+			const relative = file.path.slice(prefix.length);
+			if (this.map.paths[relative] !== undefined || targets.has(relative) || this.namesItsOwnPath(file, relative)) compendiumFiles++;
+		}
+		return { root, filesInRoot, compendiumFiles, looksLikeCompendium: compendiumFiles >= LEGACY_DETECTION_THRESHOLD };
+	}
+
+	/** Frontmatter `file_dpath` + `file_basename` spell exactly where this note sits (relative to the compendium root). */
+	private namesItsOwnPath(file: TFile, relative: string): boolean {
+		if (!relative.endsWith(".md")) return false;
+		const frontmatter = this.app.metadataCache?.getFileCache(file)?.frontmatter;
+		const dpath: unknown = frontmatter?.file_dpath;
+		const basename: unknown = frontmatter?.file_basename;
+		if (typeof dpath !== "string" || typeof basename !== "string" || basename === "") return false;
+		return relative === `${dpath === "" ? "" : `${dpath}/`}${basename}.md`;
 	}
 
 	// -- planning ------------------------------------------------------------

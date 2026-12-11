@@ -1,8 +1,13 @@
-// The "Existing compendium folder found" window (src/views/LegacyCompendiumModal.ts), opened by `plugin.syncCompendium()` before the FIRST
-// sync when the Destination folder already holds files but there is no sync manifest (SC-441). The only flow in the plugin that can trash a
-// folder: "Move old compendium to trash" hands the folder the window names to `fileManager.trashFile`, then syncs; "Keep everything" syncs
-// into the folder as it is (files that collide with compendium paths are skipped and reported, nothing is overwritten or deleted).
-// Both footer buttons are kit buttons (`DseModal.footer`), real `<button>`s; "Keep everything" takes the initial focus (the safe default).
+// The first-sync window of src/views/LegacyCompendiumModal.ts, opened by `plugin.syncCompendium()` before the FIRST sync (no manifest, or a manifest
+// written for ANOTHER Destination, SC-706) when the Destination folder already holds files (SC-441). ONE class, TWO windows (SC-653), by what the
+// folder looks like (at least 20 compendium files, see CompendiumMigrationService.assessFolder):
+//   - "Existing compendium folder found": the folder looks like a compendium. The only flow in the plugin that can trash a folder: "Move old
+//     compendium to trash" hands the folder to `vault.trash(folder, false)` (the vault's own `.trash`, never a permanent delete), then syncs;
+//     "Keep everything" syncs into the folder as it is (files that collide with compendium paths are skipped and reported, nothing is
+//     overwritten or deleted). "Keep everything" takes the initial focus (the safe default).
+//   - "This folder already has files in it": any other folder with files (the user's notes, the parent of the old compendium folder). NO trash
+//     button: "Cancel" (the initial focus) does nothing, "Sync into "<folder>"" runs the sync "Keep everything" runs.
+// All footer buttons are kit buttons (`DseModal.footer`), real `<button>`s.
 // The window has no X of its own: Obsidian draws the X and the backdrop (host ids `modal.close` / `modal.backdrop`, declared by every modal
 // manifest and credited when a spec really clicks them).
 // ENTRY POINTS (not re-declared here: each control is owned by the manifest named, and the SYNC-E scenarios drive it THROUGH this window):
@@ -17,8 +22,8 @@
 // keys on (control, kind) alone, so one surface per phase could not make it DEMAND a separate drive per window, and `click` cannot tell the X from the
 // backdrop. So each way out of this window is also a VIRTUAL id of its own (no DOM node; the driver credits it after the real dismissal happened),
 // using only kinds that already exist: `<id>.escape` x `press:Escape`, `<id>.x` x `click`, `<id>.backdrop` x `click`.
-// Closing without a button calls NO callback: nothing is trashed, nothing is synced, nothing is recorded (the window has no persisted
-// decline: the next Sync asks again).
+// Closing without a button calls NO callback (so does "Cancel"): nothing is trashed, nothing is synced, nothing is recorded (the windows have no
+// persisted decline: the next Sync asks again). The dismissal ids are shared by both windows.
 // `rows` cite the SC-441 scenario groups: E the "Existing compendium folder found" window (`SYNC-E<nn>`; specs in e2e/specs/sync/).
 import { c, surface } from './surface';
 
@@ -33,6 +38,8 @@ export default surface('sync-legacy-window', {
 	controls: {
 		'sync.legacy.keep': c(KEYS, ['E']),
 		'sync.legacy.trash': c(KEYS, ['E']),
+		'sync.legacy.cancel': c(KEYS, ['E']),
+		'sync.legacy.sync-into': c(KEYS, ['E']),
 		'sync.legacy.escape': c(['press:Escape'], ['E']),
 		'sync.legacy.x': c(['click'], ['E']),
 		'sync.legacy.backdrop': c(['click'], ['E']),

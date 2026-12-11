@@ -3,7 +3,7 @@ import type {Editor, MarkdownFileInfo, MarkdownView} from 'obsidian';
 import {DseSettingTab} from "@views/SettingsTab";
 import {LegacyCompendiumModal} from "@views/LegacyCompendiumModal";
 import {DSESettings, migrateSettings} from "@model/Settings";
-import {DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
+import {DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
 import {CompendiumSyncService, SyncOptions, SYNC_BUSY_NOTICE} from "@/data/CompendiumSyncService";
 import {CompendiumMigrationService} from "@/data/CompendiumMigration";
 import type {MigrationPlan, MigrationReport} from "@/data/CompendiumMigration";
@@ -800,6 +800,19 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                         await this.syncService.sync(options, token);
                         return;
                     }
+                    // SC-653: a folder with no FILE in it (empty, or only empty subfolders: SC-701)
+                    // has nothing to ask about — it syncs below like any first sync. One that holds
+                    // files gets a window: "Existing compendium folder found" (trash offered) only
+                    // when it looks like a compendium, otherwise "This folder already has files in
+                    // it" with no trash button. Both entry paths come through here: no manifest at
+                    // all, and a manifest written for ANOTHER Destination (SC-706) — so a move to
+                    // the parent (`Notes/DS Compendium` -> `Notes`) gets the no-trash window.
+                    const folder = this.migrationService.assessFolder(options.root);
+                    if (folder.filesInRoot === 0) {
+                        syncStarted = true;
+                        await this.syncService.sync(options, token);
+                        return;
+                    }
                     // LegacyCompendiumModal's onChoice callback is declared `(trashOldRoot:
                     // boolean) => void` (fire-and-forget from the modal's own click handler,
                     // never awaited there either) -- an `async` callback passed directly
@@ -810,13 +823,13 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     // SC-243 fix round 1 (review L1): lock-first. This callback fires well
                     // after `syncCompendium`'s own span has released the lock (the modal was
                     // just opened, awaiting a click), so it is correctly its own busy span —
-                    // but `trashFile(root)` is destructive and `root` is the SAME folder a
+                    // but trashing `root` is destructive and `root` is the SAME folder a
                     // concurrently-started sync (hotkey/command palette while the modal sits
                     // open) would be writing into. Acquiring the lock BEFORE the trash call,
                     // not just before `sync()`, closes that window: a sync already in flight
                     // refuses this choice (Notice, no trash, no second run) instead of losing
                     // the root out from under the running sync.
-                    new LegacyCompendiumModal(this.app, options.root, (trashOldRoot) => {
+                    new LegacyCompendiumModal(this.app, options.root, folder, (trashOldRoot) => {
                         // SC-646: see `logUnlessSyncReported` for the catch at the end.
                         let syncStarted = false;
                         (async () => {
@@ -838,14 +851,24 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                                     new Notice(DESTINATION_CHANGED_NOTICE, 8000);
                                     return;
                                 }
-                                if (trashOldRoot) {
-                                    // SC-643 (D3): the vault root is never handed to trashFile,
+                                // SC-653: only a folder that looked like a compendium when the window
+                                // opened was ever offered the trash; the other window cannot ask for it.
+                                if (trashOldRoot && folder.looksLikeCompendium) {
+                                    // SC-643 (D3): the vault root is never handed to the trash,
                                     // whatever path got us here.
                                     if (isVaultRootFolder(root)) {
                                         new Notice(DESTINATION_REFUSED_NOTICE, 8000);
                                         return;
                                     }
-                                    await this.app.fileManager.trashFile(root);
+                                    // SC-653 (D2): never a permanent delete. `fileManager.trashFile`
+                                    // follows Obsidian's "Deleted files" option, and under "Permanently
+                                    // delete" that is `vault.delete` — this folder could hold the user's
+                                    // own notes. `vault.trash(folder, false)` always moves it into the
+                                    // vault's own `.trash` folder (a plain rename that never overwrites;
+                                    // on any failure it throws and nothing is removed).
+                                    // eslint-disable-next-line obsidianmd/prefer-file-manager-trash-file -- trashFile can permanently delete a folder of the user's notes; vault.trash(_, false) cannot
+                                    await this.app.vault.trash(root, false);
+                                    new Notice(folderTrashedNotice(options.root), 8000);
                                 }
                                 syncStarted = true;
                                 await this.syncService.sync(latest, trashToken);

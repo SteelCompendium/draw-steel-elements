@@ -62,11 +62,11 @@ async function bigMap(count: number): Promise<MigrationMap> {
 }
 
 async function setup(map?: MigrationMap) {
-	const { app, vault, fileManager } = makeFakeApp();
+	const { app, vault, fileManager, metadataCache } = makeFakeApp();
 	const store = new ManifestStore(app, "draw-steel-elements");
 	const stateStore = new MigrationStateStore(app, "draw-steel-elements");
 	const service = new CompendiumMigrationService(app, store, stateStore, map ?? (await testMap()));
-	return { app, vault, fileManager, store, stateStore, service };
+	return { app, vault, fileManager, metadataCache, store, stateStore, service };
 }
 
 /** A second service over the SAME vault + stores — models a plugin reload. */
@@ -140,6 +140,147 @@ describe("detect — the trigger", () => {
 		expect(detection.legacyPaths).toBe(0);
 		expect(detection.newLayoutPaths).toBe(2);
 		expect(detection.isLegacyLayout).toBe(false);
+	});
+});
+
+// SC-653 — does a folder LOOK like a compendium? The one question the "Existing compendium folder found" window asks before it offers to
+// trash the folder. A compendium file is a file at a known compendium path (the same two counts `detect` makes) or one whose own frontmatter
+// (`file_dpath` + `file_basename`) names the path it sits at. At least LEGACY_DETECTION_THRESHOLD of them make a compendium.
+describe("assessFolder — does the folder look like a compendium (SC-653)", () => {
+	/** `count` files at paths the shipped map does not know, each carrying frontmatter that names its own path (as the cache would hold it). */
+	function seedSelfLocating(ctx: Awaited<ReturnType<typeof setup>>, count: number, root = ROOT, offset = 0): string[] {
+		const rels: string[] = [];
+		for (let i = offset; i < offset + count; i++) {
+			const rel = `kobold/statblock/kobold-${i}.md`;
+			ctx.vault.setText(`${root}/${rel}`, "body");
+			ctx.metadataCache.frontmatter.set(`${root}/${rel}`, { file_dpath: "kobold/statblock", file_basename: `kobold-${i}` });
+			rels.push(rel);
+		}
+		return rels;
+	}
+	const shippedService = async (): Promise<Awaited<ReturnType<typeof setup>>> => {
+		const ctx = await setup();
+		return { ...ctx, service: new CompendiumMigrationService(ctx.app, ctx.store, ctx.stateStore, MIGRATION_MAP) };
+	};
+	const newLayoutPaths = (count: number): string[] => {
+		const keys = new Set(Object.keys(MIGRATION_MAP.paths));
+		return [...new Set(Object.values(MIGRATION_MAP.paths).map((entry) => entry[0]))].filter((p) => !keys.has(p)).slice(0, count);
+	};
+
+	test("a folder of the user's own notes does not look like a compendium, and counts every file", async () => {
+		const { vault, service } = await setup();
+		for (let i = 0; i < 200; i++) vault.setText(`${ROOT}/session-notes/${i}.md`, "notes");
+		expect(service.assessFolder(ROOT)).toEqual({ root: ROOT, filesInRoot: 200, compendiumFiles: 0, looksLikeCompendium: false });
+	});
+
+	test("a folder with no file in it (missing, or only empty folders) holds 0 files", async () => {
+		const { vault, service } = await setup();
+		expect(service.assessFolder(ROOT).filesInRoot).toBe(0);
+		vault.folders.add(ROOT);
+		vault.folders.add(`${ROOT}/class`);
+		expect(service.assessFolder(ROOT)).toMatchObject({ filesInRoot: 0, compendiumFiles: 0, looksLikeCompendium: false });
+	});
+
+	test("the vault root is never assessed", async () => {
+		const { vault, service } = await setup();
+		vault.setText("Notes/a.md", "x");
+		expect(service.assessFolder("/")).toMatchObject({ filesInRoot: 0, looksLikeCompendium: false });
+		expect(service.assessFolder("")).toMatchObject({ filesInRoot: 0, looksLikeCompendium: false });
+	});
+
+	test("twenty files at 7.0.0 compendium paths look like a compendium; nineteen do not", async () => {
+		const ctx = await shippedService();
+		const paths = newLayoutPaths(20);
+		expect(paths).toHaveLength(20);
+		for (const rel of paths.slice(0, 19)) ctx.vault.setText(`${ROOT}/${rel}`, "x");
+		expect(ctx.service.assessFolder(ROOT)).toMatchObject({ filesInRoot: 19, compendiumFiles: 19, looksLikeCompendium: false });
+		ctx.vault.setText(`${ROOT}/${paths[19]}`, "x");
+		expect(ctx.service.assessFolder(ROOT)).toMatchObject({ filesInRoot: 20, compendiumFiles: 20, looksLikeCompendium: true });
+	});
+
+	test("the path count is the same one detect() makes: legacy paths plus 7.0.0 paths", async () => {
+		const ctx = await shippedService();
+		for (const rel of Object.keys(MIGRATION_MAP.paths).slice(0, 12)) ctx.vault.setText(`${ROOT}/${rel}`, "x");
+		for (const rel of newLayoutPaths(8)) ctx.vault.setText(`${ROOT}/${rel}`, "x");
+		const detection = ctx.service.detect(ROOT);
+		const assessment = ctx.service.assessFolder(ROOT);
+		expect(assessment.compendiumFiles).toBe(detection.legacyPaths + detection.newLayoutPaths);
+		expect(assessment.filesInRoot).toBe(detection.filesInRoot);
+		expect(assessment.looksLikeCompendium).toBe(true);
+	});
+
+	test("files whose frontmatter names their own path count too (a data-unified tree is mostly such files)", async () => {
+		const ctx = await setup();
+		seedSelfLocating(ctx, 19);
+		expect(ctx.service.assessFolder(ROOT)).toMatchObject({ filesInRoot: 19, compendiumFiles: 19, looksLikeCompendium: false });
+		seedSelfLocating(ctx, 1, ROOT, 19);
+		expect(ctx.service.assessFolder(ROOT)).toMatchObject({ filesInRoot: 20, compendiumFiles: 20, looksLikeCompendium: true });
+	});
+
+	test("a file at a mapped path that also names itself is counted once", async () => {
+		const ctx = await shippedService();
+		const [rel] = newLayoutPaths(1);
+		ctx.vault.setText(`${ROOT}/${rel}`, "x");
+		const slash = rel.lastIndexOf("/");
+		ctx.metadataCache.frontmatter.set(`${ROOT}/${rel}`, { file_dpath: rel.slice(0, slash), file_basename: rel.slice(slash + 1).replace(/\.md$/, "") });
+		expect(ctx.service.assessFolder(ROOT).compendiumFiles).toBe(1);
+	});
+
+	test("a user note that merely shares a basename with a compendium file is not counted", async () => {
+		const ctx = await setup();
+		// twenty notes of the user's, each carrying a compendium file's basename, in the wrong folder or with no folder key at all
+		for (let i = 0; i < 10; i++) {
+			ctx.vault.setText(`${ROOT}/Mine/kobold-${i}.md`, "mine");
+			ctx.metadataCache.frontmatter.set(`${ROOT}/Mine/kobold-${i}.md`, { file_dpath: "kobold/statblock", file_basename: `kobold-${i}` });
+			ctx.vault.setText(`${ROOT}/Loose/ogre-${i}.md`, "mine");
+			ctx.metadataCache.frontmatter.set(`${ROOT}/Loose/ogre-${i}.md`, { file_basename: `ogre-${i}` });
+		}
+		expect(ctx.service.assessFolder(ROOT)).toEqual({ root: ROOT, filesInRoot: 20, compendiumFiles: 0, looksLikeCompendium: false });
+	});
+
+	test("frontmatter that is not text (a number, a list) never counts, and never throws", async () => {
+		const ctx = await setup();
+		ctx.vault.setText(`${ROOT}/a/b.md`, "x");
+		ctx.metadataCache.frontmatter.set(`${ROOT}/a/b.md`, { file_dpath: ["a"], file_basename: 5 });
+		ctx.vault.setText(`${ROOT}/c.md`, "x");
+		ctx.metadataCache.frontmatter.set(`${ROOT}/c.md`, { file_dpath: 1, file_basename: "c" });
+		expect(ctx.service.assessFolder(ROOT).compendiumFiles).toBe(0);
+	});
+
+	test("a file the metadata cache has nothing for falls back to its path alone", async () => {
+		const ctx = await setup();
+		seedSelfLocating(ctx, 25);
+		ctx.metadataCache.frontmatter.clear(); // start-up: the cache has not read the files yet
+		expect(ctx.service.assessFolder(ROOT)).toMatchObject({ filesInRoot: 25, compendiumFiles: 0, looksLikeCompendium: false });
+	});
+
+	test("a compendium with a few notes of the user's: the other files are counted", async () => {
+		const ctx = await setup();
+		seedSelfLocating(ctx, 30);
+		ctx.vault.setText(`${ROOT}/My homebrew.md`, "mine");
+		ctx.vault.setText(`${ROOT}/Session/1.md`, "mine");
+		ctx.vault.setText(`${ROOT}/Session/2.md`, "mine");
+		const a = ctx.service.assessFolder(ROOT);
+		expect(a).toMatchObject({ filesInRoot: 33, compendiumFiles: 30, looksLikeCompendium: true });
+		expect(a.filesInRoot - a.compendiumFiles).toBe(3);
+	});
+
+	test("compendium paths are counted relative to the folder: a PARENT of a compendium folder does not look like one", async () => {
+		const ctx = await shippedService();
+		for (const rel of newLayoutPaths(25)) ctx.vault.setText(`Notes/${ROOT}/${rel}`, "x");
+		for (let i = 0; i < 25; i++) {
+			ctx.vault.setText(`Notes/${ROOT}/kobold/statblock/kobold-${i}.md`, "x");
+			ctx.metadataCache.frontmatter.set(`Notes/${ROOT}/kobold/statblock/kobold-${i}.md`, { file_dpath: "kobold/statblock", file_basename: `kobold-${i}` });
+		}
+		ctx.vault.setText("Notes/Session 1.md", "mine");
+		expect(ctx.service.assessFolder("Notes")).toMatchObject({ filesInRoot: 51, compendiumFiles: 0, looksLikeCompendium: false });
+		expect(ctx.service.assessFolder(`Notes/${ROOT}`)).toMatchObject({ compendiumFiles: 50, looksLikeCompendium: true });
+	});
+
+	test("a sibling folder whose name starts the same is not under the folder", async () => {
+		const ctx = await setup();
+		ctx.vault.setText(`${ROOT} Notes/x.md`, "x");
+		expect(ctx.service.assessFolder(ROOT).filesInRoot).toBe(0);
 	});
 });
 

@@ -10,12 +10,13 @@ import { Notice } from '../../mocks/obsidian';
 import { DESTINATION_REFUSED_NOTICE } from '@model/CompendiumDestination';
 import { SYNC_BUSY_NOTICE } from '@/data/CompendiumSyncService';
 import {
-	MANIFEST_PATH, NO_CHANGE, STATE_PATH, captureWindows, control, diffTree, makeSyncHarness, pressEscape, seedLegacyTree, settle, treeOf, until, windowTitles,
+	MANIFEST_PATH, NO_CHANGE, STATE_PATH, captureWindows, control, diffTree, makeSyncHarness, pressEscape, seedCompendiumLikeTree, seedLegacyTree, settle, treeOf, until, windowTitles,
 } from '../../fakes/syncHarness';
 import type { SyncHarness } from '../../fakes/syncHarness';
 
 const ROOT = 'DS Compendium';
 const LEGACY_WINDOW = 'Existing compendium folder found';
+const FILES_WINDOW = 'This folder already has files in it';
 const MIGRATION_PREVIEW = 'Move your compendium to the 7.0.0 layout';
 const RELEASE_V1 = { 'class/a.md': 'A1', 'rule/b.md': 'B1' };
 const MANIFEST_KEY = `[adapter] ${MANIFEST_PATH}`;
@@ -112,8 +113,11 @@ describe('what the next Sync does, per persisted state, manifest and folder cont
 	const ROWS: Row[] = [
 		{ name: 'no folder, no manifest, no state: syncs', arrange: async () => {}, windows: [], synced: true, state: null },
 		{ name: 'an empty folder: syncs (nothing in it to offer to trash)', arrange: async (h) => { h.vault.folders.add(ROOT); }, windows: [], synced: true, state: null },
-		{ name: 'a folder of the user\'s own notes: "Existing compendium folder found"', arrange: async (h) => { h.vault.setText(`${ROOT}/mine.md`, 'mine'); }, windows: [LEGACY_WINDOW], synced: false, state: null },
-		{ name: '19 files at pre-7.0.0 paths: not a legacy compendium, so the plain "Existing compendium folder found"', arrange: async (h) => { seedLegacyTree(h.vault, 19); }, windows: [LEGACY_WINDOW], synced: false, state: null },
+		{ name: 'a folder with only empty subfolders: syncs (no file in it to ask about)', arrange: async (h) => { for (const f of [ROOT, `${ROOT}/class`, `${ROOT}/rule/old`]) h.vault.folders.add(f); }, windows: [], synced: true, state: null },
+		{ name: 'a folder of the user\'s own notes: "This folder already has files in it" (no trash choice)', arrange: async (h) => { h.vault.setText(`${ROOT}/mine.md`, 'mine'); }, windows: [FILES_WINDOW], synced: false, state: null },
+		{ name: '19 files at pre-7.0.0 paths: not a legacy compendium and not enough compendium files, so "This folder already has files in it"', arrange: async (h) => { seedLegacyTree(h.vault, 19); }, windows: [FILES_WINDOW], synced: false, state: null },
+		{ name: '19 files at 7.0.0 paths: too few to look like a compendium, so "This folder already has files in it"', arrange: async (h) => { seedCompendiumLikeTree(h.vault, 19); }, windows: [FILES_WINDOW], synced: false, state: null },
+		{ name: '20 files at 7.0.0 paths and no manifest (a lost sync record): "Existing compendium folder found"', arrange: async (h) => { seedCompendiumLikeTree(h.vault, 20); }, windows: [LEGACY_WINDOW], synced: false, state: null },
 		{ name: '20 files at pre-7.0.0 paths: the migration window', arrange: async (h) => { seedLegacyTree(h.vault, 20); }, windows: [MIGRATION_PREVIEW], synced: false, state: null },
 		{ name: 'a manifest and 20 legacy files, no pending offer: syncs (the offer is a first-sync / owed-offer thing)', arrange: async (h) => { await withManifest(h); seedLegacyTree(h.vault, 20); }, windows: [], synced: true, state: null },
 		{ name: 'declined, no manifest, 20 legacy files: asks again', arrange: async (h) => { seedLegacyTree(h.vault, 20); await h.plugin.migrationService.markDeclined(ROOT); }, windows: [MIGRATION_PREVIEW], synced: false, state: { declined: true, incomplete: false } },
@@ -260,8 +264,10 @@ describe('two operations together: only one runs', () => {
 // ================================================================================================ "Existing compendium folder found"
 
 describe('"Existing compendium folder found", driven through its buttons', () => {
-	async function legacyVault(): Promise<SyncHarness> {
+	/** A folder that looks like a compendium (20 files at 7.0.0 paths) plus an older download, an edited release file and a note of the user's own. */
+	async function legacyVault(): Promise<{ h: SyncHarness; seeded: string[] }> {
 		const h = await makeSyncHarness();
+		const seeded = seedCompendiumLikeTree(h.vault, 20).map((p) => `${ROOT}/${p}`);
 		h.vault.setText(`${ROOT}/old-download.md`, 'from an older plugin');
 		h.vault.setText(`${ROOT}/class/a.md`, 'the user edited this compendium file');
 		h.vault.setText(`${ROOT}/My homebrew.md`, 'the user\'s own');
@@ -269,11 +275,19 @@ describe('"Existing compendium folder found", driven through its buttons', () =>
 		h.vault.setText(`${ROOT} Notes/x.md`, 'a sibling folder whose name starts the same');
 		h.server.publish('v1', RELEASE_V1);
 		await h.plugin.syncCompendium();
-		return h;
+		return { h, seeded };
 	}
 
+	test('the window states the folder\'s file count and how many of them are not compendium files', async () => {
+		await legacyVault();
+		expect(windowTitles()).toEqual([LEGACY_WINDOW]);
+		const text = document.querySelector('.modal-container')!.textContent ?? '';
+		expect(text).toContain(`"${ROOT}" already holds 23 files`);
+		expect(text).toContain('20 of them look like compendium files and 3 do not');
+	});
+
 	test('"Keep everything": the sync runs INTO the folder; every existing file keeps its bytes; the one that collides with a release path is skipped and reported; the manifest records only what was written', async () => {
-		const h = await legacyVault();
+		const { h } = await legacyVault();
 		expect(windowTitles()).toEqual([LEGACY_WINDOW]);
 		expect(requests(h)).toBe(0);
 		const before = treeOf(h.vault);
@@ -287,44 +301,45 @@ describe('"Existing compendium folder found", driven through its buttons', () =>
 		expect(Object.keys(JSON.parse(h.vault.adapter.store.get(MANIFEST_PATH) as string).files)).toEqual(['rule/b.md']);
 		expect(notices()).toContain('1 file(s) skipped to protect your changes');
 		expect(h.fileManager.trashed).toEqual([]);
+		expect(h.vault.trashCalls).toEqual([]);
 		expect(windowTitles()).toEqual([]);
 	});
 
-	test('"Move old compendium to trash": exactly the folder the window names goes to the vault\'s trash with its bytes; the sibling folder and the outside note are untouched; then a fresh sync fills a new folder', async () => {
-		const h = await legacyVault();
-		expect(document.body.textContent).toContain(`"${ROOT}" already contains files`);
+	test('"Move old compendium to trash": exactly the folder the window names goes to the vault\'s .trash with its bytes, through vault.trash(folder, false); the sibling folder and the outside note are untouched; then a fresh sync fills a new folder', async () => {
+		const { h, seeded } = await legacyVault();
 		const before = treeOf(h.vault);
 		control('sync.legacy.trash').click();
 		await until(() => notices().includes('compendium v1 synced'), 'the sync');
-		expect(h.fileManager.trashed).toEqual([ROOT]);
+		expect(h.vault.trashCalls).toEqual([{ path: ROOT, system: false }]);
+		expect(h.fileManager.trashed).toEqual([]); // never Obsidian's "Deleted files" path, which can delete for good
 		const diff = diffTree(before, treeOf(h.vault));
-		expect(diff.removed.sort()).toEqual([`${ROOT}/My homebrew.md`, `${ROOT}/old-download.md`]);
+		const inTheFolder = [...seeded, `${ROOT}/old-download.md`, `${ROOT}/class/a.md`, `${ROOT}/My homebrew.md`];
+		expect(diff.removed.sort()).toEqual(inTheFolder.filter((p) => p !== `${ROOT}/class/a.md`).sort());
 		expect(diff.changed).toEqual([`${ROOT}/class/a.md`]); // the user's file left, the release's file took the path
-		expect(diff.created.sort()).toEqual([
-			'.trash/DS Compendium/My homebrew.md', '.trash/DS Compendium/class/a.md', '.trash/DS Compendium/old-download.md',
-			`${ROOT}/rule/b.md`, MANIFEST_KEY,
-		].sort());
+		expect(diff.created.sort()).toEqual([...inTheFolder.map((p) => `.trash/${p}`), `${ROOT}/rule/b.md`, MANIFEST_KEY].sort());
 		expect(h.vault.text('.trash/DS Compendium/class/a.md')).toBe('the user edited this compendium file');
 		expect(h.vault.text('.trash/DS Compendium/My homebrew.md')).toBe('the user\'s own');
 		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A1');
 		expect(h.vault.text('Journal.md')).toBe('a note outside the folder');
 		expect(h.vault.text(`${ROOT} Notes/x.md`)).toBe('a sibling folder whose name starts the same');
 		expect(notices()).toContain('compendium v1 synced — 2 new, 0 updated, 0 removed.');
+		expect(notices()).toContain('moved "DS Compendium" to the ".trash" folder at the top of your vault');
 	});
 
-	test('"Permanently delete" (Obsidian\'s other trash setting): the same choice removes the folder for good (nothing lands in .trash) and then syncs; the plugin cannot tell the difference', async () => {
-		const h = await legacyVault();
+	test('SC-653: under "Permanently delete" (Obsidian\'s other trash setting) the same choice STILL lands in .trash: nothing is deleted for good', async () => {
+		const { h, seeded } = await legacyVault();
 		h.fileManager.trashMode = 'permanent';
 		control('sync.legacy.trash').click();
 		await until(() => notices().includes('compendium v1 synced'), 'the sync');
-		expect([...h.vault.files.keys()].filter((p) => p.startsWith('.trash/'))).toEqual([]);
-		expect(h.vault.text(`${ROOT}/old-download.md`)).toBeUndefined();
+		expect([...h.vault.files.keys()].filter((p) => p.startsWith('.trash/')).sort())
+			.toEqual([...seeded, `${ROOT}/old-download.md`, `${ROOT}/class/a.md`, `${ROOT}/My homebrew.md`].map((p) => `.trash/${p}`).sort());
+		expect(h.vault.text('.trash/DS Compendium/old-download.md')).toBe('from an older plugin');
 		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A1');
 		expect(h.vault.text('Journal.md')).toBe('a note outside the folder');
 	});
 
 	test.each([['Escape'], ['the X / a click outside / an unload']])('%s: no file changes, nothing is requested, no state is written, the lock is free, and the next Sync asks again', async (way) => {
-		const h = await legacyVault();
+		const { h } = await legacyVault();
 		const before = treeOf(h.vault);
 		if (way === 'Escape') pressEscape(windows.legacy[0]);
 		else windows.legacy[0].close();
@@ -332,10 +347,117 @@ describe('"Existing compendium folder found", driven through its buttons', () =>
 		expect(diffTree(before, treeOf(h.vault))).toEqual(NO_CHANGE);
 		expect(requests(h)).toBe(0);
 		expect(h.fileManager.trashed).toEqual([]);
+		expect(h.vault.trashCalls).toEqual([]);
 		expect(h.plugin.syncService.isBusy()).toBe(false);
 		expect(windowTitles()).toEqual([]);
 		await h.plugin.syncCompendium();
 		expect(windowTitles()).toEqual([LEGACY_WINDOW]);
+	});
+});
+
+// ================================================================================================ "This folder already has files in it"
+
+// SC-653: any other folder that holds files. No trash button; "Sync into" adds the compendium beside the files, "Cancel" does nothing.
+describe('"This folder already has files in it", driven through its buttons', () => {
+	const MINE: Record<string, string> = {
+		'Notes/Session 1.md': 'my session notes',
+		'Notes/Daily/2026-01-01.md': 'a diary entry',
+		'Notes/class/a.md': 'MY OWN note at a compendium path',
+	};
+	async function notesVault(destination = 'Notes'): Promise<SyncHarness> {
+		const h = await makeSyncHarness(destination);
+		for (const [p, c] of Object.entries(MINE)) h.vault.setText(p, c);
+		h.vault.setText('Journal.md', 'a note outside the folder');
+		h.server.publish('v1', RELEASE_V1);
+		await h.plugin.syncCompendium();
+		return h;
+	}
+	const mineIntact = (h: SyncHarness): void => {
+		for (const [p, c] of Object.entries(MINE)) expect(h.vault.text(p)).toBe(c);
+		expect(h.vault.text('Journal.md')).toBe('a note outside the folder');
+	};
+
+	test('opens with no request and no change; the window names the folder and its file count and offers no trash', async () => {
+		const h = await notesVault();
+		expect(windowTitles()).toEqual([FILES_WINDOW]);
+		const text = document.querySelector('.modal-container')!.textContent ?? '';
+		expect(text).toContain('"Notes" already holds 3 files');
+		expect(document.querySelector('[data-dse-control="sync.legacy.trash"]')).toBeNull();
+		expect(Array.from(document.querySelectorAll('.dse-modal__footer button')).map((b) => b.getAttribute('aria-label'))).toEqual(['Cancel', 'Sync into "Notes"']);
+		expect(requests(h)).toBe(0);
+		expect(h.vault.trashCalls).toEqual([]);
+	});
+
+	test('"Sync into": the compendium is added beside the files, a note of the user\'s at a compendium path keeps its bytes and is reported as skipped, and every user note is byte-identical', async () => {
+		const h = await notesVault();
+		const before = treeOf(h.vault);
+		control('sync.legacy.sync-into').click();
+		await until(() => notices().includes('compendium v1 synced'), 'the sync');
+		const diff = diffTree(before, treeOf(h.vault));
+		expect(diff.created.sort()).toEqual(['Notes/rule/b.md', MANIFEST_KEY].sort());
+		expect(diff.removed).toEqual([]);
+		expect(diff.changed).toEqual([]);
+		mineIntact(h);
+		expect(notices()).toContain('1 file(s) skipped to protect your changes');
+		expect(JSON.parse(h.vault.adapter.store.get(MANIFEST_PATH) as string).root).toBe('Notes');
+		expect(h.vault.trashCalls).toEqual([]);
+		expect(h.fileManager.trashed).toEqual([]);
+	});
+
+	test('"Cancel": nothing is written, requested, trashed or recorded, the lock is free, and the next Sync asks again', async () => {
+		const h = await notesVault();
+		const before = treeOf(h.vault);
+		Notice.notices.length = 0;
+		control('sync.legacy.cancel').click();
+		await settle();
+		expect(diffTree(before, treeOf(h.vault))).toEqual(NO_CHANGE);
+		expect(requests(h)).toBe(0);
+		expect(h.vault.trashCalls).toEqual([]);
+		expect(Notice.notices).toEqual([]);
+		expect(h.plugin.syncService.isBusy()).toBe(false);
+		expect(windowTitles()).toEqual([]);
+		await h.plugin.syncCompendium();
+		expect(windowTitles()).toEqual([FILES_WINDOW]);
+	});
+
+	test('a user note at a path no compendium file uses survives a later re-sync, and so do the ones beside the compendium', async () => {
+		const h = await notesVault();
+		control('sync.legacy.sync-into').click();
+		await until(() => notices().includes('compendium v1 synced'), 'the first sync');
+		h.vault.setText('Notes/Homebrew/Mine.md', 'a note the user wrote after the first sync');
+		h.server.publish('v2', { 'class/a.md': 'A2', 'rule/b.md': 'B2', 'kit/c.md': 'C2' });
+		Notice.notices.length = 0;
+		await h.plugin.syncCompendium();
+		await until(() => notices().includes('compendium v2 synced'), 'the second sync');
+		expect(windowTitles()).toEqual([]); // a manifest for this folder now: no question
+		mineIntact(h);
+		expect(h.vault.text('Notes/Homebrew/Mine.md')).toBe('a note the user wrote after the first sync');
+		expect(h.vault.text('Notes/rule/b.md')).toBe('B2');
+		expect(h.vault.text('Notes/kit/c.md')).toBe('C2');
+		expect(h.vault.trashCalls).toEqual([]);
+	});
+
+	test('SC-706 + SC-653: the Destination moved UP to the parent of the compendium folder gets this window (not the trash one), and "Sync into" leaves the old compendium and every note alone', async () => {
+		const h = await makeSyncHarness('Notes/DS Compendium');
+		h.server.publish('v1', RELEASE_V1);
+		await h.plugin.syncCompendium();
+		await until(() => notices().includes('compendium v1 synced'), 'the first sync');
+		h.vault.setText('Notes/Session 1.md', 'my session notes');
+		seedCompendiumLikeTree(h.vault, 25, 'Notes/DS Compendium'); // the old compendium folder is a full compendium; "Notes" around it is not
+		h.plugin.settings.compendiumDestinationDirectory = 'Notes';
+		Notice.notices.length = 0;
+		const before = treeOf(h.vault);
+		await h.plugin.syncCompendium();
+		expect(windowTitles()).toEqual([FILES_WINDOW]);
+		expect(document.querySelector('[data-dse-control="sync.legacy.trash"]')).toBeNull();
+		expect(diffTree(before, treeOf(h.vault))).toEqual(NO_CHANGE);
+		control('sync.legacy.sync-into').click();
+		await until(() => notices().includes('compendium v1 synced'), 'the sync into the parent');
+		const after = diffTree(before, treeOf(h.vault));
+		expect(after.removed).toEqual([]);
+		expect(h.vault.trashCalls).toEqual([]);
+		expect(h.vault.text('Notes/Session 1.md')).toBe('my session notes');
+		expect(h.vault.text('Notes/DS Compendium/class/a.md')).toBe('A1');
 	});
 });
 

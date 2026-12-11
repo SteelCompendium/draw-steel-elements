@@ -3,16 +3,17 @@
 // defect, and a later fix breaks it loudly), and a `test.failing` that encodes the CORRECT behaviour and asserts only what any fix must satisfy,
 // never a specific design. When a ticket is fixed: delete the plain test, drop `.failing`.
 // Each defect's describe title carries its ticket (SC-441 ledger O13); a fixer flips the pair when the ticket lands.
-// Defects already ticketed and NOT re-reported here: SC-653 (the window offers to trash any non-empty Destination folder, the user's own notes included).
+// SC-653 and SC-701 are fixed: their pairs became plain tests (below).
 import { Notice } from '../../mocks/obsidian';
 import { DESTINATION_REFUSED_NOTICE } from '@model/CompendiumDestination';
 import {
-	MANIFEST_PATH, captureWindows, control, makeSyncHarness, pressEscape, seedLegacyTree, settle, treeOf, until, windowTitles,
+	MANIFEST_PATH, captureWindows, control, makeSyncHarness, pressEscape, seedCompendiumLikeTree, seedLegacyTree, settle, treeOf, until, windowTitles,
 } from '../../fakes/syncHarness';
 import { migrationMap } from '@/data/CompendiumMigration';
 
 const ROOT = 'DS Compendium';
 const LEGACY_WINDOW = 'Existing compendium folder found';
+const FILES_WINDOW = 'This folder already has files in it';
 const MIGRATION_PREVIEW = 'Move your compendium to the 7.0.0 layout';
 const notices = (): string => Notice.notices.join('\n');
 const everyFileHolds = (tree: Record<string, string>, text: string): boolean => Object.values(tree).some((v) => v === text);
@@ -136,6 +137,7 @@ describe('SC-694 a Sync keeps a compendium file the user edited', () => {
 describe('SC-695 "Move old compendium to trash" trashes the folder before the download can fail', () => {
 	async function arrange() {
 		const h = await makeSyncHarness();
+		seedCompendiumLikeTree(h.vault, 20); // a folder that looks like a compendium: the only kind the window offers to trash (SC-653)
 		h.vault.setText(`${ROOT}/old.md`, 'old compendium file');
 		h.vault.setText(`${ROOT}/mine.md`, 'the user\'s note');
 		h.server.publish('v1', { 'class/a.md': 'A1' });
@@ -240,10 +242,10 @@ describe('SC-697 the windows outlive the plugin', () => {
 		await settle();
 		return h;
 	}
-	test('current behaviour: the window is still open after unload and "Keep everything" syncs on the dead plugin', async () => {
+	test('current behaviour: the window is still open after unload and "Sync into" syncs on the dead plugin', async () => {
 		const h = await arrange();
-		expect(windowTitles()).toEqual([LEGACY_WINDOW]);
-		control('sync.legacy.keep').click();
+		expect(windowTitles()).toEqual([FILES_WINDOW]);
+		control('sync.legacy.sync-into').click();
 		await until(() => notices().includes('compendium v1 synced'), 'the sync');
 		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A1');
 	});
@@ -285,7 +287,7 @@ describe('SC-698 Sync is a dead end when every legacy file is blocked', () => {
 
 // ---------- SC-699 (Low)
 // A sync that fails part-way (a refused write) has already created files, and the manifest is only written at the end. The next Sync finds a
-// non-empty folder with no manifest and opens "Existing compendium folder found", offering to trash the plugin's OWN half-written tree.
+// non-empty folder with no manifest and opens "This folder already has files in it", asking about the plugin's OWN half-written tree.
 describe('SC-699 a failed sync leaves its own files looking like a foreign folder', () => {
 	async function arrange() {
 		const h = await makeSyncHarness();
@@ -298,12 +300,12 @@ describe('SC-699 a failed sync leaves its own files looking like a foreign folde
 		await settle();
 		return h;
 	}
-	test('current behaviour: a.md was written by the failed sync, there is no manifest, and the next Sync asks the "existing compendium folder" question', async () => {
+	test('current behaviour: a.md was written by the failed sync, there is no manifest, and the next Sync asks the "already has files" question', async () => {
 		const h = await arrange();
 		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A1');
-		expect(windowTitles()).toEqual([LEGACY_WINDOW]);
+		expect(windowTitles()).toEqual([FILES_WINDOW]);
 	});
-	test.failing('correct behaviour: retrying the failed sync does not ask whether to trash the compendium it was installing', async () => {
+	test.failing('correct behaviour: retrying the failed sync does not ask about the files it was installing itself', async () => {
 		await arrange();
 		expect(windowTitles()).toEqual([]);
 	});
@@ -329,40 +331,46 @@ describe('SC-700 a Destination of .obsidian or .trash is accepted', () => {
 	});
 });
 
-// ---------- SC-653 (Medium)
-// Under Obsidian's "Deleted files: Permanently delete", "Move old compendium to trash" deletes the folder for good. The window never says so (it
-// promises the trash), and the plugin cannot tell the setting apart: the wording is the only warning the user gets.
-describe('SC-653 the trash button does not warn that Obsidian is set to delete permanently', () => {
-	async function arrange() {
+// ---------- SC-653 (High) — fixed
+// "Move old compendium to trash" used to be offered for ANY non-empty Destination folder (the user's own notes included) and, under Obsidian's "Deleted
+// files: Permanently delete", deleted the folder for good. Now the trash is offered only for a folder that looks like a compendium (at least 20 compendium
+// files), any other folder with files gets a window without it, and the folder always goes to the vault's own `.trash` (`vault.trash(folder, false)`).
+describe('SC-653 the trash button is offered only for a compendium-like folder, and never deletes for good', () => {
+	async function arrange(permanent: boolean) {
 		const h = await makeSyncHarness();
-		(h.app as unknown as { vault: { getConfig: (key: string) => unknown } }).vault.getConfig = (key: string) => (key === 'trashOption' ? 'none' : undefined);
+		h.fileManager.trashMode = permanent ? 'permanent' : 'local';
+		seedCompendiumLikeTree(h.vault, 20);
 		h.vault.setText(`${ROOT}/old.md`, 'old');
-		h.fileManager.trashMode = 'permanent';
 		h.server.publish('v1', { 'class/a.md': 'A1' });
 		await h.plugin.syncCompendium();
 		return h;
 	}
-	test('current behaviour: the window offers "Move old compendium to trash" and its text never mentions permanent deletion; the files are then gone for good', async () => {
-		const h = await arrange();
-		const text = document.querySelector('.modal-container')!.textContent ?? '';
-		expect(text).toContain('Move old compendium to trash');
-		expect(text.toLowerCase()).not.toContain('permanent');
+	test('under "Permanently delete" the trash choice still moves the folder into .trash (every file, bytes intact), and the Notice says where it went', async () => {
+		const h = await arrange(true);
+		expect(windowTitles()).toEqual([LEGACY_WINDOW]);
 		control('sync.legacy.trash').click();
 		await until(() => notices().includes('compendium v1 synced'), 'the sync');
-		expect(h.vault.text(`${ROOT}/old.md`)).toBeUndefined();
-		expect([...h.vault.files.keys()].filter((p) => p.startsWith('.trash/'))).toEqual([]);
+		expect(h.vault.trashCalls).toEqual([{ path: ROOT, system: false }]);
+		expect(h.fileManager.trashed).not.toContain(ROOT);
+		expect(h.vault.text('.trash/DS Compendium/old.md')).toBe('old');
+		expect([...h.vault.files.keys()].filter((p) => p.startsWith('.trash/DS Compendium/'))).toHaveLength(21);
+		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A1');
+		expect(notices()).toContain('moved "DS Compendium" to the ".trash" folder at the top of your vault');
 	});
-	test.failing('correct behaviour: with "Permanently delete" on, the trash choice is not offered, or the window says the folder is deleted for good, or the folder is under .trash afterwards', async () => {
-		const h = await arrange();
-		const win = document.querySelector('.modal-container');
-		if (!win) return; // refused: no window, so no trash choice
-		const text = win.textContent ?? '';
-		if (!text.includes('Move old compendium to trash')) return;
-		if (text.toLowerCase().includes('permanent')) return;
-		// the posted plan: the folder always goes to the vault's own .trash. Take the choice and look.
-		control('sync.legacy.trash').click();
-		await until(() => notices().includes('compendium v1 synced'), 'the sync');
-		expect([...h.vault.files.keys()].some((p) => p.startsWith('.trash/') && p.endsWith('old.md'))).toBe(true);
+	test('the window states the file count and how many are not compendium files', async () => {
+		await arrange(false);
+		const text = document.querySelector('.modal-container')!.textContent ?? '';
+		expect(text).toContain('already holds 21 files');
+		expect(text).toContain('20 of them look like compendium files and 1 does not');
+	});
+	test('a folder holding only the user\'s own notes is not offered the trash at all', async () => {
+		const h = await makeSyncHarness();
+		h.vault.setText(`${ROOT}/Session 1.md`, 'my session notes');
+		h.vault.setText(`${ROOT}/NPCs/Innkeeper.md`, 'my innkeeper');
+		await h.plugin.syncCompendium();
+		expect(windowTitles()).toEqual([FILES_WINDOW]);
+		expect(document.querySelector('[data-dse-control="sync.legacy.trash"]')).toBeNull();
+		expect(document.querySelector('.modal-container')!.textContent).not.toMatch(/trash/i);
 	});
 });
 
@@ -391,14 +399,14 @@ describe('SC-706 a Sync into a changed Destination never overwrites the user\'s 
 	});
 	test('the window opens before anything is written into the folder of the user\'s files', async () => {
 		const h = await arrange();
-		expect(windowTitles()).toEqual([LEGACY_WINDOW]);
+		expect(windowTitles()).toEqual([FILES_WINDOW]);
 		expect(h.vault.text('Notes/class/shadow.md')).toBe(MINE);
 		expect(h.vault.paths().some((p) => p.startsWith('Notes/rule/'))).toBe(false);
 	});
-	test('"Keep everything" syncs into the folder and the colliding note keeps its bytes (reported as skipped)', async () => {
+	test('"Sync into" syncs into the folder and the colliding note keeps its bytes (reported as skipped)', async () => {
 		const h = await arrange();
 		Notice.notices.length = 0;
-		control('sync.legacy.keep').click();
+		control('sync.legacy.sync-into').click();
 		await until(() => notices().includes('compendium v1 synced'), 'the sync');
 		expect(h.vault.text('Notes/class/shadow.md')).toBe(MINE);
 		expect(h.vault.text('Notes/Session 1.md')).toBe('my session notes');
@@ -408,25 +416,16 @@ describe('SC-706 a Sync into a changed Destination never overwrites the user\'s 
 	});
 });
 
-// ---------- SC-701 (Low)
-// A folder that holds only EMPTY subfolders (every file deleted, the folders left behind) counts as "already contains files": the first Sync asks
-// the "existing compendium folder" question about a folder with no file in it.
+// ---------- SC-701 (Low) — fixed
+// A folder that holds only EMPTY subfolders (every file deleted, the folders left behind) used to count as "already contains files": the first Sync asked
+// a question about a folder with no file in it. Now the question is about files, so such a folder syncs without a window.
 describe('SC-701 empty subfolders make an empty compendium folder "contain files"', () => {
-	async function arrange() {
+	test('a folder with no file in it syncs without a window', async () => {
 		const h = await makeSyncHarness();
 		for (const folder of [ROOT, `${ROOT}/class`, `${ROOT}/rule`, `${ROOT}/rule/old`]) h.vault.folders.add(folder);
 		h.server.publish('v1', { 'class/a.md': 'A1' });
 		await h.plugin.syncCompendium();
 		await settle();
-		return h;
-	}
-	test('current behaviour: the window opens, its text says the folder "already contains files"', async () => {
-		await arrange();
-		expect(windowTitles()).toEqual([LEGACY_WINDOW]);
-		expect(document.querySelector('.modal-container')!.textContent).toContain('already contains files');
-	});
-	test.failing('correct behaviour: a folder with no file in it syncs without a window', async () => {
-		const h = await arrange();
 		expect(windowTitles()).toEqual([]);
 		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A1');
 	});

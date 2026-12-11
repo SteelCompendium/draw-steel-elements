@@ -9,6 +9,7 @@ import { App, Notice, requestUrl, flushAsync, type FakeVault } from '../../mocks
 import { DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE } from '@model/CompendiumDestination';
 import type { MigrationPlan } from '@/data/CompendiumMigration';
 import { MANIFEST_SCHEMA_VERSION, type CompendiumManifest } from '@/data/manifest';
+import { compendiumLikePaths, seedMockCompendiumFolder } from '../../fakes/compendiumLike';
 
 jest.mock('@views/LegacyCompendiumModal', () => ({
 	LegacyCompendiumModal: jest.fn().mockImplementation(() => ({ open: jest.fn() })),
@@ -49,6 +50,12 @@ async function seedUserVault(plugin: DrawSteelAdmonitionPlugin): Promise<{ rootF
 	];
 	for (const [path, content] of seeded) rootFolder.children.push(vault.setFile(path, content));
 	return { rootFolder, files: seeded.map(([path, content]) => ({ path, content })) };
+}
+
+/** Neither trash path was used: not the vault's own (`vault.trash`), not Obsidian's "Deleted files" one (`fileManager.trashFile`). */
+function expectNothingTrashed(plugin: DrawSteelAdmonitionPlugin): void {
+	expect((plugin.app.vault as unknown as FakeVault).trashCalls).toEqual([]);
+	expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
 }
 
 function vaultSnapshot(plugin: DrawSteelAdmonitionPlugin): VaultFile[] {
@@ -111,7 +118,7 @@ describe('SC-643 — Sync with an empty Destination folder (D1)', () => {
 
 		expect(LegacyCompendiumModal).not.toHaveBeenCalled();
 		expect(CompendiumMigrationModal).not.toHaveBeenCalled();
-		expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
+		expectNothingTrashed(plugin);
 		expect(sync).toHaveBeenCalledTimes(1);
 		expect(sync.mock.calls[0][0]).toMatchObject({ root: 'DS Compendium' });
 		// The migration offer looked at the SAME folder Sync writes to — never at the vault root.
@@ -131,26 +138,26 @@ describe('SC-643 — Sync with an empty Destination folder (D1)', () => {
 		expect(plugin.settings.compendiumDestinationDirectory).toBe('   ');
 	});
 
-	test('a real, non-empty "DS Compendium" folder with no manifest still gets the legacy window, for THAT folder; its trash choice trashes that folder, never the root', async () => {
+	test('a real "DS Compendium" folder that looks like a compendium, with no manifest, still gets the trash window, for THAT folder; its trash choice moves that folder to .trash (never the root, never trashFile)', async () => {
 		const plugin = await makeLoadedPlugin('');
 		const { rootFolder } = await seedUserVault(plugin);
 		const vault = plugin.app.vault as unknown as FakeVault;
-		const folder = await vault.createFolder('DS Compendium');
-		folder.children.push(vault.setFile('DS Compendium/homebrew.md', 'not a compendium file'));
+		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
+		folder.children.push(vault.setFile('DS Compendium/homebrew.md', 'a note of the user\'s own'));
 		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
 
 		await plugin.syncCompendium();
 		expect(LegacyCompendiumModal).toHaveBeenCalledTimes(1);
-		const [, shownRoot, onChoice] = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0] as
-			[unknown, string, (trash: boolean) => void];
+		const [, shownRoot, facts, onChoice] = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0] as
+			[unknown, string, { filesInRoot: number; compendiumFiles: number; looksLikeCompendium: boolean }, (trash: boolean) => void];
 		expect(shownRoot).toBe('DS Compendium');
+		expect(facts).toEqual({ root: 'DS Compendium', filesInRoot: 21, compendiumFiles: 20, looksLikeCompendium: true });
 
 		onChoice(true);
 		await flushAsync(3);
-		const trashFile = plugin.app.fileManager.trashFile as unknown as jest.Mock;
-		expect(trashFile).toHaveBeenCalledTimes(1);
-		expect(trashFile.mock.calls[0][0]).toBe(folder);
-		expect(trashFile).not.toHaveBeenCalledWith(rootFolder);
+		expect(vault.trashCalls).toEqual([{ path: 'DS Compendium', system: false }]);
+		expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
+		expect(vault.trashCalls.map((c) => c.path)).not.toContain(rootFolder.path);
 		expect(sync).toHaveBeenCalledTimes(1);
 	});
 });
@@ -177,7 +184,7 @@ describe('SC-643 — Sync with a Destination folder that is the vault root (D2/D
 		expect(lookup).not.toHaveBeenCalled(); // not even a lookup of the root folder
 		expect(LegacyCompendiumModal).not.toHaveBeenCalled();
 		expect(CompendiumMigrationModal).not.toHaveBeenCalled();
-		expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
+		expectNothingTrashed(plugin);
 		expect(requestUrl).not.toHaveBeenCalled();
 		expect(plugin.syncService.isBusy()).toBe(false);
 		expect(vaultSnapshot(plugin)).toEqual(expect.arrayContaining(files));
@@ -206,7 +213,7 @@ describe('SC-643 — Sync with a Destination folder that is the vault root (D2/D
 		await plugin.syncCompendium();
 
 		expect(LegacyCompendiumModal).not.toHaveBeenCalled();
-		expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
+		expectNothingTrashed(plugin);
 		expect(sync).not.toHaveBeenCalled();
 		expect(Notice.notices).toContain(DESTINATION_REFUSED_NOTICE);
 	});
@@ -215,17 +222,16 @@ describe('SC-643 — Sync with a Destination folder that is the vault root (D2/D
 		const plugin = await makeLoadedPlugin('');
 		await seedUserVault(plugin);
 		const vault = plugin.app.vault as unknown as FakeVault;
-		const folder = await vault.createFolder('DS Compendium');
-		folder.children.push(vault.setFile('DS Compendium/homebrew.md', 'x'));
+		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
 		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
 		await plugin.syncCompendium();
-		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][2] as (trash: boolean) => void;
+		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][3] as (trash: boolean) => void;
 
 		folder.path = '/'; // the captured folder is (somehow) the vault root by the time the user answers
 		onChoice(true);
 		await flushAsync(3);
 
-		expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
+		expectNothingTrashed(plugin);
 		expect(sync).not.toHaveBeenCalled();
 		expect(Notice.notices).toContain(DESTINATION_REFUSED_NOTICE);
 		expect(plugin.syncService.isBusy()).toBe(false);
@@ -235,17 +241,16 @@ describe('SC-643 — Sync with a Destination folder that is the vault root (D2/D
 		const plugin = await makeLoadedPlugin('');
 		await seedUserVault(plugin);
 		const vault = plugin.app.vault as unknown as FakeVault;
-		const folder = await vault.createFolder('DS Compendium');
-		folder.children.push(vault.setFile('DS Compendium/homebrew.md', 'x'));
+		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
 		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
 		await plugin.syncCompendium();
-		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][2] as (trash: boolean) => void;
+		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][3] as (trash: boolean) => void;
 
 		plugin.settings.compendiumDestinationDirectory = '/';
 		onChoice(true);
 		await flushAsync(3);
 
-		expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
+		expectNothingTrashed(plugin);
 		expect(sync).not.toHaveBeenCalled();
 		expect(Notice.notices).toContain(DESTINATION_REFUSED_NOTICE);
 	});
@@ -281,7 +286,7 @@ describe('SC-643 — the Migrate compendium command', () => {
 		expect(markSettled).not.toHaveBeenCalled();
 		expect(markDeclined).not.toHaveBeenCalled();
 		expect(CompendiumMigrationModal).not.toHaveBeenCalled();
-		expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
+		expectNothingTrashed(plugin);
 		expect(vaultSnapshot(plugin)).toHaveLength(files.length);
 		expect(vaultSnapshot(plugin)).toEqual(expect.arrayContaining(files));
 		expect(writes.flatMap((s) => s.mock.calls)).toEqual([]);
@@ -293,15 +298,14 @@ describe('SC-643 (review L1) — the Destination folder changed to ANOTHER real 
 		const plugin = await makeLoadedPlugin('');
 		await seedUserVault(plugin);
 		const vault = plugin.app.vault as unknown as FakeVault;
-		const folder = await vault.createFolder('DS Compendium');
-		folder.children.push(vault.setFile('DS Compendium/homebrew.md', 'old compendium folder'));
+		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
 		const notes = await vault.createFolder('Notes');
 		notes.children.push(vault.setFile('Notes/Welcome.md', 'my notes folder'));
 		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
 		await plugin.syncCompendium(); // the window offers "DS Compendium"
 		expect(LegacyCompendiumModal).toHaveBeenCalledTimes(1);
-		const [, shownRoot, onChoice] = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0] as
-			[unknown, string, (trash: boolean) => void];
+		const [, shownRoot, , onChoice] = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0] as
+			[unknown, string, unknown, (trash: boolean) => void];
 		expect(shownRoot).toBe('DS Compendium');
 		const before = vaultSnapshot(plugin);
 		const writes = spyOnWrites(plugin);
@@ -311,7 +315,7 @@ describe('SC-643 (review L1) — the Destination folder changed to ANOTHER real 
 		onChoice(trash);
 		await flushAsync(3);
 
-		expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
+		expectNothingTrashed(plugin);
 		expect(sync).not.toHaveBeenCalled();
 		expect(Notice.notices).toContain(DESTINATION_CHANGED_NOTICE);
 		expect(vaultSnapshot(plugin)).toEqual(before);
@@ -323,17 +327,17 @@ describe('SC-643 (review L1) — the Destination folder changed to ANOTHER real 
 		const plugin = await makeLoadedPlugin('');
 		await seedUserVault(plugin);
 		const vault = plugin.app.vault as unknown as FakeVault;
-		const folder = await vault.createFolder('DS Compendium');
-		folder.children.push(vault.setFile('DS Compendium/homebrew.md', 'x'));
+		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
 		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
 		await plugin.syncCompendium();
-		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][2] as (trash: boolean) => void;
+		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][3] as (trash: boolean) => void;
 
 		plugin.settings.compendiumDestinationDirectory = ' DS Compendium/ ';
 		onChoice(true);
 		await flushAsync(3);
 
-		expect(plugin.app.fileManager.trashFile).toHaveBeenCalledWith(folder);
+		expect((plugin.app.vault as unknown as FakeVault).trashCalls).toEqual([{ path: folder.path, system: false }]);
+		expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
 		expect(sync).toHaveBeenCalledTimes(1);
 		expect(Notice.notices).not.toContain(DESTINATION_CHANGED_NOTICE);
 	});
@@ -420,19 +424,19 @@ describe('SC-706 — Sync after the Destination folder was changed', () => {
 		locale: 'en', format: 'md-dse', root, syncedAt: '2026-06-01T00:00:00.000Z', files: { 'class/shadow.md': 'abc' },
 	});
 	/** A loaded plugin whose last sync went to "DS Compendium", now pointed at "Notes". */
-	async function changedDestination(newFolderFiles: Record<string, string> | null) {
+	async function changedDestination(newFolderFiles: Record<string, string> | null, manifestRoot = 'DS Compendium') {
 		const plugin = await makeLoadedPlugin('Notes');
 		const vault = plugin.app.vault as unknown as FakeVault;
 		if (newFolderFiles !== null) {
 			const folder = await vault.createFolder('Notes');
 			for (const [path, content] of Object.entries(newFolderFiles)) folder.children.push(vault.setFile(path, content));
 		}
-		jest.spyOn(plugin.manifestStore, 'load').mockResolvedValue(manifestFor('DS Compendium'));
+		jest.spyOn(plugin.manifestStore, 'load').mockResolvedValue(manifestFor(manifestRoot));
 		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
 		return { plugin, sync };
 	}
 
-	test('the new folder holds files: the "Existing compendium folder found" window opens for THAT folder, and nothing is synced or written before a choice', async () => {
+	test('the new folder holds files: the window opens for THAT folder (here the no-trash "This folder already has files" kind: they are the user\'s notes), and nothing is synced or written before a choice', async () => {
 		const { plugin, sync } = await changedDestination({ 'Notes/class/shadow.md': 'my own notes', 'Notes/Session 1.md': 'my session notes' });
 		const writes = spyOnWrites(plugin);
 		const before = vaultSnapshot(plugin);
@@ -441,6 +445,7 @@ describe('SC-706 — Sync after the Destination folder was changed', () => {
 
 		expect(LegacyCompendiumModal).toHaveBeenCalledTimes(1);
 		expect((LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][1]).toBe('Notes');
+		expect((LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][2]).toMatchObject({ filesInRoot: 2, compendiumFiles: 1, looksLikeCompendium: false }); // `class/shadow.md` is a real compendium path: one hit is not 20
 		expect(sync).not.toHaveBeenCalled();
 		expect(writes.flatMap((spy) => spy.mock.calls)).toEqual([]);
 		expect(vaultSnapshot(plugin)).toEqual(before);
@@ -499,5 +504,121 @@ describe('SC-706 — Sync after the Destination folder was changed', () => {
 		expect(CompendiumMigrationModal).toHaveBeenCalledTimes(1);
 		expect(LegacyCompendiumModal).not.toHaveBeenCalled();
 		expect(sync).not.toHaveBeenCalled();
+	});
+
+	// SC-653 (D6): the same decision on this entry path. The compendium paths are counted relative to the Destination, so the folder the compendium
+	// lives in is not a compendium of its PARENT.
+	test('SC-653: moving the Destination up to the PARENT of the old compendium folder (Notes/DS Compendium -> Notes): the window has no trash button for "Notes", and answering it trashes nothing', async () => {
+		const files: Record<string, string> = { 'Notes/Session 1.md': 'my session notes', 'Notes/Daily/2026-01-01.md': 'a diary entry' };
+		for (const rel of compendiumLikePaths(25)) files[`Notes/DS Compendium/${rel}`] = 'the old compendium';
+		const { plugin, sync } = await changedDestination(files, 'Notes/DS Compendium');
+		const vault = plugin.app.vault as unknown as FakeVault;
+
+		await plugin.syncCompendium();
+
+		expect(LegacyCompendiumModal).toHaveBeenCalledTimes(1);
+		const [, shownRoot, facts, onChoice] = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0] as
+			[unknown, string, { filesInRoot: number; looksLikeCompendium: boolean }, (trash: boolean) => void];
+		expect(shownRoot).toBe('Notes');
+		expect(facts).toMatchObject({ filesInRoot: 27, compendiumFiles: 0, looksLikeCompendium: false });
+		expect(sync).not.toHaveBeenCalled();
+		onChoice(true); // the window cannot send this; if it ever did, the folder is still not trashed
+		await flushAsync(3);
+		expectNothingTrashed(plugin);
+		expect(vault.getContent('Notes/Session 1.md')).toBe('my session notes');
+	});
+
+	test('SC-653: a changed Destination folder that LOOKS like a compendium gets the trash window, and its trash choice moves exactly that folder to .trash', async () => {
+		const plugin = await makeLoadedPlugin('Compendium');
+		const vault = plugin.app.vault as unknown as FakeVault;
+		const folder = await seedMockCompendiumFolder(vault, 'Compendium');
+		jest.spyOn(plugin.manifestStore, 'load').mockResolvedValue(manifestFor('DS Compendium'));
+		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+
+		await plugin.syncCompendium();
+
+		const [, shownRoot, facts, onChoice] = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0] as
+			[unknown, string, { looksLikeCompendium: boolean }, (trash: boolean) => void];
+		expect(shownRoot).toBe('Compendium');
+		expect(facts.looksLikeCompendium).toBe(true);
+		onChoice(true);
+		await flushAsync(3);
+		expect(vault.trashCalls).toEqual([{ path: folder.path, system: false }]);
+		expect(plugin.app.fileManager.trashFile).not.toHaveBeenCalled();
+		expect(sync).toHaveBeenCalledTimes(1);
+	});
+});
+
+// SC-653 / SC-701 — what the first-sync check does with a folder that holds files, for the no-manifest entry path.
+describe('SC-653 — the first sync into a folder that holds files', () => {
+	test('a folder of the user\'s own notes gets the window WITHOUT a trash choice; "Sync into" syncs into it, nothing is trashed', async () => {
+		const plugin = await makeLoadedPlugin('');
+		const vault = plugin.app.vault as unknown as FakeVault;
+		const folder = await vault.createFolder('DS Compendium');
+		folder.children.push(vault.setFile('DS Compendium/homebrew.md', 'not a compendium file'));
+		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+
+		await plugin.syncCompendium();
+
+		expect(LegacyCompendiumModal).toHaveBeenCalledTimes(1);
+		const [, shownRoot, facts, onChoice] = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0] as
+			[unknown, string, { looksLikeCompendium: boolean; filesInRoot: number }, (trash: boolean) => void];
+		expect(shownRoot).toBe('DS Compendium');
+		expect(facts).toMatchObject({ filesInRoot: 1, compendiumFiles: 0, looksLikeCompendium: false });
+		expect(sync).not.toHaveBeenCalled();
+
+		onChoice(false); // "Sync into": the same call "Keep everything" makes
+		await flushAsync(3);
+		expect(sync).toHaveBeenCalledTimes(1);
+		expectNothingTrashed(plugin);
+		expect(vault.getContent('DS Compendium/homebrew.md')).toBe('not a compendium file');
+	});
+
+	test('defence in depth: even a "trash" answer to the no-trash window trashes nothing', async () => {
+		const plugin = await makeLoadedPlugin('');
+		const vault = plugin.app.vault as unknown as FakeVault;
+		const folder = await vault.createFolder('DS Compendium');
+		folder.children.push(vault.setFile('DS Compendium/homebrew.md', 'not a compendium file'));
+		jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		await plugin.syncCompendium();
+		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][3] as (trash: boolean) => void;
+
+		onChoice(true);
+		await flushAsync(3);
+
+		expectNothingTrashed(plugin);
+		expect(vault.getContent('DS Compendium/homebrew.md')).toBe('not a compendium file');
+	});
+
+	test('SC-701: a folder that holds only EMPTY subfolders counts as empty: no window, the sync runs', async () => {
+		const plugin = await makeLoadedPlugin('');
+		const vault = plugin.app.vault as unknown as FakeVault;
+		const folder = await vault.createFolder('DS Compendium');
+		folder.children.push(await vault.createFolder('DS Compendium/class'), await vault.createFolder('DS Compendium/rule'));
+		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+
+		await plugin.syncCompendium();
+
+		expect(LegacyCompendiumModal).not.toHaveBeenCalled();
+		expect(sync).toHaveBeenCalledTimes(1);
+		expect(sync.mock.calls[0][0]).toMatchObject({ root: 'DS Compendium' });
+	});
+
+	test('SC-701, changed Destination: a new folder that holds only empty subfolders syncs with no window too', async () => {
+		const plugin = await makeLoadedPlugin('Notes');
+		const vault = plugin.app.vault as unknown as FakeVault;
+		const folder = await vault.createFolder('Notes');
+		folder.children.push(await vault.createFolder('Notes/old'));
+		jest.spyOn(plugin.manifestStore, 'load').mockResolvedValue({
+			schemaVersion: MANIFEST_SCHEMA_VERSION, source: 'SteelCompendium/data-unified', releaseTag: 'v1', locale: 'en', format: 'md-dse',
+			root: 'DS Compendium', syncedAt: '2026-06-01T00:00:00.000Z', files: {},
+		});
+		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+
+		await plugin.syncCompendium();
+
+		expect(LegacyCompendiumModal).not.toHaveBeenCalled();
+		expect(sync).toHaveBeenCalledTimes(1);
+		expect(sync.mock.calls[0][0]).toMatchObject({ root: 'Notes' });
 	});
 });

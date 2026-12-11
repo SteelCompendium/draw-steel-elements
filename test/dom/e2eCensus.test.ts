@@ -1311,8 +1311,12 @@ describe('SC-441 census: the compendium sync windows, scoped by container, windo
 	});
 	const settle = async (): Promise<void> => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 
-	function legacyWindow(): LegacyCompendiumModal {
-		const modal = new LegacyCompendiumModal(new App() as any, ROOT, jest.fn());
+	/** SC-653: one class, two windows. `compendium`: the folder looks like a compendium (Keep / Trash); `files`: it does not (Cancel / Sync into). */
+	function legacyWindow(kind: 'compendium' | 'files' = 'compendium'): LegacyCompendiumModal {
+		const folder = kind === 'compendium'
+			? { filesInRoot: 23, compendiumFiles: 20, looksLikeCompendium: true }
+			: { filesInRoot: 3, compendiumFiles: 0, looksLikeCompendium: false };
+		const modal = new LegacyCompendiumModal(new App() as any, ROOT, folder, jest.fn());
 		modal.open();
 		return modal;
 	}
@@ -1341,12 +1345,15 @@ describe('SC-441 census: the compendium sync windows, scoped by container, windo
 		document.body.innerHTML = '';
 	});
 
-	test('"Existing compendium folder found": both buttons are identified and in the manifest, nothing else in the dialog is interactive', () => {
-		const modal = legacyWindow();
+	test.each([
+		['compendium', ['sync.legacy.keep', 'sync.legacy.trash']],
+		['files', ['sync.legacy.cancel', 'sync.legacy.sync-into']],
+	] as const)('the first-sync window, "%s" kind: both buttons are identified and in the manifest, nothing else in the dialog is interactive', (kind, ids) => {
+		const modal = legacyWindow(kind);
 		expect(censusProblems(modal.containerEl, legacyIds, INTERACTIVE, false)).toEqual([]);
-		expect(stampedIn(modal.containerEl)).toEqual(['sync.legacy.keep', 'sync.legacy.trash']);
+		expect(stampedIn(modal.containerEl)).toEqual(ids);
 		// the ids sit on the real <button>s a user presses, not on a wrapper
-		for (const id of ['sync.legacy.keep', 'sync.legacy.trash']) {
+		for (const id of ids) {
 			expect(modal.containerEl.querySelector(`[data-dse-control="${id}"]`)!.tagName).toBe('BUTTON');
 		}
 	});
@@ -1378,7 +1385,8 @@ describe('SC-441 census: the compendium sync windows, scoped by container, windo
 
 	test('the census itself bites: an un-id\'d button in any window or phase, a button that lost its id, or an id outside the manifest is a finding', async () => {
 		const windows: Array<[string, HTMLElement, ReadonlySet<string>]> = [
-			['legacy window', legacyWindow().containerEl, legacyIds],
+			['legacy window (compendium)', legacyWindow('compendium').containerEl, legacyIds],
+			['legacy window (files)', legacyWindow('files').containerEl, legacyIds],
 			...(await Promise.all(PHASES.map(async (phase): Promise<[string, HTMLElement, ReadonlySet<string>]> =>
 				[`migration ${phase}`, (await migrationWindow(phase)).containerEl, migrationIds]))),
 		];
@@ -1410,14 +1418,17 @@ describe('SC-441 census: the compendium sync windows, scoped by container, windo
 
 	test('the two windows never share an id: a legacy-window id is a finding inside the migration window and the other way round', async () => {
 		const legacy = legacyWindow().containerEl;
+		const legacyFiles = legacyWindow('files').containerEl;
 		const migration = (await migrationWindow('preview')).containerEl;
 		expect(censusProblems(legacy, migrationIds, INTERACTIVE, false).length).toBe(2);
+		expect(censusProblems(legacyFiles, migrationIds, INTERACTIVE, false).length).toBe(2);
 		expect(censusProblems(migration, legacyIds, INTERACTIVE, false).length).toBe(3);
 	});
 
 	test('no dead manifest row: the ids drawn across both windows and every phase are exactly the manifests\' DOM ids; the dismissals are virtual and never stamped', async () => {
 		const drawn = [
-			...stampedIn(legacyWindow().containerEl),
+			...stampedIn(legacyWindow('compendium').containerEl),
+			...stampedIn(legacyWindow('files').containerEl),
 			...(await Promise.all(PHASES.map(async (p) => stampedIn((await migrationWindow(p)).containerEl)))).flat(),
 		];
 		expect(new Set(drawn)).toEqual(new Set([...legacyIds, ...migrationIds]));

@@ -3,6 +3,7 @@
 //   - folders carry their `children` (the first-sync check `root.children.length > 0`), implicit folders included;
 //   - `fileManager.trashFile` moves into the vault's own `.trash/` (Obsidian's "Deleted files: Move to Obsidian trash"), or deletes for good
 //     ("Permanently delete"); it NEVER touches anything outside the vault;
+//   - `vault.trash(file, false)` (SC-653: what the folder trash uses) ALWAYS moves into `.trash/`, whatever "Deleted files" says, like Obsidian's;
 //   - `fileManager.renameFile` refuses an occupied target and a missing parent folder, like Obsidian;
 //   - optionally a CASE-INSENSITIVE filesystem (macOS / Windows): creating `A.md` when `a.md` exists throws.
 // Plus a fixture RELEASE SERVER: `requestUrlFn` answered from the test (tag lookup, zip download), no network, no product change.
@@ -15,6 +16,7 @@ import { App } from '../mocks/obsidian';
 import { CompendiumMigrationModal } from '../../src/views/CompendiumMigrationModal';
 import { LegacyCompendiumModal } from '../../src/views/LegacyCompendiumModal';
 import { migrationMap } from '../../src/data/CompendiumMigration';
+import { compendiumLikePaths } from './compendiumLike';
 import { FakeFileManager, FakeVault, fakeTFile, fakeTFolder } from './fakeObsidian';
 
 // The sync hashes every file with WebCrypto (`crypto.subtle`), which jsdom does not provide (the node-project unit tests have it).
@@ -68,6 +70,24 @@ export class HarnessVault extends FakeVault {
 		const prefix = `${file.path}/`;
 		for (const p of [...this.files.keys()]) if (p === file.path || p.startsWith(prefix)) this.files.delete(p);
 		for (const f of [...this.folders]) if (f === file.path || f.startsWith(prefix)) this.folders.delete(f);
+	}
+
+	/** Every `vault.trash(...)` call: the file or folder path and the `system` flag. */
+	trashCalls: Array<{ path: string; system: boolean }> = [];
+	/** Obsidian's `Vault.trash`: with `system` false a plain move into the vault's own `.trash/` (never overwriting: `<name> 1`, ...), never a delete. */
+	async trash(file: { path: string }, system: boolean): Promise<void> {
+		this.trashCalls.push({ path: file.path, system });
+		const prefix = `${file.path}/`;
+		const moves: Array<[string, Uint8Array]> = [];
+		for (const [p, content] of this.files) if (p === file.path || p.startsWith(prefix)) moves.push([p, content]);
+		for (const [p] of moves) this.files.delete(p);
+		for (const f of [...this.folders]) if (f === file.path || f.startsWith(prefix)) this.folders.delete(f);
+		for (const [p, content] of moves) {
+			let target = `.trash/${p}`;
+			for (let n = 1; this.files.has(target); n++) target = `.trash/${p} ${n}`;
+			this.files.set(target, content);
+			this.folders.add(target.split('/').slice(0, -1).join('/'));
+		}
 	}
 
 	getAbstractFileByPath(path: string): TFile | TFolder | null {
@@ -284,4 +304,15 @@ export function seedLegacyTree(vault: HarnessVault, count: number, root = 'DS Co
 		pairs.push({ oldRelative, newRelative: entry[0] });
 	}
 	return pairs;
+}
+
+/**
+ * `count` files at 7.0.0 compendium paths taken from the SHIPPED migration map (paths the map knows only as a destination, so they are not
+ * pre-7.0.0 paths and never start the migration offer), each holding `compendium <path>`: a folder that LOOKS like a compendium to the first-sync
+ * check (SC-653) without being a legacy layout. Returns the relative paths.
+ */
+export function seedCompendiumLikeTree(vault: HarnessVault, count: number, root = 'DS Compendium'): string[] {
+	const paths = compendiumLikePaths(count);
+	for (const rel of paths) vault.setText(`${root}/${rel}`, `compendium ${rel}`);
+	return paths;
 }

@@ -41,16 +41,28 @@ afterEach(() => { document.body.innerHTML = ''; });
 
 // ---------------------------------------------------------------------------------------------- "Existing compendium folder found"
 
-describe('"Existing compendium folder found": every way out', () => {
+const LOOKS_LIKE = { filesInRoot: 23, compendiumFiles: 20, looksLikeCompendium: true };
+const NOTES = { filesInRoot: 3, compendiumFiles: 0, looksLikeCompendium: false };
+
+describe.each([
+	['"Existing compendium folder found"', LOOKS_LIKE, [
+		['"Keep everything"', (m: LegacyCompendiumModal) => click(m, 'sync.legacy.keep'), [false]],
+		['"Move old compendium to trash"', (m: LegacyCompendiumModal) => click(m, 'sync.legacy.trash'), [true]],
+	]],
+	// SC-653: the window of a folder that does not look like a compendium. "Sync into" is the same answer "Keep everything" gives; "Cancel" gives none.
+	['"This folder already has files in it"', NOTES, [
+		['"Cancel"', (m: LegacyCompendiumModal) => click(m, 'sync.legacy.cancel'), []],
+		['"Sync into"', (m: LegacyCompendiumModal) => click(m, 'sync.legacy.sync-into'), [false]],
+	]],
+] as const)('%s: every way out', (_title, folder, buttons) => {
 	const open = () => {
 		const onChoice = jest.fn();
-		const modal = new LegacyCompendiumModal(new App() as never, ROOT, onChoice);
+		const modal = new LegacyCompendiumModal(new App() as never, ROOT, folder, onChoice);
 		modal.open();
 		return { modal, onChoice };
 	};
 	const CELLS: Array<[string, (m: LegacyCompendiumModal) => void, boolean[]]> = [
-		['"Keep everything"', (m) => click(m, 'sync.legacy.keep'), [false]],
-		['"Move old compendium to trash"', (m) => click(m, 'sync.legacy.trash'), [true]],
+		...(buttons as unknown as Array<[string, (m: LegacyCompendiumModal) => void, boolean[]]>),
 		['Escape', escape, []],
 		['the X / a click outside / an unload (close())', (m) => m.close(), []],
 	];

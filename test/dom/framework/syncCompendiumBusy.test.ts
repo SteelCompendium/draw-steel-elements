@@ -10,6 +10,7 @@ import DrawSteelAdmonitionPlugin from 'main';
 import { App, Notice, requestUrl, flushAsync, type FakeVault } from '../../mocks/obsidian';
 import { SYNC_BUSY_NOTICE } from '@/data/CompendiumSyncService';
 import type { MigrationPlan } from '@/data/CompendiumMigration';
+import { seedMockCompendiumFolder } from '../../fakes/compendiumLike';
 
 // SC-243 fix round 1 (review L1): both legacy-flow modals are mocked so the ordering
 // fix inside their callbacks (main.ts) can be exercised WITHOUT any real modal DOM —
@@ -29,12 +30,11 @@ import { CompendiumMigrationModal } from '@views/CompendiumMigrationModal';
 
 async function makeLoadedPlugin(): Promise<DrawSteelAdmonitionPlugin> {
 	const app = new App();
-	// SC-243 fix round 1 (L1 tests): `main.ts`'s LegacyCompendiumModal callback and
-	// `offerMigration`'s `syncAnyway` both call `app.fileManager.trashFile`/
-	// `markSettled`, but the shared `App` mock (test/mocks/obsidian-core.ts) carries no
-	// `fileManager` at all — nothing before this ticket's fix-round tests ever drove
-	// that path through the real onload() plugin. A minimal stub is enough; these tests
-	// assert whether it gets CALLED, not what it does.
+	// SC-243 fix round 1 (L1 tests): `offerMigration`'s `syncAnyway` calls `markSettled`
+	// and the shared `App` mock (test/mocks/obsidian-core.ts) carries no `fileManager`
+	// at all. SC-653: the folder trash is `vault.trash(folder, false)` (the mock vault
+	// records it); `trashFile` stays stubbed so a test can assert it is NEVER used for
+	// the folder (under "Permanently delete" it would delete for good).
 	(app as unknown as { fileManager: { trashFile: jest.Mock } }).fileManager = {
 		trashFile: jest.fn(async () => {}),
 	};
@@ -44,16 +44,16 @@ async function makeLoadedPlugin(): Promise<DrawSteelAdmonitionPlugin> {
 	return plugin;
 }
 
-/** Seeds the fake vault so `syncCompendium` reaches the bare LegacyCompendiumModal
- *  branch (manifest null, root folder non-empty, NOT a detected legacy layout, no
- *  migration pending) — the exact precondition `main.ts:706-736` requires before it
- *  ever constructs the modal. */
-async function seedLegacyModalTrigger(plugin: DrawSteelAdmonitionPlugin): Promise<void> {
+/** Seeds the fake vault so `syncCompendium` reaches the "Existing compendium folder found" branch
+ *  (manifest null, root folder holds files, NOT a detected legacy layout, no migration pending, and the
+ *  folder LOOKS like a compendium: SC-653 only offers the trash for one — 20 files at 7.0.0 compendium
+ *  paths, plus a note of the user's own). Returns the folder. */
+async function seedLegacyModalTrigger(plugin: DrawSteelAdmonitionPlugin) {
 	const root = plugin.settings.compendiumDestinationDirectory; // 'DS Compendium' default
 	const vault = plugin.app.vault as unknown as FakeVault;
-	const folder = await vault.createFolder(root);
-	const file = vault.setFile(`${root}/homebrew.md`, 'not a compendium file');
-	folder.children.push(file);
+	const folder = await seedMockCompendiumFolder(vault, root);
+	folder.children.push(vault.setFile(`${root}/homebrew.md`, 'not a compendium file'));
+	return folder;
 }
 
 function stubMigrationPlan(plugin: DrawSteelAdmonitionPlugin, root: string): jest.SpyInstance {
@@ -124,7 +124,7 @@ describe('SC-243 fix round 1 (review L1) — legacy-flow callbacks are lock-firs
 		(CompendiumMigrationModal as unknown as jest.Mock).mockClear();
 	});
 
-	test('LegacyCompendiumModal onChoice(true): a sync already in flight refuses the choice BEFORE trashing the root — no trashFile call, no second sync', async () => {
+	test('LegacyCompendiumModal onChoice(true): a sync already in flight refuses the choice BEFORE trashing the root — no vault.trash call, no second sync', async () => {
 		const plugin = await makeLoadedPlugin();
 		await seedLegacyModalTrigger(plugin);
 
@@ -132,7 +132,7 @@ describe('SC-243 fix round 1 (review L1) — legacy-flow callbacks are lock-firs
 		// children, and it is not a detected legacy layout — main.ts's own precondition.
 		await plugin.syncCompendium();
 		expect(LegacyCompendiumModal).toHaveBeenCalledTimes(1);
-		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][2] as
+		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][3] as
 			(trashOldRoot: boolean) => void;
 		// syncCompendium's own busy span is already released — hand-off to the modal
 		// clears it (B4) — so the lock is free here, exactly like the real timing gap
@@ -143,14 +143,16 @@ describe('SC-243 fix round 1 (review L1) — legacy-flow callbacks are lock-firs
 		const token = plugin.syncService.beginOperation('sync');
 		expect(token).not.toBeNull();
 		const trashFile = (plugin.app.fileManager as unknown as { trashFile: jest.Mock }).trashFile;
+		const trash = jest.spyOn(plugin.app.vault, 'trash');
 		const syncSpy = jest.spyOn(plugin.syncService, 'sync');
 
 		onChoice(true); // fire-and-forget void IIFE inside main.ts
 		await flushAsync(2);
 
-		// The bug this fix closes: pre-fix, trashFile ran unconditionally BEFORE the
+		// The bug this fix closes: pre-fix, the trash ran unconditionally BEFORE the
 		// guard, so this call would have already happened by the time the busy Notice
 		// (also pre-fix, from the later bare sync() call) appeared.
+		expect(trash).not.toHaveBeenCalled();
 		expect(trashFile).not.toHaveBeenCalled();
 		expect(syncSpy).not.toHaveBeenCalled();
 		expect(Notice.notices).toContain(SYNC_BUSY_NOTICE);
@@ -166,18 +168,19 @@ describe('SC-243 fix round 1 (review L1) — legacy-flow callbacks are lock-firs
 	// assertions close that hole: the token genuinely reaches `sync()` (not just "some
 	// second argument"), the lock reads `'sync'` WHILE the trash is happening (not just
 	// "eventually true"), and no busy Notice ever fires on this idle path.
-	test('LegacyCompendiumModal onChoice(true): idle — trashes the root THEN syncs, under its own lock, with the real token reaching sync() and no busy Notice', async () => {
+	test('LegacyCompendiumModal onChoice(true): idle — trashes the root with vault.trash(folder, false) THEN syncs, under its own lock, with the real token reaching sync() and no busy Notice', async () => {
 		const plugin = await makeLoadedPlugin();
-		await seedLegacyModalTrigger(plugin);
+		const folder = await seedLegacyModalTrigger(plugin);
 		await plugin.syncCompendium();
-		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][2] as
+		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][3] as
 			(trashOldRoot: boolean) => void;
 
 		const trashFile = (plugin.app.fileManager as unknown as { trashFile: jest.Mock }).trashFile;
+		const trash = jest.spyOn(plugin.app.vault, 'trash');
 		const syncSpy = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
 		const callOrder: string[] = [];
 		let busyDuringTrash: 'sync' | 'check' | null | undefined;
-		trashFile.mockImplementation(async () => {
+		trash.mockImplementation(async () => {
 			callOrder.push('trash');
 			busyDuringTrash = plugin.syncService.currentBusy();
 		});
@@ -187,6 +190,10 @@ describe('SC-243 fix round 1 (review L1) — legacy-flow callbacks are lock-firs
 		await flushAsync(2);
 
 		expect(callOrder).toEqual(['trash', 'sync']);
+		// SC-653 (D2): the vault's own .trash folder (system = false), never fileManager.trashFile, which deletes for good under "Permanently delete"
+		expect(trash).toHaveBeenCalledWith(folder, false);
+		expect(trashFile).not.toHaveBeenCalled();
+		expect(Notice.notices).toContain('Draw Steel Elements: moved "DS Compendium" to the ".trash" folder at the top of your vault.');
 		expect(syncSpy).toHaveBeenCalledWith(expect.anything(), expect.any(Symbol));
 		expect(busyDuringTrash).toBe('sync'); // the lock was genuinely held while trashing
 		expect(Notice.notices).not.toContain(SYNC_BUSY_NOTICE);
@@ -380,7 +387,7 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		const plugin = await makeLoadedPlugin();
 		await seedLegacyModalTrigger(plugin);
 		await plugin.syncCompendium();
-		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][2] as
+		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][3] as
 			(trashOldRoot: boolean) => void;
 		const syncSpy = jest.spyOn(plugin.syncService, 'sync').mockRejectedValue(new Error('boom'));
 		onChoice(false);
@@ -388,8 +395,7 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		expect(syncSpy).toHaveBeenCalledTimes(1);
 		expect(errorSpy).not.toHaveBeenCalled();
 
-		const trashFile = (plugin.app.fileManager as unknown as { trashFile: jest.Mock }).trashFile;
-		trashFile.mockRejectedValue(new Error('cannot trash'));
+		jest.spyOn(plugin.app.vault, 'trash').mockRejectedValue(new Error('cannot trash'));
 		onChoice(true);
 		await settle();
 		expect(syncSpy).toHaveBeenCalledTimes(1); // never reached
