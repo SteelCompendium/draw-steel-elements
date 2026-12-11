@@ -167,8 +167,9 @@ effects:
 ### 4. Long text and lists
 
 For text that runs over several lines, or has a list in it, start the value with `>-` and
-indent the lines under it. A blank line starts a new paragraph, and `- ` at the start of a
-line makes a bullet.
+indent the lines under it. Lines that follow each other are joined into one, so put a
+**blank line** between paragraphs and before every bullet. A line that starts with `- `
+after a blank line is a bullet, as in the example below.
 
 ````markdown
 ```ds-feature
@@ -350,7 +351,7 @@ card is then marked as a villain action, and a statblock can gather these into o
 ([Settings → Statblock display](settings.md#statblock-display)).
 
 ??? note "What `metadata` can do"
-    `metadata` is a list of extra labels, written as `key: value` lines indented under it.
+    `metadata` is a group of extra labels: `key: value` lines indented under it (no `-`).
     The card reads a few of them:
 
     - `level` (for example `level: 3`) adds **Level 3** to the header.

@@ -130,7 +130,7 @@ A minion squad shares **one Stamina pool** for the whole squad. To change it, do
 any minion's cell, or open a minion and click the pool's Stamina number. The **Minion
 Stamina Pool** window opens.
 
-![The Minion Stamina Pool window for the Skeleton Horde: the pool's Stamina, an "Apply … damage to … minions" row, a line saying how many minions the damage will kill, and a checkbox for each skeleton](Media/minion-stamina-pool-modal.png)
+![The Minion Stamina Pool window for the Skeleton Horde: the pool's Stamina, an "Apply … damage to … minions" row, and a checkbox for each skeleton](Media/minion-stamina-pool-modal.png)
 
 It works like the ordinary Stamina window, with one extra job: when damage takes the pool
 past the point where a minion dies, it tells you how many die and asks **which ones**,
@@ -560,7 +560,7 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 | `name` | The encounter's title | No | `name: Ambush at the Ford` |
 | `heroes` | The list of heroes | Yes | see [Heroes](#heroes) |
 | `enemy_groups` | The list of enemy groups | Yes | see [Enemy groups](#enemy-groups) |
-| `malice` | The Malice pool | Yes | `malice:` then `value: 3` indented under it |
+| `malice` | The Malice pool. Starts at 0 if missing | No | `malice:` then `value: 3` indented under it |
 | `round` | The round counter (round 1 if missing) | Tracker | `round: 3` |
 
 ### Heroes

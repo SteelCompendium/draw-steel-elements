@@ -170,8 +170,9 @@ intuition: 3
 presence: 2
 ```
 
-Numbers, positive or negative. `2` and `+2` mean the same thing. They are drawn as +2, +3
-and so on. A missing one shows **N/A**.
+Numbers, positive or negative. `2` and `+2` mean the same thing, but don't put quotes
+around them (`"+2"` is drawn as ++2). They are drawn as +2, +3 and so on. A missing one
+shows **N/A**.
 
 ### 5. The abilities and traits
 
@@ -439,8 +440,9 @@ Every block can also start collapsed (`collapsed: true`) or refuse to collapse
   draws fine and just has no icon.
 - **A reference can't be edited.** To change an official creature, take a snapshot instead.
   See [Customize a monster](customizing-a-monster.md).
-- **A hand-written statblock always says "Monster"** in its header label. A creature from the
-  compendium says **Companion**, **Retainer** or **Summon** where that fits.
+- **A statblock you write yourself says "Monster"** in its header label. One from the
+  compendium (or a snapshot of one) says **Companion**, **Retainer** or **Summon** where
+  that fits.
 - **A mistake in the YAML shows an error card**, titled "Statblock: failed to render", with
   the reason under it, instead of the creature. See [YAML in 5 minutes](yaml-basics.md).
 

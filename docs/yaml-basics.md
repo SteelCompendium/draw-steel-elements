@@ -106,8 +106,9 @@ Most values don't need quotes. Put **double quotes** around a value when:
 | starts with `[`, `{`, `*`, `&`, `!`, `|`, `>`, `%`, `@` or a backtick | `name: "[Draft] Ford fight"` | These characters mean something special to YAML when they come first |
 | is a number but you want text | `name: "1984"` | Unquoted, it is read as the number 1984 |
 
-When in doubt, quote it. Quotes around an ordinary word never hurt: `name: "Aria"` and
-`name: Aria` are the same.
+When in doubt, quote a **name or a piece of text**. Quotes around an ordinary word never
+hurt: `name: "Aria"` and `name: Aria` are the same. Don't quote a number you want drawn
+as a number, such as a score or a Stamina value: a quoted `"+2"` is drawn as ++2.
 
 ## 5. Text that runs over several lines
 

@@ -98,12 +98,10 @@ To make a block start collapsed, or never collapse, see
 !!! tip "Never written YAML before?"
     The text inside the block is called **YAML**. You only need three rules for this page:
 
-    1. Each line is a **name, a colon, a space, and a value**: `max_stamina: 60`.
-    2. A line starting with **`-`** begins a new item in a list (a new hero, a new
-       creature).
+    1. Each line is a **name, a colon, a space, and a value**: `current_value: 10`.
+    2. A line starting with **`-`** begins a new item in a list. You won't need one here.
     3. **Indentation matters.** Lines pushed in by the same number of spaces belong
-       together. Copy an existing hero or creature and change it, rather than typing one
-       from scratch.
+       together. This block has none: every line starts at the left edge.
 
     The longer version, with pictures: [YAML in 5 minutes](yaml-basics.md).
 

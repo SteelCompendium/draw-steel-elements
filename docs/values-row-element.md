@@ -78,12 +78,11 @@ lose nothing.
 !!! tip "Never written YAML before?"
     The text inside the block is called **YAML**. You only need three rules for this page:
 
-    1. Each line is a **name, a colon, a space, and a value**: `max_stamina: 60`.
-    2. A line starting with **`-`** begins a new item in a list (a new hero, a new
-       creature).
+    1. Each line is a **name, a colon, a space, and a value**: `value_height: 2`.
+    2. A line starting with **`-`** begins a new item in a list (a new value).
     3. **Indentation matters.** Lines pushed in by the same number of spaces belong
-       together. Copy an existing hero or creature and change it, rather than typing one
-       from scratch.
+       together. Copy an existing value line and change it, rather than typing one from
+       scratch.
 
     The longer version, with pictures: [YAML in 5 minutes](yaml-basics.md).
 
@@ -190,7 +189,8 @@ Each `-` line holds one pair. If you write two pairs under one `-`, only the fir
   doesn't suggest anything yet. Copy the example on this page.
 - **`name:` with `value:` doesn't work.** Writing `- name: Size` and `value: 1` under one
   `-` draws the word `Size` as the value, with `name` under it. Write `- Size: 1` instead.
-  (The longer form that does work uses `name:` and `effect:`.)
+  (The longer form that does work is `- name: Size` with `effect: 1M` on the next line,
+  indented to match.)
 - **`values:` has to be a list.** If it isn't, the card shows an error that says
   "Expected effects to be an array". The wording is odd, but it means `values:` is missing
   its `-` lines.

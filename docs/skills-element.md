@@ -55,7 +55,7 @@ The element lists every official skill, so a hero's skills show up among the one
 don't have. From top to bottom:
 
 1. **Group panels.** Each group has a title and a **tally** at the right of its header:
-   `3/11` means the hero has 3 of the group's 11 skills.
+   `1/10` means the hero has 1 of the group's 10 skills.
 2. **Skills.** A **solid diamond** marks a skill the hero has, and the name is drawn
    heavier. A **hollow diamond** marks a skill they don't have. The shapes differ, so you
    can tell them apart without relying on color.
@@ -73,7 +73,7 @@ choice is remembered until you restart Obsidian and is never written into your n
 Move your mouse over the element and use the small menu at its top-right corner. Next to
 **Collapse** there is an **eye** button. Hover it to see its name: **Hide unowned skills**,
 or **Show unowned skills** once they are hidden. Group panels and tallies stay, so the
-tally still reads `3/11` and shows how much is hidden.
+tally still reads `1/10` and shows how much is hidden.
 
 The block's `only_show_selected` line sets the starting state. The button wins for the rest
 of the session. Like folding, it is never written into your note.
@@ -100,12 +100,12 @@ Printing and PDF export always use the plain one-column list, whatever `style` s
 !!! tip "Never written YAML before?"
     The text inside the block is called **YAML**. You only need three rules for this page:
 
-    1. Each line is a **name, a colon, a space, and a value**: `max_stamina: 60`.
-    2. A line starting with **`-`** begins a new item in a list (a new hero, a new
-       creature).
+    1. Each line is a **name, a colon, a space, and a value**: `style: chips`.
+    2. A line starting with **`-`** begins a new item in a list (a new skill, a new
+       custom skill).
     3. **Indentation matters.** Lines pushed in by the same number of spaces belong
-       together. Copy an existing hero or creature and change it, rather than typing one
-       from scratch.
+       together. Copy an existing skill and change it, rather than typing one from
+       scratch.
 
     The longer version, with pictures: [YAML in 5 minutes](yaml-basics.md).
 
