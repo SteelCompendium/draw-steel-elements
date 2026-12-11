@@ -202,6 +202,8 @@ These limits come from Obsidian, not from one element. They apply to every eleme
 ## Compendium sync
 
 - [**Sync is manual.**](compendium-sync.md#what-works-and-what-doesnt-yet)
+- [**A note you edited stops following the release.**](compendium-sync.md#what-works-and-what-doesnt-yet)
+  Delete the note and Sync again to get the release text.
 - [**Only one thing runs at a time.**](compendium-sync.md#what-works-and-what-doesnt-yet)
 - [**Only English is published.**](compendium-sync.md#what-works-and-what-doesnt-yet)
 - [**A link to a compendium file can break after a sync.**](compendium-sync.md#what-works-and-what-doesnt-yet)

@@ -150,10 +150,13 @@ Most kinds of entry have a card, and a few don't yet. The list is on
 - Checking for updates without downloading.
 - Re-running Sync as often as you like. Only changed files are touched.
 - A destination folder that already holds your own notes. They are left alone.
+- Notes you edited after Sync installed them. Sync keeps your version and says which ones it kept.
 
 **Doesn't work yet, or works differently than you might expect**
 
 - **Sync is manual.** Nothing runs on its own. Press **Sync** when you want a newer release.
+- **A note you edited stops following the release.** Sync keeps your version and names it in
+  a notice. Delete the note and Sync again to get the release text.
 - **Only one thing runs at a time.** If a sync or an update check is already going, a second
   one shows a notice saying so and does nothing.
 - **Only English is published.** **Locale** has just the one choice.
