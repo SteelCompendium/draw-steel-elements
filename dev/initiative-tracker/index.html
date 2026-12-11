@@ -849,6 +849,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#when-a-creature-has-no-stamina-number" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a creature has no Stamina number
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#minion-squads" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -864,6 +875,17 @@
     <span class="md-ellipsis">
       
         Captains
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#creatures-that-belong-to-a-hero" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Creatures that belong to a hero
       
     </span>
   </a>
@@ -2181,6 +2203,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#when-a-creature-has-no-stamina-number" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a creature has no Stamina number
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#minion-squads" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2196,6 +2229,17 @@
     <span class="md-ellipsis">
       
         Captains
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#creatures-that-belong-to-a-hero" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Creatures that belong to a hero
       
     </span>
   </a>
@@ -2649,6 +2693,27 @@ and <strong>+</strong> and its own box underneath.</p>
 </tr>
 </tbody>
 </table>
+<h3 id="when-a-creature-has-no-stamina-number">When a creature has no Stamina number<a class="headerlink" href="#when-a-creature-has-no-stamina-number" title="Permanent link">&para;</a></h3>
+<p>Some statblocks don't carry a number. A beastheart companion's Stamina says <code>= yours</code> and a
+summoner champion's says <code>SPECIAL</code>: either one has the same maximum as the hero it belongs
+to, which the statblock can't know. The tracker never guesses (and never shows <code>NaN</code>). Put
+that statblock under <strong>heroes</strong>, and its row reads <strong>Stamina not set: statblock says "= yours"</strong>:</p>
+<ul>
+<li>The turn mark, conditions and actions still work.</li>
+<li>The Stamina bar is empty and grey, and there is no Stamina number to click.</li>
+<li><strong>Set max Stamina</strong> asks for a whole number above 0 and writes <code>max_stamina:</code> onto that
+  entry in your note. Nothing is asked until you press it. On a Canvas, where the note can't
+  be edited, the badge shows without the button.</li>
+<li>Or type it yourself: add <code>max_stamina: 40</code> to the entry. A number you write always wins
+  over the statblock.</li>
+</ul>
+<p>A <code>max_stamina</code> you wrote that isn't a whole number above 0 (<code>0</code>, <code>-3</code>, <code>60.5</code>, <code>lots</code>) is
+the same row, and the badge quotes what you wrote: <strong>Stamina not set: max_stamina says
+"0"</strong>. Your own line stays in the note until you set a real number. A number in quotes
+(<code>"60"</code>) or in scientific form (<code>1e3</code>) is fine: it is read as 60 and 1000.</p>
+<p>A minion statblock may write its Stamina as <code>5 | 5</code> or <code>6 | 6 | 6</code>, one number for each
+minion that its cost summons. The tracker reads that as <code>5</code> or <code>6</code> <strong>per minion</strong>, so a squad
+of three minions written <code>6 | 6 | 6</code> has a pool of 18.</p>
 <h3 id="minion-squads">Minion squads<a class="headerlink" href="#minion-squads" title="Permanent link">&para;</a></h3>
 <p>A minion squad shares <strong>one Stamina pool</strong> for the whole squad. To change it, double-click
 any minion's cell, or open a minion and click the pool's Stamina number. The <strong>Minion
@@ -2700,6 +2765,26 @@ block". When that benefit is extra Stamina, the tracker adds it for you:</p>
   maximum.</li>
 <li>Where the number comes from is covered under
   <a href="#4-minion-squads-and-captains">Minion squads and captains</a> in the setup half.</li>
+</ul>
+<h3 id="creatures-that-belong-to-a-hero">Creatures that belong to a hero<a class="headerlink" href="#creatures-that-belong-to-a-hero" title="Permanent link">&para;</a></h3>
+<p>A beastheart companion, a summoner champion, a retainer, a summon or a summoner's minion is
+played by a hero's player, so it can't be an <strong>enemy</strong>. If a statblock like that is listed
+under <strong>enemy_groups</strong>, its row shows its name and a message instead of any Stamina, turn
+or condition controls. For example: <em>Wolf is a beastheart companion. It belongs to a hero,
+so it can't be an enemy. Move it under heroes.</em></p>
+<ul>
+<li>Only that creature's row is refused. The rest of the encounter works as usual, and so does
+  the rest of its group: in a minion squad, the squad's other minions and its captain keep
+  running without it.</li>
+<li>Nothing in the refused entry is changed. Not by its row, and not by <strong>Advance round</strong>,
+  <strong>Reset turns</strong> or <strong>Reset encounter state</strong> either.</li>
+<li>The statblock's compendium code decides which side it is on (<code>monster.companion.</code>,
+  <code>monster.champion.</code>, <code>monster.retainer.</code>, <code>monster.summon.</code> and <code>monster.minion.summoner.</code>
+  are the hero side). The Rival Summoner and its own summons are enemies. A statblock you
+  wrote inline in your note has no code and isn't checked.</li>
+<li>A companion, champion, retainer or summon can go under <strong>heroes</strong>. <strong>Summoner minions
+  can't be tracked yet:</strong> a squad can only live in an enemy group, and heroes are single
+  characters, so the tracker has no place for a summoner's minions. Their row says so.</li>
 </ul>
 <h3 id="tick-off-actions-as-theyre-used">Tick off actions as they're used<a class="headerlink" href="#tick-off-actions-as-theyre-used" title="Permanent link">&para;</a></h3>
 <p>The four small buttons in the top-right corner of every hero and creature row are an
@@ -3143,13 +3228,13 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 </tr>
 <tr>
 <td><code>max_stamina</code></td>
-<td>Maximum Stamina</td>
+<td>Maximum Stamina: a whole number above 0, written <code>60</code> or <code>"60"</code>. Anything else is the "not set" row (<a href="#when-a-creature-has-no-stamina-number">details</a>)</td>
 <td>Yes, unless <code>statblock</code> gives it</td>
 <td><code>max_stamina: 60</code></td>
 </tr>
 <tr>
 <td><code>statblock</code></td>
-<td>Copies name, Stamina and image from a statblock (<a href="#3-monsters-from-the-compendium-or-from-your-own-notes">how to write it</a>)</td>
+<td>Copies name, Stamina and image from a statblock (<a href="#3-monsters-from-the-compendium-or-from-your-own-notes">how to write it</a>). Heroes take companions, champions, retainers and summons here</td>
 <td>No</td>
 <td><code>statblock: "Aria"</code></td>
 </tr>
@@ -3259,7 +3344,7 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 </tr>
 <tr>
 <td><code>max_stamina</code></td>
-<td>Maximum Stamina of one creature</td>
+<td>Maximum Stamina of one creature (of each minion, in a squad). Same rule as a hero's (<a href="#when-a-creature-has-no-stamina-number">details</a>)</td>
 <td>Yes, unless <code>statblock</code> gives it</td>
 <td><code>max_stamina: 30</code></td>
 </tr>
@@ -3464,6 +3549,9 @@ put the pool's numbers out of step.</p>
   spending one. Keep track of Recoveries on the hero's <a href="../stamina-bar/">Stamina bar</a>.</li>
 <li><strong>Only Stamina "With Captain" bonuses are automatic.</strong> Other "With Captain" benefits are
   yours to remember.</li>
+<li><strong>Summoner minions can't be tracked yet.</strong> A summoner's minions belong to a hero, and the
+  tracker has no place for a hero's squad. Listed under enemy groups, their row says so
+  (<a href="#creatures-that-belong-to-a-hero">details</a>).</li>
 <li><strong><code>statblock:</code> takes text only.</strong> It must be a code, path, file name or link. You can't
   write a whole statblock inside it.</li>
 </ul>
