@@ -1348,6 +1348,13 @@ sync date (or "No compendium synced yet.").</p>
   new files are created, changed files are updated, and files removed upstream (that you
   haven't edited) are trashed. Files you added yourself, or upstream files you've edited,
   are left alone; anything skipped is listed in a Notice and the developer console.</li>
+<li><strong>A note you edited is kept.</strong> If the new release changes a note that you have edited since
+  Sync installed it, Sync leaves your version exactly as it is and says so: the summary adds
+  "N kept (you edited them)" and a second Notice names the notes (up to five, then "and N
+  more"; the developer console has the full list). To get the release version of one, delete
+  the note and Sync again. If you undo your edit by hand, Sync updates the note again. Any
+  change to the file's bytes counts as an edit, including a changed line ending or a
+  trailing newline added by another plugin.</li>
 <li><strong>Check for updates</strong> makes a single metadata request to see whether a newer release is
   available, without downloading or changing anything.</li>
 </ul>
