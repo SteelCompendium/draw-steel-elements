@@ -158,6 +158,7 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 			return { start: { line: cursor.line, ch: cursor.ch - nestedEnum[4].length }, end: cursor, query: nestedEnum[4] };
 		}
 		const query = nestedKey![3];
+		if (leftover === 'early' && query === '') return null; // SC-693: the same leftover as on a top-level key list
 		this.mode = { kind: 'key', id: def.id, props };
 		return { start: { line: cursor.line, ch: cursor.ch - query.length }, end: cursor, query };
 	}
