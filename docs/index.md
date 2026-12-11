@@ -5,12 +5,6 @@ synced copy of the Draw Steel Compendium, all inside your Obsidian vault.
 
 _The Draw Steel Elements Obsidian Plugin is an independent product published under the DRAW STEEL Creator License and is not affiliated with MCDM Productions, LLC. DRAW STEEL © 2024 MCDM Productions, LLC._
 
-![A statblock, an ability card and an initiative tracker drawn inside an Obsidian note](Media/sample.png)
-
-**Works in Reading view and Live Preview.** In Reading view an element is always drawn. In
-Live Preview it is drawn whenever your cursor is outside the block. Requires **Obsidian
-1.13.0 or newer**.
-
 ## What do you want to do?
 
 <div class="grid cards" markdown>
@@ -68,6 +62,16 @@ Live Preview it is drawn whenever your cursor is outside the block. Requires **O
 
 New words? [Words used in these docs](glossary.md) explains block, fence, alias, Reading
 view and the rest in a sentence each.
+
+## What it looks like
+
+**Works in Reading view and Live Preview.** In Reading view an element is always drawn. In
+Live Preview it is drawn whenever your cursor is outside the block. Requires **Obsidian
+1.13.0 or newer**.
+
+??? example "See what the blocks look like"
+
+    ![A statblock, an ability card and an initiative tracker drawn inside an Obsidian note](Media/sample.png)
 
 ## Elements
 
