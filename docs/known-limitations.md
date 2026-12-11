@@ -75,8 +75,9 @@ These limits come from Obsidian, not from one element. They apply to every eleme
 - [**On a Canvas the tracker is read-only,**](gm-trackers.md#what-works-and-what-doesnt-yet)
   and the hover menu isn't there.
 - [**Inside a list item, nothing saves.**](gm-trackers.md#what-works-and-what-doesnt-yet)
-- [**The tracker doesn't know the difficulty.**](gm-trackers.md#what-works-and-what-doesnt-yet)
-  The **Test tiers** strip is a reminder. You decide success or failure and log it.
+- [**The tracker doesn't store a difficulty.**](gm-trackers.md#what-works-and-what-doesnt-yet)
+  **Set limits…** can fill the limits for a difficulty, but nothing in the note records it. The
+  **Test tiers** strip is a reminder. You decide success or failure and log it.
 - [**Victories aren't tracked.**](gm-trackers.md#what-works-and-what-doesnt-yet)
   The line under the outcome says how many the result is worth.
 - [**One action per hero per round.**](gm-trackers.md#what-works-and-what-doesnt-yet)

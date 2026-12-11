@@ -196,7 +196,7 @@ one to see its name). The rightmost is the collapse chevron.
 | **Add a round** (a plus) | Adds one more round to the board |
 | **Add a hero** (a person with a plus) | Asks for a name and adds a row. A name already on the board is refused. Capital letters and spaces at the ends don't count |
 | **Remove a hero** (a person with a minus) | Opens a list of the heroes (not offered while the board has none). Pick one and the button reads, for example, **Remove Kira**. The window first says how many logged actions will go with them |
-| **Set limits…** (an hourglass) | Opens a small form for the **Success limit** and **Failure limit** |
+| **Set limits…** (an hourglass) | Opens a small form for the **Success limit** and **Failure limit**, with **Easy**, **Moderate** and **Hard** buttons that fill them in for the heroes on the board (see below) |
 | **Reset progress** (a circular arrow) | Clears the successes, failures, the round, everyone's logged actions and used skills. Your setup (title, description, limits, heroes) stays |
 
 !!! warning "Removing a hero can't be undone"
@@ -207,6 +207,25 @@ one to see its name). The rightmost is the collapse chevron.
 
 **Reset progress** is the same reset as **Clear all**, reachable at any time. There's also a
 small **+** next to the **Hero** heading on the board, which is a shortcut to **Add a hero**.
+
+**Set limits… and the difficulty buttons.** The form has a row of three buttons above the two
+number fields: **Easy**, **Moderate** and **Hard**. Each shows the success limit and failure limit
+the book gives for that difficulty for the number of heroes on the board, written as
+success / failure. For five heroes they are 5 / 5, 6 / 4 and 7 / 3. Each hero fewer than five
+takes 1 off both numbers (never below 2), and each hero more than five adds 1 to both. With three
+heroes, for example, the buttons read Easy 3 / 3, Moderate 4 / 2 and Hard 5 / 2. A line under the
+buttons says how many heroes the numbers are for.
+
+Press a button and the two fields fill in. Nothing is saved until you press **Save**, and
+**Cancel** (or ++escape++) still changes nothing. You can type your own numbers instead, or change
+the ones a button filled in. What is in the two fields when you press **Save** is what's saved. A
+button shows a check while the two fields hold its numbers. With one hero, Easy and Moderate are
+the same numbers, so both show the check.
+
+The limits are filled in once, when you press the button. If a hero is added or removed later,
+the limits stay as they are. Open **Set limits…** and press the button again to get the numbers
+for the new group. With no heroes on the board, the buttons show the numbers for five heroes and
+the line under them says so.
 
 ---
 
@@ -266,7 +285,9 @@ failure_limit: 3     # (3)!
    and there is no success limit.
 3. The failures that end it. Leave it out, or write `0`, and there is no failure limit.
 
-You can also change all three at the table with **Add a round** and **Set limits…**.
+You can also change all three at the table with **Add a round** and **Set limits…**. **Set limits…**
+can fill both limits for you from the book's table: see
+[The montage menu](#the-montage-menu).
 
 ### Putting it together
 
@@ -365,8 +386,10 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
   [Build a character sheet in Canvas](canvas-character-sheet.md).
 - **Inside a list item, nothing saves.** A tracker indented under a `-` or `1.` bullet
   draws, but clicks aren't saved. Move it out of the list, or into a callout.
-- **The tracker doesn't know the difficulty.** The **Test tiers** strip is a reminder. You
-  roll, decide whether it was a success or a failure, and log that.
+- **The tracker doesn't store a difficulty.** Nothing in the note records Easy, Moderate or
+  Hard, and nothing else is worked out from it. **Set limits…** can fill the two limits for a
+  difficulty, once, when you press its button. The **Test tiers** strip is a reminder. You roll,
+  decide whether it was a success or a failure, and log that.
 - **Victories aren't tracked.** The line under the outcome says how many the result is worth.
 - **One action per hero per round.** The window won't log a second one for the same cell.
 - **Removing a hero can't be undone.** Check the count the window shows before you press
