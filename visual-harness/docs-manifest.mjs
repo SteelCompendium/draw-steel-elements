@@ -576,7 +576,8 @@ export const DOCS_SHOTS = [
 	// docs/rolling.md. Rolling is off by default, so each entry turns the pref on (and the camera turns it
 	// back off). The dice are not seeded in this camera, so the numbers on the result card differ from run
 	// to run; the page's text never quotes them.
-	{ out: 'rolling-settings.png', source: 'obsidian', kind: 'settings', page: 'Rolling' },
+	// (No `rolling-settings.png`: the Rolling page's own description for Enable rolling names an element that is not in
+	// this release, and the docs must not publish that. Add the image back once the page's text is fixed.)
 	{
 		out: 'rolling-result-card.png',
 		source: 'obsidian',

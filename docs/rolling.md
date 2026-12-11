@@ -19,8 +19,6 @@ adds your edges, banes and bonuses, and lights up the tier you got.
 
 Cards that are already open in a note pick up the change straight away.
 
-![The Rolling settings page with Enable rolling, Roller and Click ability to roll](Media/rolling-settings.png)
-
 The Rolling page has three settings:
 
 | Setting | What it does |
