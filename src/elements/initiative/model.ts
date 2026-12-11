@@ -312,6 +312,19 @@ function normalizeMax(holder: Hero | Creature): void {
 	if (read.keep) keptUnsetMax.set(holder, raw);
 }
 
+/** SC-393 r6: every creature entry exactly as the note had it, taken BEFORE parse resizes its instances, fills defaults or repairs `.nan`.
+ *  Parse works on (and may change) the live object, but a REFUSED entry is persisted from this copy, so nothing about it is ever
+ *  rewritten by a write made elsewhere in the block. A plain deep copy (numbers, `NaN` included, are kept as they are). */
+const authoredCreatures = new WeakMap<object, unknown>();
+function deepCopy(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(deepCopy);
+	if (typeof value === 'object' && value !== null) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, deepCopy(v)]));
+	return value;
+}
+function rememberAuthored(creature: Creature): void {
+	authoredCreatures.set(creature, deepCopy(creature));
+}
+
 /** Refuse `creature`: it belongs to a hero, so its Enemy-group row shows `message` and nothing else. */
 export function markRefused(creature: Creature, message: string): void {
 	refusals.set(creature, message);
@@ -507,6 +520,7 @@ export function parse(input: unknown, _raw: string): EncounterData {
 		}
 
 		for (const creature of group.creatures) {
+			rememberAuthored(creature); // SC-393 r6: before parse resizes, fills or repairs anything on it
 			// (Statblock merge :211-228 and the name :230 / max_stamina :240 checks are
 			// deferred to resolveRefs — Task 2.) The amount check STAYS: `amount` is never
 			// statblock-sourced, so its predicate is merge-independent, and the instance
@@ -635,6 +649,8 @@ function poolUnitWritten(group: EnemyGroup, minion: Creature): boolean {
 function groupDto(group: EnemyGroup): object {
 	const groupKeep = new Set<string>();
 	const creatures = group.creatures.map((creature) => {
+		// A refused entry is written back exactly as the note had it (SC-393 r6): no resized instances, no filled defaults.
+		if (refusals.has(creature) && authoredCreatures.has(creature)) return authoredCreatures.get(creature) as object;
 		const keep = new Set<string>();
 		if (group.is_squad && creature.squad_role === 'minion' && poolUnitWritten(group, creature)) {
 			for (const key of POOL_UNIT_KEYS) keep.add(key);

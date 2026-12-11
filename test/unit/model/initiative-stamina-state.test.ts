@@ -446,3 +446,60 @@ describe('SC-393 r5 LOW-3: what an author wrote as max_stamina, through parse an
 		expect(staminaNotSetOf(model.heroes[0])).toEqual({ text: '0', source: 'statblock' });
 	});
 });
+
+describe('SC-393 r6: a refused entry is persisted exactly as the note had it, whatever else is written', () => {
+	// A refused squad entry whose `instances` list is shorter than `amount` (a note edited by hand, or an older block): parse resizes the
+	// live copy, but the entry that is written back is the authored one. Written in the tracker's own YAML style so the text can be compared.
+	const REFUSED = `  - name: Gorrre pack
+    is_squad: true
+    creatures:
+      - statblock: Gorrre
+        amount: 4
+        squad_role: minion
+        max_stamina: 10
+        instances:
+          - id: 1
+            conditions: []
+          - id: 2
+            conditions:
+              - grabbed`;
+	const SOURCE = `heroes:
+  - name: Kaela
+    max_stamina: 40
+  - statblock: Wolf
+enemy_groups:
+${REFUSED}
+  - name: Ogres
+    creatures:
+      - name: Ogre
+        max_stamina: 60
+        amount: 2
+malice:
+  value: 3`;
+
+	test('Advance round, a condition edit elsewhere and Set max on another entry leave the refused entry byte-for-byte as authored', async () => {
+		const { refs } = makeEnv();
+		const model = await load(SOURCE, refs);
+		const gorrre = model.enemy_groups[0].creatures[0];
+		expect(refusalOf(gorrre)).toBeDefined();
+		advanceRound(model);
+		model.enemy_groups[1].creatures[0].instances![0].conditions = [{ key: 'dazed' }]; // a condition edit elsewhere
+		setMaxStamina(model.heroes[1], 33); // Set max on another entry
+		const out = serialize(model);
+		// (the entry is followed at once by the next group: nothing was appended to its instances list)
+		expect(out).toContain(`${REFUSED}\n  - name: Ogres`);
+		// ...and the writes themselves did land.
+		expect(out).toContain('max_stamina: 33');
+		expect(out).toContain('dazed');
+		expect(out).toContain('round: 2');
+		// The in-memory copy may be resized; the persisted entry is not.
+		expect(out.split('instances:').length - 1).toBeGreaterThanOrEqual(2);
+	});
+
+	test('a `.nan` the refused entry holds is not rewritten either', async () => {
+		const { refs } = makeEnv();
+		const source = `heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - statblock: Gorrre\n        amount: 2\n        current_stamina: .nan`;
+		const model = await load(source, refs);
+		expect(serialize(model)).toBe(source);
+	});
+});
