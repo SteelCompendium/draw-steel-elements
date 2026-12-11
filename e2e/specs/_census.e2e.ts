@@ -156,7 +156,7 @@ describe('real-Obsidian census (pilot surfaces)', () => {
 });
 
 describe('real-Obsidian census: the "Stamina not set" row and its Set max Stamina window (SC-393)', () => {
-	it('[CENSUS-41] a tracker with "Stamina not set" rows, and the open SetMaxStaminaModal: every node that listens for input is an identified control', async () => {
+	it('[CENSUS-42] a tracker with "Stamina not set" rows, and the open SetMaxStaminaModal: every node that listens for input is an identified control', async () => {
 		await dse.openNote('Initiative/unset-stamina.md');
 		const root = dse.block('ds-initiative');
 		const nodes = await eventfulNodes([TRACKER_SCOPE], null);
