@@ -297,4 +297,29 @@ describe('sync: "This folder already has files in it"', () => {
 		await noWindows();
 		await t.expectChange({});
 	});
+	it('[SYNC-E18] the threshold is exactly 20 compendium files: 19 get the window without the trash button, the 20th makes it "Existing compendium folder found"', async () => {
+		const t = await startSyncTest();
+		const rels = await seedCompendiumLike(20, DC, Object.keys(RELEASE_A));
+		await createNotes({ [`${DC}/My homebrew.md`]: 'the user\'s own note, no compendium path' });
+		const twentieth = `${DC}/${rels[19]}`;
+		await ev(`(async () => { await app.vault.delete(app.vault.getAbstractFileByPath(${JSON.stringify(twentieth)})); return true; })()`);
+		await t.rebase();
+		await fixtureRelease.publish('v1', RELEASE_A);
+		await palette.sync();
+		await waitWindow(FILES); // 19 compendium files + 1 note: 20 files, 19 of them compendium files
+		expect(await dse.page<boolean>(`!!document.querySelector('.modal-container [data-dse-control="sync.legacy.trash"]')`)).toBe(false);
+		expect(await bodyText()).toContain(`"${DC}" already holds 20 files.`);
+		await dismiss('legacy', 'x');
+		await noWindows();
+		await createNotes({ [twentieth]: `compendium ${rels[19]}` });
+		await t.rebase();
+		await palette.sync();
+		await waitWindow(LEGACY); // the 20th compendium file
+		const [w] = await windows();
+		expect(w.buttons.map((b) => b.id)).toEqual(['sync.legacy.keep', 'sync.legacy.trash']);
+		expect(await bodyText()).toContain('20 of them look like compendium files and 1 does not');
+		await dismiss('legacy', 'x');
+		await noWindows();
+		await t.expectChange({});
+	});
 });
