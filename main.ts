@@ -992,6 +992,10 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     try {
                         const latest = this.requireSyncOptions();
                         if (latest === null) return;
+                        // SC-710: adopt what the interrupted run moved BEFORE the Sync; the Sync then
+                        // forgets the migration's list (`beforeManifestSave`), so anything still
+                        // un-adopted here would stay legacy for good.
+                        await this.migrationService.reconcile(latest.root);
                         await this.migrationService.markSettled(root);
                         syncStarted = true;
                         await this.syncService.sync(latest, anywayToken);
@@ -1004,9 +1008,16 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
             syncAfter: (report) => {
                 this.announceMigration(report);
                 const latest = this.requireSyncOptions();
-                // SC-646: empty catch on purpose. `sync` reports every failure itself (the
-                // "compendium sync failed" Notice and its console.error) and rethrows.
-                if (latest !== null) this.syncService.sync(latest).catch(() => {});
+                // SC-710: reconcile first (the Sync forgets the migration's list), then sync. A failure of
+                // `sync` is reported by `sync` itself (SC-646); one before it is logged, not swallowed.
+                if (latest !== null) {
+                    let syncStarted = false;
+                    (async () => {
+                        await this.migrationService.reconcile(latest.root);
+                        syncStarted = true;
+                        await this.syncService.sync(latest);
+                    })().catch((error: unknown) => logUnlessSyncReported(error, syncStarted));
+                }
             },
             dismissed: (report) => {
                 if (report === null) { declined(); return; }
