@@ -6,7 +6,7 @@ import { expect } from '@wdio/globals';
 import '../../driver/dse';
 import { dse } from '../../driver/dse';
 import { ev } from '../../driver/page';
-import { COMPLETE, MANIFEST, answerUpdateLinks, dismiss, enterOn, fixtureRelease, hold, noWindows, noticeTexts, palette, startSyncTest, waitNotice, waitUpdateLinksPrompt, waitWindow, windows } from '../../driver/sync';
+import { COMPLETE, MANIFEST, STATE, answerUpdateLinks, dismiss, editNote, enterOn, fixtureRelease, hold, noWindows, noticeTexts, palette, startSyncTest, waitNotice, waitUpdateLinksPrompt, waitWindow, windows } from '../../driver/sync';
 import { DC, N, USER_IN, USER_OUT, completeRun, legacyFixture, publishNewTree, reachPreview, reachSummary, stem } from '../../driver/syncMigration';
 import type { Fixture } from '../../driver/syncMigration';
 import type { SyncTest, Tree } from '../../driver/sync';
@@ -25,6 +25,7 @@ async function summary(opts: { updateLinks?: boolean } = {}): Promise<{ t: SyncT
 	await clearNotices();
 	return { t, f, afterRun };
 }
+// SC-710: the first real Sync after a run also rewrites the migration state file (it empties the list of moved paths): `[STATE]: null`.
 const newPaths = (f: Fixture): Record<string, string> => Object.fromEntries(f.pairs.map((p) => [`${DC}/${p.newRelative}`, `official ${p.newRelative}`]));
 
 describe('migration window: the summary after a complete run', () => {
@@ -61,7 +62,7 @@ describe('migration window: the summary after a complete run', () => {
 		await dse.click(dse.control('migration.summary.sync-now'));
 		await waitNotice(new RegExp(`compendium v4 synced — 0 new, ${N} updated, 0 removed\\.`));
 		await noWindows();
-		await t.expectSince(afterRun, { modified: { ...newPaths(f), [MANIFEST]: null } });
+		await t.expectSince(afterRun, { modified: { ...newPaths(f), [MANIFEST]: null, [STATE]: null } });
 		expect(JSON.parse(t.read(MANIFEST)).releaseTag).toBe('v4');
 		expect(t.read(USER_IN)).toContain('the user\'s own note');
 		expect((await noticeTexts()).join('\n')).toMatch(MOVED_NOTICE);
@@ -72,7 +73,7 @@ describe('migration window: the summary after a complete run', () => {
 		await enterOn('migration.summary.sync-now');
 		await waitNotice(new RegExp(`compendium v4 synced — 0 new, ${N} updated`));
 		await noWindows();
-		await t.expectSince(afterRun, { modified: { ...newPaths(f), [MANIFEST]: null } });
+		await t.expectSince(afterRun, { modified: { ...newPaths(f), [MANIFEST]: null, [STATE]: null } });
 	});
 
 	/** The body shared by M34..M36: leaving the summary by a dismissal reports the move and changes nothing. */
@@ -224,12 +225,46 @@ describe('migration window: re-runs', () => {
 		await palette.sync();
 		await waitNotice(new RegExp(`compendium v4 synced — 0 new, ${N} updated, 0 removed\\.`));
 		await noWindows();
-		const synced = await t.expectSince(afterRun, { modified: { ...newPaths(f), [MANIFEST]: null } });
+		const synced = await t.expectSince(afterRun, { modified: { ...newPaths(f), [MANIFEST]: null, [STATE]: null } });
 		expect(JSON.parse(t.read(MANIFEST)).releaseTag).toBe('v4');
 		await clearNotices();
 		await palette.migrate();
 		await waitNotice(/nothing to migrate — no pre-7\.0\.0 compendium files found\./);
 		await noWindows();
 		await t.expectSince(synced, {});
+	});
+
+	it('[SYNC-R07] SC-710: a moved note you edited, then removed by a release, is kept by the first Sync AND by the second Sync of that release (the migration no longer claims it: nothing goes to the trash)', async () => {
+		const { t, f } = await summary();
+		await dse.click(dse.control('migration.summary.close'));
+		await waitNotice(MOVED_NOTICE);
+		await noWindows();
+		await clearNotices();
+		await palette.sync(); // v4: the first real Sync after the move; it ends the migration's claim on the moved paths
+		await waitNotice(new RegExp(`compendium v4 synced — 0 new, ${N} updated, 0 removed\\.`));
+		await noWindows();
+		expect(JSON.parse(t.read(STATE))).toMatchObject({ migrated: [], declined: false, incomplete: false });
+		const edited = f.pairs[4];
+		const mine = `official ${edited.newRelative}\nmy own lines`;
+		await editNote(`${DC}/${edited.newRelative}`, mine);
+		const rest = f.pairs.filter((p) => p !== edited);
+		await fixtureRelease.publish('v5', Object.fromEntries(rest.map((p) => [p.newRelative, `official ${p.newRelative}`])));
+		await clearNotices();
+		const before = await t.settled();
+		await palette.sync(); // v5 removes the edited note: kept ("skipped to protect your changes")
+		await waitNotice(/compendium v5 synced — 0 new, 0 updated, 0 removed\./);
+		await waitNotice(/1 file\(s\) skipped to protect your changes/);
+		const first = await t.expectSince(before, { modified: { [MANIFEST]: null } });
+		expect(t.read(`${DC}/${edited.newRelative}`)).toBe(mine);
+		await clearNotices();
+		await palette.sync(); // the SAME release again: before SC-710 this moved the note to the trash ("1 removed")
+		await waitNotice(/compendium v5 synced — 0 new, 0 updated, 0 removed\./);
+		await noWindows();
+		await t.expectSince(first, { modified: { [MANIFEST]: null } }); // no `.trash`, nothing moved, nothing but the manifest's timestamp
+		expect(t.read(`${DC}/${edited.newRelative}`)).toBe(mine);
+		expect(t.exists('.trash')).toBe(false);
+		expect((await noticeTexts()).join('\n')).not.toMatch(/[1-9]\d* removed/);
+		expect(JSON.parse(t.read(MANIFEST)).files[edited.newRelative]).toBeUndefined();
+		expect(JSON.parse(t.read(STATE)).migrated).toEqual([]);
 	});
 });
