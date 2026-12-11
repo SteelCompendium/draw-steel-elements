@@ -2179,6 +2179,10 @@ async function main() {
 					// place. Source-mode captures have no element root at all, so they are
 					// always leaf-framed.
 					const frameLeaf = entry.frame === 'leaf' || noteMode === 'source';
+					// SC-419: park the pointer away from the card. Wherever Obsidian left it can be over the element,
+					// and a hovered element reveals its menu button, which then sits half-clipped at the image's top edge.
+					await cdp.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2, button: 'none' });
+					await sleep(300);
 					await docsCapture(
 						cdp,
 						outFile,

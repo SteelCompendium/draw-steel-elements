@@ -154,6 +154,8 @@ async function runBrowserShots() {
 				const errors = [...done.errors, ...pageErrors];
 				if (errors.length) throw new Error(errors.join(' | '));
 				const file = path.join(outDir, shot.out);
+				// SC-419: clicking a collapse control leaves it focused, so the shot would carry its focus ring.
+				await page.evaluate(() => document.activeElement?.blur?.());
 				const write = async (p) => {
 					// 60s, not playwright's 30s default: a 7 000 px statblock at 2x is a slow
 					// stitch, and a timeout here reads as a broken shot rather than a big one.
