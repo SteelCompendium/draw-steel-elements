@@ -2782,9 +2782,18 @@ so it can't be an enemy. Move it under heroes.</em></p>
   <code>monster.champion.</code>, <code>monster.retainer.</code>, <code>monster.summon.</code> and <code>monster.minion.summoner.</code>
   are the hero side). The Rival Summoner and its own summons are enemies. A statblock you
   wrote inline in your note has no code and isn't checked.</li>
-<li>A companion, champion, retainer or summon can go under <strong>heroes</strong>. <strong>Summoner minions
-  can't be tracked yet:</strong> a squad can only live in an enemy group, and heroes are single
-  characters, so the tracker has no place for a summoner's minions. Their row says so.</li>
+<li>A companion, champion, retainer or summon can go under <strong>heroes</strong>. <strong>A summoner minion
+  doesn't belong under heroes:</strong> a squad can only live in an enemy group, and heroes are
+  single characters, so it would be drawn as one creature with one minion's Stamina.</li>
+<li><strong>A summoner minion is an enemy when you give it its own <code>max_stamina:</code>.</strong> The Summoner book
+  lets a Director turn a summoner's minions into enemies, and that conversion always sets a new
+  Stamina. A summoner minion in an enemy group whose entry has a <code>max_stamina:</code> line (a whole
+  number above 0) is tracked like any enemy minion: that number is each minion's Stamina, the
+  squad's pool is that number times <code>amount</code>, and a captain's bonus works as usual. Without
+  that line, or with one that means "not set" (<code>0</code>, a negative number, a decimal, text), the
+  row says so. This applies to summoner minions only (this includes a retainer's summoner
+  minions): a companion, champion, retainer or summon with a <code>max_stamina:</code> is still refused. The encounter builder never writes
+  <code>max_stamina:</code> for these, so it still leaves them out.</li>
 </ul>
 <h3 id="tick-off-actions-as-theyre-used">Tick off actions as they're used<a class="headerlink" href="#tick-off-actions-as-theyre-used" title="Permanent link">&para;</a></h3>
 <p>The four small buttons in the top-right corner of every hero and creature row are an
@@ -3550,8 +3559,9 @@ put the pool's numbers out of step.</p>
   spending one. Keep track of Recoveries on the hero's <a href="../stamina-bar/">Stamina bar</a>.</li>
 <li><strong>Only Stamina "With Captain" bonuses are automatic.</strong> Other "With Captain" benefits are
   yours to remember.</li>
-<li><strong>Summoner minions can't be tracked yet.</strong> A summoner's minions belong to a hero, and the
-  tracker has no place for a hero's squad. Listed under enemy groups, their row says so
+<li><strong>Summoner minions can't be tracked yet, unless you give them their own <code>max_stamina:</code>.</strong> A
+  summoner's minions belong to a hero, and the tracker has no place for a hero's squad. Listed
+  under enemy groups without a <code>max_stamina:</code> line, their row says so
   (<a href="#creatures-that-belong-to-a-hero">details</a>).</li>
 <li><strong><code>statblock:</code> takes text only.</strong> It must be a code, path, file name or link. You can't
   write a whole statblock inside it.</li>
