@@ -80,10 +80,15 @@ jobs:
       # touches the real gh-pages branch (see SC-164 report).
       - name: Deploy released docs (main → latest)
         if: github.ref == 'refs/heads/main'
+        # SC-11: gh-pages lost its mike root redirect on 2026-09-11 (a parentless
+        # `mkdocs gh-deploy --force` from an old main), and CI never re-ran set-default,
+        # so the site root served a stale build. set-default is idempotent: running it on
+        # every release keeps the root pointing at `latest`.
         run: |
           VERSION=$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")
           echo "Deploying released docs as version $VERSION (alias: latest)"
           mike deploy --push --update-aliases --alias-type=redirect "$VERSION" latest
+          mike set-default --push latest
 
       # develop push: the MAINLINE docs, always unreleased-by-definition — deployed
       # under the literal version name `dev` (no numeric version, no alias; the
