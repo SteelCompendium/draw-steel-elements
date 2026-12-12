@@ -208,7 +208,7 @@ describe('SC-600: validation order — trim first, then validate the kept', () =
 });
 
 describe('SC-600: a non-finite amount is an invalid amount (it used to hang the instance loop)', () => {
-	const msg = "Creature 'Wolf' in group 'Pack' is missing or has an invalid 'amount' field.";
+	const msg = "Creature 'Wolf' in group 'Pack' has an invalid 'amount' field.";
 
 	test.each(['.inf', '-.inf', '.nan'])('YAML amount: %s throws the existing invalid-amount error', (literal) => {
 		const src = wolfBlock(3).replace('amount: 3', `amount: ${literal}`);
