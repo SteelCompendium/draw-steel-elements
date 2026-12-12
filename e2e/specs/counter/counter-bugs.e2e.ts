@@ -1,5 +1,5 @@
-// SC-442: the counter's wrong-value and out-of-range behaviour in real Obsidian. [CTR-U01] (a write keeps the keys the counter does not know; SC-671, fixed)
-// and [CTR-W01] / [CTR-W02] (a block that is not a map keeps the user's text; an empty block never shows a raw JavaScript error; SC-672, fixed) are plain
+// SC-442: the counter's wrong-value and out-of-range behaviour in real Obsidian. CTR-U01 (a write keeps the keys the counter does not know; SC-671, fixed)
+// and CTR-W01 / CTR-W02 (a block that is not a map keeps the user's text; an empty block never shows a raw JavaScript error; SC-672, fixed) are plain
 // tests. The knownBug tests encode the CORRECT behaviour (each passes while its
 // ticket's bug exists and fails the moment a fix lands: remove the marker then); each asserts only the outcome any reasonable fix must produce.
 //   SC-673 focus + blur / Enter in the untouched box rewrites an out-of-range value      SC-674 a quoted number jumps to the max on "+"
