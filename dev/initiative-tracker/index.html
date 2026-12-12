@@ -2978,7 +2978,8 @@ picture can't be found, or you leave it out, the tracker uses the default image 
 <strong>Settings → Draw Steel Elements → <a href="../settings/#initiative-tracker">Initiative tracker</a></strong>.</p>
 <h3 id="2-the-enemies">2. The enemies<a class="headerlink" href="#2-the-enemies" title="Permanent link">&para;</a></h3>
 <p>Monsters go into <strong>enemy groups</strong>. A group takes its turn together and has a list of
-<strong>creatures</strong>; <code>amount</code> is how many of that creature there are.</p>
+<strong>creatures</strong>; <code>amount</code> is how many of that creature there are. Leave it out for a
+single creature.</p>
 <div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">enemy_groups</span><span class="p">:</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Goblin Gang</span><span class="w">       </span><span class="c1"># (1)!</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">    </span><span class="nt">creatures</span><span class="p">:</span>
@@ -3350,8 +3351,8 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 </tr>
 <tr>
 <td><code>amount</code></td>
-<td>How many of this creature</td>
-<td>Yes</td>
+<td>How many of this creature. Leave it out for a single creature</td>
+<td>No</td>
 <td><code>amount: 5</code></td>
 </tr>
 <tr>
