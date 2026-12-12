@@ -57,9 +57,10 @@ export function heroSideRefusalKind(scc: unknown, authoredMax?: unknown): HeroSi
 export function heroSideRefusal(name: string, kind: HeroSideKind, where: 'tracker' | 'builder' = 'tracker'): string {
 	const base = `${name} is ${KIND_LABEL[kind]}. It belongs to a hero, so it can't be an enemy.`;
 	if (kind === 'summoner-minion') {
-		const tracked = `${base} Summoner minions can't be tracked yet.`;
-		// SC-733: in the tracker, the way out is the entry's own `max_stamina`. The builder never writes one, so it gets no hint.
-		return where === 'builder' ? tracked : `${tracked} To use it as an enemy, give it its own max_stamina.`;
+		// SC-733: in the tracker, the way out is the entry's own `max_stamina`. The builder never writes one, so it gets the plain sentence.
+		return where === 'builder'
+			? `${base} Summoner minions can't be tracked yet.`
+			: `${base} Summoner minions can't be tracked on the hero side yet. To use it as an enemy, give it its own max_stamina.`;
 	}
 	// The builder has no heroes section (it writes `heroes: []`): the fix is made in the tracker block it generates.
 	return where === 'builder' ? `${base} Add it to the Heroes list of the generated tracker.` : `${base} Move it under heroes.`;

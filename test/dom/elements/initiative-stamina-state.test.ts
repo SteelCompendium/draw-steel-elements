@@ -317,7 +317,7 @@ enemy_groups:
 		expect(group.getAttribute('data-refused')).toBeNull();
 		const refused = q(group, '.dse-init__refused');
 		expect(q(refused, '.dse-init__refused-msg').textContent).toBe(
-			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet. To use it as an enemy, give it its own max_stamina.",
+			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked on the hero side yet. To use it as an enemy, give it its own max_stamina.",
 		);
 		expect(refused.querySelector('button, input, [data-dse-control]')).toBeNull();
 		expect(group.querySelector('.dse-init__refused-note')).toBeNull();

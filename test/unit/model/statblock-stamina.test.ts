@@ -132,7 +132,7 @@ describe('SC-393: which statblocks belong to a hero', () => {
 	test('the refusal names the creature and its kind, and says what to do (a summoner minion cannot be tracked yet)', () => {
 		expect(heroSideRefusal('Wolf', 'companion')).toBe("Wolf is a beastheart companion. It belongs to a hero, so it can't be an enemy. Move it under heroes.");
 		expect(heroSideRefusal('Gorrre', 'summoner-minion')).toBe(
-			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet. To use it as an enemy, give it its own max_stamina.",
+			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked on the hero side yet. To use it as an enemy, give it its own max_stamina.",
 		);
 		expect(heroSideRefusal('Violent', 'retainer')).toContain('is a retainer.');
 		// The builder has no heroes section: it says where the fix is made.

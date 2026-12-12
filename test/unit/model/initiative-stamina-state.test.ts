@@ -48,7 +48,7 @@ describe('SC-393 item 1: a creature that belongs to a hero is refused in an Enem
 		['Earth', "Source of Earth is a summon. It belongs to a hero, so it can't be an enemy. Move it under heroes."],
 		[
 			'Gorrre',
-			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet. To use it as an enemy, give it its own max_stamina.",
+			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked on the hero side yet. To use it as an enemy, give it its own max_stamina.",
 		],
 	])('%s: refused with the plain message, and no error', async (note, message) => {
 		const { refs } = makeEnv();
@@ -166,7 +166,7 @@ describe('SC-733: a summoner minion with its own max_stamina is a converted enem
 			const model = await load(source, refs);
 			const gorrre = model.enemy_groups[0].creatures[0];
 			expect(refusalOf(gorrre)).toBe(
-				"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet. To use it as an enemy, give it its own max_stamina.",
+				"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked on the hero side yet. To use it as an enemy, give it its own max_stamina.",
 			);
 			expect(liveCreatures(model.enemy_groups[0])).toEqual([]);
 			expect(serialize(model)).toBe(source);
