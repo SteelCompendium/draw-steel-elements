@@ -222,9 +222,18 @@ so it can't be an enemy. Move it under heroes.*
   `monster.champion.`, `monster.retainer.`, `monster.summon.` and `monster.minion.summoner.`
   are the hero side). The Rival Summoner and its own summons are enemies. A statblock you
   wrote inline in your note has no code and isn't checked.
-- A companion, champion, retainer or summon can go under **heroes**. **Summoner minions
-  can't be tracked yet:** a squad can only live in an enemy group, and heroes are single
-  characters, so the tracker has no place for a summoner's minions. Their row says so.
+- A companion, champion, retainer or summon can go under **heroes**. **A summoner minion
+  can't go under heroes:** a squad can only live in an enemy group, and heroes are single
+  characters, so the tracker has no place for a hero's minions.
+- **A summoner minion is an enemy when you give it its own `max_stamina:`.** The Summoner book
+  lets a Director turn a summoner's minions into enemies, and that conversion always sets a new
+  Stamina. A summoner minion in an enemy group whose entry has a `max_stamina:` line (a whole
+  number above 0) is tracked like any enemy minion: that number is each minion's Stamina, the
+  squad's pool is that number times `amount`, and a captain's bonus works as usual. Without
+  that line, or with one that means "not set" (`0`, a negative number, a decimal, text), the
+  row says so. This applies to summoner minions only: a companion, champion, retainer or
+  summon with a `max_stamina:` is still refused. The encounter builder never writes
+  `max_stamina:` for these, so it still leaves them out.
 
 ### Tick off actions as they're used
 
@@ -729,8 +738,9 @@ A blank `icon:` means the default icon.
   spending one. Keep track of Recoveries on the hero's [Stamina bar](stamina-bar.md).
 - **Only Stamina "With Captain" bonuses are automatic.** Other "With Captain" benefits are
   yours to remember.
-- **Summoner minions can't be tracked yet.** A summoner's minions belong to a hero, and the
-  tracker has no place for a hero's squad. Listed under enemy groups, their row says so
+- **Summoner minions can't be tracked yet, unless you give them their own `max_stamina:`.** A
+  summoner's minions belong to a hero, and the tracker has no place for a hero's squad. Listed
+  under enemy groups without a `max_stamina:` line, their row says so
   ([details](#creatures-that-belong-to-a-hero)).
 - **`statblock:` takes text only.** It must be a code, path, file name or link. You can't
   write a whole statblock inside it.

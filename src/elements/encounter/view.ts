@@ -15,7 +15,7 @@ import { ElementView } from '@/framework/view';
 import { buttonRow, cardHead } from '@/framework/kit';
 import { normalizeSccTarget } from '@/refs/SccResolver';
 import { statblockStaminaNumber } from '@model/StatblockStamina';
-import { heroSideKindOf, heroSideRefusal } from '@model/HeroSide';
+import { heroSideRefusal, heroSideRefusalKind } from '@model/HeroSide';
 import type { EncounterComputed, EncounterModel, EncounterRow } from './model';
 import { computeEncounter, rowEv } from './budget';
 import { serialize as serializeInitiative } from '../initiative/model';
@@ -185,7 +185,7 @@ export class EncounterView extends ElementView<EncounterModel> {
 				if (!statblock) return { kind: 'unresolved', row, reason: NOT_RESOLVED };
 				// SC-393: a creature that belongs to a hero can't be an enemy. It is refused like a row that does not resolve: shown with the
 				// reason, never counted in EV, never handed to the tracker.
-				const heroSide = heroSideKindOf(bareCode);
+				const heroSide = heroSideRefusalKind(bareCode); // no authored max_stamina in a builder row (SC-733): summoner minions stay refused
 				if (heroSide) return { kind: 'unresolved', row, reason: heroSideRefusal(statblock.name, heroSide, 'builder') };
 				return { kind: 'resolved', row, statblock };
 			}),

@@ -294,7 +294,7 @@ enemy_groups:
 
 describe('SC-393 r5: a refused creature in a squad is refused alone; the rest of the squad keeps working', () => {
 	// The Summoner book's Rival Summoner swaps in portfolio minions (Draw Steel Summoner, "can be replaced with the equivalent minions"):
-	// four Gorrre (a summoner minion, so refused in an Enemy group) with the Rival Summoner as their captain.
+	// four Gorrre (a summoner minion with no `max_stamina` of its own, so refused in an Enemy group) with the Rival Summoner as their captain.
 	const GORRRE = ['```ds-statblock', 'name: Gorrre', 'stamina: 17 | 17', 'metadata:', '  scc: mcdm.summoner.v1/monster.minion.summoner.demon.statblock/gorrre', '```', ''].join('\n');
 	const D4 = `heroes:
   - name: Kaela
@@ -304,7 +304,6 @@ enemy_groups:
     is_squad: true
     creatures:
       - statblock: Gorrre
-        max_stamina: 10
         amount: 4
         squad_role: minion
       - name: Rival Summoner
@@ -318,7 +317,7 @@ enemy_groups:
 		expect(group.getAttribute('data-refused')).toBeNull();
 		const refused = q(group, '.dse-init__refused');
 		expect(q(refused, '.dse-init__refused-msg').textContent).toBe(
-			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet.",
+			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet. To use it as an enemy, give it its own max_stamina.",
 		);
 		expect(refused.querySelector('button, input, [data-dse-control]')).toBeNull();
 		expect(group.querySelector('.dse-init__refused-note')).toBeNull();
@@ -337,6 +336,17 @@ enemy_groups:
 		await settle();
 		expect(writes()).toHaveLength(1);
 		expect(writes()[0]).toBe(`${D4}\n    has_taken_turn: true`);
+	});
+
+	test('SC-733: give the Gorrre its own max_stamina and it is a converted enemy: a squad row for each minion, no refused message, a pool of 4 x 10', async () => {
+		const converted = D4.replace('      - statblock: Gorrre\n', '      - statblock: Gorrre\n        max_stamina: 10\n');
+		expect(converted).not.toBe(D4);
+		const { root } = await mount(converted, { notes: { 'Gorrre.md': GORRRE } });
+		const group = q(root, '.dse-init__group--enemies .dse-init__groupbody');
+		expect(group.querySelector('.dse-init__refused')).toBeNull();
+		expect(group.getAttribute('data-squad')).not.toBeNull();
+		expect(all(group, '.dse-init__cell[data-squad-role="minion"]').length).toBeGreaterThan(0);
+		expect(group.textContent).not.toContain("can't be an enemy");
 	});
 });
 

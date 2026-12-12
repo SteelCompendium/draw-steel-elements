@@ -9,7 +9,7 @@ import {
 	repairNonFinite,
 	statblockStaminaNumber,
 } from '@model/StatblockStamina';
-import { heroSideKindOf, heroSideRefusal } from '@model/HeroSide';
+import { heroSideKindOf, heroSideRefusal, heroSideRefusalKind } from '@model/HeroSide';
 
 describe('SC-393: readStatblockStamina', () => {
 	test.each([
@@ -132,15 +132,51 @@ describe('SC-393: which statblocks belong to a hero', () => {
 	test('the refusal names the creature and its kind, and says what to do (a summoner minion cannot be tracked yet)', () => {
 		expect(heroSideRefusal('Wolf', 'companion')).toBe("Wolf is a beastheart companion. It belongs to a hero, so it can't be an enemy. Move it under heroes.");
 		expect(heroSideRefusal('Gorrre', 'summoner-minion')).toBe(
-			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet.",
+			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet. To use it as an enemy, give it its own max_stamina.",
 		);
 		expect(heroSideRefusal('Violent', 'retainer')).toContain('is a retainer.');
 		// The builder has no heroes section: it says where the fix is made.
 		expect(heroSideRefusal('Wolf', 'companion', 'builder')).toBe(
 			"Wolf is a beastheart companion. It belongs to a hero, so it can't be an enemy. Add it to the Heroes list of the generated tracker.",
 		);
-		expect(heroSideRefusal('Gorrre', 'summoner-minion', 'builder')).toContain("Summoner minions can't be tracked yet.");
+		// SC-733: the builder never writes a max_stamina, so it gets no hint about one.
+		expect(heroSideRefusal('Gorrre', 'summoner-minion', 'builder')).toBe(
+			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet.",
+		);
 		expect(heroSideRefusal('Earth', 'summon')).toContain('is a summon.');
 		expect(heroSideRefusal('Aspect', 'champion')).toContain('is a summoner champion.');
+	});
+});
+
+describe('SC-733: a summoner minion with an authored max_stamina the reader accepts is not refused', () => {
+	const MINION = 'mcdm.summoner.v1/monster.minion.summoner.fey.statblock/gorrre';
+	const RETAINER_MINION = 'mcdm.summoner.v1/monster.retainer.summoner.minion.statblock/gorrre';
+
+	test.each([[10], ['10'], [' 10 ']])('a summoner minion with max_stamina %p is an enemy (null), both minion code shapes', (max) => {
+		expect(heroSideRefusalKind(MINION, max)).toBeNull();
+		expect(heroSideRefusalKind(`scc.v1:${MINION}`, max)).toBeNull();
+		expect(heroSideRefusalKind(RETAINER_MINION, max)).toBeNull();
+	});
+
+	test.each([[undefined], [null], [''], [0], [-3], [60.5], ['60.5'], ['0'], ['= yours'], ['5 | 6'], [NaN], [Infinity]])(
+		'a summoner minion with max_stamina %p is still refused: the reader says "not set" or nothing',
+		(max) => {
+			expect(heroSideRefusalKind(MINION, max)).toBe('summoner-minion');
+		},
+	);
+
+	test.each([
+		['mcdm.beastheart.v1/monster.companion.beastheart.statblock/wolf', 'companion'],
+		['mcdm.summoner.v1/monster.champion.summoner.demon.statblock/aspect', 'champion'],
+		['mcdm.monsters.v1/monster.retainer.statblock/violent', 'retainer'],
+		['mcdm.heroes.v1/monster.summon.elementalist.statblock/source-of-earth', 'summon'],
+	])('%s keeps its refusal whatever max_stamina it has (%s)', (code, kind) => {
+		expect(heroSideRefusalKind(code, 40)).toBe(kind);
+	});
+
+	test('with no authored max (the builder), it is exactly heroSideKindOf; an enemy code stays null', () => {
+		expect(heroSideRefusalKind(MINION)).toBe('summoner-minion');
+		expect(heroSideRefusalKind('mcdm.monsters.v1/monster.goblin.statblock/goblin-spinecleaver', 40)).toBeNull();
+		expect(heroSideRefusalKind(undefined, 40)).toBeNull();
 	});
 });

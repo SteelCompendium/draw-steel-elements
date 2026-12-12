@@ -46,7 +46,10 @@ describe('SC-393 item 1: a creature that belongs to a hero is refused in an Enem
 		['Aspect', "Demon Lords Aspect is a summoner champion. It belongs to a hero, so it can't be an enemy. Move it under heroes."],
 		['Violent', "Violent is a retainer. It belongs to a hero, so it can't be an enemy. Move it under heroes."],
 		['Earth', "Source of Earth is a summon. It belongs to a hero, so it can't be an enemy. Move it under heroes."],
-		['Gorrre', "Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet."],
+		[
+			'Gorrre',
+			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet. To use it as an enemy, give it its own max_stamina.",
+		],
 	])('%s: refused with the plain message, and no error', async (note, message) => {
 		const { refs } = makeEnv();
 		const source = `heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - statblock: ${note}\n        amount: 1\n`;
@@ -110,6 +113,78 @@ enemy_groups:
 		expect(model.heroes[0].max_stamina).toBe(30);
 		expect(staminaNotSetOf(model.heroes[0])).toBeUndefined();
 	});
+});
+
+describe('SC-733: a summoner minion with its own max_stamina is a converted enemy', () => {
+	const group = (creatureLines: string, extra = ''): string =>
+		`heroes: []\nenemy_groups:\n  - name: Squad\n    is_squad: true\n    creatures:\n${creatureLines}${extra}`;
+	const GORRRE = (max: string): string => `      - statblock: Gorrre\n        max_stamina: ${max}\n        amount: 4\n        squad_role: minion\n`;
+
+	test.each([['10'], ['"10"']])('max_stamina: %s is accepted: not refused, the squad pool is max x amount = 40, and the note is not touched', async (max) => {
+		const { refs } = makeEnv();
+		const source = group(GORRRE(max));
+		const model = await load(source, refs);
+		const squad = model.enemy_groups[0];
+		const gorrre = squad.creatures[0];
+		expect(refusalOf(gorrre)).toBeUndefined();
+		expect(staminaNotSetOf(gorrre)).toBeUndefined();
+		expect(gorrre.max_stamina).toBe(10); // the authored value wins over the statblock's 17
+		expect(minionPoolOf(squad, gorrre)).toBe(40);
+		expect(liveCreatures(squad)).toHaveLength(1);
+	});
+
+	test('a converted minion behaves as any enemy minion: the captain bonus is applied to the pool, even beside a second minion entry (deferred pool)', async () => {
+		const { refs } = makeEnv();
+		const source = group(
+			`${GORRRE('10').replace('squad_role: minion', 'squad_role: minion\n        with_captain_stamina: 2')}      - statblock: Ogre\n        amount: 1\n        squad_role: minion\n      - name: Rival Summoner\n        max_stamina: 60\n        amount: 1\n        squad_role: captain\n`,
+		);
+		const model = await load(source, refs);
+		const squad = model.enemy_groups[0];
+		const [gorrre, ogre] = squad.creatures;
+		expect([refusalOf(gorrre), refusalOf(ogre)]).toEqual([undefined, undefined]);
+		expect(minionPoolOf(squad, gorrre)).toBe(48); // (10 + 2) x 4, a captain is attached
+		expect(gorrre.captain_bonus_active).toBe(true);
+		expect(minionPoolOf(squad, ogre)).toBe(60);
+	});
+
+	test('a retainer summoner minion (monster.retainer.summoner.minion.*) is a summoner-minion kind too, so it is lifted the same way', async () => {
+		const { app, refs } = makeEnv();
+		app.vault.setFile('RetMinion.md', dsNote(['name: Ret Gorrre', 'stamina: 5 | 5', 'metadata:', '  scc: mcdm.summoner.v1/monster.retainer.summoner.minion.statblock/gorrre']));
+		const mk = (max: string): string => group(`      - statblock: RetMinion\n${max}        amount: 2\n        squad_role: minion\n`);
+		const lifted = await load(mk('        max_stamina: 8\n'), refs);
+		expect(refusalOf(lifted.enemy_groups[0].creatures[0])).toBeUndefined();
+		expect(minionPoolOf(lifted.enemy_groups[0], lifted.enemy_groups[0].creatures[0])).toBe(16);
+		const refused = await load(mk(''), refs);
+		expect(refusalOf(refused.enemy_groups[0].creatures[0])).toContain('is a summoner minion.');
+	});
+
+	test.each([['0'], ['-3'], ['60.5'], ['"60.5"'], ['= yours'], ['5 | 6'], ['.nan'], ['lots']])(
+		'max_stamina: %s is "not set" to the reader, so the minion is still refused with the hint, and the note is byte-identical',
+		async (max) => {
+			const { refs } = makeEnv();
+			const source = group(GORRRE(max)).replace(/\n$/, '');
+			const model = await load(source, refs);
+			const gorrre = model.enemy_groups[0].creatures[0];
+			expect(refusalOf(gorrre)).toBe(
+				"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet. To use it as an enemy, give it its own max_stamina.",
+			);
+			expect(liveCreatures(model.enemy_groups[0])).toEqual([]);
+			expect(serialize(model)).toBe(source);
+		},
+	);
+
+	test.each([['Wolf', 'a beastheart companion'], ['Aspect', 'a summoner champion'], ['Violent', 'a retainer'], ['Earth', 'a summon']])(
+		'%s with its own max_stamina is STILL refused: only summoner minions are lifted',
+		async (note, kind) => {
+			const { refs } = makeEnv();
+			const source = `heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - statblock: ${note}\n        max_stamina: 40\n        amount: 1`;
+			const model = await load(source, refs);
+			const creature = model.enemy_groups[0].creatures[0];
+			expect(refusalOf(creature)).toContain(`is ${kind}.`);
+			expect(refusalOf(creature)).not.toContain('max_stamina');
+			expect(serialize(model)).toBe(source);
+		},
+	);
 });
 
 describe('SC-393 item 3: text stamina is "Stamina not set", never NaN', () => {
@@ -456,7 +531,6 @@ describe('SC-393 r6: a refused entry is persisted exactly as the note had it, wh
       - statblock: Gorrre
         amount: 4
         squad_role: minion
-        max_stamina: 10
         instances:
           - id: 1
             conditions: []

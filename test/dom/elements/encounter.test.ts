@@ -596,4 +596,29 @@ describe('SC-393: the builder hands the tracker a Stamina it can use, and refuse
 		expect(body).toContain('statblock: scc.v1:' + GOBLIN_CODE);
 		expect(body).not.toContain('panther');
 	});
+
+	test('SC-733: a summoner minion row stays refused in the builder (it writes no max_stamina to lift the refusal), without the tracker\'s max_stamina hint', async () => {
+		const { vault, deps } = makeCompendiumDeps();
+		loadMdDseFixture(vault, GOBLIN_REL);
+		// A summoner minion statblock made from the companion fixture: same shape, its own code and path.
+		const GORRRE_REL = 'monster/minion/summoner/fey/statblock/gorrre.md';
+		const text = fs
+			.readFileSync(path.join(__dirname, '../../fixtures/md-dse', PANTHER_REL), 'utf8')
+			.replace(/monster\.companion\.beastheart\.statblock\/panther/g, 'monster.minion.summoner.fey.statblock/gorrre')
+			.replace(/monster\/companion\/beastheart\/statblock/g, 'monster/minion/summoner/fey/statblock')
+			.replace(/beastheart\.v1/g, 'summoner.v1')
+			.replace(/^name: Panther$/gm, 'name: Gorrre')
+			.replace(/^stamina: = yours$/gm, 'stamina: 5 | 5');
+		vault.setFile(`DS Compendium/${GORRRE_REL}`, text);
+		const rows = `${GOBLIN_ROW}\n  - code: "scc.v1:mcdm.summoner.v1/monster.minion.summoner.fey.statblock/gorrre"\n    count: 4`;
+		const host = makeHost('ds-encounter');
+		await new ElementPipeline(deps).run(encounterElement, encounterBody({ partyYaml: CONFIGURED_PARTY, monstersYaml: rows }), host);
+		const root = host.containerEl.firstElementChild as HTMLElement;
+		const degraded = root.querySelector('.dse-enc__row--degraded') as HTMLElement;
+		expect(degraded.textContent).toContain("Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked yet.");
+		expect(degraded.textContent).not.toContain('give it its own max_stamina');
+		const body = await handedOff(vault, deps, rows);
+		expect(body).toContain('statblock: scc.v1:' + GOBLIN_CODE);
+		expect(body).not.toContain('gorrre');
+	});
 });

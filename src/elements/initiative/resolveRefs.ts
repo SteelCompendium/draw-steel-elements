@@ -48,7 +48,7 @@ import {
 	staminaNotSetOf,
 } from './model';
 import { mergeStatblockStamina } from '@model/StatblockStamina';
-import { heroSideKindOf, heroSideRefusal } from '@model/HeroSide';
+import { heroSideRefusal, heroSideRefusalKind } from '@model/HeroSide';
 
 /** The fields the legacy merge reads off a resolved statblock payload. */
 interface StatblockFields {
@@ -179,7 +179,8 @@ Are there multiple instances of the '${hero.statblock}' file in your vault? If s
 					if (data) {
 						if (!creature.name && data.name) creature.name = data.name as string;
 						// SC-393: a statblock that belongs to a hero is refused in an Enemy group; its Stamina is not read at all.
-						const kind = heroSideKindOf(resolved?.scc ?? data.metadata?.scc);
+						// SC-733: except a summoner minion whose entry has its own `max_stamina` (parse left only a value the reader accepts).
+						const kind = heroSideRefusalKind(resolved?.scc ?? data.metadata?.scc, creature.max_stamina);
 						if (kind) markRefused(creature, heroSideRefusal(creature.name ?? '', kind));
 						else mergeStamina(creature, data.stamina);
 						if (!creature.image && data.image) creature.image = data.image as string;
