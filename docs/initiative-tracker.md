@@ -223,16 +223,16 @@ so it can't be an enemy. Move it under heroes.*
   are the hero side). The Rival Summoner and its own summons are enemies. A statblock you
   wrote inline in your note has no code and isn't checked.
 - A companion, champion, retainer or summon can go under **heroes**. **A summoner minion
-  can't go under heroes:** a squad can only live in an enemy group, and heroes are single
-  characters, so the tracker has no place for a hero's minions.
+  doesn't belong under heroes:** a squad can only live in an enemy group, and heroes are
+  single characters, so it would be drawn as one creature with one minion's Stamina.
 - **A summoner minion is an enemy when you give it its own `max_stamina:`.** The Summoner book
   lets a Director turn a summoner's minions into enemies, and that conversion always sets a new
   Stamina. A summoner minion in an enemy group whose entry has a `max_stamina:` line (a whole
   number above 0) is tracked like any enemy minion: that number is each minion's Stamina, the
   squad's pool is that number times `amount`, and a captain's bonus works as usual. Without
   that line, or with one that means "not set" (`0`, a negative number, a decimal, text), the
-  row says so. This applies to summoner minions only: a companion, champion, retainer or
-  summon with a `max_stamina:` is still refused. The encounter builder never writes
+  row says so. This applies to summoner minions only (this includes a retainer's summoner
+  minions): a companion, champion, retainer or summon with a `max_stamina:` is still refused. The encounter builder never writes
   `max_stamina:` for these, so it still leaves them out.
 
 ### Tick off actions as they're used
