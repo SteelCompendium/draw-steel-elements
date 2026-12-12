@@ -781,22 +781,27 @@ describe('SC-439 census: the negotiation tracker, scoped by container', () => {
 			idsIn(root).forEach((id) => seen.add(id));
 			document.body.innerHTML = '';
 		}
-		// the native menu's one item is outside the card: open the menu and read what the product stamped on it
+		// the native menu's items are outside the card: open the menu and read what the product stamped on each
 		const root = await mountNegotiation(negoFixture('basic'));
 		root.querySelector<HTMLElement>('[data-dse-control="negotiation.menu"]')!.click();
-		const itemEl = (Menu.lastMenu!.items[0] as unknown as { dom: HTMLElement }).dom;
-		if (itemEl.hasAttribute('data-dse-control')) seen.add(itemEl.getAttribute('data-dse-control') as string);
+		for (const item of Menu.lastMenu!.items) {
+			const itemEl = (item as unknown as { dom: HTMLElement }).dom;
+			if (itemEl.hasAttribute('data-dse-control')) seen.add(itemEl.getAttribute('data-dse-control') as string);
+		}
 		expect(Object.keys(negotiationManifest.controls).filter((id) => !seen.has(id))).toEqual([]);
 	});
 
-	test('the Reset menu item is a native node outside the card: it carries negotiation.menu.reset (the manifest\'s id) and nothing else is stamped on the menu', async () => {
+	test('the two menu items are native nodes outside the card: they carry negotiation.menu.reset and negotiation.menu.reset-argument (the manifest\'s ids) and nothing else is stamped on the menu', async () => {
 		const root = await mountNegotiation(negoFixture('basic'));
 		root.querySelector<HTMLElement>('[data-dse-control="negotiation.menu"]')!.click();
-		expect(Menu.lastMenu!.items).toHaveLength(1);
-		const itemEl = (Menu.lastMenu!.items[0] as unknown as { dom: HTMLElement }).dom;
-		expect(itemEl.getAttribute('data-dse-control')).toBe('negotiation.menu.reset');
-		expect(negotiationIds.has('negotiation.menu.reset')).toBe(true);
-		expect(itemEl.querySelectorAll('[data-dse-control]')).toHaveLength(0);
+		expect(Menu.lastMenu!.items).toHaveLength(2);
+		const ids = ['negotiation.menu.reset', 'negotiation.menu.reset-argument'];
+		Menu.lastMenu!.items.forEach((item, i) => {
+			const itemEl = (item as unknown as { dom: HTMLElement }).dom;
+			expect(itemEl.getAttribute('data-dse-control')).toBe(ids[i]);
+			expect(negotiationIds.has(ids[i])).toBe(true);
+			expect(itemEl.querySelectorAll('[data-dse-control]')).toHaveLength(0);
+		});
 	});
 
 	test('a read-only host (canvas) keeps every node identified, and offers no menu, no Complete and no live seal', async () => {

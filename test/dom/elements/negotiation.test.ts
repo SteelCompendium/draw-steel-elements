@@ -797,7 +797,7 @@ describe('T-7: reset menu — per-instance (CB-4), resetData + rebuild + persist
 		Menu.lastMenu = null;
 	});
 
-	test('the options button is a REAL labelled button; its menu offers exactly Reset negotiation; clicking resets the model, rebuilds the DOM, and persists the reset bytes', async () => {
+	test('the options button is a REAL labelled button; its menu offers Reset negotiation, then Reset argument (GH #21); clicking Reset negotiation resets the model, rebuilds the DOM, and persists the reset bytes', async () => {
 		jest.useFakeTimers();
 		const pipeline = new ElementPipeline(makeDeps());
 		const host = makeHost();
@@ -814,9 +814,11 @@ describe('T-7: reset menu — per-instance (CB-4), resetData + rebuild + persist
 		expect(button.getAttribute('aria-label')).toBe('Negotiation options');
 		button.click();
 		const menu = Menu.lastMenu!;
-		expect(menu.items).toHaveLength(1);
+		expect(menu.items).toHaveLength(2);
 		expect(menu.items[0].title).toBe('Reset negotiation');
 		expect(menu.items[0].icon).toBe('rotate-ccw');
+		expect(menu.items[1].title).toBe('Reset argument');
+		expect(menu.items[1].icon).toBe('eraser');
 
 		menu.items[0].onClickCallback!();
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
@@ -860,6 +862,116 @@ describe('T-7: reset menu — per-instance (CB-4), resetData + rebuild + persist
 		// …and B is untouched: no extra write, DOM still shows ITS mutation.
 		expect(hostB.replaceSource).toHaveBeenCalledTimes(1);
 		expect(checkedPatience(rootB)).toEqual([1]);
+	});
+});
+
+describe('GH #21: ⋮ → Reset argument clears the argument in progress, in place, and keeps the standing', () => {
+	afterEach(() => {
+		jest.useRealTimers();
+		Notice.notices.length = 0;
+		Menu.lastMenu = null;
+	});
+
+	const resetArgument = (root: HTMLElement): void => {
+		menuBtn(root)!.click();
+		const item = Menu.lastMenu!.items[1];
+		expect(item.title).toBe('Reset argument');
+		item.onClickCallback!();
+	};
+
+	test('chips, a modifier and the chosen tier clear; Interest, Patience and a spent motivation stay; one write of the argument back to its defaults', async () => {
+		jest.useFakeTimers();
+		const pipeline = new ElementPipeline(makeDeps());
+		const host = makeHost();
+		const root = await renderFrodo(pipeline, host);
+
+		// A moved standing and a spent motivation (write #1), then an argument in progress (write #2).
+		patienceSlot(root, 2).click();
+		spentChip(root, 'Peace').click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		motivationChip(root, 'Higher Authority').click();
+		pitfallChip(root, 'Power').click();
+		modBox(root, 'NPC caught a lie').click();
+		tierRadios(root)[2].click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		expect(host.replaceSource).toHaveBeenCalledTimes(2);
+		expect(completeBtn(root)!.disabled).toBe(false);
+
+		resetArgument(root);
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+
+		// In place: the same root, every chip unpressed, the modifier unticked, no tier chosen, Complete disarmed.
+		expect(host.containerEl.firstElementChild).toBe(root);
+		expect(motivationChip(root, 'Higher Authority').getAttribute('aria-pressed')).toBe('false');
+		expect(pitfallChip(root, 'Power').getAttribute('aria-pressed')).toBe('false');
+		expect(modBox(root, 'NPC caught a lie').checked).toBe(false);
+		expect(tierRadios(root).map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'false']);
+		expect(completeBtn(root)!.disabled).toBe(true);
+		expect(hintEl(root).textContent).toBe(PICK_HINT);
+		// The standing and the spent motivation are untouched, and no Notice (nothing was rebuilt).
+		expect(checkedPatience(root)).toEqual([2]);
+		expect(spentChip(root, 'Peace').getAttribute('aria-pressed')).toBe('true');
+		expect(Notice.notices).toEqual([]);
+
+		expect(host.replaceSource).toHaveBeenCalledTimes(3);
+		expect(host.replaceSource.mock.calls[2][0]).toBe(
+			legacyBytes(frodoYaml, (m) => {
+				m.current_patience = 2;
+				m.motivations[1].hasBeenAppealedTo = true;
+			}),
+		);
+	});
+
+	test('a chosen tier alone (session-only) is cleared with no write', async () => {
+		jest.useFakeTimers();
+		const pipeline = new ElementPipeline(makeDeps());
+		const host = makeHost();
+		const root = await renderFrodo(pipeline, host);
+
+		tierRadios(root)[1].click();
+		expect(completeBtn(root)!.disabled).toBe(false);
+		resetArgument(root);
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+
+		expect(tierRadios(root).map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'false']);
+		expect(completeBtn(root)!.disabled).toBe(true);
+		expect(host.replaceSource).not.toHaveBeenCalled();
+	});
+
+	test('an argument that holds only a Director\'s own key is still written: the key ends with the argument (SC-637)', async () => {
+		jest.useFakeTimers();
+		const pipeline = new ElementPipeline(makeDeps());
+		const host = makeHost();
+		await pipeline.run(negotiationElement, `currentArgument:\n  arg_note: this argument only\n${frodoYaml}`, host);
+		const root = host.containerEl.firstElementChild as HTMLElement;
+
+		resetArgument(root);
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+
+		expect(host.replaceSource).toHaveBeenCalledTimes(1);
+		expect((parseYaml(host.replaceSource.mock.calls[0][0]) as Record<string, unknown>).currentArgument).not.toHaveProperty('arg_note');
+	});
+
+	test('on an ended negotiation the item still clears the chips left on it, in one write; the band stays and Complete stays off', async () => {
+		jest.useFakeTimers();
+		const pipeline = new ElementPipeline(makeDeps());
+		const host = makeHost();
+		await pipeline.run(negotiationElement, `currentArgument:\n  pitfallsUsed:\n    - Power\n${frodoAt(3, 0)}`, host);
+		const root = host.containerEl.firstElementChild as HTMLElement;
+		expect(bandEl(root)).not.toBeNull();
+		expect(pitfallChip(root, 'Power').getAttribute('aria-pressed')).toBe('true');
+
+		resetArgument(root);
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+
+		expect(pitfallChip(root, 'Power').getAttribute('aria-pressed')).toBe('false');
+		expect(bandEl(root)).not.toBeNull();
+		expect(completeBtn(root)!.disabled).toBe(true);
+		expect(hintEl(root).textContent).toBe(OVER_HINT);
+		expect(host.replaceSource).toHaveBeenCalledTimes(1);
+		const written = parseYaml(host.replaceSource.mock.calls[0][0]) as Record<string, any>;
+		expect(written.currentArgument.pitfallsUsed).toEqual([]);
+		expect(written.current_patience).toBe(0);
 	});
 });
 

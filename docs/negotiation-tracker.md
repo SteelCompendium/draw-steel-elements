@@ -105,6 +105,9 @@ buttons and boxes for the next argument. Interest and Patience always stay betwe
 A row you've picked stays picked when you change a button or a box, so you can correct a
 mistake without picking again.
 
+To drop an argument without applying it, click **⋮** and choose **Reset argument** (see
+[Start over](#start-over)).
+
 Hover **Appeals to Motivation** to see the rule: if the heroes appeal to a Motivation without
 mentioning a Pitfall, the Argument Test is **Medium** difficulty.
 
@@ -183,6 +186,10 @@ wrote, marks every motivation unspent, and clears the argument you were building
 clears the banner, unless your own starting values are already an ending (an
 `initial_interest` of 0 or 5, or an `initial_patience` of 0). If you didn't write the
 `initial_` lines, Reset goes to Interest 2 and Patience 5.
+
+To clear only the argument you're building, choose **Reset argument** instead. It clears the
+pressed buttons, the ticked boxes, the chosen row and any lines you added under
+`currentArgument`. Interest, Patience and spent motivations stay as they are.
 
 ---
 

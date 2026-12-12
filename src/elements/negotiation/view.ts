@@ -20,7 +20,8 @@
 //    book's three stop conditions. ONE callback, `refreshStanding()`, repaints all of it in
 //    place — both tracks, both readouts, the now-tag, the band, `data-ended` on .dse-nt and
 //    the argument area's static-roll/Complete state — whenever the standing changes (a seal
-//    click, a keyboard move, Complete Argument). Reset rebuilds the whole view as before.
+//    click, a keyboard move, Complete Argument). Reset rebuilds the whole view as before;
+//    the menu's Reset argument (GH #21) clears only the argument in progress, in place.
 //
 // PERSISTENCE IS UNTOUCHED (byte-compat bar): the NegotiationData model + serialize
 // path are exactly the Plan 05 wrappers; sub-views mutate this.model then call the
@@ -247,7 +248,7 @@ export class NegotiationView extends ElementView<NegotiationData> {
 			owner,
 		);
 
-		// The menu's only item is Reset — a write action, so it is gated on canPersist
+		// The menu's items (Reset negotiation, Reset argument) are write actions, so it is gated on canPersist
 		// (F1 §4.4: read-only surfaces render without dead-end write affordances).
 		if (!this.cx.host.canPersist) return;
 
@@ -276,6 +277,15 @@ export class NegotiationView extends ElementView<NegotiationData> {
 						// e2e driver can address it; attribute only, and a no-op where the field is absent.
 						const itemEl = (item as unknown as { dom?: HTMLElement }).dom;
 						if (itemEl) stampControl(itemEl, 'negotiation.menu.reset');
+					});
+					// GH #21: clear the argument in progress (chips, modifiers, chosen tier) without resolving it, in place.
+					m.addItem((item) => {
+						item
+							.setTitle('Reset argument')
+							.setIcon('eraser')
+							.onClick(() => this.argument?.resetArgument());
+						const itemEl = (item as unknown as { dom?: HTMLElement }).dom;
+						if (itemEl) stampControl(itemEl, 'negotiation.menu.reset-argument');
 					});
 					// SC-648: a click raised by Enter / Space has no pointer (clientX / clientY are 0), so
 					// showAtMouseEvent would put the menu in the window's top-left corner. Anchor it under the

@@ -1,5 +1,5 @@
 // ds-negotiation (src/elements/negotiation/view.ts and the views it mounts from src/drawSteelAdmonition/negotiation/):
-// the card's options button and its native Reset menu, the two-tab actions area, the Patience and Interest tracks, the
+// the card's options button and its native menu (Reset negotiation, Reset argument), the two-tab actions area, the Patience and Interest tracks, the
 // "Make an Argument" tab (appeal / mention chips, three modifier checkboxes, the tier radiogroup, Complete Argument) and
 // the Motivations cards' Spent chips (SC-439). The "Learn Motivation/Pitfall" tab, the end band and the card head are text:
 // nothing in them is interactive, so they list no control.
@@ -24,12 +24,14 @@ const RADIO_KEYS = ['press:ArrowRight', 'press:ArrowLeft', 'press:ArrowDown', 'p
 
 export default surface('negotiation', {
 	controls: {
-		// -- R. The card's options button (a real icon button, top right) opens Obsidian's own Menu, whose only item is
-		//    "Reset negotiation". The menu item is a native node outside the card: it carries its id (`MenuItem.dom`) and is
-		//    clicked. Focus never moves onto a menu item (it stays on the options button while the menu's own Scope takes
-		//    ArrowDown and Enter), so a key for it is `dse.aimedAt('negotiation.menu.reset')`, as Escape is for the modal X.
-		'negotiation.menu': c(['click', 'press:Enter', 'press:Space'], ['R01', 'R02', 'R06', 'R07', 'R08']),
+		// -- R. The card's options button (a real icon button, top right) opens Obsidian's own Menu, whose items are
+		//    "Reset negotiation" and "Reset argument" (GH #21). Each menu item is a native node outside the card: it carries its
+		//    id (`MenuItem.dom`) and is clicked. Focus never moves onto a menu item (it stays on the options button while the
+		//    menu's own Scope takes ArrowDown and Enter), so a key for one is `dse.aimedAt('negotiation.menu.reset')` or
+		//    `dse.aimedAt('negotiation.menu.reset-argument')`, as Escape is for the modal X.
+		'negotiation.menu': c(['click', 'press:Enter', 'press:Space'], ['R01', 'R02', 'R06', 'R07', 'R08', 'R10']),
 		'negotiation.menu.reset': c(['click', 'press:Enter'], ['R01', 'R02', 'R03', 'R05']),
+		'negotiation.menu.reset-argument': c(['click', 'press:Enter'], ['R09', 'R10']),
 
 		// -- T. The two tabs ("Make an Argument", "Learn Motivation/Pitfall"). The tablist moves selection with the arrow
 		//    keys (wrapping, Home / End; selection follows focus); a click selects the clicked tab.
