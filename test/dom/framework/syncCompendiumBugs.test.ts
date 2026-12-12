@@ -294,6 +294,10 @@ describe('SC-699 a failed sync leaves its own files looking like a foreign folde
 		h.server.publish('v1', { 'class/a.md': 'A1', 'rule/b.md': 'B1' });
 		h.vault.failWrites.add(`${ROOT}/rule/b.md`);
 		await h.plugin.syncCompendium().catch(() => {});
+		// Phase 1 writes in parallel (Promise.all), so the failed sync can reject before its write of a.md lands; that write still finishes a
+		// moment later. Wait for it: the defect is the retry finding the failed sync's OWN file. Since SC-653 a folder holding only empty
+		// subfolders syncs with no window, so a retry that raced this write passed or failed by timing (the CI flake).
+		await until(() => h.vault.text(`${ROOT}/class/a.md`) === 'A1', 'the failed sync\'s write of a.md');
 		h.vault.failWrites.clear();
 		Notice.notices.length = 0;
 		await h.plugin.syncCompendium();
