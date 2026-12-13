@@ -265,6 +265,8 @@ describe('RefUnwrapView (spec §1.5 degrade ladder)', () => {
 		const card = root.querySelector('.dse-error-card-message');
 		expect(card?.textContent).toContain('Unknown SCC code');
 		expect(card?.textContent).toContain(CODE);
+		// #290: the card names the command as the command palette shows it.
+		expect(card?.textContent).toContain('Try "Insert Draw Steel: compendium reference".');
 	});
 
 	test('resolved code classifies as vault but getEntity() finds nothing indexed: "not renderable" card', async () => {

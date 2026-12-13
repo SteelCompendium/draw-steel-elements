@@ -13,6 +13,7 @@ import { referenceAliasForType, snapshotAliasForType } from '@/services/typeAdap
 import { insertBlock, refuseInsert } from './blockInsert';
 import { wrapFence } from './scaffold';
 import { CompendiumSearchModal } from './CompendiumSearchModal';
+import { INSERT_COMPENDIUM_REFERENCE } from './commandNames';
 
 /** Reference block (OD-D6-6 default): a fenced block whose body is just the bare SCC code
  *  — live-updates with the compendium, smallest possible note. Since SC-149 the fence is
@@ -271,7 +272,7 @@ export async function insertFullBlock(
 	const alias = snapshotAliasForType(entity.type);
 	if (alias === null) {
 		new Notice(
-			`No snapshot for "${entity.name}" (${entity.type || 'unknown type'}) — use "Insert Draw Steel: compendium reference" instead.`,
+			`No snapshot for "${entity.name}" (${entity.type || 'unknown type'}) — use "${INSERT_COMPENDIUM_REFERENCE}" instead.`,
 		);
 		return false;
 	}
@@ -404,7 +405,7 @@ export function registerCompendiumInsertCommands(
 
 	plugin.addCommand({
 		id: 'insert-compendium-reference',
-		name: 'Insert Draw Steel: compendium reference',
+		name: INSERT_COMPENDIUM_REFERENCE,
 		editorCallback: (editor: Editor, ctx: unknown) => {
 			// SC-687: a cursor inside an existing block or the properties is refused now, not after the user has searched and picked.
 			if (refuseInsert(editor)) return;

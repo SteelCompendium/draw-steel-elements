@@ -28,6 +28,7 @@ import { withReference } from '@/elements/shared/withReference';
 import type { RefOrInline } from '@/elements/shared/withReference';
 import { normalizeSccTarget } from '@/refs/SccResolver';
 import { adapterForType } from '@/services/typeAdapters';
+import { INSERT_COMPENDIUM_REFERENCE } from '@/authoring/commandNames';
 import { statblockElement } from '@/elements/statblock/definition';
 import { featureElement } from '@/elements/feature/definition';
 import { featureblockElement } from '@/elements/featureblock/definition';
@@ -70,7 +71,7 @@ const WHAT_IT_TAKES =
 	'`ds-scc` renders a synced-compendium entry; its body must be a single SCC code, e.g. `mcdm.heroes.v1/kit/panther`.';
 
 /** The one hint every refusal carries: where to get a correct block from. */
-export const SCC_INSERT_HINT = 'Run "Insert Draw Steel: compendium reference" to search the compendium and write the block for you.';
+export const SCC_INSERT_HINT = `Run "${INSERT_COMPENDIUM_REFERENCE}" to search the compendium and write the block for you.`;
 
 /** An inline SCC link — `[Panther](scc.v1:<code>)`, which is exactly what the insert
  *  modal's Shift action writes into PROSE. Pasting one into a `ds-scc` block is the most
@@ -103,7 +104,7 @@ export function parseSccBody(raw: string): string {
 	if (trimmed.startsWith('[[') || trimmed.startsWith('@')) {
 		throw new Error(
 			`Wikilink and @path references are not supported here — ${WHAT_IT_TAKES} ` +
-				'Use "Draw Steel: Insert compendium reference" to paste the code for an entry.',
+				`Use "${INSERT_COMPENDIUM_REFERENCE}" to paste the code for an entry.`,
 		);
 	}
 	const inlineLink = INLINE_LINK_RE.exec(trimmed);
