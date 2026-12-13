@@ -16,6 +16,18 @@ by these PR rules.
 This repo uses standardized `.repo-docs/` documentation. **Read `.repo-docs/index.md`
 first** -- it contains the reading guide, role-based routing, and links to all other docs.
 
+## Issues
+
+Bugs and feature requests live in this repo's
+[GitHub issues](https://github.com/SteelCompendium/draw-steel-elements/issues), not Linear.
+Code comments, tests and commits cite Linear ids (`SC-###`): open work moved from Linear
+carries `Moved from Linear SC-###` in its footer, so search the issues for the id; an id not
+found there is finished work (`git log --grep SC-###`). Labels: green `DS <Element>` = the
+element; blue = a cross-cutting area (`Compendium Sync`, `Sidebar`, `Authoring`,
+`Saving to note`, …); `tooling` = tests, harness, CI; `deferred from 7.0.0` = built but held
+behind the `experimental` switch; `needs review` = waiting on Scott. Screenshots for moved
+issues are on the orphan `issue-assets` branch.
+
 ## Quick Start
 
 - `npm i` -- install dependencies
