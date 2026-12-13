@@ -170,9 +170,8 @@ intuition: 3
 presence: 2
 ```
 
-Numbers, positive or negative. `2` and `+2` mean the same thing, but don't put quotes
-around them (`"+2"` is drawn as ++2). They are drawn as +2, +3 and so on. A missing one
-shows **N/A**.
+Numbers, positive or negative. `2`, `+2` and `"+2"` mean the same thing. They are drawn
+as +2, +3 and so on. A missing one shows **N/A**.
 
 ### 5. The abilities and traits
 

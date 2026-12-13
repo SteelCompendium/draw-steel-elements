@@ -179,6 +179,13 @@ describe('SC-152 round 3: characteristics rendered through the REAL ElementPipel
 		expect(labels).toEqual(['Might', 'Agility', 'Reason', 'Intuition', 'Presence']);
 	});
 
+	test('#289: quoted scores ("+2", "-1", "0") draw as the plain numbers do, not "++2"', async () => {
+		const { root } = await renderCharacteristics('might: "+2"\nagility: "1"\nreason: "0"\nintuition: "-1"\npresence: "+3"\n');
+
+		const values = Array.from(root.querySelectorAll('.dse-sb__char-v')).map((el) => el.textContent);
+		expect(values).toEqual(['+2', '+1', '+0', '-1', '+3']);
+	});
+
 	test('the merged pref pair (sbCharLine one + sbCharBox off) renders the statblock merged cells, and a pref change REMOUNTS the shape', async () => {
 		const { root, deps } = await renderCharacteristics(SAMPLE);
 		// Default pair (two/off) renders split — proven above. Move to the merged pair:

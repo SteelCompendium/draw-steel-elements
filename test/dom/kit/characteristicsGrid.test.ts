@@ -65,6 +65,21 @@ describe('SC-152: kit/CharacteristicsGrid — renderCharacteristicsRow', () => {
 		expect(formatCharacteristic(NaN)).toBe('N/A');
 	});
 
+	test('#289: a quoted number (the YAML string "+2") is formatted as the number; any other text is N/A', () => {
+		expect(formatCharacteristic('+2')).toBe('+2');
+		expect(formatCharacteristic('2')).toBe('+2');
+		expect(formatCharacteristic(' +2 ')).toBe('+2');
+		expect(formatCharacteristic('0')).toBe('+0');
+		expect(formatCharacteristic('-1')).toBe('-1');
+		expect(formatCharacteristic('+1.5')).toBe('+1.5');
+		expect(formatCharacteristic('+.5')).toBe('+0.5');
+		expect(formatCharacteristic('2.')).toBe('+2');
+		expect(formatCharacteristic('1e1')).toBe('+10');
+		for (const text of ['abc', '2d', '', '   ', '0x10', 'Infinity', '+']) {
+			expect(formatCharacteristic(text)).toBe('N/A');
+		}
+	});
+
 	test('SC-5: value_height/name_height opts arrive as --dse-value-scale/--dse-label-scale setProperty geometry, never inline font-size', () => {
 		const root = document.createElement('div');
 		const row = renderCharacteristicsRow(root, CHARS, {

@@ -107,9 +107,9 @@ Most values don't need quotes. Put **double quotes** around a value when:
 | is a number but you want text | `name: "1984"` | Unquoted, it is read as the number 1984 |
 
 When in doubt, quote a **name or a piece of text**. Quotes around an ordinary word never
-hurt: `name: "Aria"` and `name: Aria` are the same. Don't quote a number you want drawn
-as a number, such as a characteristic score or a Stamina bar's numbers: a quoted `"+2"`
-is drawn as ++2.
+hurt: `name: "Aria"` and `name: Aria` are the same. Don't quote a number you want used
+as a number, such as a Stamina bar's numbers: the block shows an error instead. A quoted
+characteristic score, such as `"+2"`, is fine: it is read as the number.
 
 ## 5. Text that runs over several lines
 
