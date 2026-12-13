@@ -707,3 +707,44 @@ describe('FOLLOWUPS #26: _dse_anchor passthrough', () => {
 		expect(frameworkSerialize(model)).not.toMatch(/_dse_anchor/);
 	});
 });
+
+describe('#258: a current_value that is not a plain number steps as a number', () => {
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	/** One click on the given button, then the debounced write. */
+	async function clickAndWrite(source: string, button: (root: HTMLElement) => HTMLButtonElement) {
+		jest.useFakeTimers();
+		const { host, root } = await renderCounter(source);
+		button(root).click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		return { root, written: host.replaceSource.mock.calls.map((call) => parseYaml(call[0]) as Record<string, unknown>) };
+	}
+
+	test('current_value: "5" shows 5; + writes 6 (not "51", not the max) and − writes 4', async () => {
+		const plus = await clickAndWrite('name: Health\ncurrent_value: "5"\nmax_value: 20', plusBtn);
+		expect(inputEl(plus.root)!.value).toBe('6');
+		expect(plus.written).toEqual([expect.objectContaining({ current_value: 6, max_value: 20 })]);
+
+		const minus = await clickAndWrite('name: Health\ncurrent_value: "5"\nmax_value: 20', minusBtn);
+		expect(minus.written).toEqual([expect.objectContaining({ current_value: 4 })]);
+	});
+
+	test('without a max, + on "5" writes the number 6, not the text "51"', async () => {
+		const { written } = await clickAndWrite('name: Torches\ncurrent_value: "5"', plusBtn);
+		expect(written).toEqual([expect.objectContaining({ current_value: 6 })]);
+	});
+
+	test.each([
+		['a word', 'current_value: abc'],
+		['a map', 'current_value: {a: 1}'],
+		['a list', 'current_value: [1, 2]'],
+		['a boolean', 'current_value: true'],
+		['.nan', 'current_value: .nan'],
+	])('%s shows 0, and + writes 1 (not abc1 / "[object Object]1")', async (_label, line) => {
+		const { root, written } = await clickAndWrite(`name: Torches\n${line}`, plusBtn);
+		expect(inputEl(root)!.value).toBe('1');
+		expect(written).toEqual([expect.objectContaining({ current_value: 1 })]);
+	});
+});

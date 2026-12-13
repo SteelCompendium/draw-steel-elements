@@ -174,3 +174,67 @@ describe('SC-671: counter unknown keys', () => {
 		expect(serialize(fresh)).toBe('');
 	});
 });
+
+describe('#258: a current_value that is not a plain number', () => {
+	test('is read as a number: a quoted number as that number, anything else as 0', () => {
+		expect(parseLikePipeline('current_value: "5"').current_value).toBe(5);
+		expect(parseLikePipeline('current_value: " -3 "').current_value).toBe(-3);
+		expect(parseLikePipeline('current_value: abc').current_value).toBe(0);
+		expect(parseLikePipeline('current_value: {a: 1}').current_value).toBe(0);
+		expect(parseLikePipeline('current_value: [1]').current_value).toBe(0);
+		expect(parseLikePipeline('current_value: .nan').current_value).toBe(0);
+		expect(parseLikePipeline('current_value: "0x10"').current_value).toBe(0);
+		expect(parseLikePipeline('current_value: 0').current_value).toBe(0);
+		expect(parseLikePipeline('current_value: 7').current_value).toBe(7);
+	});
+
+	test('a write that leaves the count alone (a collapse) gives back what was typed, keys and order unchanged', () => {
+		for (const text of [
+			'max_value: 20\ncurrent_value: "5"\nname: Health',
+			'current_value: abc\nname: Health',
+			'current_value:\n  a: 1\nname: Health\nnote: x',
+			'current_value:\n  - 1\n  - 2\nname: Health',
+		]) {
+			expect(roundTrip(text)).toBe(text);
+		}
+	});
+
+	test('once ± changes the count, the plain number is written', () => {
+		const quoted = parseLikePipeline('max_value: 20\ncurrent_value: "5"\nname: Health');
+		quoted.current_value += 1;
+		expect(serialize(quoted)).toBe('max_value: 20\ncurrent_value: 6\nname: Health');
+
+		const word = parseLikePipeline('current_value: abc\nname: Health\nnote: x');
+		word.current_value += 1;
+		expect(serialize(word)).toBe('current_value: 1\nname: Health\nnote: x');
+	});
+
+	test('after a changed count is written, stepping back to the old count writes the number, not the old text', () => {
+		const word = parseLikePipeline('current_value: abc\nname: Health');
+		word.current_value += 1;
+		expect(serialize(word)).toBe('current_value: 1\nname: Health');
+		word.current_value -= 1;
+		expect(serialize(word)).toBe('current_value: 0\nname: Health');
+
+		const quoted = parseLikePipeline('current_value: "5"\nname: Health');
+		quoted.current_value -= 1;
+		serialize(quoted);
+		quoted.current_value += 1;
+		expect(serialize(quoted)).toBe('current_value: 5\nname: Health');
+	});
+
+	test('a + and a − before any write change nothing, so the typed value is kept', () => {
+		const word = parseLikePipeline('current_value: abc\nname: Health');
+		word.current_value += 1;
+		word.current_value -= 1;
+		expect(serialize(word)).toBe('current_value: abc\nname: Health');
+	});
+
+	test('a plain number, an absent key and a bare current_value: are written as before', () => {
+		expect(roundTrip('current_value: 7\nname: Health')).toBe('current_value: 7\nname: Health');
+		expect(roundTrip('name: Health')).toBe('name: Health');
+		const bare = parseLikePipeline('current_value:\nname: Health');
+		expect(bare.current_value).toBe(0);
+		expect(serialize(bare)).toBe('current_value: 0\nname: Health');
+	});
+});
