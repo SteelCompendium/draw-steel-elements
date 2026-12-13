@@ -6,6 +6,8 @@ import {
 } from '../../../src/prefs/catalog';
 import { createPreferenceStore, BUILTIN_DESCRIPTORS } from '../../../src/framework/seams/prefs';
 import type { PreferenceStore, PrefsStorage } from '../../../src/framework/seams/prefs';
+import { createElementRegistry } from '../../../src/framework/registry';
+import { registerFrameworkElementDefinitions } from 'main';
 
 function makeStore(): PreferenceStore {
 	const storage: PrefsStorage = { get: async () => undefined, set: async () => {} };
@@ -499,5 +501,22 @@ test('SC-160 dependsOn: the sub-toggle names its parent, and the parent is an EA
 		expect(order.indexOf(parentKey as string)).toBeLessThan(order.indexOf(descriptor.key as string));
 		// Only a toggle-shaped parent has an on/off state to depend ON.
 		expect(parentUi.control).toBe('toggle');
+	}
+});
+
+// #288: the settings screen is part of the release, so no setting's label or description may name a block that is held
+// back from it: any name (alias included, e.g. `ds-roll`, `ds-r`, `ds-power-roll`) of an element with `deferred: true`.
+// The list comes from the registry, so it follows an element that is deferred or ships.
+test('no setting label or description names a held-back block (ds-roll, ds-party, …)', () => {
+	const registry = createElementRegistry();
+	registerFrameworkElementDefinitions(registry);
+	const heldBack = registry.all().filter((def) => def.deferred === true).flatMap((def) => [...def.aliases]);
+	expect(heldBack).toContain('ds-roll');
+	const escaped = heldBack.map((alias) => alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+	const named = new RegExp(`(?<![\\w-])(${escaped.join('|')})(?![\\w-])`, 'i');
+	for (const descriptor of DSE_PREF_DESCRIPTORS) {
+		const ui = prefUi(descriptor);
+		const text = `${ui?.label ?? ''} ${ui?.help ?? ''}`;
+		expect({ key: descriptor.key, named: named.exec(text)?.[0] ?? null }).toEqual({ key: descriptor.key, named: null });
 	}
 });

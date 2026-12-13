@@ -629,7 +629,7 @@ export const DSE_PREF_DESCRIPTORS: readonly PrefDescriptor[] = [
 		key: 'rollingEnabled', default: false,
 		ui: {
 			group: 'Rolling', label: 'Enable rolling', control: 'toggle',
-			help: 'Add a dice roller to rendered ability cards (feature, featureblock, statblock). Off — the default — renders cards exactly as before. The ds-roll element always rolls; authoring one is its own opt-in.',
+			help: 'Add a dice roller to rendered ability cards (feature, featureblock, statblock). Off — the default — renders cards exactly as before.',
 		},
 	}),
 	d({
