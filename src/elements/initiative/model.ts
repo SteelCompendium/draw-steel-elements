@@ -53,6 +53,7 @@
 // against the unchanged legacy parseEncounterData; the legacy writer's bytes on a fully-authored
 // source) and test/dom/elements/initiative-default-keys.test.ts (the writes through the pipeline).
 import { stringifyYaml } from 'obsidian';
+import type { TFile } from 'obsidian';
 import type {
 	Condition,
 	Creature,
@@ -327,7 +328,7 @@ function rememberAuthored(creature: Creature): void {
 	authoredCreatures.set(creature, deepCopy(creature));
 }
 
-/** Refuse `creature`: it belongs to a hero, so its Enemy-group row shows `message` and nothing else. */
+/** Refuse `creature`: it belongs to a hero, so its Enemy-group row shows `message` (and its statblock link, GH #78) and nothing else. */
 export function markRefused(creature: Creature, message: string): void {
 	refusals.set(creature, message);
 }
@@ -335,6 +336,25 @@ export function markRefused(creature: Creature, message: string): void {
 /** The refusal message of a creature, or undefined when it is an ordinary enemy. */
 export function refusalOf(creature: Creature): string | undefined {
 	return refusals.get(creature);
+}
+
+// ---- GH #78: the statblock link (the note a `statblock:` string resolved to) ----
+// Like the SC-393 records above: a fact about a loaded entry, not note content (the `statblock` string stays as written), so it is kept
+// off the entry. Every parse builds new entries and resolveRefs records each one afresh, and a resolve that finds no note clears the
+// record, so an entry never keeps a link from an earlier resolve.
+const statblockFiles = new WeakMap<object, TFile>();
+
+/** Record the note `actor`'s `statblock:` string resolved to (resolveRefs); `undefined` (no note) clears it. */
+export function setStatblockFile(actor: Hero | Creature, file: TFile | undefined): void {
+	if (file) statblockFiles.set(actor, file);
+	else statblockFiles.delete(actor);
+}
+
+/** The vault note a hero's or creature's `statblock:` string resolved to, or undefined: no string, an inline statblock, or a ref that
+ *  gave no file. A ref to a note whose block is empty (parses to null) records none either. A `TFile`, not a path, so a link reads
+ *  the note's path at click time and follows a rename. */
+export function statblockFileOf(actor: Hero | Creature): TFile | undefined {
+	return statblockFiles.get(actor);
 }
 
 /** The creatures of `group` the tracker runs: all of them, less the refused ones. Scott's item 1: "refuse just that row": the rest of the

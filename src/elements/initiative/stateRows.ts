@@ -55,7 +55,7 @@ export function buildStaminaNotSet(parent: HTMLElement, opts: NotSetOptions): HT
 	return el;
 }
 
-/** One refused creature: its name and the message. No controls. */
+/** One refused creature: its name and the message, and no control of its own (view.ts adds the statblock link to the name, GH #78). */
 export function buildRefusedRow(parent: HTMLElement, name: string, message: string): HTMLElement {
 	const el = parent.createDiv({ cls: 'dse-init__refused' });
 	el.setAttribute('role', 'note');

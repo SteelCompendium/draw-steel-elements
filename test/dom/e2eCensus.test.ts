@@ -38,6 +38,8 @@ import poolManifest from '../../e2e/manifest/minion-pool-modal';
 import initiativeManifest from '../../e2e/manifest/initiative';
 import { ResetEncounterModal } from '../../src/views/ResetEncounterModal';
 import { MinionStaminaPoolModal } from '../../src/views/MinionStaminaPoolModal';
+import { StaminaEditModal } from '../../src/views/StaminaEditModal';
+import { StaminaBar } from '../../src/model/StaminaBar';
 import { ConditionsModal } from '../../src/views/ConditionsModal';
 import { ConditionManager } from '../../src/utils/Conditions';
 import { parseEncounterData } from '../../src/drawSteelAdmonition/EncounterData';
@@ -124,9 +126,11 @@ function makeHost(language: string, sourcePath: string) {
 	return host as unknown as BlockHost & { containerEl: HTMLElement };
 }
 
-function makeDeps(): ElementPipelineDeps {
+/** `notes`: vault path -> text, put in the mock vault before the render (GH #78: the notes a tracker's `statblock:` strings name). */
+function makeDeps(notes: Record<string, string> = {}): ElementPipelineDeps {
 	const app = new App();
 	app.vault.setFile('Media/token_1.png', '');
+	for (const [rel, text] of Object.entries(notes)) app.vault.setFile(rel, text);
 	const plugin = new Plugin(app);
 	const storage: PrefsStorage = { get: async () => undefined, set: async () => {} };
 	const prefs = createPreferenceStore(storage);
@@ -253,14 +257,24 @@ describe('SC-408 census: the StaminaEditModal', () => {
 			expect(dialogEl.querySelector(`[data-dse-control="${id}"]`)).not.toBeNull();
 		}
 	});
+
+	test('GH #78: "Open statblock" (the initiative tracker passes a statblock link) is identified', () => {
+		const modal = new StaminaEditModal(new App() as any, new StaminaBar(false, false, 20, 15, 0, 1), false, 'Bandit', () => undefined, {
+			statblock: { name: 'Bandit', open: () => true },
+		});
+		modal.open();
+		const modalEl = (modal as any).contentEl as HTMLElement;
+		expect(modalEl.querySelector('[data-dse-control="sedit.statblock"]')).not.toBeNull();
+		expect(censusProblems(modalEl, modalIds)).toEqual([]);
+	});
 });
 
 describe('SC-437 census: the initiative tracker, scoped by container', () => {
 	/** Mount `source` through the real pipeline; `canPersist` false is the read-only (canvas) host. */
-	async function mountTracker(source: string, canPersist = true): Promise<HTMLElement> {
+	async function mountTracker(source: string, canPersist = true, notes: Record<string, string> = {}): Promise<HTMLElement> {
 		const host = makeHost('ds-initiative', 'Encounter.md');
 		(host as any).canPersist = canPersist;
-		await new ElementPipeline(makeDeps()).run(initiativeElement, source, host);
+		await new ElementPipeline(makeDeps(notes)).run(initiativeElement, source, host);
 		return host.containerEl.firstElementChild as HTMLElement;
 	}
 
@@ -281,6 +295,14 @@ describe('SC-437 census: the initiative tracker, scoped by container', () => {
 		const text = fs.readFileSync(path.join(__dirname, '../../e2e/vaults/shipped/Initiative', `${name}.md`), 'utf8');
 		return /```ds-initiative\n([\s\S]*?)\n```/.exec(text)![1];
 	};
+	/** GH #78: the e2e fixture's statblock notes (statblock-links.md names them by vault path). */
+	const statblockNotes = (): Record<string, string> =>
+		Object.fromEntries(
+			['Wolf', 'Bandit', 'Rat'].map((n) => {
+				const rel = `Initiative/statblocks/${n}.md`;
+				return [rel, fs.readFileSync(path.join(__dirname, '../../e2e/vaults/shipped', rel), 'utf8')];
+			}),
+		);
 	const idsIn = (root: Element): Set<string> =>
 		new Set(Array.from(root.querySelectorAll('[data-dse-control]')).map((el) => el.getAttribute('data-dse-control') as string));
 
@@ -325,10 +347,25 @@ describe('SC-437 census: the initiative tracker, scoped by container', () => {
 		expect(census(await mountTracker(source()))).toEqual([]);
 	});
 
+	test('GH #78: statblock links (a hero, a creature and a squad by vault path) carry init.statblock, on a writable and a read-only host', async () => {
+		for (const canPersist of [true, false]) {
+			const root = await mountTracker(initFixture('statblock-links'), canPersist, statblockNotes());
+			expect(root.querySelectorAll('[data-dse-control="init.statblock"]')).toHaveLength(3);
+			expect(census(root)).toEqual([]);
+			document.body.innerHTML = '';
+		}
+	});
+
 	test('every control the initiative and reset manifests declare is stamped by SOME tracker variant (no dead manifest row)', async () => {
 		const seen = new Set<string>();
-		for (const source of [initFixture('rich'), initFixture('captain'), initFixture('squad-hurt'), TRACKER]) {
-			const root = await mountTracker(source);
+		for (const [source, notes] of [
+			[initFixture('rich'), {}],
+			[initFixture('captain'), {}],
+			[initFixture('squad-hurt'), {}],
+			[TRACKER, {}],
+			[initFixture('statblock-links'), statblockNotes()], // GH #78: the statblock link
+		] as const) {
+			const root = await mountTracker(source, true, notes);
 			idsIn(root).forEach((id) => seen.add(id));
 			// Open the title editor (the textarea exists only while editing) and select every cell (a squad's
 			// other creatures make the detail row offer "Make captain").
@@ -401,7 +438,7 @@ describe('SC-435 census: the MinionStaminaPoolModal', () => {
 		const minion = group.creatures[0];
 		minion.instances![0].isDead = true;
 		minion.instances![1].conditions = [{ key: 'grabbed' }];
-		const modal = new MinionStaminaPoolModal(app as any, group, minion, jest.fn());
+		const modal = new MinionStaminaPoolModal(app as any, group, minion, jest.fn(), { name: 'Goblin', open: () => true });
 		modal.open();
 		return (modal as any).contentEl as HTMLElement;
 	}
@@ -414,6 +451,7 @@ describe('SC-435 census: the MinionStaminaPoolModal', () => {
 			'pool.damage-amount', 'pool.minion-count', 'pool.apply-damage',
 			'pool.kill', 'pool.minion-name', 'pool.condition',
 			'pool.reset', 'pool.apply',
+			'pool.statblock', // GH #78: opened with a statblock link
 		]) {
 			expect(content.querySelector(`[data-dse-control="${id}"]`)).not.toBeNull();
 		}

@@ -44,6 +44,7 @@ import {
 	minionPoolOf,
 	reconcileOrphanedCaptainBonus,
 	refusalOf,
+	setStatblockFile,
 	snapshotFilledDefaults,
 	staminaNotSetOf,
 } from './model';
@@ -137,6 +138,8 @@ export async function resolveInitiativeRefs(
 				// dispatches to the SCC provider chain for `scc:`/`scc.vN:` refs, bare-path
 				// otherwise — see resolveStatblockRef.
 				const resolved = await resolveStatblockRef(refs, hero.statblock);
+				// GH #78: the note it resolved to (a bare path's file, or an SCC code's synced note), for the row's statblock link.
+				setStatblockFile(hero, resolved?.file);
 				// Legacy truth-tested the parsed DATA (`if (resolved)`): a block that
 				// parses to null skips the merge without erroring.
 				const data = resolved?.data as StatblockFields | null | undefined;
@@ -175,6 +178,7 @@ Are there multiple instances of the '${hero.statblock}' file in your vault? If s
 				try {
 					// SC-134: see resolveStatblockRef above.
 					const resolved = await resolveStatblockRef(refs, creature.statblock);
+					setStatblockFile(creature, resolved?.file); // GH #78: see the hero loop
 					const data = resolved?.data as StatblockFields | null | undefined;
 					if (data) {
 						if (!creature.name && data.name) creature.name = data.name as string;

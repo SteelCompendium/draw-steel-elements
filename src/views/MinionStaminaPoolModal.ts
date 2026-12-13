@@ -31,8 +31,8 @@ import { FALLBACK_CONDITION_ICON, titleCaseConditionKey } from '@/elements/condi
 import { focusControl, isKeyboardClick } from '@/framework/chrome/focusHandoff';
 import { DseModal, iconButton, stampControl } from '@/framework/kit';
 import type { IconButtonHandle, StepperHandle } from '@/framework/kit';
-import { readAmount, staminaPreviewBar, staminaStepperRow, setButtonText } from './StaminaEditModal';
-import type { StaminaPreviewBarHandle } from './StaminaEditModal';
+import { buildStatblockLink, readAmount, staminaPreviewBar, staminaStepperRow, setButtonText } from './StaminaEditModal';
+import type { StaminaPreviewBarHandle, StatblockLink } from './StaminaEditModal';
 
 /** The comparison form of a squad's creature name (SC-569 r3): case-folded, whitespace collapsed and trimmed. `String()` first: a YAML `name: 300` is a number at runtime, whatever its type says. */
 const squadNameKey = (name: unknown): string => String(name).replace(/\s+/g, ' ').trim().toLocaleLowerCase();
@@ -70,6 +70,8 @@ export class MinionStaminaPoolModal extends DseModal {
 	// place, then persist() writes it back (and rebuilds the caller's UI). The modal
 	// never touches the vault/ctx directly (CB-2; the former CodeBlocks, deleted in SC-454, was the old direct writer).
 	private persist: () => void;
+	/** GH #78: the squad's statblock note, when its `statblock:` string named one (see StaminaEditModal's `buildStatblockLink`). */
+	private statblock: StatblockLink | undefined;
 
 	// Pending STAMINA change — the legacy bookkeeping, verbatim.
 	private pendingStaminaChange: number = 0;
@@ -103,11 +105,13 @@ export class MinionStaminaPoolModal extends DseModal {
 		group: EnemyGroup,
 		creature: Creature,
 		persist: () => void,
+		statblock?: StatblockLink,
 	) {
 		super(app);
 		this.group = group;
 		this.creature = creature;
 		this.persist = persist;
+		this.statblock = statblock;
 	}
 
 	/**
@@ -286,6 +290,7 @@ export class MinionStaminaPoolModal extends DseModal {
 			const conditionsEl = minionRow.createDiv({ cls: 'dse-minion__conditions' });
 			this.buildConditionIcons(conditionsEl, instance);
 		});
+		buildStatblockLink(this, this.statblock, 'pool.statblock');
 
 		// -- Footer: Reset + healing warning + the dynamic apply button (accent) --------
 		const [, actionBtn] = this.footer([

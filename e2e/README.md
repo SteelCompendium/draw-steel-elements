@@ -169,6 +169,7 @@ it('[STAM-X01] what a user sees happen', async () => {
   | `Initiative/two-trackers.md` | TWO `ds-initiative` blocks in one note with prose above, between and below (SC-436): Alice Alpha + an Ogre, then Bob Beta (`grabbed`, Hexed to `eoe`) + a Goblin |
   | `Initiative/amount-edit.md` | `ds-initiative`: hero Alice Alpha, three Ogres with Ogre #2 grabbed (a plain name) at 25/60; a spec edits `amount` by hand (SC-600) |
   | `Initiative/twins.md` | TWO IDENTICAL `ds-initiative` blocks (Alice Alpha 30/30 + an Ogre, Malice 3) with prose above, between and below (SC-605: a Live Preview save of the upper tracker keeps its own half-typed quick-add and never gives it to the twin below) |
+  | `Initiative/statblock-links.md` | `ds-initiative` with `statblock:` vault paths (GH #78): Alice Alpha 30/30 (no statblock), a hero Wolf, two Bandits and a minion squad of three Rats (cells `nth` 0-1 Bandits, 2-4 Rats); the statblock notes are `Initiative/statblocks/Wolf.md`, `Bandit.md` and `Rat.md` (Stamina 20, 15, 4) |
   | `Montage/empty.md` | `ds-montage` with no heroes and no limits (0 / 0), round 1 of 2 (SC-438) |
   | `Montage/fresh.md` | `ds-montage`: heroes Kira and Bram (empty skills lists), nothing logged, round 1 of 3, limits 3 successes / 2 failures |
   | `Montage/mid.md` | `ds-montage` mid-game: a title and brief, Kira (Nature), Bram (Endurance), Osric (no `skills_used` list), Yenna (no round-1 entry: an empty past cell), round 2 of 3, limits 4 / 3, one success, one failure with a note, one assist |

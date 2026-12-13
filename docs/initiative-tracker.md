@@ -65,7 +65,9 @@ From top to bottom:
 Every hero, and every creature you open, has the same row:
 
 - a **portrait** on the left (a hero's portrait is also its turn button);
-- the **name**, with a small **+** button under it for conditions;
+- the **name**, with a small **+** button under it for conditions, and a small **book**
+  button after it when the hero or creature comes from a statblock
+  ([Open a statblock](#open-a-statblock));
 - **four small action buttons** in the row's top-right corner;
 - a **Stamina bar**, with the Stamina number (for example **80 / 80**) at its right end.
 
@@ -209,9 +211,9 @@ block". When that benefit is extra Stamina, the tracker adds it for you:
 
 A beastheart companion, a summoner champion, a retainer, a summon or a summoner's minion is
 played by a hero's player, so it can't be an **enemy**. If a statblock like that is listed
-under **enemy_groups**, its row shows its name and a message instead of any Stamina, turn
-or condition controls. For example: *Wolf is a beastheart companion. It belongs to a hero,
-so it can't be an enemy. Move it under heroes.*
+under **enemy_groups**, its row shows its name, its [statblock button](#open-a-statblock)
+and a message instead of any Stamina, turn or condition controls. For example: *Wolf is a
+beastheart companion. It belongs to a hero, so it can't be an enemy. Move it under heroes.*
 
 - Only that creature's row is refused. The rest of the encounter works as usual, and so does
   the rest of its group: in a minion squad, the squad's other minions and its captain keep
@@ -234,6 +236,34 @@ so it can't be an enemy. Move it under heroes.*
   row says so. This applies to summoner minions only (this includes a retainer's summoner
   minions): a companion, champion, retainer or summon with a `max_stamina:` is still refused. The encounter builder never writes
   `max_stamina:` for these, so it still leaves them out.
+
+### Open a statblock
+
+When a hero or creature comes from a `statblock:` line
+([how to write one](#3-monsters-from-the-compendium-or-from-your-own-notes)), a small book
+button sits after its name: on each hero's row, and on the row of the creature you open
+from a group's grid (the grid's cells have no button). Click it to open that statblock's
+note in a new tab, for example to look up an ability. The tracker stays open in its own tab.
+The modifier shortcuts work as they do on an Obsidian link; only a plain click differs,
+opening a new tab instead of the current one:
+
+| Click | Opens in |
+|---|---|
+| Plain click | A new tab |
+| ++ctrl++ / ++cmd++ + click, or middle-click | A new tab (the same as a plain click) |
+| ++ctrl+alt++ / ++cmd+alt++ + click | A split beside the current one |
+| ++ctrl+alt+shift++ / ++cmd+alt+shift++ + click | A new window |
+
+- The Stamina window (click a Stamina number, or double-click a creature) has an **Open
+  statblock** button at the bottom too, and so does a minion squad's Stamina pool window,
+  where it opens the minions' statblock (the captain has its own button on its row).
+  **Open statblock** closes the window like ++escape++ does: an amount you typed but did
+  not apply is dropped.
+- If the statblock's note was deleted after the tracker loaded, a message says so and
+  nothing is opened. A Stamina window stays open, with anything you typed in it.
+- Opening a statblock changes nothing in your note. It works on a Canvas too.
+- A hero or creature with no `statblock:` line has no book button, and neither has one whose
+  statblock is written out in the block itself instead of naming a note.
 
 ### Tick off actions as they're used
 
@@ -624,7 +654,7 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 |---|---|---|---|
 | `name` | The hero's name | Yes, unless `statblock` gives it | `name: Aria` |
 | `max_stamina` | Maximum Stamina: a whole number above 0, written `60` or `"60"`. Anything else is the "not set" row ([details](#when-a-creature-has-no-stamina-number)) | Yes, unless `statblock` gives it | `max_stamina: 60` |
-| `statblock` | Copies name, Stamina and image from a statblock ([how to write it](#3-monsters-from-the-compendium-or-from-your-own-notes)). Heroes take companions, champions, retainers and summons here | No | `statblock: "Aria"` |
+| `statblock` | Copies name, Stamina and image from a statblock ([how to write it](#3-monsters-from-the-compendium-or-from-your-own-notes)), and adds a [button that opens it](#open-a-statblock). Heroes take companions, champions, retainers and summons here | No | `statblock: "Aria"` |
 | `current_stamina` | Stamina right now. Starts at `max_stamina` | No | `current_stamina: 45` |
 | `temp_stamina` | Temporary Stamina. Starts at 0 | No | `temp_stamina: 5` |
 | `image` | Portrait: a vault path, an image embed, or a web address | No | `image: Portraits/aria.png` |
@@ -650,7 +680,7 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 | `name` | The creature's name | Yes, unless `statblock` gives it | `name: Goblin` |
 | `max_stamina` | Maximum Stamina of one creature (of each minion, in a squad). Same rule as a hero's ([details](#when-a-creature-has-no-stamina-number)) | Yes, unless `statblock` gives it | `max_stamina: 30` |
 | `amount` | How many of this creature. Leave it out for a single creature | No | `amount: 5` |
-| `statblock` | Copies name, Stamina and image from a statblock | No | `statblock: scc.v1:mcdm.monsters.v1/…` |
+| `statblock` | Copies name, Stamina and image from a statblock, and adds a [button that opens it](#open-a-statblock) | No | `statblock: scc.v1:mcdm.monsters.v1/…` |
 | `image` | Portrait: a vault path, an image embed, or a web address | No | `image: tokens/goblin.png` |
 | `squad_role` | In a squad: `minion`, `captain` or `attached`. Every creature in a squad needs one | In a squad | `squad_role: minion` |
 | `captain_of` | For a captain in a group with **several** squads: the `name` of the minion creature they lead | No | `captain_of: Dire Wolf` |

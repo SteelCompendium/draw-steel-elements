@@ -640,6 +640,7 @@ code.dsa {
     .dse-init__turn,
     .dse-cond,
     .dse-cond--add,
+    .dse-init__statblock,
     .dse-init__stamina {
         position: relative;
         min-width: 0;
@@ -1304,6 +1305,34 @@ code.dsa {
 
     .dse-cond--add:hover {
         color: var(--color-base-100);
+    }
+
+    /* GH #78 — the statblock link: a muted glyph that sits on the name's own line, after the name. */
+    .dse-init__statblock {
+        display: inline-flex;
+        vertical-align: middle;
+        margin-left: 0.35em;
+        color: var(--dse-fg-muted);
+        cursor: pointer;
+    }
+
+    .dse-init__statblock:hover {
+        color: var(--dse-fg);
+    }
+
+    /* Unlike the tracker's other glyph buttons, its hit target is smaller than
+       --dse-touch-min, and it reaches sideways only: a vertical one would hang over the
+       conditions row just under the name (Add Condition and the condition icons). It
+       reaches no further than the button's own 0.35em left margin, so it stays off the
+       name and the clickable Captain badge before it. The button ends its name line, and
+       the same 0.35em on the right stays inside the row's 10px column gap. */
+    button.dse-init__statblock::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: -0.35em;
+        right: -0.35em;
     }
 
     /* -- stamina numbers: [data-state] keys the tokens (SC-5 eviction) -- */
@@ -1973,6 +2002,11 @@ code.dsa {
 }
 .dse-sedit__warn[hidden] {
 	display: none;
+}
+
+/* GH #78 — "Open statblock", under both stamina modals' sections (StaminaEditModal.ts buildStatblockLink). */
+.dse-sedit__statblock {
+	margin-top: var(--dse-pad);
 }
 
 /* -- The OPTIONAL minion-list section (pool modal only) -- */

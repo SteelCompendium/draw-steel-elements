@@ -234,6 +234,53 @@ export interface StaminaEditModalOptions {
 	/** SC-428: the caller could not derive a recovery value at all (hero sheet, unresolved
 	 *  class) — a zero-gain Spend Recovery then says so instead of "Recovery value is 0". */
 	recoveryValueUnknown?: boolean;
+	/** GH #78: the statblock this hero or creature was loaded from (the initiative tracker passes it when the entry's `statblock:`
+	 *  string named a note); the window then offers "Open statblock". */
+	statblock?: StatblockLink;
+}
+
+/** GH #78: a statblock link, as a Stamina window gets it from the initiative tracker: the hero's or creature's name (for the button's
+ *  accessible name) and the action that opens its statblock note (the caller decides how, and whether the note is still there). `open`
+ *  returns true when a note is opening, false when there was none to open (the caller has shown a Notice, and the window stays
+ *  open). */
+export interface StatblockLink {
+	name: string | undefined;
+	open(evt: MouseEvent): boolean;
+}
+
+/** GH #78: a statblock link's accessible name (and tooltip): "Open statblock: Goblin", or just "Open statblock" for an entry with no name. */
+export function statblockLinkLabel(name: string | undefined): string {
+	return name ? `Open statblock: ${name}` : 'Open statblock';
+}
+
+/**
+ * GH #78: "Open statblock", the last thing in a Stamina window's body (after the sections, so the window's first focus stays on its
+ * Apply box). A click opens the note, then closes the window, as Escape would (nothing pending is applied): the window would otherwise
+ * sit over the statblock it opened. Opening first lets the caller see the exit as a statblock link's (the tracker then leaves focus to
+ * the note instead of handing it back to the row). When there is no note to open, the window stays open with what was typed in
+ * it. A middle click opens the note in a new tab, as an Obsidian link does. Shared by both Stamina windows; no link, no button.
+ */
+export function buildStatblockLink(modal: DseModal, link: StatblockLink | undefined, control: string): void {
+	if (!link) return;
+	const follow = (evt: MouseEvent): void => {
+		if (link.open(evt)) modal.close();
+	};
+	const { buttonEl } = iconButton(
+		modal.body.createDiv({ cls: 'dse-sedit__statblock' }),
+		{
+			icon: 'book-open',
+			text: 'Open statblock',
+			label: statblockLinkLabel(link.name),
+			control,
+			onClick: follow,
+		},
+		modal.lifecycle,
+	);
+	modal.lifecycle.registerDomEvent(buttonEl, 'auxclick', (evt: MouseEvent) => {
+		if (evt.button !== 1) return;
+		evt.preventDefault();
+		follow(evt);
+	});
 }
 
 // ---------------------------------------------------------------------------------
@@ -682,6 +729,7 @@ export class StaminaEditModal extends DseModal {
 			refresh();
 		};
 		spendRecoveryBtn?.buttonEl.classList.add('dse-sedit__btn');
+		buildStatblockLink(this, this.opts.statblock, 'sedit.statblock');
 
 		// -- Footer: Reset + the dynamic apply button (accent) ----------------------
 		const [, actionBtn] = this.footer([

@@ -34,6 +34,8 @@ export default surface('stamina-edit-modal', {
 		// -- SC-432: the confirmation over the modal (first press of the relabelled heal, hero with no pool)
 		'sedit.free-heal.cancel': c(['click'], ['Q13']),
 		'sedit.free-heal.confirm': c(['click', 'press:Enter'], ['Q13']),
+		// -- GH #78: "Open statblock" under the sections, when the initiative tracker's hero or creature came from a `statblock:` note
+		'sedit.statblock': c(['click'], ['SB03']),
 		// -- F. Footer
 		'sedit.reset': c(['click', 'press:Tab'], ['F05', 'F06']),
 		'sedit.apply': c(['click', 'click-disabled', 'press:Enter'], ['F01', 'F02', 'F03', 'F04', 'M07', 'W01', 'SC-603']),

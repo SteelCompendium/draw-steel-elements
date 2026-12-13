@@ -175,7 +175,8 @@ describe('SC-393 item 3: a companion in Heroes is a "Stamina not set" row', () =
 		const panther = all(root, '.dse-init__group--heroes .dse-init__row')[1];
 		expect(q(panther, '.dse-init__nostamina-badge').textContent).toBe('Stamina not set: statblock says "= yours"');
 		expect(panther.querySelector('[data-dse-control="init.setmax"]')).toBeNull();
-		expect(panther.querySelector('button')).toBeNull();
+		// GH #78: the statblock link is its only button (opening a note is not a write).
+		expect(all(panther, 'button').map((b) => b.getAttribute('data-dse-control'))).toEqual(['init.statblock']);
 	});
 
 	test('item 5: a hand-typed max_stamina: 0 is the same row, with the badge quoting the 0', async () => {
@@ -261,7 +262,9 @@ enemy_groups:
 		expect(q(group, '.dse-init__refused-msg').textContent).toBe(
 			"Panther is a beastheart companion. It belongs to a hero, so it can't be an enemy. Move it under heroes.",
 		);
-		expect(group.querySelector('button, input, [data-dse-control], .dse-init__stamina, .dse-init__bar, .dse-init__cell')).toBeNull();
+		// GH #78: the statblock link is the one control a refused row keeps (initiative-statblock-link.test.ts).
+		const notLink = ':not(.dse-init__statblock)';
+		expect(group.querySelector(`button${notLink}, input, [data-dse-control]${notLink}, .dse-init__stamina, .dse-init__bar, .dse-init__cell`)).toBeNull();
 	});
 
 	test('the rest of the encounter works: the heroes and the other group are untouched, and a refused row is never written', async () => {
@@ -283,7 +286,7 @@ enemy_groups:
 		]);
 		expect(q(goblins, '.dse-init__detail .dse-init__name').textContent).toBe('Goblin Stinker #1');
 		expect(all(goblins, '.dse-init__cell')).toHaveLength(2); // the two goblins only: no cell for the refused creature
-		expect(goblins.querySelector('.dse-init__refused [data-dse-control]')).toBeNull();
+		expect(goblins.querySelector('.dse-init__refused [data-dse-control]:not(.dse-init__statblock)')).toBeNull(); // GH #78: but its statblock link
 	});
 
 	test('a read-only host draws the same refused row', async () => {
@@ -319,7 +322,7 @@ enemy_groups:
 		expect(q(refused, '.dse-init__refused-msg').textContent).toBe(
 			"Gorrre is a summoner minion. It belongs to a hero, so it can't be an enemy. Summoner minions can't be tracked on the hero side yet. To use it as an enemy, give it its own max_stamina.",
 		);
-		expect(refused.querySelector('button, input, [data-dse-control]')).toBeNull();
+		expect(refused.querySelector('button:not(.dse-init__statblock), input, [data-dse-control]:not(.dse-init__statblock)')).toBeNull(); // GH #78: but its statblock link
 		expect(group.querySelector('.dse-init__refused-note')).toBeNull();
 		// The captain runs as it would alone: its own detail row, the group's turn control, a Stamina readout and no squad furniture.
 		expect(q(group, '.dse-init__detail .dse-init__name').textContent).toBe('Rival Summoner #1');
