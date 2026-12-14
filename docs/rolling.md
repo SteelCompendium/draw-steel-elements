@@ -98,8 +98,8 @@ effects:
 ```
 
 1. If the line names a characteristic (**might**, **agility**, **reason**, **intuition** or
-   **presence**), that becomes the characteristic stepper. With no characteristic, a
-   number at the end (`Power Roll + 2`) is added for you as a bonus. If the line has the word **test**
+   **presence**), that becomes the characteristic stepper. A number at the end
+   (`Power Roll + 2`, `Power Roll + Reason + 2`) is added for you as a bonus. If the line has the word **test**
    (`Might test`), it rolls as a test, which can't be a critical hit.
 
 A complete card you can paste into a note:
@@ -150,9 +150,6 @@ or fails, the next roll quietly uses the built-in dice.
   restart Obsidian. There is no roll history to scroll back through.
 - **Your characteristic is typed in by hand.** Cards don't know who is rolling, so set the
   stepper to your score.
-- **A named characteristic wins over a number.** If the roll line has both
-  (`Power Roll + Reason + 2`), only the characteristic stepper is offered; add the extra 2
-  to the stepper, or tick **Skill applies (+2)** if it is a skill.
 - **Only one characteristic is used.** If the line names more than one, the stepper is the
   first in the order Might, Agility, Reason, Intuition, Presence, wherever they sit in the
   line. `Power Roll + Agility or Might` offers **Might**.

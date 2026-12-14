@@ -197,8 +197,6 @@ These limits come from Obsidian, not from one element. They apply to every eleme
 - [**Results are not kept.**](rolling.md#what-works-and-what-doesnt-yet)
   There is no roll history.
 - [**Your characteristic is typed in by hand.**](rolling.md#what-works-and-what-doesnt-yet)
-- [**A named characteristic wins over a number.**](rolling.md#what-works-and-what-doesnt-yet)
-  In `Power Roll + Reason + 2`, add the 2 to the stepper yourself.
 - [**Only the first characteristic is used.**](rolling.md#what-works-and-what-doesnt-yet)
 - [**Click ability to roll is a setting.**](rolling.md#what-works-and-what-doesnt-yet)
 

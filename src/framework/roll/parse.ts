@@ -9,7 +9,7 @@ export interface ParsedRollExpression {
 	mode: RollMode;
 	/** FIRST matched characteristic keyword — labels/binds the stepper, never a value. */
 	characteristic?: CharacteristicName;
-	/** Trailing "+ N" when NO characteristic keyword matched. */
+	/** Trailing "+ N", with or without a characteristic keyword ("Power Roll + Reason + 2" → 2, #286). */
 	flatBonus?: number;
 	/** Explicit "NdM" when present; tiered rolls default 2d10 without it. */
 	dice?: { count: number; sides: number };
@@ -40,9 +40,9 @@ export function parseRollExpression(expr: string): ParsedRollExpression {
 	}
 	const dice = lower.match(/\b(\d+)\s*d\s*(\d+)\b/);
 	if (dice) out.dice = { count: parseInt(dice[1], 10), sides: parseInt(dice[2], 10) };
-	if (!out.characteristic) {
-		const bonus = lower.match(/\+\s*(\d+)\s*$/);
-		if (bonus) out.flatBonus = parseInt(bonus[1], 10);
-	}
+	// #286: the trailing number is read whether or not a characteristic is named, so
+	// "Power Roll + Reason + 2" rolls with the +2. Only digits match, so "+ Might" is never a bonus.
+	const bonus = lower.match(/\+\s*(\d+)\s*$/);
+	if (bonus) out.flatBonus = parseInt(bonus[1], 10);
 	return out;
 }
