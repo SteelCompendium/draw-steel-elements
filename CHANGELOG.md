@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.0.2
+
+- [INTERNAL] **Maintenance release: a bundled library that could read files outside your vault is removed, and a dependency with a security advisory is updated** (SC-737).
+  Obsidian's review of 7.0.1 passed with a warning about "Direct Filesystem Access". It came from a Markdown front-matter library that the plugin bundled but never used. The plugin no longer bundles it, and the build now fails if a file-system `require` or `eval` ever comes back into the plugin. `fast-uri`, a library the plugin's schema checker uses, is updated to a version without the advisory. Nothing you use changes: no feature, setting or note format is different.
+
 ## 7.0.1
 
 - [INTERNAL] **Passes Obsidian's community plugin review** (SC-736).
