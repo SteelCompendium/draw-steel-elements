@@ -58,6 +58,9 @@ function schemaYamlOf(def: ElementDefinition): string | undefined {
 }
 
 type Props = Record<string, RawSchemaNode | undefined>;
+
+/** #261: one character of a key, as the key list's trigger reads it (`keyCtx`); an accept mid-word replaces through the last of them. */
+const KEY_CHAR = /[A-Za-z0-9_-]/;
 /** `props`: the properties of the NESTED object the list was resolved in (SC-707); absent for a top-level list, which reads the element's root shape. */
 type Mode = { kind: 'key'; id: string; props?: Props } | { kind: 'enum'; id: string; key: string; props?: Props };
 
@@ -206,8 +209,17 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 	/** The write of one pick over [start, end) of the current token (the fresh range, SC-693), and the cursor behind it. */
 	private write(editor: Editor, value: string, start: EditorPosition, end: EditorPosition): void {
 		let text = value;
-		if (this.mode?.kind === 'enum') {
-			// SC-688, the VALUE list only (the key list's mid-word accept is SC-678 and is left as it was):
+		if (this.mode?.kind === 'key' && end.ch > start.ch) {
+			// #261 (SC-678): an accept replaces the whole key under the cursor, so `max|_stamina` + `max_stamina` is `max_stamina` and not
+			// `max_stamina_stamina`. The range runs on over the key characters behind the cursor (KEY_CHAR) and stops at the first other character
+			// (the `:`, a space), so the value survives. Only when something was typed: with nothing typed the key is written at the cursor as before
+			// (SC-679), so a list opened at the start of `- name: x` never eats the `-`.
+			const line = editor.getLine(start.line);
+			let to = end.ch;
+			while (to < line.length && KEY_CHAR.test(line[to])) to++;
+			end = { line: end.line, ch: to };
+		} else if (this.mode?.kind === 'enum') {
+			// SC-688, the VALUE list (the key list's mid-word accept is the branch above, #261):
 			//  - An accept replaces the whole value word under the cursor, not just the part before it, so `mode: op|posed` + `opposed` is
 			//    `mode: opposed` and not `mode: opposedposed`: the range runs on to the next whitespace (or the end of the line).
 			//  - The list opens on `mode:` with no space (the user already sees it there), so a value that starts right after the colon is written

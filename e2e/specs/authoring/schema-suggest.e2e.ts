@@ -4,7 +4,8 @@
 // block uses the second's. Silent outside the block, on a fence line, on an indented line that has no object above it to be a key of, and for
 // the deferred elements while the gate is OFF. SC-707: the keys of the initiative tracker (it has no schema; a suggestions-only one), and the keys inside
 // a nested object or a list entry (a hero's `max_stamina`, a creature two lists deep, a ds-skills `custom_skills` entry).
-// (The enum value list exists only with the gate ON: AUTH-G10.)
+// (The enum value list exists only with the gate ON: AUTH-G10.) #261: a key accepted with the cursor in the middle of a word replaces the whole
+// key, not just the part before the cursor (AUTH-K27).
 import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import { clickRow, closeList, drawn, editorState, expectNoList, leaveBlock, listRows, openEditor, pressList, savedText, selectedListRow, setCursor, spliced, toReading, typeKeys, typeThenEnter, waitList, waitNoList } from '../../driver/authoring';
@@ -367,4 +368,16 @@ describe('in-fence key autocomplete', () => {
 	};
 	it('[AUTH-K25] Live Preview, `max_sta` in a hero entry with the nested list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => nestedKeyThenEnter('live-preview', 'Authoring/key-nested-burst-lp.md'));
 	it('[AUTH-K26] Source mode, `max_sta` in a hero entry with the nested list up, then `m` + Enter + Enter in one burst: `max_stamina` once, one new line, no list opens (SC-693)', () => nestedKeyThenEnter('source', 'Authoring/key-nested-burst-src.md'));
+
+	it('[AUTH-K27] #261: `ma|_stamina: 30` + `x` offers max_stamina; Enter replaces the whole key (`max_stamina: 30`, not `max_stamina_stamina: 30`), the cursor is after it', async () => {
+		const rel = 'Authoring/key-midword.md';
+		const note = '```ds-stam\nma_stamina: 30\n```\nafter\n';
+		await openEditor(rel, note, 'live-preview', { line: 1, ch: 2 });
+		await typeKeys('x', TRIGGER);
+		expect((await waitList(1)).map((r) => r.text)).toEqual(['max_stamina']);
+		await pressList('Enter');
+		await closeList();
+		expect(await savedText(rel)).toBe('```ds-stam\nmax_stamina: 30\n```\nafter\n');
+		expect((await editorState()).cursor).toEqual({ line: 1, ch: 11 });
+	});
 });
