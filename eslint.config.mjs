@@ -56,20 +56,10 @@ export default defineConfig([
       parser: tsparser,
       parserOptions: { project: "./tsconfig.json" },
     },
-    rules: {
-      // "Draw Steel"/"Draw Steel Elements" are the game/plugin's own brand names
-      // (matches the plugin name in manifest.json); "SCC" is the Steel Compendium
-      // Classification acronym (see workspace docs/scc-reference.md). Without these,
-      // the rule would mangle correct proper-noun casing in Notices/commands/titles.
-      "obsidianmd/ui/sentence-case": [
-        "error",
-        {
-          enforceCamelCaseLower: true,
-          brands: ["Draw Steel Elements", "Draw Steel"],
-          acronyms: ["SCC"],
-        },
-      ],
-    },
+    // SC-736: no `obsidianmd/ui/sentence-case` override here any more. eslint-plugin-obsidianmd 0.6.0
+    // checks the `text:` of createEl/createSpan/createDiv too (18 deliberate lowercase hint texts
+    // such as 'spent' would fail), its `recommended` has the rule off, and the review prints no
+    // sentence-case finding. We take the plugin default.
   },
   // SC-408: the real-Obsidian e2e layer (e2e/) is Node test code, not plugin source: it is linted
   // against its own tsconfig with TypeScript's recommended rules, and the Obsidian-plugin-submission

@@ -5,9 +5,10 @@
 // offs (e2e/ switches the obsidianmd rules off, visual-harness/ and test/ are not linted at all):
 // the review lints everything it is given with the stock plugin rules, so this does too.
 //
-//   rules    obsidianmd `recommended` + typescript-eslint `recommendedTypeChecked` + the two
-//            eslint-comments rules the review enforces + `prefer-create-el`
-//            (in the plugin but not in its 0.3.0 `recommended`; the review reports it).
+//   rules    obsidianmd `recommended` (eslint-plugin-obsidianmd 0.6.0) + typescript-eslint
+//            `recommendedTypeChecked` + the two eslint-comments rules the review enforces. 0.6.0's
+//            `recommended` skips e2e/ and test paths for most obsidianmd/import rules, so the
+//            e2e node-import / config-path / console findings the review printed do not show here.
 //   types    ./tsconfig.review.json = tsconfig.json + strictBindCallApply. The review's TypeScript treats
 //            `fn.bind(x)` as typed (a `.bind(x) as () => void` is then an "unnecessary assertion");
 //            this repo's TS 5.9.2 + tsconfig types it `any`. The extra flag makes the mirror see it.
@@ -31,10 +32,6 @@ import { defineConfig } from "eslint/config";
 import obsidianmd from "eslint-plugin-obsidianmd";
 import tseslint from "typescript-eslint";
 import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
-// eslint-plugin-obsidianmd 0.3.0 ships this rule's file but does not register it (the review, on a
-// newer plugin, reports it), so it is loaded from the file and registered here.
-import preferCreateEl from "eslint-plugin-obsidianmd/dist/lib/rules/preferCreateEl.js";
-
 // The only rules that stay "error": what made the review reject 7.0.0.
 const BLOCKING = new Set([
   "no-unsanitized/property",
@@ -98,13 +95,8 @@ export default defineConfig([
     files: [...tsFiles, ...e2eFiles],
     plugins: {
       "@eslint-community/eslint-comments": eslintComments,
-      "obsidianmd-extra": { rules: { "prefer-create-el": preferCreateEl } },
     },
     rules: {
-      "obsidianmd-extra/prefer-create-el": "warn",
-      // Off in newer plugin versions' `recommended` (the review printed no sentence-case finding);
-      // repo-specific brand options live in eslint.config.mjs, which this file does not read.
-      "obsidianmd/ui/sentence-case": "off",
       // TypeScript already reports undeclared names (and typescript-eslint's own `eslint-recommended`
       // turns this off for .ts); the plugin's last block turns it back on, which floods e2e/ with
       // wdio globals. The review printed no `no-undef` finding.
