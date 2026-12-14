@@ -427,8 +427,8 @@ export class SidebarPanel extends Component {
 		// and this is the attribute existing tests/CSS hooks already key off of.
 		this.panelEl.setAttribute('data-dse-sidebar-unavailable', 'true');
 		const card = this.bodyEl.createDiv({ cls: 'dse-error-card' });
-		card.createEl('div', { cls: 'dse-error-card-title', text: 'Draw Steel: panel unavailable' });
-		card.createEl('div', { cls: 'dse-error-card-message', text: message });
+		card.createDiv({ cls: 'dse-error-card-title', text: 'Draw Steel: panel unavailable' });
+		card.createDiv({ cls: 'dse-error-card-message', text: message });
 		// SC-184 fix round (MEDIUM-3) — `.dse-sidebar__panel-dismiss` is a placement hook
 		// only (styles-source.css's sidebar-chrome section): before this the button had no
 		// class of its own and rendered as an unlabeled square block sitting alone on its

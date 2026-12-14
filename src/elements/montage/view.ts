@@ -518,7 +518,8 @@ export class MontageView extends ElementView<MontageModel> {
 			this.closingWindow = { opener, ownContent };
 			opener.modal?.close();
 		});
-		const inheritedOnClose = modal.onClose.bind(modal) as () => void;
+		const boundOnClose: unknown = modal.onClose.bind(modal); // `unknown`: `bind` is `any` or typed depending on `strictBindCallApply`
+		const inheritedOnClose = boundOnClose as () => void;
 		modal.onClose = () => {
 			inheritedOnClose();
 			if (this.windowOpener === opener) this.windowOpener = null;

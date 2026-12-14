@@ -392,8 +392,10 @@ export class InitiativeView extends ElementView<EncounterData> {
 		// inside of). `Function.prototype.bind` types as `(...) => any` under this
 		// project's `lib` (es5) though, so the result is cast back to onClose's real
 		// signature (`(): void`) once, rather than threading `any` into the call
-		// below.
-		const inheritedOnClose = modal.onClose.bind(modal) as () => void;
+		// below. Held as `unknown` first: with `strictBindCallApply` on (Obsidian's review lint) `bind`
+		// is already typed and a direct cast would be an "unnecessary assertion"; off, it is `any`.
+		const boundOnClose: unknown = modal.onClose.bind(modal);
+		const inheritedOnClose = boundOnClose as () => void;
 		modal.onClose = () => {
 			inheritedOnClose();
 			if (this.activeModal === modal) {

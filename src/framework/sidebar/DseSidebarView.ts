@@ -354,8 +354,8 @@ export class DseSidebarView extends ItemView {
 		if (this.emptyStateEl) return;
 		// SC-511: tabindex -1 = focusable by script (a keyboard Unpin of the last panel lands here), never a Tab stop.
 		const el = this.ensurePanelsEl().createDiv({ cls: 'dse-sidebar__empty', attr: { tabindex: '-1' } });
-		el.createEl('div', { cls: 'dse-sidebar__empty-title', text: 'No pinned blocks' });
-		el.createEl('div', {
+		el.createDiv({ cls: 'dse-sidebar__empty-title', text: 'No pinned blocks' });
+		el.createDiv({
 			cls: 'dse-sidebar__empty-message',
 			text:
 				'Open a note in Reading view, hover a Draw Steel block, open its ⋯ menu, and ' +

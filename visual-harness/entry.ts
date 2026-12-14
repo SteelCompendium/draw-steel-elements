@@ -9,7 +9,7 @@ import '../test/setup/dom-setup';
 
 import { ElementPipeline } from '../src/framework/pipeline';
 import type { ElementPipelineDeps } from '../src/framework/pipeline';
-import type { BlockHost, RenderMode } from '../src/framework/host/BlockHost';
+import type { BlockHost } from '../src/framework/host/BlockHost';
 import { createElementRegistry } from '../src/framework/registry';
 import type { ElementRegistry } from '../src/framework/registry';
 import { createThemeService, DEFAULT_THEME_ID, registerThemeServiceForApp } from '../src/framework/seams/theme';
@@ -1376,9 +1376,7 @@ function parseStackParam(raw: string | null): { element: string; fixture: string
 const RENDERABLE_THEMES: readonly DseThemeId[] = ['steel'];
 
 function coerceTheme(raw: string | null): DseThemeId {
-	return raw !== null && RENDERABLE_THEMES.includes(raw as DseThemeId)
-		? (raw as DseThemeId)
-		: DEFAULT_THEME_ID;
+	return raw !== null && RENDERABLE_THEMES.includes(raw) ? raw : DEFAULT_THEME_ID;
 }
 
 export function parseParams(search: string): HarnessParams {
@@ -2288,7 +2286,7 @@ export function makeHarnessDeps(): { deps: ElementPipelineDeps; theme: ThemeServ
 	const storage: PrefsStorage = { get: async () => undefined, set: async () => {} };
 	const prefs = createPreferenceStore(storage);
 	prefs.describe(DSE_PREF_DESCRIPTORS);
-	const theme = createThemeService(prefs, plugin as any);
+	const theme = createThemeService(prefs, plugin as never);
 	// SC-191 slice 4 — the FIRST harness capture to open a `kit/managedModal`
 	// (`montage-sheet-log`, entry.ts INTERACTION_SHOTS). `DseModal.open()` looks the live
 	// ThemeService/PreferenceStore up by `this.app` via these exact seams (managedModat.ts's
@@ -2298,9 +2296,9 @@ export function makeHarnessDeps(): { deps: ElementPipelineDeps; theme: ThemeServ
 	// data-dse-theme, so every Steel-scoped rule — which is nearly all of styles-source.css
 	// — never matches). Registering here is a pure ADDITION with no consumer before this
 	// slice: no prior harness capture opened a modal.
-	registerThemeServiceForApp(app as any, theme);
-	registerPrefsForApp(app as any, prefs);
-	const refs = createReferenceService(app as any, DEFAULT_SETTINGS);
+	registerThemeServiceForApp(app as never, theme);
+	registerPrefsForApp(app as never, prefs);
+	const refs = createReferenceService(app as never, DEFAULT_SETTINGS);
 	const validation = createValidationService();
 	// Mirrors main.ts's initializeElementFrameworkV2: element schemas (e.g. Skills,
 	// Stamina Bar) $ref the shared component-wrapper dependency schema, which is only
@@ -2312,8 +2310,8 @@ export function makeHarnessDeps(): { deps: ElementPipelineDeps; theme: ThemeServ
 	const session = createSessionStore();
 	return {
 		deps: {
-			app: app as any,
-			plugin: plugin as any,
+			app: app as never,
+			plugin: plugin as never,
 			settings: DEFAULT_SETTINGS,
 			theme,
 			prefs,
@@ -2354,7 +2352,7 @@ export function makeHarnessHost(
 	opts: { readonly: boolean; language: string },
 ): BlockHost {
 	return {
-		mode: 'reading' as RenderMode,
+		mode: 'reading',
 		// sourcePath '' mirrors the canvas quarantine → the read-only affordance shows.
 		sourcePath: opts.readonly ? '' : 'Harness.md',
 		containerEl,
@@ -2551,10 +2549,10 @@ async function ensureSheetLinkLoaded(link: HTMLLinkElement): Promise<void> {
 				done();
 				return;
 			}
-			setTimeout(poll, 10);
+			window.setTimeout(poll, 10);
 		};
-		setTimeout(poll, 10);
-		setTimeout(done, 3000);
+		window.setTimeout(poll, 10);
+		window.setTimeout(done, 3000);
 	});
 }
 
@@ -2587,10 +2585,11 @@ async function applyRealObsidianCascade(doc: Document, sheetOn: boolean): Promis
 	const wrapped = mount.parentElement?.getAttribute('data-dse-harness-wrap') === 'screen';
 	if (sheetOn && !wrapped) {
 		unwrapHarnessCascade(mount); // in case a REAL-PAPER wrap is what's actually there
-		const wrap = doc.createElement('div');
-		wrap.className =
-			'markdown-preview-view markdown-rendered node-insert-event allow-fold-headings ' +
-			'allow-fold-lists show-indentation-guide show-properties';
+		const wrap = createDiv({
+			cls:
+				'markdown-preview-view markdown-rendered node-insert-event allow-fold-headings ' +
+				'allow-fold-lists show-indentation-guide show-properties',
+		});
 		wrap.setAttribute('data-dse-harness-wrap', 'screen');
 		mount.parentElement?.insertBefore(wrap, mount);
 		wrap.appendChild(mount);
@@ -2655,12 +2654,10 @@ async function applyRealPrintCascade(doc: Document): Promise<void> {
 	const wrapped = mount.parentElement?.parentElement?.getAttribute('data-dse-harness-wrap') === 'realprint';
 	if (wrapped) return;
 	unwrapHarnessCascade(mount); // in case a SCREEN wrap is what's actually there
-	const inner = doc.createElement('div');
-	inner.className = 'markdown-preview-view markdown-rendered show-properties';
+	const inner = createDiv({ cls: 'markdown-preview-view markdown-rendered show-properties' });
 	mount.parentElement?.insertBefore(inner, mount);
 	inner.appendChild(mount);
-	const outer = doc.createElement('div');
-	outer.className = 'print';
+	const outer = createDiv({ cls: 'print' });
 	outer.setAttribute('data-dse-harness-wrap', 'realprint');
 	inner.parentElement?.insertBefore(outer, inner);
 	outer.appendChild(inner);
@@ -2822,7 +2819,7 @@ async function settleScroll(mount: HTMLElement, scrollTo: number, errors: string
 	const deadline = Date.now() + 2000;
 	while (Date.now() < deadline) {
 		if (mount.querySelector('.dse-sb__sticky--stuck')) return;
-		await new Promise((resolve) => setTimeout(resolve, 25));
+		await new Promise((resolve) => window.setTimeout(resolve, 25));
 	}
 	// Loud, not silent: a scroll capture that never reached the stuck state would
 	// otherwise photograph the resting card under a name promising the opposite.
@@ -2872,7 +2869,7 @@ if (typeof window !== 'undefined') {
 	if (document.getElementById('mount')) {
 		void mountFromParams(document, parseParams(window.location.search)).then(async (r) => {
 			// Two rAF ticks so late theme re-stamps/layout settle before the camera fires.
-			await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+			await new Promise((res) => window.requestAnimationFrame(() => window.requestAnimationFrame(res)));
 			window.__dseHarnessDone = r;
 		});
 	}

@@ -42,7 +42,7 @@ async function waitFor(what: string, ok: () => boolean, errors: string[], ms = 4
 	const deadline = Date.now() + ms;
 	while (Date.now() < deadline) {
 		if (ok()) return;
-		await new Promise((r) => setTimeout(r, 25));
+		await new Promise((r) => window.setTimeout(r, 25));
 	}
 	errors.push(`chrome surface: timed out waiting for ${what}`);
 }
@@ -55,7 +55,7 @@ export async function mountChromeSurface(
 	if (surface === 'search-modal' || surface === 'search-modal-empty') {
 		// The mock SuggestModal renders no rows itself (real Obsidian does): drive renderSuggestion
 		// into its result container exactly as the real chooser would, under the dialog root.
-		const modal = new CompendiumSearchModal(deps.app as never, fakeIndex(surface === 'search-modal'), () => {});
+		const modal = new CompendiumSearchModal(deps.app, fakeIndex(surface === 'search-modal'), () => {});
 		modal.open();
 		for (const entry of modal.getSuggestions('')) {
 			modal.renderSuggestion(entry, modal.resultContainerEl.createDiv({ cls: 'suggestion-item' }));

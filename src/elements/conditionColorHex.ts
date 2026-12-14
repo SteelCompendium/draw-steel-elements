@@ -17,7 +17,7 @@ import { isConditionColor } from './conditionColor';
  */
 export function conditionColorHex(color: string | undefined, doc: Document): string | undefined {
 	if (!isConditionColor(color) || !doc.body || !doc.defaultView) return undefined;
-	const probe = doc.body.appendChild(doc.createElement('span'));
+	const probe = doc.body.createSpan();
 	try {
 		probe.hidden = true;
 		probe.style.color = color;
@@ -25,7 +25,8 @@ export function conditionColorHex(color: string | undefined, doc: Document): str
 		let rgb: number[] | undefined = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(computed)?.slice(1, 4).map(Number);
 		if (!rgb) {
 			// Paint the COMPUTED string (never the note's raw text): it is already a value the engine accepted.
-			const canvas = doc.createElement('canvas');
+			// Inside the throwaway probe (removed below), so it is never in the page on its own.
+			const canvas = probe.createEl('canvas');
 			canvas.width = canvas.height = 1;
 			const ctx = canvas.getContext('2d', { willReadFrequently: true });
 			if (!ctx) return undefined;

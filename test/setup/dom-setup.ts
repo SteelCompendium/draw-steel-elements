@@ -99,6 +99,11 @@ proto.hasClass = function (cls: string): boolean {
 	(globalThis as any).createEl('div', info, callback);
 (globalThis as any).createSpan = (info?: DomElementInfo | string, callback?: (el: HTMLElement) => void) =>
 	(globalThis as any).createEl('span', info, callback);
+(globalThis as any).createFragment = (callback?: (el: DocumentFragment) => void): DocumentFragment => {
+	const frag = document.createDocumentFragment();
+	callback?.(frag);
+	return frag;
+};
 
 // CSS.supports shim — jsdom ships no CSS global, but applyConditionColor (OD-8/SD-2,
 // src/elements/conditionColor.ts) validates user color input through

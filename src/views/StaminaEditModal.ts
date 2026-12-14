@@ -260,7 +260,8 @@ export function focusNeighbourStop(root: HTMLElement, from: HTMLElement, visible
 	const after = stops.find((el) => from.compareDocumentPosition(el) & from.DOCUMENT_POSITION_FOLLOWING);
 	const before = [...stops].reverse().find((el) => from.compareDocumentPosition(el) & from.DOCUMENT_POSITION_PRECEDING);
 	// `focusVisible` (Chromium 124+) is the ring state; older engines ignore the key.
-	(after ?? before)?.focus({ preventScroll: true, focusVisible: visible } as FocusOptions);
+	const focusOptions: FocusOptions & { focusVisible: boolean } = { preventScroll: true, focusVisible: visible };
+	(after ?? before)?.focus(focusOptions);
 }
 
 /** Did `el` show its focus ring (`:focus-visible`) — i.e. was it reached/pressed by keyboard? */

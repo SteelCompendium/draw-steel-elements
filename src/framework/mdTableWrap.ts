@@ -37,8 +37,7 @@ export function wrapMarkdownTables(el: HTMLElement): void {
 		const parent = table.parentElement;
 		if (!parent) continue;
 		if (parent.classList.contains(MD_TABLE_WRAP_CLASS)) continue;
-		const wrap = el.ownerDocument.createElement('div');
-		wrap.className = MD_TABLE_WRAP_CLASS;
+		const wrap = createDiv({ cls: MD_TABLE_WRAP_CLASS });
 		parent.insertBefore(wrap, table);
 		wrap.appendChild(table);
 	}

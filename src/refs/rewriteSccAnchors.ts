@@ -37,10 +37,11 @@ export function rewriteSccAnchors(root: HTMLElement, resolver: SccAnchorResolver
             anchor.setAttribute("rel", "noopener");
             anchor.setAttribute("target", "_blank");
         } else {
-            const span = anchor.ownerDocument.createElement("span");
-            span.className = "ds-scc-unresolved";
-            span.setAttribute("title", "Unknown SCC code");
-            span.textContent = anchor.textContent ?? "";
+            const span = createSpan({
+                cls: "ds-scc-unresolved",
+                attr: { title: "Unknown SCC code" },
+                text: anchor.textContent ?? "",
+            });
             anchor.replaceWith(span);
         }
     }

@@ -254,7 +254,8 @@ export function renderRecoveriesStrip(
 			// `focusVisible: false`: a MOUSE click draws no focus ring (standard :focus-visible
 			// semantics) — a scripted focus() after a click would otherwise show the 2px keyboard
 			// ring on every marker click. adoptView remembers the ring state across the re-draw.
-			pipsEl.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+			const focusOptions: FocusOptions & { focusVisible: boolean } = { preventScroll: true, focusVisible: false };
+			pipsEl.focus(focusOptions);
 			if (opts.popoverEditor) {
 				togglePopover();
 				return;

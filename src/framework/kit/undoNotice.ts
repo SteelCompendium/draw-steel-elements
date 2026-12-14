@@ -43,15 +43,12 @@ let liveUndo: Notice | null = null;
  * notice dismisses itself the moment it does, so a double-click cannot undo twice.
  */
 export function undoNotice(what: string, onUndo: () => void): UndoNoticeHandle {
-	// Plain DOM, not obsidian's `createSpan`/`createEl` helpers: those are an
-	// augmentation of `Node` that a DocumentFragment only carries inside a real obsidian
+	// The global `createFragment` / `createSpan` / `createEl` helpers, not the `Node` ones
+	// (`frag.createSpan()`): a DocumentFragment only carries those inside a real obsidian
 	// runtime, and a notice is one of the few places the plugin builds a fragment.
-	const frag = activeDocument.createDocumentFragment();
-	const textEl = activeDocument.createElement('span');
-	textEl.textContent = what;
-	const undoEl = activeDocument.createElement('a');
-	undoEl.className = 'dse-undo-notice__action';
-	undoEl.textContent = 'Undo';
+	const frag = createFragment();
+	const textEl = createSpan({ text: what });
+	const undoEl = createEl('a', { cls: 'dse-undo-notice__action', text: 'Undo' });
 	undoEl.setAttribute('role', 'button');
 	stampControl(undoEl, 'undo.action');
 	undoEl.setAttribute('tabindex', '0');

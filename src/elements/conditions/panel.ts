@@ -175,7 +175,8 @@ export class ConditionsPanel extends HeroPanel<Condition[]> {
 				}),
 			this.cx.host.containerEl, // SC-595: keeps a hover preview alive while the modal is open
 		);
-		const inheritedOnClose = modal.onClose.bind(modal) as () => void;
+		const boundOnClose: unknown = modal.onClose.bind(modal); // `unknown`: `bind` is `any` or typed depending on `strictBindCallApply`
+		const inheritedOnClose = boundOnClose as () => void;
 		modal.onClose = () => {
 			inheritedOnClose();
 			if (pendingList) this.onChange(pendingList);

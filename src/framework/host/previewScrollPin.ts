@@ -488,10 +488,11 @@ export class PreviewScrollPin {
 		// Re-pins already subtract it.
 		const px = scroller.scrollHeight - verticalPadding(scroller, win);
 		const id = String(++nextPinId);
-		const style = doc.createElement('style');
-		style.setAttribute(STYLE_ATTR, id);
-		style.textContent = ruleText({ id, px, host });
-		doc.head.appendChild(style); // the rule first, then the attribute that selects it
+		// The rule first (created whole, then appended to <head>), then the attribute that selects it. The bare
+		// global `createEl` (not `doc.head.createEl`): this is the transient scroll-pin rule, not a stylesheet to
+		// load, and appending it adopts it into `doc`, which may be a popout window's document.
+		const style = createEl('style', { attr: { [STYLE_ATTR]: id }, text: ruleText({ id, px, host }) });
+		doc.head.appendChild(style);
 		scroller.setAttribute(PIN_ATTR, id);
 		// SC-472: never mid-redraw: a root of ours still mounting, or a redraw started and not over (the collapsed section can
 		// hold no root at all) until the DOM has been quiet for BACKSTOP_REDRAW_QUIET_FRAMES (a redraw that shrank the note)

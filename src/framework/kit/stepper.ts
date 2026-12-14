@@ -192,7 +192,8 @@ export function stepper(
 		plusBtn.setDisabled(opts.max !== undefined && current >= opts.max);
 		if (held && keyboard && held.disabled) {
 			// `focusVisible` (Chromium 124+) shows the ring on the new target; older engines ignore the key.
-			(inputEl ?? valueEl)?.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+			const focusOptions: FocusOptions & { focusVisible: boolean } = { preventScroll: true, focusVisible: true };
+			(inputEl ?? valueEl)?.focus(focusOptions);
 		}
 	}
 

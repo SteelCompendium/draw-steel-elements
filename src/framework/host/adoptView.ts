@@ -56,7 +56,8 @@ export function restoreFocusWhenConnected(el: HTMLElement, state: FocusState, ti
 		// embedding contexts); never fight the user for it.
 		if (doc.activeElement !== doc.body && doc.activeElement !== null) return;
 		// `focusVisible` (Chromium 124+) restores the ring state; older engines ignore the key.
-		state.el.focus({ preventScroll: true, focusVisible: state.visible } as FocusOptions);
+		const focusOptions: FocusOptions & { focusVisible: boolean } = { preventScroll: true, focusVisible: state.visible };
+		state.el.focus(focusOptions);
 		if (state.start !== null) {
 			try {
 				(state.el as HTMLInputElement).setSelectionRange(state.start, state.end ?? state.start);

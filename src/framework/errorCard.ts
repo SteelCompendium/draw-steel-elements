@@ -56,8 +56,8 @@ export function renderErrorCard(root: HTMLElement, def: Pick<ElementDefinition, 
 	if (isValidationResult(error)) {
 		root.setAttribute('data-dse-error-stage', 'schema');
 		const card = root.createDiv({ cls: 'dse-error-card' });
-		card.createEl('div', { cls: 'dse-error-card-title', text: `${def.name}: failed to render (schema)` });
-		card.createEl('div', { cls: 'dse-error-card-message', text: 'The block did not match its schema:' });
+		card.createDiv({ cls: 'dse-error-card-title', text: `${def.name}: failed to render (schema)` });
+		card.createDiv({ cls: 'dse-error-card-message', text: 'The block did not match its schema:' });
 		const list = card.createEl('ul', { cls: 'dse-error-card-list' });
 		for (const e of error.errors) {
 			list.createEl('li', { cls: 'dse-error-card-list-item', text: `${e.path}: ${e.message}` });
@@ -70,6 +70,6 @@ export function renderErrorCard(root: HTMLElement, def: Pick<ElementDefinition, 
 
 	root.setAttribute('data-dse-error-stage', stage);
 	const card = root.createDiv({ cls: 'dse-error-card' });
-	card.createEl('div', { cls: 'dse-error-card-title', text: `${def.name}: failed to render (${stage})` });
-	card.createEl('div', { cls: 'dse-error-card-message', text: message });
+	card.createDiv({ cls: 'dse-error-card-title', text: `${def.name}: failed to render (${stage})` });
+	card.createDiv({ cls: 'dse-error-card-message', text: message });
 }

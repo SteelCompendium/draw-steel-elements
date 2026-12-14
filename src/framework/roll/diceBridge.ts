@@ -33,8 +33,11 @@ export function detectDiceRoller(app: App): DiceBridge | null {
 		if (!api || typeof api.roll !== 'function') return null;
 		// `.bind()` types as `(...) => any` under this project's `lib` (es5) --
 		// cast back to `api.roll`'s real signature once, rather than threading
-		// `any` through every `roll(...)` call below.
-		const roll = api.roll.bind(api) as (formula: string) => unknown;
+		// `any` through every `roll(...)` call below. Held as `unknown` first so the
+		// cast is needed whether or not `strictBindCallApply` types `bind` (it is
+		// `any` here, typed under Obsidian's review lint).
+		const boundRoll: unknown = api.roll.bind(api);
+		const roll = boundRoll as (formula: string) => unknown;
 		return {
 			async rollDice(count: number, sides: number): Promise<number[]> {
 				const faces: number[] = [];

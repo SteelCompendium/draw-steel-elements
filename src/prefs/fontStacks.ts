@@ -53,7 +53,7 @@ const GENERIC_FAMILIES = new Set([
 // function-call parens (var()/url()), string delimiters + escapes (" ' \ `),
 // and control characters. What survives is either a bare generic keyword or a
 // quoted string — neither can smuggle CSS syntax through the inline property.
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- the control characters are what this pattern strips
 const FORBIDDEN_CHARS = /[;{}()"'\\`\u0000-\u001f\u007f]/g;
 
 /**
