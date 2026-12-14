@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.0.1
+
+- [INTERNAL] **Passes Obsidian's community plugin review** (SC-736).
+  7.0.0 was not accepted into the community directory because of lint findings in the code. 7.0.1 fixes them. Nothing you use changes: no feature, setting or note format is different.
+
 ## 7.0.0
 
 Previously numbered 6.0.0.
