@@ -295,4 +295,12 @@ export class MontageSetLimitsModal extends DseModal {
 	protected initialFocus(): HTMLElement | null {
 		return this.successInputEl ?? null;
 	}
+
+	/** #295: the number in the Success limit field is selected when the window opens, so typing replaces it (`7` over a 4 reads 7, not 47).
+	 *  Tab into Failure limit already selects its number: that is the browser's own behaviour for a field reached by Tab. */
+	open(): void {
+		super.open();
+		const input = this.successInputEl;
+		if (input && input.ownerDocument.activeElement === input) input.select();
+	}
 }

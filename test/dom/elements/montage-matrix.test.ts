@@ -1057,6 +1057,18 @@ describe('[S] Set limits: typed value x current tally x every way out', () => {
 		expect(titleOf(modal)).toBe('Set limits…');
 	});
 
+	test('[S22] #295: the window opens with focus in Success limit and its number selected, so typing replaces it', async () => {
+		const select = jest.spyOn(HTMLInputElement.prototype, 'select');
+		try {
+			const { modal } = await openLimits({ sl: 4, fl: 3, round: 1 });
+			const success = ctl<HTMLInputElement>(modal, 'montage.limits.success');
+			expect(success.ownerDocument.activeElement).toBe(success);
+			expect(select.mock.contexts).toEqual([success]);
+		} finally {
+			select.mockRestore();
+		}
+	});
+
 	test.each([
 		// typed success, typed failure, the stored limits
 		['plain values', '8', '4', 8, 4],
