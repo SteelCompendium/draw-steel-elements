@@ -12,11 +12,11 @@
 - **Formatter:** None configured (no Prettier)
 - **Linter:** ESLint with `@typescript-eslint`
 - **Config:** `eslint.config.mjs` (flat config; `eslint.review.config.mjs` is the review mirror)
-- **Key rules:**
-  - No unused variables (error, but unused function args allowed)
-  - `@ts-comment` directives allowed
-  - Empty functions allowed
-  - No prototype builtins check disabled
+- **Key rules** (`npm run lint` = `eslint src main.ts e2e test visual-harness tools scripts jest.config.ts` and the root `*.mjs`):
+  - `src/` and `main.ts`: `eslint-plugin-obsidianmd` `recommended` (0.6.0, pinned) plus typescript-eslint's type-checked rules, against `tsconfig.json`. `ui/sentence-case` is the plugin default (off). `obsidianmd/prefer-file-manager-trash-file` is off for `main.ts` only (SC-653 D2: the folder trash must never delete for good).
+  - `e2e/`: typescript-eslint's recommended type-checked rules; the `obsidianmd/*` rules do not apply (Node-side test code), and `await-thenable`, `require-await` and the `no-unsafe-*` rules are off (wdio chainables, page-side values).
+  - Disable comments, in every linted directory: a directive for any rule on the plugin's restricted list (`obsidianmd/*` except `no-misused-promises`, `no-console`, `no-restricted-globals`, `no-alert`, `no-eval`, `@typescript-eslint/no-deprecated`, `@typescript-eslint/no-explicit-any`, the sdl `no-inner-html` / `no-document-write`, ...) is an error, and every directive needs a `-- reason` (`RESTRICTED_DISABLES` in `eslint.config.mjs`). `test/`, `visual-harness/`, `tools/`, `scripts/`, `jest.config.ts` and the root configs get only this guard. Obsidian's review rejected 7.0.0 for disable comments (SC-736): fix the code instead.
+  - `npm run lint:review` (`eslint.review.config.mjs`): a local mirror of Obsidian's community-plugin review. It ignores this repo's per-directory offs, and only a restricted disable or an unsafe DOM write (`no-unsanitized`) is an error; everything else is a warning. Not a CI gate: run it before a release (0 errors required).
 
 - **EditorConfig:** `.editorconfig`
   - Indent: 4 spaces
