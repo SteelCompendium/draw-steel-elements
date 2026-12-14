@@ -185,7 +185,7 @@ export class CompendiumSyncService {
 		// SC-643 (D3): the write boundary itself. `sync()` refuses first; this is the backstop
 		// for any other caller of `applySync` (it joins `options.root` onto every write).
 		if (isVaultRootPath(options.root)) {
-			throw new Error("the compendium folder can't be the vault root (or outside the vault)");
+			throw new Error("the compendium folder can't be the vault root, outside the vault, or a folder whose name starts with a dot");
 		}
 		const report: SyncReport = {
 			releaseTag, created: [], updated: [], unchanged: [],

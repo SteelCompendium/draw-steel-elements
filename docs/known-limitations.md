@@ -209,7 +209,7 @@ These limits come from Obsidian, not from one element. They apply to every eleme
 - [**Only English is published.**](compendium-sync.md#what-works-and-what-doesnt-yet)
 - [**A link to a compendium file can break after a sync.**](compendium-sync.md#what-works-and-what-doesnt-yet)
   Use compendium links, which follow the entry, or lock a **Release**.
-- [**The vault root isn't allowed as the destination.**](compendium-sync.md#what-works-and-what-doesnt-yet)
+- [**Some destinations aren't allowed: the vault root, a folder whose name starts with a dot, and an existing file.**](compendium-sync.md#what-works-and-what-doesnt-yet)
 
 ## Compendium links
 

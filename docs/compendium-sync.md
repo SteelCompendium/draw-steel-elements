@@ -56,8 +56,13 @@ Before your first sync it reads "No compendium synced yet."
 
 - A blank or spaces-only field means `DS Compendium`. Spaces at the start or end of the
   folder name are ignored.
-- The vault root (`/`, `.`, `./`) and anything outside the vault (`..`) are refused. Sync and
-  Migrate do nothing and show a notice asking you to choose a folder.
+- These are refused: the vault root (`/`, `.`, `./`), anything outside the vault (`..`), and
+  a folder whose name starts with a dot, such as `.obsidian` (Obsidian's settings) or
+  `.trash`, or any folder inside one. Obsidian hides those folders, so the compendium would
+  not show up in your vault. Sync and Migrate do nothing and show a notice asking you to
+  choose a folder.
+- A file that already exists, such as a note `Notes.md`, is refused too, and so is a folder
+  path that runs through one (`Notes.md/Compendium`). The notice names the file.
 
 ## Sync, and check for updates
 
@@ -180,7 +185,8 @@ Most kinds of entry have a card, and a few don't yet. The list is on
 - **A link to a compendium file can break after a sync.** The rules are still in development,
   so a later release may rename or move a file. Link with
   [compendium links](compendium-links.md), which follow the entry, or lock a **Release**.
-- **The vault root isn't allowed as the destination.** Pick a folder inside the vault.
+- **Some destinations aren't allowed:** the vault root, a folder whose name starts with a dot
+  (`.obsidian`, `.trash`) and an existing file. Pick a folder inside the vault.
 
 ## See also
 

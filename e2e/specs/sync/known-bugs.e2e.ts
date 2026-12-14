@@ -1,7 +1,7 @@
 // SC-441: the defects the survey found on the compendium Sync / migration surface, as real-Obsidian scenarios. Each `knownBug` encodes the CORRECT
 // behaviour: it passes while the bug exists and FAILS the moment it is fixed (then the marker comes off). `failsWith` pins WHAT fails, so a marker cannot
 // go green for another reason. Every side effect stays inside the disposable vault (startSyncTest: guard, trash setting read back, canary, pristine tree).
-//   K the markers · D08..D10 what a `.trash` / `.obsidian` / file Destination actually does in real Obsidian (SC-700)
+//   K the markers · D08..D10 a `.trash` / `.obsidian` / file Destination is refused in real Obsidian (SC-700 / #273, fixed)
 import { expect } from '@wdio/globals';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -17,6 +17,8 @@ import { DC, legacyFixture, planOrder, publishNewTree, reachPreview, reachRunnin
 const RELEASE_A = { 'class/shadow.md': 'shadow A', 'rule/combat/turn.md': 'turn A', 'kit/panther.md': 'panther A' };
 const clearNotices = (): Promise<unknown> => ev(`(document.querySelectorAll('.notice').forEach((n) => n.click()), true)`);
 const TRASH_ID = 'sync.legacy.trash';
+/** #273: the Destination Notice for a dot-folder (the vault root's Notice, reworded to name the case). */
+const DOT_REFUSED = /the Destination folder can't be the vault root, outside the vault, or a folder whose name starts with a dot/;
 const setDestination = (value: string): Promise<unknown> =>
 	ev(`(() => { app.plugins.plugins['draw-steel-elements'].settings.compendiumDestinationDirectory = ${JSON.stringify(value)}; return true; })()`);
 /** Every text file under the vault copy (including dot-folders), path -> text. */
@@ -163,21 +165,18 @@ describe('sync: known bugs', () => {
 		await noWindows();
 	});
 
-	knownBug('SC-700', '[SYNC-K09] a Destination of ".trash" or ".obsidian" is refused with a Notice and nothing is written', async () => {
-		const accepted: string[] = [];
+	// SC-700 / #273 (fixed): the marker is a plain test now (id kept). It compares against the vault as the test found it: `.obsidian` always holds
+	// Obsidian's own files, so "a path under the Destination exists" is not the question. D08..D09 below pin each refusal with no request too.
+	it('[SYNC-K09] a Destination of ".trash" or ".obsidian" is refused with a Notice and nothing is written', async () => {
 		for (const dest of ['.trash', '.obsidian']) {
 			const t = await startSyncTest();
 			await setDestination(dest);
 			await fixtureRelease.publish('v1', RELEASE_A);
 			await palette.sync();
-			await within(6000, async () => (await noticeTexts()).some((n) => /synced|failed|can't be the vault root/.test(n)));
-			const texts = (await noticeTexts()).join(' | ');
-			const wrote = Object.keys((await t.settled()).files).some((p) => p.startsWith(`${dest}/`));
-			if (wrote || !/can't be the vault root/.test(texts)) accepted.push(`${dest} (${texts.slice(0, 80)})`);
+			await waitNotice(DOT_REFUSED);
+			await t.expectChange({});
 		}
-		// both Destinations are tried before the verdict, so a fix of one does not hide the other
-		if (accepted.length) throw new Error(`a Destination of "${accepted[0].split(' ')[0]}" was accepted: ${accepted.join('; ')}`);
-	}, { failsWith: /a Destination of "\.(trash|obsidian)" was accepted/ });
+	});
 
 	knownBug('SC-702', '[SYNC-K10] with "Automatically update internal links" OFF the migration preview names that setting before the run', async () => {
 		const t = await startSyncTest({ updateLinks: false });
@@ -198,40 +197,32 @@ describe('sync: known bugs', () => {
 	}, { failsWith: /the keyboard focus is not inside the window after the phase change/ });
 });
 
-describe('sync: what odd Destinations do in real Obsidian (SC-700)', () => {
-	const FILES = { 'class/shadow.md': 'shadow A', 'rule/combat/turn.md': 'turn A', 'kit/panther.md': 'panther A' };
-	const under = (root: string): Record<string, string> => Object.fromEntries(Object.entries(FILES).map(([p, c]) => [`${root}/${p}`, c]));
-	const dirs = (root: string): string[] => ['class', 'rule', 'rule/combat', 'kit'].map((d) => `${root}/${d}`);
-
-	it('[SYNC-D08] a Destination of ".trash" is accepted today: the compendium is written inside the vault\'s trash folder (SC-700 changes this: this test then goes red)', async () => {
+describe('sync: odd Destinations are refused in real Obsidian (SC-700 / #273)', () => {
+	/** A hidden-folder Destination: the refusal Notice, no request, no window, no change. */
+	async function refusedHidden(dest: string): Promise<void> {
 		const t = await startSyncTest();
-		await setDestination('.trash');
-		await fixtureRelease.publish('v1', FILES);
+		await setDestination(dest);
+		await fixtureRelease.publish('v1', RELEASE_A);
 		await palette.sync();
-		await waitNotice(/compendium v1 synced — 3 new/);
-		await t.expectChange({ created: { ...under('.trash'), [MANIFEST]: null }, dirsCreated: ['.trash', ...dirs('.trash')].sort() });
-	});
+		await waitNotice(DOT_REFUSED);
+		await noWindows();
+		await t.expectChange({});
+		expect(await fixtureRelease.calls()).toEqual([]);
+	}
+	it('[SYNC-D08] a Destination of ".trash" is refused with the Destination Notice: no request, no window, nothing written into the vault\'s trash folder', () => refusedHidden('.trash'));
+	it('[SYNC-D09] a Destination of ".obsidian" is refused with the Destination Notice: no request, no window, nothing written into the vault\'s configuration folder', () => refusedHidden('.obsidian'));
 
-	it('[SYNC-D09] a Destination of ".obsidian" is accepted today: the compendium is written into the vault\'s configuration folder (the reset removes it again; SC-700 changes this: this test then goes red)', async () => {
+	it('[SYNC-D10] a Destination that is a FILE is refused before the download: a Notice names the file, no request, no window, the note is left alone', async () => {
 		const t = await startSyncTest();
-		await setDestination('.obsidian');
-		await fixtureRelease.publish('v1', FILES);
-		await palette.sync();
-		await waitNotice(/compendium v1 synced — 3 new/);
-		await t.expectChange({ created: { ...under('.obsidian'), [MANIFEST]: null }, dirsCreated: dirs('.obsidian').sort() });
-	});
-
-	it('[SYNC-D10] a Destination that is a FILE: the Sync fails with a Notice, writes nothing, and leaves the note alone', async () => {
-		const t = await startSyncTest();
-		allowPageErrors(/compendium sync failed/);
 		await createNotes({ 'Notes.md': 'my note, not a folder' });
 		await t.rebase();
 		await setDestination('Notes.md');
 		await fixtureRelease.publish('v1', RELEASE_A);
 		await palette.sync();
-		await waitNotice(/compendium sync failed — ENOTDIR/);
+		await waitNotice(/"Notes\.md" is a file, so it can't hold the compendium/);
 		await noWindows();
 		await t.expectChange({});
+		expect(await fixtureRelease.calls()).toEqual([]);
 		expect(t.read('Notes.md')).toBe('my note, not a folder');
 	});
 });

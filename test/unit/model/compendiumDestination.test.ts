@@ -72,3 +72,22 @@ describe('SC-643 classifyDestinationPath / isVaultRootPath — the services\' vi
 		expect(isVaultRootFolder({ path: 'weird', isRoot: () => true })).toBe(true);
 	});
 });
+
+describe('#273 (SC-700): a folder whose name starts with a dot is refused', () => {
+	test.each(['.obsidian', '.trash', '.trash/x', '.obsidian/plugins', 'Notes/.hidden', ' .obsidian ', '/.trash/', './.obsidian', '.config'])('%j is refused as hidden', (raw) => {
+		expect(classifyDestinationPath(raw)).toEqual({ kind: 'refused', reason: 'hidden' });
+		expect(resolveCompendiumDestination(raw)).toEqual({ kind: 'refused', reason: 'hidden' });
+		expect(isVaultRootPath(raw)).toBe(true);
+		expect(compendiumFolderPath(raw)).toBeNull();
+	});
+
+	test('`..` is resolved first: `.obsidian/..` is the root, `a/.trash/../b` is the folder `a/b`', () => {
+		expect(classifyDestinationPath('.obsidian/..')).toEqual({ kind: 'refused', reason: 'root' });
+		expect(classifyDestinationPath('a/.trash/../b')).toEqual({ kind: 'folder', path: 'a/b' });
+	});
+
+	test('a dot later in a name is fine: `DS Compendium.v2`, `My.Notes/x`', () => {
+		expect(classifyDestinationPath('DS Compendium.v2')).toEqual({ kind: 'folder', path: 'DS Compendium.v2' });
+		expect(classifyDestinationPath('My.Notes/x')).toEqual({ kind: 'folder', path: 'My.Notes/x' });
+	});
+});

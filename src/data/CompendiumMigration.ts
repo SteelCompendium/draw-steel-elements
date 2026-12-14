@@ -202,9 +202,11 @@ export const planSize = (plan: MigrationPlan): number => plan.renames.length;
 
 const UNSAFE_PATH = /(^[\\/])|(^[a-zA-Z]:[\\/])|(^|\/)\.\.(\/|$)/;
 
-/** SC-643 (D3): thrown by the planning/execution entry points when handed the vault root. */
+/** SC-643 (D3): thrown by the planning/execution entry points when handed a refused root: the vault root, outside the vault, or
+ *  (#273) a folder whose name starts with a dot (`isVaultRootPath`). */
 const VAULT_ROOT_MIGRATION_ERROR =
-	"the vault root can't be the compendium folder (set a Destination folder in the plugin settings)";
+	"the compendium folder can't be the vault root, outside the vault, or a folder whose name starts with a dot " +
+	"(set a Destination folder in the plugin settings)";
 
 /** SC-706: two folder settings that name the same folder (a stored root may be absent or malformed). */
 function sameFolder(a: unknown, b: string): boolean {

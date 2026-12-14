@@ -1,9 +1,9 @@
-import {App, Notice, Plugin, TFolder, normalizePath} from 'obsidian';
+import {App, Notice, Plugin, TFile, TFolder, normalizePath} from 'obsidian';
 import type {Editor, MarkdownFileInfo, MarkdownView} from 'obsidian';
 import {DseSettingTab} from "@views/SettingsTab";
 import {LegacyCompendiumModal} from "@views/LegacyCompendiumModal";
 import {DSESettings, migrateSettings} from "@model/Settings";
-import {DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_NOTICE, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
+import {DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_NOTICE, destinationIsFileNotice, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
 import {CompendiumSyncService, SyncOptions, SYNC_BUSY_NOTICE} from "@/data/CompendiumSyncService";
 import {CompendiumMigrationService} from "@/data/CompendiumMigration";
 import type {MigrationPlan, MigrationReport} from "@/data/CompendiumMigration";
@@ -709,10 +709,24 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
 
     /** SC-643 (D2): `syncOptions()`, or — when the Destination folder is refused — the
      *  Notice naming the setting and `null`, so every entry point bails before it looks
-     *  anything up, opens a window or writes. */
+     *  anything up, opens a window or writes.
+     *  #273 (SC-700): a Destination that is an existing file, or sits under one (`Notes.md`,
+     *  `Notes.md/sub`), is refused here too, with a Notice that names the file, before the
+     *  release is downloaded. */
     private requireSyncOptions(): SyncOptions | null {
         const options = this.syncOptions();
-        if (options === null) new Notice(DESTINATION_REFUSED_NOTICE, 8000);
+        if (options === null) {
+            new Notice(DESTINATION_REFUSED_NOTICE, 8000);
+            return null;
+        }
+        const segments = options.root.split('/');
+        for (let i = 1; i <= segments.length; i++) {
+            const path = segments.slice(0, i).join('/');
+            if (this.app.vault.getAbstractFileByPath(normalizePath(path)) instanceof TFile) {
+                new Notice(destinationIsFileNotice(path), 8000);
+                return null;
+            }
+        }
         return options;
     }
 
