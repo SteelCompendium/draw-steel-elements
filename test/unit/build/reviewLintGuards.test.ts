@@ -1,6 +1,6 @@
 // SC-736 — Obsidian's automated community review rejected 7.0.0 for lint-disable comments and a few
 // dependency / DOM findings. These tests keep the repo from sliding back, independent of `npm run lint`
-// (which enforces the same two rules through eslint-plugin-eslint-comments, see eslint.config.mjs).
+// (which enforces the same rules through eslint-plugin-eslint-comments, see eslint.config.mjs).
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -35,10 +35,47 @@ function directives(): { file: string; line: number; text: string }[] {
 	return found;
 }
 
+/** The `RESTRICTED_DISABLES = [ ... ];` list in a config file (plain JSON by design). */
+function restrictedList(file: string): string[] {
+	const text = fs.readFileSync(path.join(repo, file), 'utf8');
+	const match = /RESTRICTED_DISABLES\s*=\s*(\[[^\]]*\]);/.exec(text);
+	if (!match) throw new Error(`${file} has no RESTRICTED_DISABLES list`);
+	return JSON.parse(match[1].replace(/,\s*\]$/, ']')) as string[];
+}
+
+/** eslint-comments' pattern semantics for this list: `x/*` is a prefix, `!x` re-allows, the last match wins. */
+function isRestricted(rule: string, patterns: string[]): boolean {
+	let restricted = false;
+	for (const pattern of patterns) {
+		const negated = pattern.startsWith('!');
+		const body = negated ? pattern.slice(1) : pattern;
+		const hit = body.endsWith('/*') ? rule.startsWith(body.slice(0, -1)) : rule === body;
+		if (hit) restricted = !negated;
+	}
+	return restricted;
+}
+
 describe('SC-736: the community review rejects disable comments for these rules', () => {
-	test('no file in the repo disables an obsidianmd/* rule or @typescript-eslint/no-explicit-any', () => {
-		const offenders = directives().filter((d) => /obsidianmd\/|no-explicit-any/.test(d.text));
+	test('no file in the repo disables a rule on obsidian-eslint-plugin 0.6.0\'s restricted list (obsidianmd/*, no-console, no-explicit-any, ...)', () => {
+		const patterns = restrictedList('eslint.config.mjs');
+		const offenders = directives().filter((d) => {
+			const rules = d.text.replace(/^.*?eslint-\S+/, '').split(/\s--\s/)[0].split(/[\s,]+/).filter(Boolean);
+			return rules.some((rule) => isRestricted(rule, patterns));
+		});
 		expect(offenders.map((d) => `${d.file}:${d.line}`)).toEqual([]);
+	});
+
+	test('the repo guard and the lint:review mirror restrict the same list, and it holds the 0.6.0 rules the review enforces', () => {
+		const repoList = restrictedList('eslint.config.mjs');
+		expect(restrictedList('eslint.review.config.mjs')).toEqual(repoList);
+		for (const rule of ['obsidianmd/*', 'no-console', 'no-restricted-globals', 'no-alert', 'no-eval', '@typescript-eslint/no-deprecated', '@typescript-eslint/no-explicit-any', '@microsoft/sdl/no-inner-html']) {
+			expect(repoList).toContain(rule);
+		}
+		expect(isRestricted('obsidianmd/prefer-window-timers', repoList)).toBe(true);
+		expect(isRestricted('obsidianmd/no-misused-promises', repoList)).toBe(false);
+		expect(isRestricted('no-control-regex', repoList)).toBe(false);
+		const mirror = fs.readFileSync(path.join(repo, 'eslint.review.config.mjs'), 'utf8');
+		expect(mirror).toMatch(/"eslint-comments\/no-restricted-disable",?\s*\]\);/); // 0.6.0's own spelling is blocking in the mirror too
 	});
 
 	test('every remaining lint directive carries a "-- reason"', () => {
@@ -49,7 +86,6 @@ describe('SC-736: the community review rejects disable comments for these rules'
 	test('eslint.config.mjs fails lint on a restricted disable and on an undescribed directive, and lint covers every directory', () => {
 		const config = fs.readFileSync(path.join(repo, 'eslint.config.mjs'), 'utf8');
 		expect(config).toMatch(/eslint-comments\/no-restricted-disable"\s*:\s*\["error"/);
-		expect(config).toMatch(/RESTRICTED_DISABLES\s*=\s*\["obsidianmd\/\*",\s*"@typescript-eslint\/no-explicit-any"\]/);
 		expect(config).toMatch(/eslint-comments\/require-description"\s*:\s*"error"/);
 		const lint = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8')).scripts.lint as string;
 		for (const dir of ['src', 'main.ts', 'e2e', 'test', 'visual-harness', 'tools', 'scripts', 'jest.config.ts']) {

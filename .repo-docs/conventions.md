@@ -11,7 +11,7 @@
 
 - **Formatter:** None configured (no Prettier)
 - **Linter:** ESLint with `@typescript-eslint`
-- **Config:** `.eslintrc` (JSON format)
+- **Config:** `eslint.config.mjs` (flat config; `eslint.review.config.mjs` is the review mirror)
 - **Key rules:**
   - No unused variables (error, but unused function args allowed)
   - `@ts-comment` directives allowed

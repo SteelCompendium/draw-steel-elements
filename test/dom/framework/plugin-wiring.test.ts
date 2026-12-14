@@ -396,20 +396,9 @@ describe('D1 Task 3: Stamina Bar wiring through onload() (F1 §2.3 / §6 step 4)
 	});
 });
 
-describe('T-10: OD-8 import-boundary ESLint rule (config-only; eslint not yet a devDependency)', () => {
-	const eslintrcPath = path.join(__dirname, '../../../.eslintrc');
-	const contents = fs.readFileSync(eslintrcPath, 'utf-8');
-
-	test('.eslintrc declares import/no-restricted-paths forbidding src/framework -> src/elements', () => {
-		expect(contents).toContain('import/no-restricted-paths');
-		expect(contents).toContain('src/framework');
-		expect(contents).toContain('src/elements');
-	});
-
-	test('.eslintrc carries a doc/comment note that the rule needs eslint + eslint-plugin-import (not yet deps)', () => {
-		expect(contents).toMatch(/not yet a devDependency|NOT YET a devDependency/i);
-	});
-
+// SC-736: the legacy `.eslintrc` (an inert OD-8 import-boundary note: nothing ever ran it, ESLint 9 ignores it) is
+// deleted, and with it the two tests that read its text.
+describe('T-10: no import-boundary ESLint plugin dependency', () => {
 	test('package.json does not gain eslint or an import-boundary plugin as a new dependency (do NOT install)', () => {
 		const pkgPath = path.join(__dirname, '../../../package.json');
 		const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));

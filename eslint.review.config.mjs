@@ -2,8 +2,9 @@
 // which rejected 7.0.0. NOT a CI gate: a pre-submission check to run before tagging a release.
 //
 // It is deliberately separate from eslint.config.mjs and ignores that file's per-directory rule
-// offs (e2e/ switches the obsidianmd rules off, visual-harness/ and test/ are not linted at all):
-// the review lints everything it is given with the stock plugin rules, so this does too.
+// offs (e2e/ switches the obsidianmd rules off, and visual-harness/ and test/ get only the
+// disable-comment guard there): the review lints everything it is given with the stock plugin
+// rules, so this does too.
 //
 //   rules    obsidianmd `recommended` (eslint-plugin-obsidianmd 0.6.0) + typescript-eslint
 //            `recommendedTypeChecked` + the two eslint-comments rules the review enforces. 0.6.0's
@@ -32,12 +33,31 @@ import { defineConfig } from "eslint/config";
 import obsidianmd from "eslint-plugin-obsidianmd";
 import tseslint from "typescript-eslint";
 import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
-// The only rules that stay "error": what made the review reject 7.0.0.
+// The only rules that stay "error": what made the review reject 7.0.0. Both spellings of
+// no-restricted-disable: this repo's (`@eslint-community/...`, below) and eslint-plugin-obsidianmd
+// 0.6.0's own (`eslint-comments/...`, in its `recommended`, which reports "Disabling 'X' is not allowed").
 const BLOCKING = new Set([
   "no-unsanitized/property",
   "no-unsanitized/method",
   "@eslint-community/eslint-comments/no-restricted-disable",
+  "eslint-comments/no-restricted-disable",
 ]);
+
+// 0.6.0's restricted list, as in eslint.config.mjs (keep identical; plain JSON, a test compares them).
+const RESTRICTED_DISABLES = [
+  "obsidianmd/*",
+  "!obsidianmd/no-misused-promises",
+  "no-console",
+  "no-restricted-globals",
+  "@typescript-eslint/no-restricted-imports",
+  "no-alert",
+  "@typescript-eslint/no-deprecated",
+  "@typescript-eslint/no-explicit-any",
+  "@microsoft/sdl/no-document-write",
+  "no-eval",
+  "@microsoft/sdl/no-inner-html",
+  "obsidianmd/no-nodejs-modules",
+];
 
 const downgrade = (config) => {
   if (!config.rules) return config;
@@ -101,11 +121,7 @@ export default defineConfig([
       // turns this off for .ts); the plugin's last block turns it back on, which floods e2e/ with
       // wdio globals. The review printed no `no-undef` finding.
       "no-undef": "off",
-      "@eslint-community/eslint-comments/no-restricted-disable": [
-        "error",
-        "obsidianmd/*",
-        "@typescript-eslint/no-explicit-any",
-      ],
+      "@eslint-community/eslint-comments/no-restricted-disable": ["error", ...RESTRICTED_DISABLES],
       "@eslint-community/eslint-comments/require-description": "warn",
     },
     linterOptions: { reportUnusedDisableDirectives: "off" },

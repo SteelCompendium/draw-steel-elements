@@ -1,5 +1,4 @@
-// Community-submission compliance linting (SC-11). Additive to the existing
-// legacy .eslintrc (which ESLint v9 ignores by default in flat-config mode).
+// Community-submission compliance linting (SC-11).
 // The full rule set runs on plugin source and e2e only; demo vault and generated
 // output are excluded. SC-736: every other directory (test, visual-harness, tools,
 // scripts, jest.config.ts, the root *.mjs) runs ONLY the eslint-comments guard below.
@@ -29,7 +28,25 @@ const guardOnly = [
 
 // SC-736: Obsidian's automated review REJECTED 7.0.0 for disabling these rules ("Disabling 'X' is not
 // allowed"), so a disable comment for any of them fails lint, wherever it sits. Fix the code instead.
-const RESTRICTED_DISABLES = ["obsidianmd/*", "@typescript-eslint/no-explicit-any"];
+// This is eslint-plugin-obsidianmd 0.6.0's own restricted list (its `recommended`, config entry for
+// `eslint-comments/no-restricted-disable`); a rule listed there but only run by that plugin on src/ is
+// restricted here in every directory. Keep it identical to RESTRICTED_DISABLES in
+// eslint.review.config.mjs (test/unit/build/reviewLintGuards.test.ts compares the two). Plain JSON on
+// purpose: that test parses it.
+const RESTRICTED_DISABLES = [
+  "obsidianmd/*",
+  "!obsidianmd/no-misused-promises",
+  "no-console",
+  "no-restricted-globals",
+  "@typescript-eslint/no-restricted-imports",
+  "no-alert",
+  "@typescript-eslint/no-deprecated",
+  "@typescript-eslint/no-explicit-any",
+  "@microsoft/sdl/no-document-write",
+  "no-eval",
+  "@microsoft/sdl/no-inner-html",
+  "obsidianmd/no-nodejs-modules",
+];
 
 export default defineConfig([
   {
