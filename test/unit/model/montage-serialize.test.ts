@@ -10,6 +10,8 @@ import { parse, serialize, montageOutcome, logMontageEntry, addMontageHero, corr
 import type { MontageModel } from '../../../src/elements/montage/model';
 import montageExample from '../../../src/elements/montage/example.yaml';
 
+/** The example plus an anchor line, as the sidebar would stamp it (#285: the example itself carries none). */
+const withAnchor = (source: string): string => `${source.trimEnd()}\n_dse_anchor: 4c19ff`;
 const parseLikePipeline = (source: string): MontageModel => parse(parseYaml(source), source);
 
 describe('T-6: montage model parse (spec §4.2 schema)', () => {
@@ -23,7 +25,7 @@ describe('T-6: montage model parse (spec §4.2 schema)', () => {
 		expect(model.failures).toBe(0);
 		expect(model.participants).toEqual([{ name: 'Kira', skills_used: ['Nature', 'Endurance'] }]);
 		expect(model.current_round).toBe(1);
-		expect(model._dse_anchor).toBe('4c19ff');
+		expect(model._dse_anchor).toBeUndefined(); // #285: the sidebar stamps its own anchor; an example carries none
 	});
 
 	test('a minimal block materializes defaults ONLY for rounds(2)/successes(0)/failures(0)/current_round(1) — title/participants/_dse_anchor stay OMITTED, never invented', () => {
@@ -60,7 +62,7 @@ describe('T-6: serialize is byte-stable', () => {
 	});
 
 	test('top-level key order is the schema order (title, rounds, success_limit, failure_limit, successes, failures, participants, current_round, _dse_anchor)', () => {
-		const out = serialize(parseLikePipeline(montageExample));
+		const out = serialize(parseLikePipeline(withAnchor(montageExample)));
 		const topLevelKeys = out
 			.split('\n')
 			.filter((line) => /^\S/.test(line))
@@ -79,7 +81,7 @@ describe('T-6: serialize is byte-stable', () => {
 	});
 
 	test('_dse_anchor round-trips', () => {
-		const model = parseLikePipeline(montageExample);
+		const model = parseLikePipeline(withAnchor(montageExample));
 		expect(model._dse_anchor).toBe('4c19ff');
 		expect(serialize(model)).toContain('_dse_anchor: 4c19ff');
 	});

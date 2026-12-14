@@ -291,8 +291,8 @@ can fill both limits for you from the book's table: see
 
 ### Putting it together
 
-This is the example `/ds` writes (it also adds a line starting `_dse_anchor`, which you can
-ignore). Copy it with the button in its top-right corner and paste it into a note.
+This is the example `/ds` writes. Copy it with the button in its top-right corner and paste
+it into a note.
 
 ````markdown
 ```ds-montage
@@ -359,7 +359,8 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
     | `skill` | The skill used. Missing if you left it blank |
     | `note` | The note. Missing if you left it blank |
 
-    The tracker also keeps a line starting `_dse_anchor`. Leave it alone.
+If your montage has a line starting `_dse_anchor`, it does nothing. You can leave it or
+delete it.
 
 ---
 

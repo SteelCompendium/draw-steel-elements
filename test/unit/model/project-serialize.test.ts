@@ -9,6 +9,8 @@ import { parse, serialize, progressPercent, hasPendingBreakthroughRoll, BREAKTHR
 import type { ProjectModel } from '../../../src/elements/project/model';
 import projectExample from '../../../src/elements/project/example.yaml';
 
+/** The example plus an anchor line, as the sidebar would stamp it (#285: the example itself carries none). */
+const withAnchor = (source: string): string => `${source.trimEnd()}\n_dse_anchor: 77aa10`;
 const parseLikePipeline = (source: string): ProjectModel => parse(parseYaml(source), source);
 
 describe('T-7: project model parse (spec §5.2 schema)', () => {
@@ -27,7 +29,7 @@ describe('T-7: project model parse (spec §5.2 schema)', () => {
 			{ respite: 2, roll: 20, points: 34, breakthrough: true },
 		]);
 		expect(model.current_respite).toBe(2);
-		expect(model._dse_anchor).toBe('77aa10');
+		expect(model._dse_anchor).toBeUndefined(); // #285: the sidebar stamps its own anchor; an example carries none
 	});
 
 	test('a minimal block materializes defaults ONLY for accrued(0)/rolls([])/current_respite(1) — goal_name/goal_code/goal_points/prerequisites/_dse_anchor stay OMITTED, never invented', () => {
@@ -62,7 +64,7 @@ describe('T-7: serialize is byte-stable', () => {
 	});
 
 	test('top-level key order is the schema order (goal_name, goal_code, goal_points, accrued, prerequisites, rolls, current_respite, _dse_anchor)', () => {
-		const out = serialize(parseLikePipeline(projectExample));
+		const out = serialize(parseLikePipeline(withAnchor(projectExample)));
 		const topLevelKeys = out
 			.split('\n')
 			.filter((line) => /^\S/.test(line))
@@ -93,7 +95,7 @@ describe('T-7: serialize is byte-stable', () => {
 	});
 
 	test('_dse_anchor round-trips', () => {
-		const model = parseLikePipeline(projectExample);
+		const model = parseLikePipeline(withAnchor(projectExample));
 		expect(model._dse_anchor).toBe('77aa10');
 		expect(serialize(model)).toContain('_dse_anchor: 77aa10');
 	});
