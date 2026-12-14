@@ -749,6 +749,26 @@ describe('SC-186: add — the real combobox (arrow keys + Enter, Escape, known +
 		expect(rowByName(container, 'Hexed').querySelector('.dse-condal__tag')?.textContent).toBe('custom');
 	});
 
+	test('#231: a hand-written `High Ground` is the standard High Ground row; picking High Ground adds nothing and keeps the spelling', () => {
+		const onChange = jest.fn();
+		const { container, holder } = makeModal([{ key: 'High Ground' }], onChange);
+		const row = rowByName(container, 'High Ground');
+		expect(row.querySelector('.dse-condal__glyph')?.getAttribute('data-icon')).toBe('layers');
+		expect(row.querySelector('.dse-condal__tag')).toBeNull();
+		pickByName(container, 'high', 'High Ground');
+		expect(onChange).not.toHaveBeenCalled();
+		expect(rows(container)).toHaveLength(1);
+		expect(holder.conditions).toEqual([{ key: 'High Ground' }]);
+	});
+
+	test('#231: a hand-written custom `Hex Mark` and an added custom "hex mark" are one condition', () => {
+		const onChange = jest.fn();
+		const { container } = makeModal([{ key: 'Hex Mark' }], onChange);
+		pickByName(container, 'hex mark', 'Add custom: "hex mark"');
+		expect(onChange).not.toHaveBeenCalled();
+		expect(rows(container)).toHaveLength(1);
+	});
+
 	test('SC-583: duration edit and removal act on the hand-written `Dazed` entry, spelling kept', () => {
 		const onChange = jest.fn();
 		const { container } = makeModal([{ key: 'Dazed' }, { key: 'grabbed' }], onChange);

@@ -677,6 +677,10 @@ conditions:
   - slowed
 ```
 
+Capital letters don't matter, and a space, hyphen, underscore or dot between words counts
+the same: `High Ground`, `high_ground` and `high-ground` are the same condition
+(`highground` is not). The note keeps the spelling you wrote.
+
 The Conditions window may write a longer form for one condition, with these fields:
 
 | Field | What it is | Example |

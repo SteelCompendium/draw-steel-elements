@@ -1,7 +1,9 @@
 // SC-186 — shared condition DISPLAY fallback helpers (src/elements/conditionDisplay.ts):
-// the generic fallback glyph/title-case story for unregistered condition keys, and the
-// custom-condition text -> Condition.key slug ConditionsModal's "Add custom" row uses.
-import { titleCaseConditionKey, slugConditionKey, FALLBACK_CONDITION_ICON } from '../../../src/elements/conditionDisplay';
+// the generic fallback glyph/title-case story for unregistered condition keys; and the
+// custom-condition text -> Condition.key slug ConditionsModal's "Add custom" row uses
+// (src/utils/Conditions.ts since #231, beside the key comparison).
+import { titleCaseConditionKey, FALLBACK_CONDITION_ICON } from '../../../src/elements/conditionDisplay';
+import { slugConditionKey } from '../../../src/utils/Conditions';
 
 describe('SC-186: titleCaseConditionKey', () => {
 	test('hyphenated / underscored / spaced keys all title-case the same way', () => {
