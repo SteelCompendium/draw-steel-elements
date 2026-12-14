@@ -43,6 +43,20 @@ describe('SC-737: scripts/check-no-fs-eval.mjs detector', () => {
 		expect(hits.every((hit) => hit.kind === 'require("fs")')).toBe(true);
 	});
 
+	test('flags require("fs/promises"), require("node:fs/promises") and require("original-fs") — and lookalike names do NOT match', () => {
+		const sample = [
+			'var a=require("fs/promises")',
+			"var b=require('node:fs/promises')",
+			'var c=require(`original-fs`)',
+			'var d=require("fs/promises-extra")', // must NOT match
+			'var e=require("original-fs-extra")', // must NOT match
+			'var f=require("node:path")', // must NOT match
+		].join('\n');
+		const hits = findHits(sample);
+		expect(hits).toHaveLength(3);
+		expect(hits.every((hit) => hit.kind === 'require("fs")')).toBe(true);
+	});
+
 	test('flags eval( calls — and retrieval(, $eval( or an `eval` word in a string do NOT match', () => {
 		const sample = [
 			'eval("1+1")',

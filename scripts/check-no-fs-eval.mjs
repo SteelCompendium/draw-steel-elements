@@ -20,9 +20,10 @@ import { fileURLToPath, pathToFileURL } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// `require("fs")` / `require('node:fs')` / require(`fs`), whitespace tolerated. The quoted name
-// must be exactly `fs` or `node:fs` (so `require("fs-extra")` and `require("./fs")` do not match).
-const FS_REQUIRE_PATTERN = /\brequire\s*\(\s*(["'`])(?:node:)?fs\1\s*\)/g;
+// `require("fs")` / `require('node:fs')` / require(`fs`), whitespace tolerated, and the other
+// file-system module names: `fs/promises`, `node:fs/promises` and Electron's `original-fs`. The
+// quoted name must be exactly one of those (so `require("fs-extra")` and `require("./fs")` do not match).
+const FS_REQUIRE_PATTERN = /\brequire\s*\(\s*(["'`])(?:(?:node:)?fs(?:\/promises)?|original-fs)\1\s*\)/g;
 
 // A call to `eval(` (whitespace before the paren tolerated): not preceded by an identifier
 // character or `$`, so `retrieval(` and `$eval(` do not match, while `eval(` and `window.eval(` do.
