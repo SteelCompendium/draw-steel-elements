@@ -6,6 +6,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { checkBuiltFile } from "./scripts/check-no-dynamic-script.mjs";
+import { checkBuiltFile as checkBuiltFileForFsEval } from "./scripts/check-no-fs-eval.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -105,6 +106,14 @@ const context = await esbuild.context({
     "@lezer/lr",
     ...builtins
   ],
+  // SC-737: steel-compendium-sdk's CommonJS barrel pulls in `gray-matter` (its Markdown
+  // feature-block reader), which esbuild cannot drop and which brings `require("fs")` and
+  // `eval(` into main.js. DSE never calls it, so the bundle gets a stub that throws if it is
+  // ever called. Jest does not use this alias (it resolves the real package). The guard below
+  // fails the production build if either pattern comes back.
+  alias: {
+    "gray-matter": path.join(__dirname, "src", "utils", "grayMatterStub.ts"),
+  },
   format: "cjs",
   // JS target stays es2018 (unrelated to this fix — Obsidian's plugin runtime already
   // requires es2018+). "chrome106" is added purely to give esbuild's CSS pipeline a browser
@@ -150,6 +159,20 @@ if (prod) {
   }
   console.log(
     `esbuild.config.mjs: check-no-dynamic-script OK — 0 dynamic createElement("script") calls`);
+  // SC-737 build gate: no `require("fs")` / `eval(` in the production main.js (Obsidian's
+  // review flags both; they used to come from gray-matter, now aliased to a stub above).
+  const fsEvalHits = checkBuiltFileForFsEval(mainJsPath);
+  if (fsEvalHits.length > 0) {
+    console.error(
+      `esbuild.config.mjs: FOUND ${fsEvalHits.length} require("fs") / eval( hit(s) ` +
+      `in ${mainJsPath} — Obsidian's community-plugin review flags these:`);
+    for (const hit of fsEvalHits) {
+      console.error(`  ${hit.kind} at byte offset ${hit.offset}: …${hit.context}…`);
+    }
+    process.exit(1);
+  }
+  console.log(
+    `esbuild.config.mjs: check-no-fs-eval OK — 0 require("fs") and 0 eval( calls`);
   process.exit(0);
 } else {
   await context.watch();
