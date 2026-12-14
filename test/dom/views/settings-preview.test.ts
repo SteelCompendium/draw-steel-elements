@@ -22,7 +22,6 @@ import {
 } from '@views/SettingsPreview';
 import { App, Setting, flushAsync } from '../../mocks/obsidian';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 async function makeTab() {
 	const app = new App();

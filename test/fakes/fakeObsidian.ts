@@ -8,7 +8,7 @@
 // which Tasks 4/6/7/9 need here. Exported names are the shared contract — refs/data tests
 // import from this module, not from test/mocks directly.
 import * as fs from "fs";
-import * as yaml from "js-yaml";
+import { parse as parseYamlText } from "yaml";
 import { App, TFile, TFolder } from "obsidian";
 
 /**
@@ -294,6 +294,6 @@ export function loadFixtureIntoVault(
 	vault.setText(vaultPath, content);
 	const match = /^---\n([\s\S]*?)\n---/.exec(content);
 	if (match) {
-		metadataCache.frontmatter.set(vaultPath, yaml.load(match[1]) as Record<string, any>);
+		metadataCache.frontmatter.set(vaultPath, parseYamlText(match[1]) as Record<string, any>);
 	}
 }

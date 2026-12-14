@@ -24,7 +24,6 @@ function rowByName(name: string): Setting {
 // getControlValue/setControlValue, which is exactly the path a native control takes. So
 // the row-level assertions below still exercise the real save + live-apply chain. ——
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 type Def = any;
 
 /** The top-level definitions: one page per section, plus the reset-all action. */

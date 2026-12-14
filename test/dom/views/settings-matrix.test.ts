@@ -14,7 +14,6 @@ import { DseSettingTab } from '@views/SettingsTab';
 import { allDefs, flushSaved, loadPlugin, openTab, owner, prefsOf, rowOf, type Loaded } from './_settingsHarness';
 import { setExperimental } from '@/framework/experimental';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** The preview's statblock without its per-block `sbSticky: off` override (which would pin that one attribute), i.e. a statblock in a note. */
 const STATBLOCK = PREVIEW_STATBLOCK_YAML.replace('prefs:\n  sbSticky: "off"\n', '');

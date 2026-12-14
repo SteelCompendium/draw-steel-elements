@@ -369,7 +369,7 @@ function stripComments(text: string): string {
 }
 
 function listTs(dir: string): string[] {
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
+	// eslint-disable-next-line @typescript-eslint/no-var-requires -- CommonJS require() in a test file, kept as written
 	const fs = require('fs') as typeof import('fs');
 	const out: string[] = [];
 	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

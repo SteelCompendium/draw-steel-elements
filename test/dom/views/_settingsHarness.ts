@@ -9,7 +9,6 @@ import { DseSettingTab } from '@views/SettingsTab';
 import { setExperimental } from '@/framework/experimental';
 import { Component, Setting, App, flushAsync } from '../../mocks/obsidian';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 export interface Loaded {
 	app: any;

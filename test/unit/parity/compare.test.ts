@@ -8,7 +8,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-var-requires -- CommonJS require() in a test file, kept as written
 const parity = require('../../../visual-harness/parity/compare.cjs');
 const { validateMap, checkBaselineCoverage, compare, ALL_RULES, NON_DECLARABLE_RULES, RULE_CLASS, KNOWN_RULES } =
 	parity;

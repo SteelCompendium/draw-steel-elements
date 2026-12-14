@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS require() in a test file, kept as written
 const { seedExperimental } = require('../../../visual-harness/camera-data-json.cjs');
 
 let dir: string;

@@ -33,7 +33,6 @@ import { PERSIST_DEBOUNCE_MS } from '@/framework/view';
 import { DseSettingTab } from '@views/SettingsTab';
 import { makeCompendiumDeps } from '../elements/_refHarness';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const DEFERRED: ElementDefinition<any>[] = [
 	encounterElement, projectElement, partyElement, conditionsElement, resourceElement,
 	surgesElement, tokensElement, rollElement, heroElement,

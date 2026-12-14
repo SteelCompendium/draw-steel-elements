@@ -817,7 +817,6 @@ describe('SC-439 census: the negotiation tracker, scoped by container', () => {
 });
 
 describe('SC-440 census: the settings tab, scoped by its container, page by page', () => {
-	/* eslint-disable @typescript-eslint/no-explicit-any */
 	// What a user can operate in the tab: the generic interactive nodes plus the rows and widgets obsidian renders without a
 	// button/tabindex of their own (a navigable page row, an action row, the toggle's label, the file combobox and its clear X).
 	const SETTINGS_INTERACTIVE = `${INTERACTIVE}, .mod-navigable, .mod-action, .checkbox-container, .combobox-button, .combobox-clear-button, .clickable-icon`;

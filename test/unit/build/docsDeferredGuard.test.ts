@@ -4,7 +4,7 @@
 // the deferred set from the element definitions themselves.
 import * as path from 'path';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS require() in a test file, kept as written
 const { deferredElementIds, assertNoDeferredBrowserShots } = require('../../../visual-harness/docs-deferred-guard.cjs');
 
 const repo = path.resolve(__dirname, '../../..');

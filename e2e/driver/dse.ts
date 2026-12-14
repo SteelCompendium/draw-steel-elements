@@ -8,7 +8,7 @@
 // Importing this module registers the per-test machinery (see session.ts): recorder marks,
 // the post-test invariants, failure artifacts and result tallying.
 import { $, $$, browser, expect } from '@wdio/globals';
-import * as yaml from 'js-yaml';
+import { parse as parseYaml } from 'yaml';
 import type { ChainablePromiseElement } from 'webdriverio';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -600,7 +600,7 @@ async function readBlock(rel: string, lang: string, n: number): Promise<unknown>
 	const text = await ev<string>(`app.vault.read(app.vault.getAbstractFileByPath(${JSON.stringify(rel)}))`);
 	// SC-456: the product's fence grammar (``` / ~~~, any info string, a space before the type) via noteFences.
 	const fence = fencesOf(text).filter((f) => f.lang === lang)[n];
-	if (fence) return yaml.load(fence.body.join('\n'));
+	if (fence) return parseYaml(fence.body.join('\n'));
 	throw new Error(`${rel} has no ${n + 1}-th \`\`\`${lang} block`);
 }
 

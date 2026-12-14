@@ -1,6 +1,6 @@
 // SC-443 e2e driver: the element table of the insert commands and the shared round trip the specs run per element.
 import { expect } from '@wdio/globals';
-import * as yaml from 'js-yaml';
+import { parse as parseYaml } from 'yaml';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
@@ -106,5 +106,5 @@ const bodyOf = (block: string): string => block.split('\n').slice(1, -2).join('\
 export const goldenSnapshot = (name: string): string => fs.readFileSync(goldenPath(`snapshot-${name}.txt`), 'utf8');
 export const sameDataAsJest = (name: string, block: string): boolean => {
 	const jest = fs.readFileSync(goldenPath(`jest-snapshot-${name}.txt`), 'utf8');
-	return JSON.stringify(yaml.load(bodyOf(block))) === JSON.stringify(yaml.load(bodyOf(jest)));
+	return JSON.stringify(parseYaml(bodyOf(block))) === JSON.stringify(parseYaml(bodyOf(jest)));
 };

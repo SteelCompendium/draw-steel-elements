@@ -13,7 +13,7 @@
 // first `dom` test to use it (sidebarBlockHost.test.ts needs jsdom for
 // `document.createElement` alongside fakeObsidian's real vault.on/emit event delivery).
 if (typeof (globalThis as any).TextEncoder === 'undefined') {
-	// eslint-disable-next-line @typescript-eslint/no-var-requires
+	// eslint-disable-next-line @typescript-eslint/no-var-requires -- CommonJS require() in a test file, kept as written
 	const { TextEncoder, TextDecoder } = require('util');
 	(globalThis as any).TextEncoder = TextEncoder;
 	(globalThis as any).TextDecoder = TextDecoder;

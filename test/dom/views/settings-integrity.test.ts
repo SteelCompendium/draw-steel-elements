@@ -6,7 +6,6 @@ import { PREVIEW_FEATURE_YAML, PREVIEW_STATBLOCK_YAML } from '@views/SettingsPre
 import { flushAsync } from '../../mocks/obsidian';
 import { flushSaved, loadPlugin, openTab, owner, prefsOf, rowOf, type Loaded } from './_settingsHarness';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 const STATBLOCK = PREVIEW_STATBLOCK_YAML.replace('prefs:\n  sbSticky: "off"\n', '');
 

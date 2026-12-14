@@ -1,7 +1,7 @@
 // esbuild.config.mjs
 import esbuild from "esbuild";
 import process from "process";
-import builtins from "builtin-modules";
+import { builtinModules } from "node:module";
 import { promises as fs } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -17,6 +17,11 @@ if you want to view the source, please visit the github repository of this plugi
 `;
 
 const prod = (process.argv[2] === "production");
+
+// Node built-ins stay external. `node:module`'s list is mostly bare names ("fs"), so the
+// `node:`-prefixed spellings are added: the `builtin-modules` package (dropped in SC-736, the
+// review flags it as replaceable) listed both.
+const builtins = [...new Set([...builtinModules, ...builtinModules.map((name) => (name.startsWith("node:") ? name : `node:${name}`))])];
 
 // D1 Task 4 (Plan 03): post-Vue, main.ts's `import "./styles-source.css"` is the only CSS
 // source esbuild bundles into main.css (no more SFC scoped-style extraction) — this plugin
