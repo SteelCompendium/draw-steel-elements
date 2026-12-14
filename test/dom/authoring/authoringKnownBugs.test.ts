@@ -1,13 +1,13 @@
 // SC-443 — expected failures for the authoring bugs found by the e2e survey. Each `test.failing` encodes the CORRECT behaviour and goes
 // green-as-failing while the bug exists; the moment the fix lands it fails with "expected to fail" and the marker comes off with the fix.
-// Still open: SC-676 (/ds guard misses fences it cannot see), SC-677 (Ctrl/Cmd-click copy with a refusing clipboard), SC-678 (accepting a key
-// mid-word doubles the tail). Each marker states only the OUTCOME the ticket asks for, so any
-// reasonable fix (refuse, suppress, move below, replace the whole word) flips it.
+// Still open: SC-676 (/ds guard misses fences it cannot see), SC-678 (accepting a key mid-word doubles the tail). Each marker states only
+// the OUTCOME the ticket asks for, so any reasonable fix (refuse, suppress, move below, replace the whole word) flips it.
 // Fixed, and now plain tests that pin exact bytes: SC-675 (an insert not at the start of an empty line broke the block; related SC-462), SC-679
 // (accepting a suggestion with nothing typed left the cursor in front of it) and SC-688 (a value accepted right after `key:` wrote `key:value`; a
 // value accepted mid-word doubled its tail). The helper has its own matrix in insertOwnLines.test.ts.
 // Fixed, and kept as plain tests of the outcome: SC-687 (an insert command or a compendium insert run inside an existing block, or the properties,
-// wrote into it: it is refused with a Notice now; the exact refusals are in insertRefusal.test.ts and insertPositionScan.test.ts).
+// wrote into it: it is refused with a Notice now; the exact refusals are in insertRefusal.test.ts and insertPositionScan.test.ts) and SC-677 / #260
+// (a Ctrl/Cmd-click copy the clipboard refused showed nothing and left an unhandled rejection).
 import { DsElementSuggest } from '../../../src/authoring/suggest';
 import { DsSchemaSuggest } from '../../../src/authoring/schemaSuggest';
 import { insertScaffold } from '../../../src/authoring/insert';
@@ -129,13 +129,13 @@ describe('SC-676: /ds offers itself where it must not', () => {
 	});
 });
 
-describe('SC-677: Ctrl/Cmd-click copy when the clipboard refuses', () => {
+describe('SC-677 / #260 (fixed): Ctrl/Cmd-click copy when the clipboard refuses', () => {
 	// The bug the user sees is "no Notice and an unhandled rejection" after a Ctrl-click, wherever the fix goes (copyCode itself, or the call in
 	// dispatchReferenceChoice), so the marker drives the choice the way the search window does and asks for the outcome: the user is told, and no
 	// rejection escapes. Jest owns the process's `unhandledRejection` handler and fails the running test on any escape, and a jest test's `process`
 	// is a copy that never sees the real event, so the REAL process (the outer context `vm.runInThisContext` reaches) is borrowed for the call.
 	const realProcess = (jest.requireActual('vm') as typeof import('vm')).runInThisContext('process') as NodeJS.Process;
-	test.failing('a Ctrl-click choice with a refusing clipboard tells the user and no rejection escapes', async () => {
+	test('a Ctrl-click choice with a refusing clipboard tells the user and no rejection escapes', async () => {
 		(navigator as any).clipboard = { writeText: jest.fn().mockRejectedValue(new Error('NotAllowedError: Document is not focused')) };
 		const escaped: unknown[] = [];
 		const onRejection = (reason: unknown) => escaped.push(reason);
@@ -151,7 +151,7 @@ describe('SC-677: Ctrl/Cmd-click copy when the clipboard refuses', () => {
 			await flushAsync(8);
 			await new Promise((resolve) => setTimeout(resolve, 50)); // node reports an unhandled rejection a tick after the microtasks drain
 			expect(editor.getValue()).toBe('abc');
-			expect(Notice.notices.length).toBeGreaterThan(told);
+			expect(Notice.notices.slice(told)).toEqual([`Could not copy scc:${KIT} to the clipboard.`]);
 			expect(escaped).toEqual([]);
 		} finally {
 			realProcess.removeListener('unhandledRejection', onRejection);

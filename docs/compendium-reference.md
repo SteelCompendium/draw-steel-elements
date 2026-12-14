@@ -107,7 +107,8 @@ You don't have to type one. Ways to get it:
 
 - **Insert Draw Steel: compendium reference** writes the whole block for you.
 - In the same search window, hold ++ctrl++ (++cmd++ on a Mac) as you pick an entry. That
-  copies the code, as `scc:` followed by the code, and shows a "Copied" notice.
+  copies the code, as `scc:` followed by the code, and shows a "Copied" notice. If the
+  clipboard refuses the copy, the notice says so instead. Open the search again to retry.
 - Hold ++shift++ as you pick an entry to insert an inline link for a sentence instead of a
   block, for example `[Panther](scc.v1:mcdm.heroes.v1/kit/panther)`. See
   [Compendium links](compendium-links.md).
