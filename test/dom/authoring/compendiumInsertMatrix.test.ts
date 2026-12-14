@@ -2,6 +2,7 @@
 // the query x `type:` / `source:` matrix, what each family inserts as a reference vs a snapshot, the click-modifier routing, the
 // snapshot command's filter (SC-149) and what each choice leaves in a note around the cursor (line start, end of file, a selection, a callout).
 import { CompendiumSearchModal } from '@/authoring/CompendiumSearchModal';
+import type { CompendiumSuggestion } from '@/authoring/CompendiumSearchModal';
 import {
 	dispatchBlockChoice,
 	dispatchReferenceChoice,
@@ -49,7 +50,7 @@ function setup(empty = false) {
 	const entry = (code: string): CompendiumEntry => harness.index.getEntry(code)!;
 	return { ...harness, modal, entry };
 }
-const names = (rows: CompendiumEntry[]) => rows.map((r) => `${r.name} [${r.type}]`);
+const names = (rows: CompendiumSuggestion[]) => rows.map((r) => `${r.name} [${r.type}]`);
 
 describe('the query matrix: fuzzy text x type: x source:', () => {
 	// The fuzzy match is a subsequence match on the name, case-insensitive; results are unranked (index order).

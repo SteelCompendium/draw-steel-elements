@@ -52,19 +52,10 @@ export class ReferenceResolver {
         this.sccResolver = sccResolver;
     }
 
-    // NOTE: return type intentionally stays `any` (not `unknown`) — a genuinely
-    // unsolvable `no-explicit-any` finding, not a silenceable one. Changing it to
-    // `unknown` breaks tsc on test/unit/utils/referenceResolverScc.test.ts's "legacy
-    // @path and nested-object walking are unchanged" case, which chains unnarrowed
-    // property access straight off the resolved result
-    // (`resolved.creature.statblock.name`) — that test is untouchable per this wave's
-    // hard constraint (zero test modifications), and the recursive walk's output shape
-    // is genuinely data-dependent (arbitrary nested YAML), so there is no callable
-    // narrower return type here that keeps it compiling. The input param below is
-    // still `unknown`, narrowed by the `typeof`/`Array.isArray` checks; only the
-    // return keeps the pre-existing `any`. See wave-2 report.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see NOTE above (SC-136/FOLLOWUPS #61)
-    public async resolveReferences(data: unknown): Promise<any> {
+    /** Resolves every reference in `data` (a string, array or nested object). The result's shape is
+     *  data-dependent (arbitrary nested YAML), so it is `unknown`: callers narrow it, as
+     *  EncounterData does for a statblock. */
+    public async resolveReferences(data: unknown): Promise<unknown> {
         if (typeof data === 'string') {
             if (SCC_PREFIX.test(data.trim())) {
                 return await this.resolveScc(data);

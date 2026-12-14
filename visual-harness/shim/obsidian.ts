@@ -38,9 +38,11 @@ export class MarkdownRenderer {
 		_component: Component,
 	): Promise<void> {
 		const html = await marked.parse(markdown);
-		const tpl = el.ownerDocument.createElement('template');
-		tpl.innerHTML = html;
-		el.append(tpl.content);
+		// Parsed as the contents of a <template>, as before, but through DOMParser: no innerHTML write
+		// (eslint-plugin-no-unsanitized), same nodes, so the harness output is byte-identical.
+		const parsed = new DOMParser().parseFromString(`<template>${html}</template>`, 'text/html');
+		const tpl = parsed.querySelector('template');
+		if (tpl) el.append(tpl.content);
 	}
 }
 

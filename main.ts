@@ -885,8 +885,10 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                                     // delete" that is `vault.delete` — this folder could hold the user's
                                     // own notes. `vault.trash(folder, false)` always moves it into the
                                     // vault's own `.trash` folder (a plain rename that never overwrites;
-                                    // on any failure it throws and nothing is removed).
-                                    // eslint-disable-next-line obsidianmd/prefer-file-manager-trash-file -- trashFile can permanently delete a folder of the user's notes; vault.trash(_, false) cannot
+                                    // on any failure it throws and nothing is removed). Obsidian's review
+                                    // lint warns about this call (`prefer-file-manager-trash-file`); that one
+                                    // warning is expected and stays (`npm run lint:review` lists it; the rule
+                                    // is off for main.ts in eslint.config.mjs, with the reason).
                                     await this.app.vault.trash(root, false);
                                     new Notice(folderTrashedNotice(options.root), 8000);
                                 }

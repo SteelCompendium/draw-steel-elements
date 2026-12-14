@@ -7,7 +7,7 @@
 // CompendiumIndex directly rather than a RenderContext, so it can be opened from a plain
 // editor command with no pipeline/element machinery in scope.
 import { Component, SuggestModal } from 'obsidian';
-import type { App, TFile } from 'obsidian';
+import type { App } from 'obsidian';
 import { stampControl } from '@/framework/kit/controlId';
 import { guardHoverPreviewClicks } from '@/framework/kit/hoverPreviewGuard';
 import { stampTextScaleRoot } from '@/framework/kit/textScaleRoot';
@@ -19,25 +19,26 @@ import type { CompendiumEntry, CompendiumIndex } from '@/services/CompendiumInde
  *  state — so a NUL-prefixed string can't collide with any real "source/type/item" code. */
 const SYNC_CTA_SCC = '\u0000sync-compendium';
 
-function syncCtaEntry(): CompendiumEntry {
+/** The synthetic "Sync compendium" row. It is a `CompendiumEntry` without a `file`: there is no
+ *  note behind it, and `CompendiumEntry.file` stays non-optional for every real consumer rather than
+ *  being loosened for this one placeholder. Narrow a suggestion with {@link isSyncCtaEntry}. */
+export type SyncCtaEntry = Omit<CompendiumEntry, 'file'> & { file?: undefined };
+
+/** What the modal lists: real index entries, or the lone sync row of the empty-index state. */
+export type CompendiumSuggestion = CompendiumEntry | SyncCtaEntry;
+
+function syncCtaEntry(): SyncCtaEntry {
 	return {
 		scc: SYNC_CTA_SCC,
 		type: '',
 		name: 'Sync compendium…',
 		source: '',
-		// Never dereferenced: renderSuggestion/onChooseSuggestion both branch on
-		// isSyncCtaEntry() before touching any other field, including this one.
-		// Intentional synthetic sentinel row; CompendiumEntry.file is non-optional
-		// everywhere else in the app, and narrowing it to optional would ripple across
-		// every real consumer for the sake of this one never-dereferenced placeholder.
-		// eslint-disable-next-line obsidianmd/no-tfile-tfolder-cast
-		file: undefined as unknown as TFile,
 	};
 }
 
 /** True for the synthetic empty-index row `getSuggestions` returns in place of real
- *  results — checked before any `entry.file`/`entry.type` access. */
-export function isSyncCtaEntry(entry: CompendiumEntry): boolean {
+ *  results — checked before any `entry.file` access (narrows away to a real entry on false). */
+export function isSyncCtaEntry(entry: CompendiumSuggestion): entry is SyncCtaEntry {
 	return entry.scc === SYNC_CTA_SCC;
 }
 
@@ -79,7 +80,7 @@ export function parseCompendiumQuery(query: string): {
 	return { text, filters };
 }
 
-export class CompendiumSearchModal extends SuggestModal<CompendiumEntry> {
+export class CompendiumSearchModal extends SuggestModal<CompendiumSuggestion> {
 	/**
 	 * SC-422 — lifetime owner of this modal's text-size pref subscription. A SuggestModal is
 	 * neither an element root nor a DseModal, so nothing stamps the Small / Control knobs on
@@ -120,7 +121,7 @@ export class CompendiumSearchModal extends SuggestModal<CompendiumEntry> {
 		super.onClose();
 	}
 
-	getSuggestions(query: string): CompendiumEntry[] {
+	getSuggestions(query: string): CompendiumSuggestion[] {
 		// D6 Task 10 binding note 4 (task-10-brief.md): reconciled against Task 2's own
 		// `available` divergence (task-2-review.md) rather than gating on manifest
 		// presence. Search is a pure read over the frontmatter index CompendiumIndex
@@ -135,7 +136,7 @@ export class CompendiumSearchModal extends SuggestModal<CompendiumEntry> {
 		return this.opts.filter ? results.filter(this.opts.filter) : results;
 	}
 
-	renderSuggestion(entry: CompendiumEntry, el: HTMLElement): void {
+	renderSuggestion(entry: CompendiumSuggestion, el: HTMLElement): void {
 		el.addClass('dse-compendium-suggest');
 		// SC-443: obsidian delegates the click (and the keys, through the input) to the row, so the row is the control. The empty-index
 		// "Sync compendium" row is a different control from a result row: choosing it starts a sync, not an insert.
@@ -174,7 +175,7 @@ export class CompendiumSearchModal extends SuggestModal<CompendiumEntry> {
 		el.createEl('code', { cls: 'dse-compendium-suggest__code', text: entry.scc });
 	}
 
-	onChooseSuggestion(entry: CompendiumEntry, evt: MouseEvent | KeyboardEvent): void {
+	onChooseSuggestion(entry: CompendiumSuggestion, evt: MouseEvent | KeyboardEvent): void {
 		if (isSyncCtaEntry(entry)) {
 			// SC-646: the catch is empty on purpose. A failure was already reported: by
 			// CompendiumSyncService.sync (the "compendium sync failed" Notice and its

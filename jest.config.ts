@@ -26,7 +26,7 @@ const aliases: Record<string, string> = {
 	'^main$': '<rootDir>/main.ts',
 };
 
-const transform = {
+const transform: NonNullable<Config['transform']> = {
 	// diagnostics stay off here: ts-jest diagnostics vs. the project's real tsc gate
 	// (`npx tsc --noEmit`, now 0 errors as of D1 Task 5) are separate concerns — CI runs
 	// tsc on its own, so jest doesn't need to duplicate it.
@@ -46,7 +46,7 @@ const transform = {
 	'^.+\\.ya?ml$': '<rootDir>/test/mocks/rawTextTransformer.js',
 	// F4 (Plan 11): harness fixtures are .md-as-raw-text, same treatment as .yaml.
 	'^.+\\.md$': '<rootDir>/test/mocks/rawTextTransformer.js',
-} as const;
+};
 
 const config: Config = {
 	// SC-568: jest's default per-test timeout is 5 s, which on a loaded build host (several agents running
@@ -63,8 +63,9 @@ const config: Config = {
 			testEnvironment: 'node',
 			testMatch: ['<rootDir>/test/unit/**/*.test.ts'],
 			moduleNameMapper: aliases,
-			transform: transform as any,
-			setupFiles: ['<rootDir>/test/setup/polyfills.ts'],
+			transform,
+			// The Node project has no `window`; node-window.ts gives it the timer slice plugin code calls.
+			setupFiles: ['<rootDir>/test/setup/polyfills.ts', '<rootDir>/test/setup/node-window.ts'],
 			// SC-406: the experimental release gate is ON for every suite; see the file.
 			setupFilesAfterEnv: ['<rootDir>/test/setup/experimental-on.ts'],
 		},
@@ -73,7 +74,7 @@ const config: Config = {
 			testEnvironment: 'jsdom',
 			testMatch: ['<rootDir>/test/dom/**/*.test.ts'],
 			moduleNameMapper: aliases,
-			transform: transform as any,
+			transform,
 			setupFiles: [
 				'<rootDir>/test/setup/polyfills.ts',
 				'<rootDir>/test/setup/text-encoding-polyfill.ts',

@@ -263,10 +263,9 @@ export class CompendiumSyncService {
 				}
 			}));
 			onProgress?.(Math.min(i + BATCH_SIZE, entries.length), entries.length);
-			// This service is unit-tested under the plain Node jest project (no DOM
-			// `window` global); the yield here isn't popout-window-sensitive UI work.
-			// eslint-disable-next-line obsidianmd/prefer-window-timers
-			await new Promise((resolve) => setTimeout(resolve, 0)); // yield to the UI thread
+			// `window.setTimeout`, never the bare global: Obsidian's popout-window rule. The Node unit
+			// project has no `window`, so test/setup/node-window.ts provides its timer slice.
+			await new Promise((resolve) => window.setTimeout(resolve, 0)); // yield to the UI thread
 		}
 
 		// Phase 2 — old-manifest files absent upstream. Resolved against the OLD
@@ -464,12 +463,9 @@ export class CompendiumSyncService {
 		// takes 94-167ms on desktop (slower on mobile) with no yield in between — long
 		// enough that the "reading archive…" Notice set right before this call may never
 		// actually paint. One macrotask yield gives the event loop a chance to render it
-		// before the main thread blocks on the unzip. Bare setTimeout, not
-		// window.setTimeout, matching the same yield above (applySync's batch loop):
-		// this service is unit-tested under the plain Node jest project (no DOM `window`
-		// global), and the yield here isn't popout-window-sensitive UI work either.
-		// eslint-disable-next-line obsidianmd/prefer-window-timers
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		// before the main thread blocks on the unzip. Same `window.setTimeout` yield as
+		// applySync's batch loop above.
+		await new Promise((resolve) => window.setTimeout(resolve, 0));
 		let files: Record<string, Uint8Array>;
 		try {
 			files = unzipSync(new Uint8Array(buffer));

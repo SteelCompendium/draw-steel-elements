@@ -72,8 +72,9 @@ describe("ReferenceResolver scc branch (F2 §4.3c)", () => {
     test("legacy @path and nested-object walking are unchanged", async () => {
         const { vault, resolver } = setup();
         vault.setText("Creatures/goblin.md", DS_SB_FILE);
+        // resolveReferences returns `unknown` (the shape is data-dependent): narrow it to the nested shape.
         const resolved = await resolver.resolveReferences(
-            { creature: { statblock: "@Creatures/goblin" } });
+            { creature: { statblock: "@Creatures/goblin" } }) as { creature: { statblock: { name: string } } };
         expect(resolved.creature.statblock.name).toBe("Goblin Stinker");
     });
 });
