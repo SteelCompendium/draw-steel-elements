@@ -27,7 +27,7 @@ describe('D8 Task 8: party model parse (spec §6.2 schema)', () => {
 			hero_ref: '[[Kira]]',
 		});
 		expect(model.party).toEqual({ hero_tokens: 2 });
-		expect(model._dse_anchor).toBe('a01b22');
+		expect(model._dse_anchor).toBeUndefined(); // #285: the sidebar stamps its own anchor; an example carries none
 	});
 
 	test('a member missing optional fields keeps them OMITTED — never invented on parse', () => {

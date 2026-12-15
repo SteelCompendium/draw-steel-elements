@@ -9,4 +9,3 @@ rolls:
   - { respite: 1, roll: 14, points: 14 }
   - { respite: 2, roll: 20, points: 34, breakthrough: true }
 current_respite: 2
-_dse_anchor: 77aa10

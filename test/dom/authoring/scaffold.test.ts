@@ -6,6 +6,8 @@ import { buildScaffold, scaffoldFromSchema, wrapFence } from '../../../src/autho
 import type { ElementDefinition } from '../../../src/framework/registry';
 import { parseYaml } from 'obsidian';
 import { createValidationService } from '../../../src/framework/validation';
+import { createElementRegistry } from '../../../src/framework/registry';
+import { registerFrameworkElementDefinitions } from 'main';
 
 const SCHEMA = `
 type: object
@@ -102,5 +104,18 @@ describe('buildScaffold', () => {
 	test('no example and no schema → a placeholder comment, still a valid fence', () => {
 		const s = buildScaffold(def({}));
 		expect(s.text).toBe('```ds-x\n# fill in fields\n```');
+	});
+});
+
+describe('#285: no insert body carries a sidebar anchor', () => {
+	// The sidebar stamps `_dse_anchor` itself (framework/sidebar/anchor.ts). A fixed id in an example was written into the note by
+	// every insert, as a line a user can't explain, and every block inserted from it would claim the same identity.
+	test('every registered element\'s insert body (curated example or schema stub) has no `_dse_anchor` line', () => {
+		const registry = createElementRegistry();
+		registerFrameworkElementDefinitions(registry);
+		const defs = registry.all();
+		expect(defs.map((d) => d.id)).toEqual(expect.arrayContaining(['montage', 'project', 'party']));
+		const anchored = defs.filter((d) => /^_dse_anchor:/m.test(buildScaffold(d).text)).map((d) => d.id);
+		expect(anchored).toEqual([]);
 	});
 });
