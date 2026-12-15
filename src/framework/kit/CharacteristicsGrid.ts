@@ -41,14 +41,27 @@ export interface CharacteristicsRowOptions {
 	onScoreClick?: (characteristic: { name: string; value?: number }) => void;
 }
 
-/** The legacy StatsView.formatCharacteristic, VERBATIM (word/number parity) —
- *  moved here from statblock/view.ts so the signed "+2"/"-1"/"N/A" presentation is
- *  part of the shared renderer, not a statblock privilege. */
-export function formatCharacteristic(value?: number): string {
-	if (value === undefined || isNaN(value)) {
+/** The legacy StatsView.formatCharacteristic (word/number parity), moved here from statblock/view.ts so the signed
+ *  "+2"/"-1"/"N/A" presentation is part of the shared renderer, not a statblock privilege. One change since (#289): a
+ *  quoted score is read as the number it spells. */
+export function formatCharacteristic(value?: number | string): string {
+	// A quoted score (`might: "+2"`) reaches here as a string whatever the model's `number` type says. Before #289 the "+"
+	// below was added to the one already there ("++2"), and text JavaScript reads as a number was drawn as typed
+	// ("+0x10", "+1e2"). A string is now a score only when it is a decimal number as a person types it (montage reads its
+	// quoted number keys by the same rule, SC-628); any other string is "N/A", as a non-number value already was.
+	const score = typeof value === 'string' ? numberFromText(value) : value;
+	if (score === undefined || !Number.isFinite(score)) {
 		return 'N/A';
 	}
-	return value >= 0 ? `+${value}` : `${value}`;
+	return score >= 0 ? `+${score}` : `${score}`;
+}
+
+/** A decimal number as a person types it (`2`, `+2`, `-1`, `.5`, `2.`, `1e2`): no hex, no `Infinity`, no blank text. */
+const PLAIN_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+function numberFromText(text: string): number | undefined {
+	const trimmed = text.trim();
+	return PLAIN_NUMBER.test(trimmed) ? Number(trimmed) : undefined;
 }
 
 /**

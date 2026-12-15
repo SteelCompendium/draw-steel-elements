@@ -112,8 +112,8 @@ intuition: -1     # (3)!
 presence: 3
 ```
 
-1. Just a number. A plus sign is optional: `might: +2` shows the same thing. Don't put
-   quotes around a score: `might: "+2"` shows ++2.
+1. Just a number. A plus sign is optional: `might: +2` shows the same thing, and so
+   does `might: "+2"` in quotes.
 2. A zero shows as **+0**. Leaving a line out does the same.
 3. A negative score keeps its minus sign.
 
