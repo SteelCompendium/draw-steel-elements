@@ -109,7 +109,9 @@ Most values don't need quotes. Put **double quotes** around a value when:
 When in doubt, quote a **name or a piece of text**. Quotes around an ordinary word never
 hurt: `name: "Aria"` and `name: Aria` are the same. Don't quote a number you want used
 as a number, such as a Stamina bar's numbers: the block shows an error instead. A quoted
-characteristic score, such as `"+2"`, is fine: it is read as the number.
+characteristic score, such as `"+2"`, is fine in a characteristics block and a statblock:
+it is read as the number. A hero block wants the plain number (`might: 2`) and shows an
+error for a quoted one.
 
 ## 5. Text that runs over several lines
 

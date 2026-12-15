@@ -2,6 +2,44 @@
 
 ## 7.0.2
 
+The feature and the fixes below come from community contributor LegendaryGatz. Thank you.
+
+- [FEATURE] **The initiative tracker has a button that opens a hero's or creature's statblock** (#300).
+  Before: to look up an ability you had to leave the tracker and find the statblock note yourself.
+  Now: when a hero or creature comes from a `statblock:` line, a small book button after its name opens that statblock's note in a new tab, and the tracker stays open in its own tab. The Stamina windows, and a minion squad's Stamina pool window, have an **Open statblock** button too. Opening a statblock changes nothing in your note. See [Open a statblock](docs/initiative-tracker.md#open-a-statblock).
+
+- [FIX] **"Power Roll + Reason + 2" now adds the 2** (#305).
+  Before: when a roll line named a characteristic and ended in a number, the number was dropped.
+  Now: the number is added as a bonus, the same as `Power Roll + 2`. If you added that bonus by hand (on the stepper, with a skill, or with `bonus:` in `ds-roll`), take it off, or it counts twice.
+
+- [FIX] **A quoted characteristic score such as `"+2"` is drawn as +2** (#301).
+  Before: `might: "+2"` was drawn as ++2.
+  Now: a quoted number is drawn the same as an unquoted one in a characteristics block and in a statblock. A hero block still wants the plain number.
+
+- [FIX] **A counter whose `current_value` is quoted or not a number now steps as a number** (#303).
+  Before: with `current_value: "5"`, the plus button made it `51`, because it added to the text.
+  Now: the counter reads it as a number, so plus makes 6. After a step, the note holds the plain number.
+
+- [FIX] **A condition written by hand as `High Ground` matches the condition `high-ground`** (#308).
+  Before: a hand-written key matched a condition only when the spelling was the same apart from capital letters, so `High Ground` was not recognised as `high-ground`.
+  Now: a space, hyphen, underscore or dot between words counts the same. The note keeps the spelling you wrote.
+
+- [FIX] **In a montage, typing as soon as "Set limits" opens replaces the Success limit** (#306).
+  Before: the number in the Success limit field was not selected, so typing 7 over a 4 gave 47.
+  Now: the number is selected when the window opens, so typing replaces it.
+
+- [FIX] **Inserting a Montage Test, Party or Project block no longer writes an `_dse_anchor:` line** (#307).
+  Before: the new block started with a line like `_dse_anchor: 4c19ff` that you were told to ignore.
+  Now: the block is written without it.
+
+- [FIX] **The "Unknown SCC code" card names the real insert command** (#302).
+  Before: the card said to try "Draw Steel: Insert compendium reference", which is not a command.
+  Now: it names "Insert Draw Steel: compendium reference", the command in the command palette.
+
+- [FIX] **The "Enable rolling" setting's help text no longer names `ds-roll`** (#304).
+  Before: the help text ended with a sentence about the `ds-roll` element.
+  Now: the help text only describes what the setting does to ability cards.
+
 - [INTERNAL] **Maintenance release: a bundled library that could read files outside your vault is removed, and a dependency with a security advisory is updated** (SC-737).
   Obsidian's review of 7.0.1 passed with a warning about "Direct Filesystem Access". It came from a Markdown front-matter library that the plugin bundled but never used. The plugin no longer bundles it, and the build now fails if a file-system `require` or `eval` ever comes back into the plugin. `fast-uri`, a library the plugin's schema checker uses, is updated to a version without the advisory. Nothing you use changes: no feature, setting or note format is different.
 

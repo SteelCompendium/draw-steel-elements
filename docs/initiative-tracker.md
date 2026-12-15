@@ -709,7 +709,8 @@ conditions:
 
 Capital letters don't matter, and a space, hyphen, underscore or dot between words counts
 the same: `High Ground`, `high_ground` and `high-ground` are the same condition
-(`highground` is not). The note keeps the spelling you wrote.
+(`highground` is not). This is for keys of plain words (a-z, digits, accents); any other key,
+such as `火傷`, only ignores capital letters. The note keeps the spelling you wrote.
 
 The Conditions window may write a longer form for one condition, with these fields:
 
