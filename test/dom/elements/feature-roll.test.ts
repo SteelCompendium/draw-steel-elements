@@ -96,6 +96,15 @@ describe('attachRollControls — the per-effect roller', () => {
 		expect(hostEl.querySelector('.dse-rollcard__headline')!.textContent).toBe('Tier 3 · 20');
 	});
 
+	test('#286: "Power Roll + Reason + 2" adds the 2 (10 on the dice is 12, tier 2)', async () => {
+		const { hostEl, panel, launch } = mountController({ faces: [5, 5], rollExpr: 'Power Roll + Reason + 2' });
+		launch.click();
+		await flushAsync(1);
+		expect(panel.rowEls.mid!.getAttribute('data-dse-roll-result')).toBe('active');
+		expect(hostEl.querySelector('.dse-rollcard__headline')!.textContent).toBe('Tier 2 · 12');
+		expect(hostEl.querySelector('.dse-rollcard__breakdown')!.textContent).toContain('+2 bonus');
+	});
+
 	test('Clear removes highlight + card; the bar stays for the next roll', async () => {
 		const { hostEl, panel, launch } = mountController({ faces: [5, 6] });
 		launch.click();

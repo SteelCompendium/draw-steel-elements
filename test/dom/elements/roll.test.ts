@@ -54,6 +54,14 @@ test('roll string keyword labels the characteristic stepper', async () => {
 	expect(containerEl.querySelectorAll('.dse-stepper')).toHaveLength(3);
 });
 
+test('#286: "Power Roll + Reason + 2" keeps the Reason stepper and adds the 2 on top of `bonus:` (10 + 2 + 1 = 13)', async () => {
+	const { containerEl } = await mountRoll('roll: "Power Roll + Reason + 2"\nbonus: 1', [5, 5]);
+	expect(containerEl.querySelector('.dse-rollbar .dse-stepper[aria-label="Reason"]')).not.toBeNull();
+	containerEl.querySelector<HTMLButtonElement>('button[aria-label="Roll"]')!.click();
+	await flushAsync(1);
+	expect(containerEl.querySelector('.dse-rollcard__headline')!.textContent).toBe('Tier 2 · 13');
+});
+
 test('numeric characteristic is fixed (no stepper for it)', async () => {
 	const { containerEl } = await mountRoll('characteristic: 3');
 	expect(containerEl.querySelectorAll('.dse-stepper')).toHaveLength(2);

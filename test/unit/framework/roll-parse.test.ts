@@ -25,12 +25,13 @@ test('"1d6 + 3" → dice {1,6} + flatBonus 3', () => {
 	});
 });
 
-test('characteristic keyword wins over a trailing "+ N" (never both)', () => {
-	// "Power Roll + Might" must NOT read "+ might" as a number, and a real ability
-	// like "Power Roll + Might or Agility" still yields the FIRST keyword.
+test('a characteristic keyword is never read as a number; with two, the earlier in Might, Agility, Reason, Intuition, Presence wins', () => {
+	// "Power Roll + Might" must NOT read "+ might" as a number, and "Power Roll + Might or Agility" yields Might, as does
+	// "Agility or Might": the order is the list's, not the line's.
 	expect(parseRollExpression('Power Roll + Might or Agility')).toEqual({
 		mode: 'power-roll', characteristic: 'might', raw: 'Power Roll + Might or Agility',
 	});
+	expect(parseRollExpression('Power Roll + Agility or Might').characteristic).toBe('might');
 });
 
 test('case-insensitive keywords', () => {
@@ -40,4 +41,15 @@ test('case-insensitive keywords', () => {
 test('garbage → { mode: "power-roll", raw } and never throws', () => {
 	expect(parseRollExpression('¯\\_(ツ)_/¯')).toEqual({ mode: 'power-roll', raw: '¯\\_(ツ)_/¯' });
 	expect(parseRollExpression('')).toEqual({ mode: 'power-roll', raw: '' });
+});
+
+test('#286: a trailing "+ N" after a characteristic is the flat bonus, not dropped', () => {
+	expect(parseRollExpression('Power Roll + Reason + 2')).toEqual({
+		mode: 'power-roll', characteristic: 'reason', flatBonus: 2, raw: 'Power Roll + Reason + 2',
+	});
+	expect(parseRollExpression('Might test +1')).toEqual({
+		mode: 'test', characteristic: 'might', flatBonus: 1, raw: 'Might test +1',
+	});
+	// Only a number at the very end is a bonus.
+	expect(parseRollExpression('Power Roll + 2 + Agility').flatBonus).toBeUndefined();
 });
