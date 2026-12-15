@@ -1,9 +1,9 @@
 // SC-438 [S]: the Set limits... window: the Success limit and Failure limit fields (pre-filled), Save and Cancel and every way out, by pointer
 // and keyboard. Save floors at 0 and truncates (0 = "no limit set"); a limit below the tally ends the montage. Montage/mid.md: limits 4 / 3,
-// 1 success and 1 failure, round 2. Montage/fresh.md: limits 3 / 2, nothing logged.
-import { expect } from '@wdio/globals';
+// 1 success and 1 failure, round 2. Montage/fresh.md: limits 3 / 2, nothing logged. #295 adds S22: typing at once replaces the number.
+import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
-import { blockOf, expectText, FRESH, MID, modalsOpen, openLimits, roundChip, trackTail, verdict } from '../../driver/montage';
+import { blockOf, dismiss, expectText, FRESH, MID, modalsOpen, openLimits, roundChip, trackTail, verdict } from '../../driver/montage';
 
 const slots = (kind: string) =>
 	dse.page<number>(`document.querySelectorAll('.markdown-reading-view [data-dse-element="montage"] .dse-mt__track[data-kind="${kind}"] .dse-mt__track-slot').length`);
@@ -91,5 +91,19 @@ describe('montage: the Set limits window', () => {
 		await dse.expectNoWrite(FRESH, () => dse.click(modal.control('montage.limits.save')));
 		await expect(modal.root).not.toBeExisting();
 		expect((await blockOf(FRESH)).success_limit).toBe(3);
+	});
+
+	it('[MONT-S22] typing as soon as the window opens replaces the Success limit (4, then 7, reads 7, not 47); Tab, then typing, replaces the Failure limit too (#295)', async () => {
+		const { modal } = await openLimits(MID);
+		const success = modal.control('montage.limits.success');
+		const failure = modal.control('montage.limits.failure');
+		await expect(success).toHaveValue('4');
+		await expect(failure).toHaveValue('3');
+		await browser.keys('7');
+		await browser.keys('Tab');
+		await browser.keys('2');
+		await expect(success).toHaveValue('7');
+		await expect(failure).toHaveValue('2');
+		await dismiss(modal);
 	});
 });
