@@ -14,6 +14,26 @@ interface RawCounterData {
 	_dse_anchor?: string;
 }
 
+/** A decimal number as a person types it: no hex, no `Infinity`, no empty or blank string (montage's SC-628 rule). */
+const PLAIN_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+/**
+ * #258: `current_value` as the number the ± buttons add to. A quoted number (`"5"`) is that number; anything else that is not a
+ * finite number (`abc`, a map, a list, a boolean, `.nan`) is 0, the value an absent key gets, as montage does for its number keys
+ * (SC-628). Before, the raw value reached the stepper, so + joined text: `"5"` became `"51"` and `{a: 1}` became `"[object Object]1"`.
+ * What the user typed is not lost: elements/counter/model.ts remembers it and writes it back until the count changes (a collapse writes
+ * the block without changing it). Only `current_value`, the key ± steps: `min_value` and `max_value` are left as they were, because the
+ * write gives them back as typed (a counter-serialize test pins `max_value: ""`).
+ */
+function currentValue(value: unknown): number {
+	if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+	if (typeof value === 'string' && PLAIN_NUMBER.test(value.trim())) {
+		const n = Number(value.trim());
+		return Number.isFinite(n) ? n : 0;
+	}
+	return 0;
+}
+
 export class Counter {
 	max_value?: number;
 	current_value: number;
@@ -50,7 +70,7 @@ export class Counter {
 		const raw = (data ?? {}) as RawCounterData;
 		return new Counter(
 			raw.max_value,
-			raw.current_value ? raw.current_value : 0,
+			currentValue(raw.current_value),
 			raw.min_value ? raw.min_value : 0,
 			raw.name as string,
 			raw.value_height ? raw.value_height : 3,

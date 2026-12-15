@@ -68,6 +68,24 @@ function unknownPairs(source: unknown): Array<readonly [string, unknown]> {
 	return Object.entries(source).filter(([key]) => !KNOWN_KEYS.has(key));
 }
 
+// #258 — `Counter.parse` reads a `current_value` that is not a plain number (`"5"`, `abc`, a map, a list) as a number, so ± adds to it. A
+// write that does not change the value must still give back what the user typed: collapsing the block or another write that leaves the
+// count alone must not turn `abc` into 0. So the typed value is remembered here, keyed by the parsed instance like `unknownKeys` above, and
+// `serialize` writes it back while the model still holds the number it was read as (montage's SC-628 rule). The first `serialize` of a
+// changed count (normally its write; the block edit form and the sidebar serialize too) writes the plain number and forgets the typed
+// value, so stepping back to the old count later writes the number, not the old text. (A + and a − that land in one debounced write change
+// nothing, so the typed value stays.) A native finite number, an absent key and `null` are remembered as nothing: they are written as they
+// are today.
+const typedCurrentValue = new WeakMap<Counter, { value: number; raw: unknown }>();
+
+/** What the source typed for `current_value` when `Counter.parse` read it as a different value; undefined when it is a plain number. */
+function typedCurrent(source: unknown, model: Counter): { value: number; raw: unknown } | undefined {
+	if (source === null || typeof source !== 'object' || Array.isArray(source)) return undefined;
+	const raw = (source as Record<string, unknown>).current_value;
+	if (raw === undefined || raw === null || Object.is(raw, model.current_value)) return undefined;
+	return { value: model.current_value, raw };
+}
+
 /** The keys Counter.parse fills a default into when the source did not declare them (SC-482). */
 const PARSER_DEFAULT_KEYS = ['current_value', 'min_value', 'value_height', 'name_height'] as const;
 
@@ -76,6 +94,8 @@ export const parse = recordingDefaults(
 		const model = Counter.parse(data);
 		const pairs = unknownPairs(data);
 		if (pairs.length > 0) unknownKeys.set(model, pairs);
+		const typed = typedCurrent(data, model);
+		if (typed) typedCurrentValue.set(model, typed);
 		return model;
 	},
 	PARSER_DEFAULT_KEYS,
@@ -83,10 +103,15 @@ export const parse = recordingDefaults(
 
 export function serialize(model: Counter): string {
 	const extras = unknownKeys.get(model);
-	if (!extras) return stringifyOmittingUntouched(model);
+	const typed = typedCurrentValue.get(model);
+	const keepTyped = typed !== undefined && model.current_value === typed.value;
+	if (typed !== undefined && !keepTyped) typedCurrentValue.delete(model);
+	if (!extras && !keepTyped) return stringifyOmittingUntouched(model);
+	// #258: the value as the user typed it, while the count is still the number it was read as.
+	const own = Object.entries(model).map(([key, value]): [string, unknown] => [key, keepTyped && key === 'current_value' ? typed.raw : value]);
 	// A carried pair whose key the model owns is dropped (a field added to `Counter` and missing from KNOWN_KEYS would otherwise let the
 	// source's stale value overwrite the live one: `fromEntries` keeps the last duplicate).
-	const carried = extras.filter(([key]) => !Object.prototype.hasOwnProperty.call(model, key));
+	const carried = (extras ?? []).filter(([key]) => !Object.prototype.hasOwnProperty.call(model, key));
 	// `fromEntries`, never an assignment: a hand-written `__proto__:` key must become a plain own key, not set the prototype.
-	return stringifyOmittingUntouched(model, Object.fromEntries([...Object.entries(model), ...carried]));
+	return stringifyOmittingUntouched(model, Object.fromEntries([...own, ...carried]));
 }

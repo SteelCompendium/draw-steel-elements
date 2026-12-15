@@ -1,8 +1,8 @@
-// SC-442: the counter's wrong-value and out-of-range behaviour in real Obsidian. CTR-U01 (a write keeps the keys the counter does not know; SC-671, fixed)
-// and CTR-W01 / CTR-W02 (a block that is not a map keeps the user's text; an empty block never shows a raw JavaScript error; SC-672, fixed) are plain
-// tests. The knownBug tests encode the CORRECT behaviour (each passes while its
+// SC-442: the counter's wrong-value and out-of-range behaviour in real Obsidian. CTR-U01 (a write keeps the keys the counter does not know; SC-671, fixed),
+// CTR-W01 / CTR-W02 (a block that is not a map keeps the user's text; an empty block never shows a raw JavaScript error; SC-672, fixed) and CTR-Q01 (a
+// quoted number steps as a number; SC-674 / #258, fixed) are plain tests. The knownBug tests encode the CORRECT behaviour (each passes while its
 // ticket's bug exists and fails the moment a fix lands: remove the marker then); each asserts only the outcome any reasonable fix must produce.
-//   SC-673 focus + blur / Enter in the untouched box rewrites an out-of-range value      SC-674 a quoted number jumps to the max on "+"
+//   SC-673 focus + blur / Enter in the untouched box rewrites an out-of-range value
 //   SC-680 a mouse-wheel notch over the focused number box changes the value, and the click away saves it
 // Every marker pins WHY it fails today (`failsWith`), so a different failure (a timeout, a missing control) is a red test, not a hidden "known bug".
 // CTR-W01 / CTR-W02 stay beside SC-672's own CTR-W03.. (counter-wrong-block.e2e.ts): they pin the ruled outcome any fix must give, with the raw-JS-error check.
@@ -87,7 +87,7 @@ describe('counter: blocks the product cannot read as a counter, and keys it does
 		await expectNoRawJsError();
 	});
 
-	knownBug('SC-674', '[CTR-Q01] a "+" on current_value: "5" (max 20) lands 6, not the max: the box reads 6 and the note holds 6 (a number or the text "6")', async () => {
+	it('[CTR-Q01] a "+" on current_value: "5" (max 20) writes 6: the box reads 6 and the note holds 6 (a number or the text "6")', async () => {
 		const note = 'Counter/quoted-value.md';
 		await dse.openNote(note);
 		const root = dse.block(COUNTER);
@@ -96,7 +96,7 @@ describe('counter: blocks the product cannot read as a counter, and keys it does
 		await expect(root.control('counter.input')).toHaveValue('6');
 		const block = (await dse.expectNoteBlock(note, COUNTER).value()) as { current_value: unknown };
 		expect(String(block.current_value)).toBe('6');
-	}, { failsWith: /Received: "20"/ });
+	});
 });
 
 describe('counter: the mouse wheel over the number box (Counter/unbounded.md: Torches 5)', () => {
