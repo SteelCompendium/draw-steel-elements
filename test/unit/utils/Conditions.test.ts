@@ -62,7 +62,54 @@ describe('SC-583: conditionKeysEqual', () => {
 		expect(conditionKeysEqual('Dazed', 'dazed')).toBe(true);
 		expect(conditionKeysEqual('DAZED', 'dAzEd')).toBe(true);
 		expect(conditionKeysEqual('dazed', 'bleeding')).toBe(false);
-		expect(conditionKeysEqual('high-ground', 'High Ground')).toBe(false); // case only: no slugging, no trimming
+	});
+});
+
+describe('#231: conditionKeysEqual compares by slug, so spaces and punctuation match too', () => {
+	test('a key in name form is the same condition as its slug', () => {
+		expect(conditionKeysEqual('high-ground', 'High Ground')).toBe(true);
+		expect(conditionKeysEqual('Hex Mark', 'hex-mark')).toBe(true);
+		expect(conditionKeysEqual('used triggered action', 'used-triggered-action')).toBe(true);
+		expect(conditionKeysEqual(' Dazed ', 'dazed')).toBe(true);
+		expect(conditionKeysEqual('Ünholy', 'unholy')).toBe(true); // the slugger's accent folding
+		expect(conditionKeysEqual('high-ground', 'hidden')).toBe(false);
+	});
+
+	test('a space, hyphen, underscore or dot between words counts the same; no separator at all does not', () => {
+		expect(conditionKeysEqual('high_ground', 'high-ground')).toBe(true);
+		expect(conditionKeysEqual('High.Ground', 'high-ground')).toBe(true);
+		expect(conditionKeysEqual('highground', 'high-ground')).toBe(false);
+	});
+
+	test('a key that is not plain words keeps the case-insensitive compare, so two different ones stay different', () => {
+		// nothing left (punctuation only)
+		expect(conditionKeysEqual('???', '!!!')).toBe(false);
+		expect(conditionKeysEqual('???', '???')).toBe(true);
+		expect(conditionKeysEqual('???', 'dazed')).toBe(false);
+		// letters outside a-z would be dropped: `火傷 2` and `毒 2` both slug to `2`
+		expect(conditionKeysEqual('火傷 2', '毒 2')).toBe(false);
+		expect(conditionKeysEqual('火傷 2', '火傷 2')).toBe(true);
+		expect(conditionKeysEqual('Straße', 'STRASSE')).toBe(false);
+		expect(conditionKeysEqual('Straße', 'STRAßE')).toBe(true);
+		// symbols would be dropped: `C++` and `C#` both slug to `c`, `🔥 2` and `❄ 2` to `2`, `™` to `tm`
+		expect(conditionKeysEqual('C++', 'C#')).toBe(false);
+		expect(conditionKeysEqual('🔥 2', '❄ 2')).toBe(false);
+		expect(conditionKeysEqual('+2', '-2')).toBe(false);
+		expect(conditionKeysEqual('™', 'tm')).toBe(false);
+		expect(conditionKeysEqual('Marked!', 'marked')).toBe(false);
+	});
+
+	test('no length cap in the compare: two long keys that differ only after 64 characters stay different', () => {
+		const shared = 'a'.repeat(70);
+		expect(conditionKeysEqual(`${shared} one`, `${shared} two`)).toBe(false);
+		expect(conditionKeysEqual(`${shared} One`, `${shared}-one`)).toBe(true);
+	});
+
+	test('the registry finds a hand-written name-form key and returns the canonical entry', () => {
+		const mgr = new ConditionManager();
+		expect(mgr.getPseudoConditionByKey('High Ground')?.key).toBe('high-ground');
+		expect(mgr.getPseudoConditionByKey('Triggered Action Used')).toBeUndefined(); // the display name is not a key
+		expect(mgr.getConditionByKey('Dazed ')?.key).toBe('dazed');
 	});
 });
 

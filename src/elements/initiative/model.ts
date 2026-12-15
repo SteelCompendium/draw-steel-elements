@@ -185,7 +185,8 @@ function normalizeConditions(
 		}) ?? [];
 	// SC-583: `plain` / `mixed` compare keys by EXACT spelling on purpose. They decide whether an entry was written as a plain
 	// string, so `Dazed` and `dazed` are different entries here; folding case (conditionKeysEqual) would break "a write never
-	// changes a condition the user did not edit". Recognition of a key's case-insensitive meaning lives in the Conditions registry.
+	// changes a condition the user did not edit". Recognition of a key's meaning (case, spaces and punctuation folded: SC-583,
+	// #231) lives in the Conditions registry.
 	if (plain.size > 0) {
 		plainConditions.set(holder, { plain, mixed: new Set([...plain.keys()].filter((key) => objectKeys.has(key))) });
 	} else {

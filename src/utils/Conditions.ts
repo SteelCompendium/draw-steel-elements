@@ -4,12 +4,58 @@ export interface ConditionConfig {
 	iconName: string;
 }
 
-/** SC-583: THE condition-key equality rule. A condition key matches regardless of case, so a hand-written `key: Dazed` is
- *  the standard `dazed` and a hand-written custom `Hexed` is the same condition as an added custom "hexed". Every place that
- *  compares or looks up a condition key goes through this (the registry lookups below, the Conditions window's duplicate
- *  check). It is a comparison only: what the user wrote is never rewritten to match (SC-592 keeps their spelling on write). */
+/** The longest slug this function will ever return (SC-186 fix-round LOW-2) — a
+ *  generous cap on a condition NAME, not a real limit anyone should hit by typing. */
+const MAX_SLUG_LENGTH = 64;
+
+/** Typed custom-condition text -> a `Condition.key` slug (SettingsTab.ts's `slugify`
+ *  convention, src/views/SettingsTab.ts, extended for SC-186 fix-round LOW-2):
+ *  NFKD-normalizes first so an accented Latin letter degrades to its base letter rather
+ *  than being dropped outright ("Ünholy" -> "unholy", not "nholy" — NFKD decomposes 'Ü'
+ *  into 'U' + a combining diaeresis, which `foldAccents` then removes as a combining
+ *  mark, leaving the base letter), then clamps length. Blank/
+ *  punctuation-only input slugs to ''. */
+export function slugConditionKey(text: string): string {
+	const slug = slugWords(foldAccents(text));
+	return slug.length > MAX_SLUG_LENGTH ? slug.slice(0, MAX_SLUG_LENGTH).replace(/-+$/, '') : slug;
+}
+
+/** NFKD, then drop the Combining Diacritical Marks block (U+0300-U+036F) — what NFKD decomposes an accented letter INTO (e.g.
+ *  'U+00DC Ü' -> 'U+0055 U' + 'U+0308 combining diaeresis'); stripping this range is what turns "Ünholy" into "Unholy" instead of
+ *  dropping the accented letter's base character entirely. */
+function foldAccents(text: string): string {
+	return text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+}
+
+/** Lower-case ASCII words joined by single hyphens, no length cap. */
+function slugWords(folded: string): string {
+	return folded
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-|-$/g, '');
+}
+
+/** #231: the slug two keys are compared by, or `undefined` when the key is not plain words. Plain words are a-z and 0-9 (accents
+ *  allowed: `Ünholy` is `unholy`) with spaces, hyphens, underscores or dots between them. Anything else would lose part of the
+ *  key's name in a slug: `火傷 2` and `毒 2` would both be `2`, `C++` and `C#` both `c`, `™` would be `tm`, and `???` nothing at
+ *  all, so those keep the case-insensitive compare. Unlike `slugConditionKey` it has no length cap, so two long keys that differ
+ *  only after 64 characters differ. (What the Conditions window writes for a typed custom name is still `slugConditionKey`.) */
+function comparableSlug(key: string): string | undefined {
+	const folded = key.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+	if (!/^[A-Za-z0-9\s._-]*$/.test(folded)) return undefined;
+	return slugWords(folded) || undefined;
+}
+
+/** SC-583 / #231: THE condition-key equality rule. Capital letters don't matter, and a space, hyphen, underscore or dot between words
+ *  counts the same, so a hand-written `key: Dazed` is the standard `dazed`, `High Ground` is `high-ground`, and a hand-written custom
+ *  `Hex Mark` is the same condition as an added custom "hex mark" (written `hex-mark`). A key that is not plain words (see
+ *  `comparableSlug`) keeps the SC-583 case-insensitive compare, so two different ones stay different.
+ *  Every place that compares or looks up a condition key goes through this (the registry lookups below, the Conditions window's
+ *  duplicate check). It is a comparison only: what the user wrote is never rewritten to match (SC-592 keeps their spelling on write). */
 export function conditionKeysEqual(a: string, b: string): boolean {
-	return a.toLowerCase() === b.toLowerCase();
+	const slugA = comparableSlug(a);
+	const slugB = comparableSlug(b);
+	return slugA !== undefined && slugB !== undefined ? slugA === slugB : a.toLowerCase() === b.toLowerCase();
 }
 
 export class ConditionManager {
