@@ -42,6 +42,8 @@ import { adapterForType, referenceAliasForType, snapshotAliasForType } from '@/s
 import { createPreferenceStore, registerPrefsForApp } from '@/framework/seams/prefs';
 import { DSE_PREF_DESCRIPTORS } from '@/prefs/catalog';
 import type { CompendiumSyncService } from '@/data/CompendiumSyncService';
+import { INSERT_COMPENDIUM_REFERENCE } from '@/authoring/commandNames';
+import { SCC_INSERT_HINT } from '@/elements/scc/definition';
 
 const KIT = 'mcdm.heroes.v1/kit/panther';
 const COND = 'mcdm.heroes.v1/condition/bleeding';
@@ -878,6 +880,15 @@ describe('registerCompendiumInsertCommands (spec §4.1)', () => {
 		const ids = plugin.commands.map((c: any) => c.id);
 		expect(ids).toEqual(['insert-compendium-reference', 'insert-compendium-block']);
 		expect(plugin.commands.every((c: any) => typeof c.editorCallback === 'function')).toBe(true);
+	});
+
+	test('#290: the reference command is registered under the name the "Unknown SCC code" card and ds-scc hints tell the user to run', () => {
+		const { plugin, index } = makeHost();
+		registerCompendiumInsertCommands(plugin, index, {} as CompendiumSyncService);
+		const cmd = plugin.commands.find((c: any) => c.id === 'insert-compendium-reference');
+		expect(cmd.name).toBe(INSERT_COMPENDIUM_REFERENCE);
+		expect(INSERT_COMPENDIUM_REFERENCE).toBe('Insert Draw Steel: compendium reference');
+		expect(SCC_INSERT_HINT).toContain(`"${INSERT_COMPENDIUM_REFERENCE}"`);
 	});
 
 	test('each command opens the search modal on invocation (real containerEl in the DOM)', () => {

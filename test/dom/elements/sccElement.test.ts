@@ -118,7 +118,7 @@ describe('SC-149 parseSccBody — an SCC code and nothing else', () => {
 	test('[[wikilink]] and @path get a message that says where to go instead', () => {
 		for (const body of ['[[Panther]]', '@DS Compendium/kit/panther.md']) {
 			expect(() => parseSccBody(body)).toThrow(/not supported here/);
-			expect(() => parseSccBody(body)).toThrow(/Insert compendium reference/);
+			expect(() => parseSccBody(body)).toThrow(/Insert Draw Steel: compendium reference/);
 		}
 	});
 

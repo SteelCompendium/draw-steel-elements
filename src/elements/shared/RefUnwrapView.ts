@@ -19,6 +19,7 @@ import type { ElementDefinition } from '@/framework/registry';
 import type { ResolvedRef } from '@/framework/seams/refs';
 import type { ElementSummary } from '@/framework/chrome/types';
 import { extractFirstDsBlockText } from '@/services/typeAdapters';
+import { INSERT_COMPENDIUM_REFERENCE } from '@/authoring/commandNames';
 import type { RefOrInline, RefSource, WithReferenceOptions } from './withReference';
 
 /**
@@ -206,7 +207,7 @@ export class RefUnwrapView<M> extends ElementView<RefOrInline<M>> {
 		if (code === null) return; // toCode already rendered the right card
 		const resolution = this.cx.sccAnchors?.resolve(`scc:${code}`);
 		if (!resolution || resolution.kind === 'unresolved') {
-			this.errorCard(root, `Unknown SCC code \`${code}\`. Try Draw Steel: Insert compendium reference.`);
+			this.errorCard(root, `Unknown SCC code \`${code}\`. Try "${INSERT_COMPENDIUM_REFERENCE}".`);
 			return;
 		}
 		if (resolution.kind === 'web') {
