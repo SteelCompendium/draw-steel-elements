@@ -893,6 +893,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#open-a-statblock" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open a statblock
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#tick-off-actions-as-theyre-used" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2247,6 +2258,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#open-a-statblock" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open a statblock
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#tick-off-actions-as-theyre-used" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2622,7 +2644,9 @@ around: nothing you do can break it. When you're ready to put in your own party,
 <p>Every hero, and every creature you open, has the same row:</p>
 <ul>
 <li>a <strong>portrait</strong> on the left (a hero's portrait is also its turn button);</li>
-<li>the <strong>name</strong>, with a small <strong>+</strong> button under it for conditions;</li>
+<li>the <strong>name</strong>, with a small <strong>+</strong> button under it for conditions, and a small <strong>book</strong>
+  button after it when the hero or creature comes from a statblock
+  (<a href="#open-a-statblock">Open a statblock</a>);</li>
 <li><strong>four small action buttons</strong> in the row's top-right corner;</li>
 <li>a <strong>Stamina bar</strong>, with the Stamina number (for example <strong>80 / 80</strong>) at its right end.</li>
 </ul>
@@ -2769,9 +2793,9 @@ block". When that benefit is extra Stamina, the tracker adds it for you:</p>
 <h3 id="creatures-that-belong-to-a-hero">Creatures that belong to a hero<a class="headerlink" href="#creatures-that-belong-to-a-hero" title="Permanent link">&para;</a></h3>
 <p>A beastheart companion, a summoner champion, a retainer, a summon or a summoner's minion is
 played by a hero's player, so it can't be an <strong>enemy</strong>. If a statblock like that is listed
-under <strong>enemy_groups</strong>, its row shows its name and a message instead of any Stamina, turn
-or condition controls. For example: <em>Wolf is a beastheart companion. It belongs to a hero,
-so it can't be an enemy. Move it under heroes.</em></p>
+under <strong>enemy_groups</strong>, its row shows its name, its <a href="#open-a-statblock">statblock button</a>
+and a message instead of any Stamina, turn or condition controls. For example: <em>Wolf is a
+beastheart companion. It belongs to a hero, so it can't be an enemy. Move it under heroes.</em></p>
 <ul>
 <li>Only that creature's row is refused. The rest of the encounter works as usual, and so does
   the rest of its group: in a minion squad, the squad's other minions and its captain keep
@@ -2794,6 +2818,52 @@ so it can't be an enemy. Move it under heroes.</em></p>
   row says so. This applies to summoner minions only (this includes a retainer's summoner
   minions): a companion, champion, retainer or summon with a <code>max_stamina:</code> is still refused. The encounter builder never writes
   <code>max_stamina:</code> for these, so it still leaves them out.</li>
+</ul>
+<h3 id="open-a-statblock">Open a statblock<a class="headerlink" href="#open-a-statblock" title="Permanent link">&para;</a></h3>
+<p>When a hero or creature comes from a <code>statblock:</code> line
+(<a href="#3-monsters-from-the-compendium-or-from-your-own-notes">how to write one</a>), a small book
+button sits after its name: on each hero's row, and on the row of the creature you open
+from a group's grid (the grid's cells have no button). Click it to open that statblock's
+note in a new tab, for example to look up an ability. The tracker stays open in its own tab.
+The modifier shortcuts work as they do on an Obsidian link; only a plain click differs,
+opening a new tab instead of the current one:</p>
+<table>
+<thead>
+<tr>
+<th>Click</th>
+<th>Opens in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plain click</td>
+<td>A new tab</td>
+</tr>
+<tr>
+<td><span class="keys"><kbd class="key-control">Ctrl</kbd></span> / <span class="keys"><kbd class="key-command">Cmd</kbd></span> + click, or middle-click</td>
+<td>A new tab (the same as a plain click)</td>
+</tr>
+<tr>
+<td><span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-alt">Alt</kbd></span> / <span class="keys"><kbd class="key-command">Cmd</kbd><span>+</span><kbd class="key-alt">Alt</kbd></span> + click</td>
+<td>A split beside the current one</td>
+</tr>
+<tr>
+<td><span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-alt">Alt</kbd><span>+</span><kbd class="key-shift">Shift</kbd></span> / <span class="keys"><kbd class="key-command">Cmd</kbd><span>+</span><kbd class="key-alt">Alt</kbd><span>+</span><kbd class="key-shift">Shift</kbd></span> + click</td>
+<td>A new window</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The Stamina window (click a Stamina number, or double-click a creature) has an <strong>Open
+  statblock</strong> button at the bottom too, and so does a minion squad's Stamina pool window,
+  where it opens the minions' statblock (the captain has its own button on its row).
+  <strong>Open statblock</strong> closes the window like <span class="keys"><kbd class="key-escape">Esc</kbd></span> does: an amount you typed but did
+  not apply is dropped.</li>
+<li>If the statblock's note was deleted after the tracker loaded, a message says so and
+  nothing is opened. A Stamina window stays open, with anything you typed in it.</li>
+<li>Opening a statblock changes nothing in your note. It works on a Canvas too.</li>
+<li>A hero or creature with no <code>statblock:</code> line has no book button, and neither has one whose
+  statblock is written out in the block itself instead of naming a note.</li>
 </ul>
 <h3 id="tick-off-actions-as-theyre-used">Tick off actions as they're used<a class="headerlink" href="#tick-off-actions-as-theyre-used" title="Permanent link">&para;</a></h3>
 <p>The four small buttons in the top-right corner of every hero and creature row are an
@@ -3244,7 +3314,7 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 </tr>
 <tr>
 <td><code>statblock</code></td>
-<td>Copies name, Stamina and image from a statblock (<a href="#3-monsters-from-the-compendium-or-from-your-own-notes">how to write it</a>). Heroes take companions, champions, retainers and summons here</td>
+<td>Copies name, Stamina and image from a statblock (<a href="#3-monsters-from-the-compendium-or-from-your-own-notes">how to write it</a>), and adds a <a href="#open-a-statblock">button that opens it</a>. Heroes take companions, champions, retainers and summons here</td>
 <td>No</td>
 <td><code>statblock: "Aria"</code></td>
 </tr>
@@ -3366,7 +3436,7 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 </tr>
 <tr>
 <td><code>statblock</code></td>
-<td>Copies name, Stamina and image from a statblock</td>
+<td>Copies name, Stamina and image from a statblock, and adds a <a href="#open-a-statblock">button that opens it</a></td>
 <td>No</td>
 <td><code>statblock: scc.v1:mcdm.monsters.v1/…</code></td>
 </tr>
