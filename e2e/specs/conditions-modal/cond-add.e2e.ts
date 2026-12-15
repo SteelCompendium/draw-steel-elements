@@ -2,7 +2,7 @@
 // moving the active option write nothing; every pick writes the note once, on the hero or the creature the window was
 // opened from, and keeps the dropdown open for the next pick.
 import { expect } from '@wdio/globals';
-import { dse, knownBug } from '../../driver/dse';
+import { dse } from '../../driver/dse';
 import { INIT, TRACKER, addByKeyboard, menuOptions, modalNames, modalRows, openConditionsModal, openFrom, trackerIcons } from '../../driver/conditions';
 
 describe('conditions-modal: the Add dropdown', () => {
@@ -158,15 +158,13 @@ describe('conditions-modal: custom conditions', () => {
 		expect(await modalNames()).toEqual([]);
 		await dse.closeModals();
 	});
-});
 
-describe('conditions-modal: known bugs on the Add dropdown', () => {
-	knownBug('SC-257', '[COND-C04] a custom condition named in a non-Latin script is added (it slugs to an empty key today and the pick is silently dropped)', async () => {
+	it('[COND-C04] a custom condition named in a non-Latin script is added', async () => {
 		const { modal } = await openConditionsModal(TRACKER, 'hero');
 		await dse.click(modal.control('cond.add'));
 		await dse.type(modal.control('cond.input'), '\u706b'); // 火
 		await dse.press('Enter', modal.control('cond.input'));
 		await dse.settle();
 		expect(await modalNames()).toHaveLength(1);
-	}, { failsWith: /Received length: 0/ });
+	});
 });
