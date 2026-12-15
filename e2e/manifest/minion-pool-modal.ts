@@ -25,6 +25,8 @@ export default surface('minion-pool-modal', {
 		'pool.minion-name': c(['click'], ['K04']),
 		// -- C. A minion's condition icon (a button: a click, Enter or Space removes the condition and saves at once)
 		'pool.condition': c(['click', 'press:Enter', 'press:Space'], ['C01', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09']),
+		// -- GH #78: "Open statblock" under the minion list, when the squad's `statblock:` string named a note
+		'pool.statblock': c(['click'], ['SB04']),
 		// -- F. Footer
 		'pool.reset': c(['click'], ['F01']),
 		'pool.apply': c(['click', 'click-disabled', 'press:Enter'], ['F02', 'F03', 'K05']),

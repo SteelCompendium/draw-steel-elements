@@ -51,7 +51,7 @@
 // — the chrome reset items, malice stepper, add-condition and remove-condition buttons are
 // omitted, and turn indicators / cells / stamina render as static state displays (spans,
 // not buttons). The pipeline stamps data-dse-readonly + the CSS badge shows "Read-only".
-import { Component, Notice, parseYaml, setIcon } from 'obsidian';
+import { Component, Keymap, Notice, TFile, parseYaml, setIcon } from 'obsidian';
 import { ElementView } from '@/framework/view';
 import { ElementStageError, renderErrorCard } from '@/framework/errorCard';
 import type { ErrorStage } from '@/framework/errorCard';
@@ -81,7 +81,8 @@ import type { WindowRootRecord, WindowSlot } from '@/framework/chrome/windowHand
 import { ConditionManager } from '@utils/Conditions';
 import { Images } from '@utils/Images';
 import { StaminaBar } from '@model/StaminaBar';
-import { StaminaEditModal } from '@views/StaminaEditModal';
+import { StaminaEditModal, statblockLinkLabel } from '@views/StaminaEditModal';
+import type { StatblockLink } from '@views/StaminaEditModal';
 import { ResetEncounterModal } from '@views/ResetEncounterModal';
 import { ConditionsModal } from '@views/ConditionsModal';
 import { MinionStaminaPoolModal } from '@views/MinionStaminaPoolModal';
@@ -115,6 +116,7 @@ import {
 	setMaxStamina,
 	squadOfCaptain,
 	staminaNotSetOf,
+	statblockFileOf,
 	withCaptainStaminaN,
 } from './model';
 import type { ActorActions, MaliceLogEntry, SquadActions } from './model';
@@ -189,6 +191,10 @@ export class InitiativeView extends ElementView<EncounterData> {
 
 	/** SC-608 — set while `closeForOutsideEdit` closes the window, so `giveFocusBack` leaves the hand-off to the redraw. */
 	private outsideClose = false;
+
+	/** GH #78 — set when a window's "Open statblock" opens a note, read (and cleared) as that window closes: focus goes to the note, so
+	 *  the window's close does not hand it back to the tracker row (`openModal`). */
+	private leftForStatblock = false;
 
 	/** SC-608 — this view's mark on its root, read by a predecessor's window hand-off (framework/chrome/windowHandoff.ts). */
 	private readonly windowRecord: WindowRootRecord = {
@@ -402,7 +408,9 @@ export class InitiativeView extends ElementView<EncounterData> {
 				this.activeModal = null;
 				this.activeWindow = null;
 			}
-			if (focus && !this.outsideClose) this.giveFocusBack(focus);
+			const leftForStatblock = this.leftForStatblock;
+			this.leftForStatblock = false;
+			if (focus && !this.outsideClose && !leftForStatblock) this.giveFocusBack(focus);
 		};
 		this.activeModal = modal;
 		modal.open();
@@ -1789,7 +1797,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 
 		// Middle: Character Info
 		const infoEl = rowEl.createDiv({ cls: 'dse-init__info' });
-		infoEl.createDiv({ cls: 'dse-init__name', text: character.name });
+		this.buildRowStatblockLink(infoEl.createDiv({ cls: 'dse-init__name', text: character.name }), character, name, owner);
 		const conditionsEl = infoEl.createDiv({ cls: 'dse-init__conditions' });
 		this.buildConditionRow(conditionsEl, rowEl, character, owner);
 		this.buildActionChecklist(infoEl.createDiv({ cls: 'dse-init__actions' }), character, name, owner, 'init.hero.action');
@@ -1809,16 +1817,23 @@ export class InitiativeView extends ElementView<EncounterData> {
 		const openHeroStamina = (): void => {
 			const staminaBar = StaminaBar.fromHero(character);
 			this.openModal(
-				new StaminaEditModal(this.cx.app, staminaBar, true, character.name, () => {
-					staminaBar.updateHero(character);
-					this.updateStaminaDisplay(staminaEl, character);
-					this.refreshRowStamina(barEl, character);
-					// SC-183 r2: the state word lives on the conditions row now, so an
-					// edit has to repaint it there too (same closure, so the numeric
-					// readout, the instrument and the word cannot drift).
-					this.refreshRowState(rowEl, character);
-					void this.persist();
-				}),
+				new StaminaEditModal(
+					this.cx.app,
+					staminaBar,
+					true,
+					character.name,
+					() => {
+						staminaBar.updateHero(character);
+						this.updateStaminaDisplay(staminaEl, character);
+						this.refreshRowStamina(barEl, character);
+						// SC-183 r2: the state word lives on the conditions row now, so an
+						// edit has to repaint it there too (same closure, so the numeric
+						// readout, the instrument and the word cannot drift).
+						this.refreshRowState(rowEl, character);
+						void this.persist();
+					},
+					{ statblock: this.statblockLinkOf(character, name) },
+				),
 			);
 		};
 		const staminaEl = this.createStaminaControl(
@@ -1882,7 +1897,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 		if (refused.length > 0 && liveCreatures(group).length === 0) {
 			groupEl.setAttribute('data-refused', 'on');
 			groupEl.createDiv({ cls: 'dse-init__grouphead' }).createEl('h4', { text: group.name });
-			this.buildRefusals(groupEl, refused);
+			this.buildRefusals(groupEl, refused, owner);
 			return;
 		}
 
@@ -1922,7 +1937,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 			'init.group.turn',
 		);
 		groupHeader.createEl('h4', { text: group.name });
-		if (refused.length > 0) this.buildRefusals(groupEl, refused);
+		if (refused.length > 0) this.buildRefusals(groupEl, refused, owner);
 
 		// Detailed Creature Row Container
 		const detailRowContainer = groupEl.createDiv({ cls: 'dse-init__detail' });
@@ -2070,9 +2085,15 @@ export class InitiativeView extends ElementView<EncounterData> {
 							// injected persist callback must BOTH refresh the owner UI AND save.
 							// The whole-view update() is the equivalent coarse rebuild.
 							this.openModal(
-								new MinionStaminaPoolModal(this.cx.app, group, creature, () => {
-									void this.rebuildAndPersist();
-								}),
+								new MinionStaminaPoolModal(
+									this.cx.app,
+									group,
+									creature,
+									() => {
+										void this.rebuildAndPersist();
+									},
+									this.statblockLinkOf(creature, creature.name),
+								),
 							);
 						} else {
 							this.openCreatureStaminaModal(
@@ -2124,8 +2145,69 @@ export class InitiativeView extends ElementView<EncounterData> {
 	}
 
 	/** SC-393: the refusal rows of a group, in order. Only those rows: the rest of the group keeps running. */
-	private buildRefusals(groupEl: HTMLElement, refused: ReturnType<typeof refusedCreatures>): void {
-		for (const { creature, message } of refused) buildRefusedRow(groupEl, creature.name, message);
+	private buildRefusals(groupEl: HTMLElement, refused: ReturnType<typeof refusedCreatures>, owner: Component): void {
+		for (const { creature, message } of refused) {
+			const rowEl = buildRefusedRow(groupEl, creature.name, message);
+			// GH #78: a refused creature keeps its statblock link (opening the note is how to check what it is); it still has no Stamina,
+			// turn or condition control.
+			const nameEl = rowEl.querySelector<HTMLElement>('.dse-init__name');
+			if (nameEl) this.buildRowStatblockLink(nameEl, creature, creature.name, owner);
+		}
+	}
+
+	// ------------------------------------------------------------- statblock link
+
+	/** GH #78: the statblock link of `actor`: the note its `statblock:` string resolved to (`statblockFileOf`), as something a click opens,
+	 *  or undefined when there is none (see there). A plain click opens a NEW tab, so the tracker stays open beside the statblock mid-fight
+	 *  (the issue asks for it "for reference"); the modifier chords keep their Obsidian meaning (`Keymap.isModEvent`, as in
+	 *  sccLinkClickHandler.ts): Ctrl/Cmd-click or a middle click a new tab, Ctrl/Cmd+Alt-click a split, Ctrl/Cmd+Alt+Shift-click a window.
+	 *  The note is looked up again at click time: a rename keeps the same file, and a note deleted since the tracker loaded gets a Notice
+	 *  and opens nothing (`openLinkText` would create an empty note at its old path). `open` says whether a note is opening. */
+	private statblockLinkOf(actor: Hero | Creature, name: string): StatblockLink | undefined {
+		const file = statblockFileOf(actor);
+		if (!file) return undefined;
+		return {
+			name,
+			open: (evt) => {
+				const live = this.cx.app.vault.getAbstractFileByPath(file.path);
+				if (!(live instanceof TFile)) {
+					const whose = name ? `the statblock of ${name}` : 'the statblock';
+					new Notice(`Draw Steel Elements: ${whose} (${file.path}) is no longer in your vault.`);
+					return false;
+				}
+				// A window's "Open statblock" (the only way to click this while a window is open): focus belongs to the note now.
+				if (this.activeModal) this.leftForStatblock = true;
+				this.cx.app.workspace
+					.getLeaf(Keymap.isModEvent(evt) || 'tab')
+					.openFile(live, { active: true })
+					.catch((error: unknown) => {
+						// Rare (an unreadable note). From a window's button, the window has already closed without handing focus back
+						// to the row; the Notice is the feedback.
+						console.error('Draw Steel Elements: could not open the statblock note', error);
+						new Notice(`Draw Steel Elements: couldn't open ${file.path}.`);
+					});
+				return true;
+			},
+		};
+	}
+
+	/** GH #78: the statblock link beside a name, an icon button, built only when the entry's statblock resolved to a note. A middle click
+	 *  (`auxclick`, button 1) opens a new tab, as on an Obsidian link. Opening a note is not a write, so unlike the write controls it is
+	 *  built on a read-only host (canvas) too. */
+	private buildRowStatblockLink(nameEl: HTMLElement, actor: Hero | Creature, name: string, owner: Component): void {
+		const link = this.statblockLinkOf(actor, name);
+		if (!link) return;
+		const { buttonEl } = iconButton(
+			nameEl,
+			{ icon: 'book-open', label: statblockLinkLabel(name), control: 'init.statblock', onClick: (evt) => link.open(evt) },
+			owner,
+		);
+		buttonEl.addClass('dse-init__statblock');
+		owner.registerDomEvent(buttonEl, 'auxclick', (evt: MouseEvent) => {
+			if (evt.button !== 1) return;
+			evt.preventDefault();
+			link.open(evt);
+		});
 	}
 
 	/** SC-393 (r5): a squad group with at least one minion the tracker still runs. A squad whose minions were all refused is run as
@@ -2170,6 +2252,8 @@ export class InitiativeView extends ElementView<EncounterData> {
 		if (this.isSquad(group) && creature.squad_role) {
 			this.buildCaptainBadge(nameEl, creature, group, owner);
 		}
+		// GH #78: after the captain badge, so the name and its badge read together. The statblock is the creature's, not this instance's.
+		this.buildRowStatblockLink(nameEl, creature, creature.name, owner);
 		const conditionsEl = infoEl.createDiv({ cls: 'dse-init__conditions' });
 		this.buildConditionRow(conditionsEl, container, instance, owner, creature, group);
 		const isSquadMinion = !!group.is_squad && creature.squad_role === 'minion';
@@ -2207,9 +2291,15 @@ export class InitiativeView extends ElementView<EncounterData> {
 				// killed minion's cell without DEAD (SC-417). The selected instance
 				// survives (cell clicks persist `selectedInstanceKey`).
 				this.openModal(
-					new MinionStaminaPoolModal(this.cx.app, group, creature, () => {
-						void this.rebuildAndPersist();
-					}),
+					new MinionStaminaPoolModal(
+						this.cx.app,
+						group,
+						creature,
+						() => {
+							void this.rebuildAndPersist();
+						},
+						this.statblockLinkOf(creature, creature.name),
+					),
 				);
 			} else {
 				// For normal creatures and captains
@@ -2303,56 +2393,63 @@ export class InitiativeView extends ElementView<EncounterData> {
 	): void {
 		const staminaBar = StaminaBar.fromCreature(instance, creature);
 		this.openModal(
-			new StaminaEditModal(this.cx.app, staminaBar, false, creature.name, () => {
-				staminaBar.updateCreature(instance);
-				this.updateStaminaDisplay(staminaEl, instance, creature);
-				// SC-426: the grid-cell route passes no row/bar — when the detail row is
-				// showing THIS instance, repaint its number, bar and state chip through the
-				// same refreshers the detail-row route uses; a row showing another creature
-				// is left alone.
-				const detail = rowEl ? null : this.detailHandlesFor(groupBodyEl, instanceKey);
-				if (detail) this.updateStaminaDisplay(detail.staminaEl, instance, creature);
-				const stateRowEl = rowEl ?? detail?.rowEl;
-				if (stateRowEl) this.refreshRowState(stateRowEl, instance, creature, group);
-				if (group) this.refreshCaptainState(groupBodyEl, group);
+			new StaminaEditModal(
+				this.cx.app,
+				staminaBar,
+				false,
+				creature.name,
+				() => {
+					staminaBar.updateCreature(instance);
+					this.updateStaminaDisplay(staminaEl, instance, creature);
+					// SC-426: the grid-cell route passes no row/bar — when the detail row is
+					// showing THIS instance, repaint its number, bar and state chip through the
+					// same refreshers the detail-row route uses; a row showing another creature
+					// is left alone.
+					const detail = rowEl ? null : this.detailHandlesFor(groupBodyEl, instanceKey);
+					if (detail) this.updateStaminaDisplay(detail.staminaEl, instance, creature);
+					const stateRowEl = rowEl ?? detail?.rowEl;
+					if (stateRowEl) this.refreshRowState(stateRowEl, instance, creature, group);
+					if (group) this.refreshCaptainState(groupBodyEl, group);
 
-				// SC-195: a captain's Stamina crossing 0 (or a down captain healing back
-				// above 0 while still bound) may flip whether ITS SQUAD's Stamina bonus is
-				// active. That squad's pool (numbers + ticks) lives on a different
-				// row/cell tree than this captain's own, so — like the promote/relieve
-				// control already does — a bonus crossing gets the coarse rebuild instead
-				// of trying to hand-patch every affected instrument in place.
-				if (group && this.isSquad(group) && creature.squad_role === 'captain') {
-					const squad = squadOfCaptain(group, creature);
-					if (squad && applyCaptainBonusTransition(group, squad)) {
-						void this.rebuildAndPersist();
-						return;
+					// SC-195: a captain's Stamina crossing 0 (or a down captain healing back
+					// above 0 while still bound) may flip whether ITS SQUAD's Stamina bonus is
+					// active. That squad's pool (numbers + ticks) lives on a different
+					// row/cell tree than this captain's own, so — like the promote/relieve
+					// control already does — a bonus crossing gets the coarse rebuild instead
+					// of trying to hand-patch every affected instrument in place.
+					if (group && this.isSquad(group) && creature.squad_role === 'captain') {
+						const squad = squadOfCaptain(group, creature);
+						if (squad && applyCaptainBonusTransition(group, squad)) {
+							void this.rebuildAndPersist();
+							return;
+						}
 					}
-				}
 
-				// SC-183: the detail row's bar repaints with the same numbers (passed by the
-				// detail-row path; the grid dblclick path finds it via SC-426's `detail`).
-				this.refreshRowStamina(barEl ?? detail?.barEl ?? null, instance, creature);
-				void this.persist();
+					// SC-183: the detail row's bar repaints with the same numbers (passed by the
+					// detail-row path; the grid dblclick path finds it via SC-426's `detail`).
+					this.refreshRowStamina(barEl ?? detail?.barEl ?? null, instance, creature);
+					void this.persist();
 
-				// CB-6: refresh THE instance's own grid cell, found by data-instance-key
-				// within this group's body (legacy's nth-child(instance.id) lookup hit
-				// the wrong cell for any creature after the first).
-				const gridCell = groupBodyEl.querySelector<HTMLElement>(
-					`.dse-init__cell[data-instance-key="${instanceKey}"] .dse-init__cell-stamina`,
-				);
-				if (gridCell) {
-					this.updateStaminaDisplay(gridCell, instance, creature);
-				}
-				// SC-183: …and the same cell's mini gauge (same CB-6 keyed lookup).
-				this.refreshCellGauge(
-					groupBodyEl.querySelector<HTMLElement>(
-						`.dse-init__cell[data-instance-key="${instanceKey}"] .dse-init__cell-gauge`,
-					),
-					instance,
-					creature,
-				);
-			}),
+					// CB-6: refresh THE instance's own grid cell, found by data-instance-key
+					// within this group's body (legacy's nth-child(instance.id) lookup hit
+					// the wrong cell for any creature after the first).
+					const gridCell = groupBodyEl.querySelector<HTMLElement>(
+						`.dse-init__cell[data-instance-key="${instanceKey}"] .dse-init__cell-stamina`,
+					);
+					if (gridCell) {
+						this.updateStaminaDisplay(gridCell, instance, creature);
+					}
+					// SC-183: …and the same cell's mini gauge (same CB-6 keyed lookup).
+					this.refreshCellGauge(
+						groupBodyEl.querySelector<HTMLElement>(
+							`.dse-init__cell[data-instance-key="${instanceKey}"] .dse-init__cell-gauge`,
+						),
+						instance,
+						creature,
+					);
+				},
+				{ statblock: this.statblockLinkOf(creature, creature.name) },
+			),
 		);
 	}
 

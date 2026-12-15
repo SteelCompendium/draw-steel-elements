@@ -1,6 +1,6 @@
 // The initiative tracker's own controls (src/elements/initiative/view.ts): the title edit, the round and
 // Malice controls, the turn controls (hero portrait overlay and checkbox, enemy-group header), the action
-// checklists, condition removal, the captain badge and the roster cells, plus the chrome panel's two items
+// checklists, condition removal, the captain badge, the roster cells and the statblock link (GH #78), plus the chrome panel's two items
 // (SC-437; SC-485 seeded the file with the hero turn overlay and the Reset encounter item).
 // NOT listed here, because other surfaces own them (the ids reach this one as `reach` rows of theirs):
 //   - the stamina entry points `init.hero.stamina`, `init.hero.bar`, `init.detail.stamina`, `init.detail.bar`
@@ -9,7 +9,8 @@
 //   - the "Add Condition" button `init.cond.add` (hero and creature rows): manifest/conditions-modal.ts;
 //   - ResetEncounterModal's own buttons: manifest/reset-encounter-modal.ts.
 // `rows` cite the SC-437 scenario groups: T title edit, R round, M Malice, N turn, A action checklist,
-// C conditions, K captain, S selection, X reset, F keyboard focus after a rebuild. A repeated control is driven through `nth`.
+// C conditions, K captain, S selection, X reset, F keyboard focus after a rebuild, and GH #78's SB statblock link.
+// A repeated control is driven through `nth`.
 import { c, surface } from './surface';
 
 export default surface('initiative', {
@@ -60,5 +61,9 @@ export default surface('initiative', {
 		// -- S. A roster cell (repeated: nth) selects its instance. The id kept its SC-408 name, `init.cell.stamina`, because
 		//    the cell's double-click was the first thing driven (the stamina modals' reach row); a click is selection.
 		'init.cell.stamina': c(['click', 'press:Enter'], ['S01', 'SC-603', 'F17', 'F18', 'F19', 'F20', 'F21', 'F22', 'F23', 'F24', 'F25']),
+
+		// -- SB. GH #78: the statblock link beside a hero's or creature's name (repeated: nth), only where the entry's `statblock:` string
+		//    resolved to a note. It opens that note; it writes nothing, so a read-only host has it too.
+		'init.statblock': c(['click', 'press:Enter'], ['SB01', 'SB02']),
 	},
 });

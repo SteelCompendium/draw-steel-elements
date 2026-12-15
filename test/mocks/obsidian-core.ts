@@ -344,6 +344,17 @@ export class FakeWorkspace {
 		this.openLinkTextCalls.push({ linktext, sourcePath, newLeaf });
 	}
 
+	/** GH #78: `getLeaf(newLeaf).openFile(file)` (the initiative tracker's statblock link) — recorded, not opened: the leaf the real
+	 *  workspace would pick (`newLeaf`: false = this tab, 'tab' / 'split' / 'window') and the file's path. */
+	readonly openFileCalls: Array<{ path: string; newLeaf?: unknown }> = [];
+	getLeaf(newLeaf?: unknown): { openFile(file: TFile, state?: unknown): Promise<void> } {
+		return {
+			openFile: async (file: TFile, _state?: unknown) => {
+				this.openFileCalls.push({ path: file.path, newLeaf });
+			},
+		};
+	}
+
 	// SC-135 phase 1: registerSccLinkClickHandling's "already-open popout" sweep at
 	// registration time. Every _leaves entry the mock tracks lives in the one jsdom
 	// `document` (WorkspaceLeaf/ItemView both require it) — the mock does not model real
