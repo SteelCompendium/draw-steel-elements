@@ -20,9 +20,10 @@ An Obsidian plugin that renders Draw Steel TTRPG (by MCDM Productions) content a
 
 | Action | Command |
 |--------|---------|
-| Install dependencies | `npm i` |
+| Install dependencies | `npm ci` |
 | Run locally (watch mode) | `npm run dev` |
 | Run tests | `npm test` |
+| All checks before a PR | see [development.md](development.md#checks-before-a-pull-request) |
 | Functional tests in a real Obsidian | `npm run e2e` (see `e2e/README.md`) |
 | Build for production | `npm run build` |
 | Type check only | `npm run tsc` |
@@ -89,6 +90,7 @@ draw-steel-elements/
 
 | Role | Start here | Then read |
 |------|-----------|-----------|
+| **Contributor (sending a PR)** | [CONTRIBUTING.md](../CONTRIBUTING.md) | [development.md](development.md) (checks before a PR), [troubleshooting.md](troubleshooting.md) (running the checks) |
 | **New to this repo** | This file | [project.md](project.md) |
 | **Developer** | [development.md](development.md) | [architecture.md](architecture.md), [conventions.md](conventions.md) |
 | **Architect** | [architecture.md](architecture.md) | [integration.md](integration.md), [decisions/](decisions/) |
@@ -124,10 +126,10 @@ draw-steel-elements/
 |------|-------------|
 | [project.md](project.md) | Product context, domain concepts, and glossary |
 | [architecture.md](architecture.md) | System components, data flow, and design decisions |
-| [development.md](development.md) | Setup, workflows, testing, and debugging |
+| [development.md](development.md) | Setup, workflows, testing, the checks to run before a pull request, and debugging |
 | [integration.md](integration.md) | Upstream/downstream dependencies and cross-repo workflows |
 | [ci-cd.md](ci-cd.md) | CI pipeline, release process, and branch strategy |
 | [conventions.md](conventions.md) | Code style, naming, and commit conventions |
 | [font-sizes.md](font-sizes.md) | The `--dse-fs-*` type-size role scale — **read before writing any CSS that sets a size** (hardcoded `font-size` is prohibited and gated) |
-| [troubleshooting.md](troubleshooting.md) | Known issues, common errors, and prohibitions |
+| [troubleshooting.md](troubleshooting.md) | Known issues, common errors, prohibitions, and problems running the checks (stale `main.js`, exit codes, jest timeouts) |
 | [decisions/](decisions/) | Architecture decision records and project decision log |

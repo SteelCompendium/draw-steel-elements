@@ -7,6 +7,77 @@
 - **Do not use the `v` prefix in version tags.** The manifest, package.json, and GitHub release tags all use bare semver (e.g., `5.1.1`).
 - **Do not register schemas that are validated directly** in `initializeSchemas()`. Only register dependency schemas that other schemas reference via `$ref`.
 
+## Running the checks
+
+Problems with `tsc`, `lint`, `lint:review`, `jest` and `e2e` themselves (the list is in
+[development.md](development.md#checks-before-a-pull-request)), not with the plugin.
+
+### Jest fails with "X is not a function" on code you just changed
+
+**Cause:** a stale `main.js` in the repo root. `main.js` is a build artifact (git-ignored). Tests that
+import the plugin entry point through a relative path (`visual-harness/entry.ts` imports `../main`) get
+`main.js` rather than `main.ts` when both exist, because jest tries the `.js` extension first. So jest tests
+the bundle you built last, not your source. Some tests (`test/unit/build/`) run a production build, so one jest
+run can leave a `main.js` behind for the next.
+
+**Fix:** delete the build output, then re-run jest:
+
+```sh
+rm -f main.js styles.css
+npx jest
+```
+
+If a failure names a function or option you only just added, suspect this first.
+
+### A failing check looks green
+
+**Cause:** you read the wrong exit code. In a shell, a pipeline reports the status of its **last** command, so
+`npx jest 2>&1 | tail -5` exits 0 whatever jest did (`tail` succeeded), and `npm run lint | tee lint.log` does
+the same. Some wrappers also report a misleading status: with devbox, `devbox run -- bash -c 'false; echo rc=$?'`
+prints `rc=0`, so an echoed `$?` inside a `bash -c '...'` string cannot be trusted there.
+
+**Fix:** make the check the last (or only) command and read the process's own exit code and summary line. In
+a plain shell, redirect to a file instead of piping, and read the file afterwards:
+
+```sh
+npx jest > jest.log 2>&1; echo "exit code: $?"
+tail -n 20 jest.log
+```
+
+Inside a wrapper such as `devbox run`, put the commands in a small script file (the script can record its own
+`$?`) and run `devbox run -- bash script.sh`, or run the check bare and read `devbox run`'s own exit status. Whatever you use, also read the tool's own summary
+(`Test Suites:` and `Tests:` with no `failed`, `N problems (0 errors ...)`, `OBSIDIAN-E2E done: ... 0 failed ...`): do not infer a pass
+from the absence of red text.
+
+### Jest reports "Exceeded timeout of 30000 ms" or a test passes alone but fails in the full run
+
+**Cause:** treat it as a real hang until proven otherwise. Jest's per-test timeout is 30 s (`testTimeout` in
+`jest.config.ts`, applied to both projects), about 6 times what these tests take alone, so load alone rarely
+reaches it, though a very busy machine (other builds, a running e2e, a small CI runner) can. It is a hang
+detector, not a performance budget.
+
+**Fix:** re-run the failing file alone first (`npx jest <path>`). If it passes alone and a full run on a
+quiet machine is green, it was load. If it also times out alone, treat it as a real hang. To reproduce a
+load-shaped failure on purpose, pin jest to one CPU while keeping its workers: `taskset -c 0 npx jest -w 11`
+(Linux; the `-w` matters, because with one visible core jest otherwise runs in band and never slows anything
+down). Do not lower a test's timeout below 30 s, and do not read the wall clock in a test whose result
+depends on elapsed time: use jest fake timers and advance the clock by literal amounts.
+
+### `command not found`, or module-not-found errors from `tsc`, `jest` or `esbuild`
+
+**Cause:** no `node_modules` (a fresh clone or worktree), or stale ones after the dependencies changed.
+
+**Fix:** `npm ci`.
+
+### `npm run e2e` exits 2 straight away
+
+**Cause:** an environment problem: no Xvfb on the machine, a build failure, an unknown `--only` id, or a `.only` / `.skip` / `xit` / `xdescribe` left in a
+spec (the output names the `file:line`). The exit
+code is 2 for usage and environment errors, 1 for failed tests.
+
+**Fix:** read the first lines of its output. Install Xvfb (or use `devbox shell`, which provides it); on macOS or
+Windows run the other four checks and leave e2e to CI.
+
 ## Known Issues
 
 - **No Live Preview support** -- Elements only render in Reading mode. This is the primary known limitation.

@@ -7,7 +7,7 @@
 | Node.js | >= 22.15 | `package.json` engines field |
 | npm | (bundled with Node) | |
 | Obsidian | >= 1.13.0 | `manifest.json` minAppVersion (SC-131: the declarative settings API the settings tab is built on landed in 1.13.0) |
-| devbox (optional) | any | For `gh` CLI and `jq` |
+| devbox (optional) | any | `devbox.json` pins Node 24, Xvfb (needed by `npm run e2e`), `gh` and `jq`. Plain Node per the row above works too |
 
 ## Setup
 
@@ -17,9 +17,9 @@
    cd draw-steel-elements
    ```
 
-2. Install dependencies:
+2. Install dependencies (`npm ci` installs exactly what `package-lock.json` says, as CI does):
    ```sh
-   npm i
+   npm ci
    ```
 
 3. Start dev build (watch mode):
@@ -74,12 +74,42 @@ Skips `tsc` and just runs esbuild in production mode. Used by the release recipe
 
 ## Testing
 
-- **Jest (unit + jsdom):** `npm test` (`unit` node project, `dom` jsdom project). Test files are `*.test.ts`
-  under `test/unit` and `test/dom`.
-- **Real-Obsidian functional tests (SC-408):** `npm run e2e` drives a real Obsidian headlessly with real
-  input and asserts the note file; per-control coverage manifests are gated. **Required to land any change**
-  (Scott, SC-408). See `e2e/README.md`.
-- **Real-Obsidian write-lifecycle gate:** `npm run obsidian-lifecycle`.
+- **Jest (unit + jsdom):** `npm test` (or `npx jest`). Two projects: `unit` (node) and `dom` (jsdom). Test
+  files are `*.test.ts` under `test/unit` and `test/dom`. Run one project with
+  `npx jest --selectProjects unit` (or `dom`), or one file with `npx jest <path>`.
+- **Real-Obsidian functional tests:** `npm run e2e` drives a real Obsidian headlessly with real
+  input and asserts the note file; per-control coverage manifests are gated. See `e2e/README.md`.
+- **Real-Obsidian write-lifecycle gate:** `npm run obsidian-lifecycle`. Slow (it takes about 15 minutes),
+  not part of CI and not required for a pull request.
+
+### Checks before a pull request
+
+Run these from the repo root and fix anything red before you open the PR. Plugin CI runs the same checks on
+every PR (see [ci-cd.md](ci-cd.md)), and `npm run e2e` needs a Linux machine (below).
+
+| Check | Command | What passing looks like |
+|-------|---------|-------------------------|
+| Type check | `npm run tsc` | No errors, exit code 0. Covers `src/` and `e2e/` (`tsc --noEmit` plus `tsc --noEmit -p e2e`). |
+| Lint | `npm run lint` | 0 errors, exit code 0. A warning may be listed (there is one today); it does not fail the check. |
+| Obsidian review mirror | `npm run lint:review` | The summary reads `N problems (0 errors, M warnings)` and the exit code is 0. Warnings are allowed (there are some today) and do not fail the check; any error does. Please do not add new warnings in `src/` or `main.ts`: the maintainer has to clear them before a release. It mirrors the scan Obsidian runs on community plugins, which rejects a release on errors such as disabling a restricted lint rule or assigning unsafe HTML to `innerHTML`. |
+| Unit and DOM tests | `npx jest` | Every suite passes: neither the `Test Suites:` line nor the `Tests:` line of the summary contains `failed`, and the exit code is 0. (A suite that cannot load, for example on a broken import, appears only on the `Test Suites:` line.) A few `skipped` tests and one skipped suite are normal. |
+| Real-Obsidian e2e | `npm run e2e` | The summary line reads `OBSIDIAN-E2E done: N/M ok, 0 failed, K known-bug, coverage: Y/Y pairs` (near the end of the output; a line or two may follow it). The two things that matter are `0 failed` and `Y/Y` (every manifest control and interaction pair is driven). Known-bug tests are expected failures and count as ok. |
+
+Notes on running them:
+
+- **`npm run e2e` is written for Linux.** It starts its own virtual display (Xvfb, so `xvfb` must be
+  installed, or use `devbox shell`), downloads a pinned Obsidian on the first run (about 1 GB on disk, cached under
+  `~/.cache/dse-e2e-obsidian`) and exits 2 when there is no Xvfb. On macOS or Windows, skip it and say so in the
+  PR: CI runs the full suite on every pull request. A full run takes about 6 to 12 minutes on 4 cores. Options (`--element`, `--only`, `--shards`) are in `e2e/README.md`; a partial run does not apply
+  the coverage gate, so it is not a substitute for the full run.
+- **Read the tool's own summary line and its exit code.** Do not pipe a check into `tail` or `tee` and then
+  trust what you see; see "A failing check looks green" in [troubleshooting.md](troubleshooting.md).
+- **Delete a built `main.js` before running jest.** A leftover `main.js` in the repo root can make jest test
+  old code (see [troubleshooting.md](troubleshooting.md)). `npm run e2e`, `npm run dev` and
+  `npm run obsidian-lifecycle` all write one, so delete it again when you go back to jest after any of them.
+- **A fresh clone has no `node_modules`.** A missing install shows up as `command not found` or module-not-found
+  errors from `tsc`, `jest` or `esbuild`: run `npm ci`. Run it again after a rebase that changed
+  `package.json` or `package-lock.json`; stale `node_modules` can produce phantom `tsc` errors.
 
 ## Debugging
 
