@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 7.0.3
 
-The fixes below come from community contributor LegendaryGatz. Thank you.
+The fixes below come from community contributors LegendaryGatz and hunkyukang. Thank you.
+
+- [FIX] **A custom condition named in a non-Latin script can be added** (#114).
+  Before: in the Conditions window, typing a custom condition name in Korean, Japanese, Chinese, Cyrillic, Hindi, Thai or any other non-Latin script and picking "Add custom" did nothing, because the name was reduced to an empty key. A name such as `æther-touched` lost its `æ`.
+  Now: the letters are kept, so `火` or `한글 저주` is added like any other custom condition. Accented Latin letters still fold to their base letter (`Ünholy` is `unholy`), and keys made of plain English letters are the same as before. A name that mixed scripts, such as `저주 Curse`, used to get the key `curse`; typed again it now gets `저주-curse`, so an old note can hold both.
 
 - [FIX] **Compendium sync: a Destination folder of `.obsidian`, `.trash` or a note is refused before anything is written** (#273).
   Before: a Destination of `.obsidian` or `.trash` was accepted, and Sync wrote the whole compendium into Obsidian's settings folder or into the trash, where Obsidian doesn't show it. A Destination that was a note, such as `Notes.md`, downloaded the release and then failed with a raw `ENOTDIR` error that included the full path on your disk.
