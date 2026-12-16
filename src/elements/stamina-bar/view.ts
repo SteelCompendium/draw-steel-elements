@@ -34,6 +34,8 @@
 // funnels through the SAME targeted-update + persist() path as the base bar — no new
 // write path.
 import { ElementView } from '@/framework/view';
+import type { RenderContext } from '@/framework/context';
+import { watchPrefs } from '@/framework/livePrefs';
 import {
 	openManagedModal,
 	renderRecoveriesStrip,
@@ -64,6 +66,12 @@ export class StaminaBarView extends ElementView<StaminaBar> {
 	// early-return guard) — null on every legacy block, which is also how
 	// updateRecoveries no-ops for them.
 	private recStrip: RecoveriesStripHandle | null = null;
+
+	constructor(cx: RenderContext) {
+		super(cx);
+		// GH #241: the setting reaches a bar that is already on screen.
+		watchPrefs(cx.prefs, this, ['staminaRecoveryPopover'], (_key, on) => this.recStrip?.setPopoverEditor(on));
+	}
 
 	protected onMount(root: HTMLElement, model: StaminaBar): void {
 		// SC-169 round 2, Scott's ruling 3: "Remove the old. Replace with the consistent

@@ -1,7 +1,8 @@
 // SC-440: the settings that are READ WHEN A BLOCK (OR A LINK) IS DRAWN rather than reflected as an attribute, so whether an already-open note
 // changes with them is its own question. Each scenario seeds the shipped data.json, opens a note, flips the setting in the settings window with a
 // real click, and looks at the open note in the main window with no re-open. The attribute settings (reduce motion, fonts, sliders, the statblock
-// rows) and the rolling pair are live and are asserted in toggles / dropdowns / fonts / sliders; the ones below are not, and carry markers.
+// rows) and the rolling pair are live and are asserted in toggles / dropdowns / fonts / sliders. Below, a marker means the
+// setting does not reach an open note yet.
 import { expect } from '@wdio/globals';
 import { dse, knownBug } from '../../driver/dse';
 import { closeSettings, ctl, mainAttr, mainCount, onMain, openAt, readSettings } from '../../driver/settingsDrive';
@@ -76,7 +77,7 @@ describe('settings tab: settings read when a block or link is drawn', () => {
 		}
 	});
 
-	knownBug('SC-645', '[SET-L02] Edit Recoveries with a popover: switched on, a marker click on a stamina bar that is already open opens the popover', async () => {
+	it('[SET-L02] Edit Recoveries with a popover: switched on, a marker click on a stamina bar that is already open opens the popover', async () => {
 		await dse.setPrefs({});
 		await dse.openNote('Stamina/recoveries.md');
 		await openAt('settings.page.element-defaults', 'settings.advanced.element-defaults');
@@ -90,7 +91,7 @@ describe('settings tab: settings read when a block or link is drawn', () => {
 		} finally {
 			await closeSettings();
 		}
-	}, { failsWith: /Expected: 1/ });
+	});
 
 	knownBug('SC-647', '[SET-L03] Fall back to steelcompendium.io links: turned back on, an unresolved link on an open note becomes a link (no re-open)', async () => {
 		await dse.setPrefs({});

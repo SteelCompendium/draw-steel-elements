@@ -220,6 +220,15 @@ describe('SC-132: the sheet\'s stamina region is the cluster, and the cluster is
 		expect(host.replaceSource.mock.calls[0][0]).toContain('recoveries: 5');
 		jest.useRealTimers();
 	});
+
+	test('GH #241: "Edit Recoveries with a popover" switched on reaches a sheet already on screen', async () => {
+		const { root, deps } = await renderHero();
+		const stamina = region(root, 'stamina')!;
+		await deps.prefs.set('staminaRecoveryPopover', true);
+		stamina.querySelectorAll<HTMLElement>('.dse-stamina-rec__pip')[5].click();
+		expect(stamina.querySelector('.dse-stamina-rec__pop')).not.toBeNull();
+		expect(stamina.querySelectorAll('.dse-stamina-rec__pip--filled')).toHaveLength(6); // the click changed nothing
+	});
 });
 
 /*  SC-132 H1 (review fix). The sheet's bar now opens StaminaEditModal, and the FIRST cut
