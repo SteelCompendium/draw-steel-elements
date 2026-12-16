@@ -285,13 +285,21 @@ export async function insertFullBlock(
 
 /** Copy code: the bare `scc:<code>` form, for pasting elsewhere by hand. Best-effort —
  *  `navigator.clipboard` isn't guaranteed present in every Obsidian host (older mobile
- *  webviews); silently skips the write rather than throwing, but always surfaces the
- *  code via Notice so the action is never a silent no-op. */
+ *  webviews); with no clipboard it skips the write rather than throwing. Every call shows
+ *  one Notice naming the code, so the action is never a silent no-op: "Copied scc:…", or
+ *  (#260, SC-677) "Could not copy scc:… to the clipboard." when the clipboard refuses the
+ *  write ("Document is not focused"). The refusal is caught, so the promise never rejects
+ *  (the caller fires and forgets it). */
 export async function copyCode(entry: CompendiumEntry): Promise<void> {
 	const text = `scc:${entry.scc}`;
 	const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
 	if (clipboard?.writeText) {
-		await clipboard.writeText(text);
+		try {
+			await clipboard.writeText(text);
+		} catch {
+			new Notice(`Could not copy ${text} to the clipboard.`);
+			return;
+		}
 	}
 	new Notice(`Copied ${text}`);
 }

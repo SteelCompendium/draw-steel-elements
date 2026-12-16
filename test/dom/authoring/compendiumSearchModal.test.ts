@@ -551,6 +551,18 @@ describe('compendiumInsert action functions (spec §4.3)', () => {
 		await copyCode(kitEntry);
 		expect(NoticeMock.notices).toContain(`Copied scc:${KIT}`);
 	});
+
+	test('#260: copyCode with a clipboard that refuses resolves, and its only Notice says the code was not copied', async () => {
+		const { Notice: NoticeMock } = await import('../../mocks/obsidian');
+		NoticeMock.notices.length = 0;
+		(navigator as any).clipboard = { writeText: jest.fn().mockRejectedValue(new Error('NotAllowedError: Document is not focused')) };
+		try {
+			await expect(copyCode(kitEntry)).resolves.toBeUndefined();
+			expect(NoticeMock.notices).toEqual([`Could not copy scc:${KIT} to the clipboard.`]);
+		} finally {
+			delete (navigator as any).clipboard;
+		}
+	});
 });
 
 // SC-165 — the snapshot BODY's editability contract, one level below SC-147/SC-148's
