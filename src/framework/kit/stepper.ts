@@ -42,7 +42,8 @@ export interface StepperOptions {
 	 * jump to 20) but never further out (the outward button disables via the normal
 	 * at-bound rule, since 25 ≥ max); once back inside [min,max], normal clamping
 	 * resumes. TYPED commits (`editable`) and setValue still clamp normally — typing
-	 * is deliberate; only the seeded/±-stepped value honors out-of-range. This is the
+	 * is deliberate; only the seeded/±-stepped value honors out-of-range
+	 * (and an unchanged draft leaves it alone). This is the
 	 * legacy CounterView contract (display unclamped; decrement guarded only by min,
 	 * increment only by max; finishEditing clamped).
 	 */
@@ -71,7 +72,8 @@ export interface StepperOptions {
 	 * SC-430 — opt-in, `editable` only: observe the half-typed DRAFT without committing it
 	 * (commit stays on blur / Enter — lifecycle G-S3 pins that a half-typed draft survives the
 	 * adoption blur). Fired on every `input` event with the value a commit WOULD land
-	 * (Math.trunc'd when `integer`, then clamped to [min,max]), or `null` when the draft is
+	 * (Math.trunc'd when `integer`, then clamped to [min,max]; an unchanged
+	 * draft is the current value), or `null` when the draft is
 	 * empty / unparseable; and with `null` once the draft is RESOLVED (committed, reverted by
 	 * Escape, or discarded as invalid), BEFORE `onChange` fires for a commit. A caller that
 	 * previews a pending edit (e.g. an Apply button's label/enabled state) uses it to follow
@@ -202,8 +204,8 @@ export function stepper(
 	 * — so Enter-then-blur cannot double-fire onChange. render() runs either way to
 	 * normalize a draft like "07" or an out-of-range "50" back to the shown value.
 	 * Uses stepClamp (≡ clamp except for an out-of-range clampInitial:false value);
-	 * the typed path below pre-applies the FULL clamp, so typed commits always land
-	 * inside [min,max].
+	 * the typed path below pre-applies the FULL clamp, so a changed draft always lands
+	 * inside [min,max]; an unchanged one is `current`, a no-op here.
 	 */
 	function commit(next: number, keyboard = false): void {
 		next = stepClamp(next);
@@ -219,12 +221,15 @@ export function stepper(
 	let commitTypedDraft: () => void = () => undefined;
 	if (inputEl) {
 		const el = inputEl;
-		/** What a commit of the current draft would land: truncated + fully clamped, or null. */
+		/** What a commit of the current draft would land: truncated + fully clamped, or null. GH #257: a draft that
+		 *  still reads as `current` lands `current`, even where clampInitial:false left it out of range or `integer`
+		 *  would truncate it: leaving an untouched box must not change the value. */
 		const parseDraft = (): number | null => {
 			const raw = el.value.trim();
 			const parsed = raw === '' ? NaN : Number(raw);
 			if (Number.isNaN(parsed)) return null;
-			return clamp(opts.integer ? Math.trunc(parsed) : parsed);
+			if (parsed === current) return current;
+			return clamp((opts.integer ? Math.trunc(parsed) : parsed) + 0); // + 0 turns -0 into 0
 		};
 		const commitDraft = (): void => {
 			opts.onDraftInput?.(null); // the draft is resolving — before onChange runs
@@ -234,9 +239,9 @@ export function stepper(
 				return;
 			}
 			// `integer`: truncate toward zero (parseInt semantics) BEFORE clamping.
-			// FULL clamp here (typing is deliberate — it lands inside [min,max] even
-			// when clampInitial:false left `current` out of range); stepClamp inside
-			// commit() is then an identity on the already-clamped value.
+			// FULL clamp of a changed draft (typing is deliberate — it lands inside
+			// [min,max] even when clampInitial:false left `current` out of range);
+			// stepClamp inside commit() is then an identity on it, and on `current`.
 			commit(next);
 		};
 		/** Reverts a DIRTY draft to the shown value (no commit); false = nothing to revert. */
