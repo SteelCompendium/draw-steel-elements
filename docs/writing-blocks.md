@@ -81,7 +81,9 @@ in a [skills block](skills-element.md#layouts-style)), the suggestions become th
 allowed values.
 
 Pick a suggestion with Enter or a click. The cursor lands right after it and the list closes, even when
-you had typed nothing yet, so the next Enter starts a new line.
+you had typed nothing yet, so the next Enter starts a new line. With the cursor in the middle of a word,
+the suggestion replaces the whole word: with the cursor between `max` and `_stamina` in `max_stamina: 30`,
+picking `max_stamina` gives `max_stamina: 30`.
 
 Fields inside another field are suggested too. Inside a hero in an initiative block, for example, you get
 `max_stamina`; inside a Skills block's `custom_skills` entry, `name` and `has_skill`.

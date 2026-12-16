@@ -1,10 +1,10 @@
 // SC-443 — expected failures for the authoring bugs found by the e2e survey. Each `test.failing` encodes the CORRECT behaviour and goes
 // green-as-failing while the bug exists; the moment the fix lands it fails with "expected to fail" and the marker comes off with the fix.
-// Still open: SC-676 (/ds guard misses fences it cannot see), SC-678 (accepting a key mid-word doubles the tail). Each marker states only
-// the OUTCOME the ticket asks for, so any reasonable fix (refuse, suppress, move below, replace the whole word) flips it.
+// Still open: SC-676 (/ds guard misses fences it cannot see). Each marker states only the OUTCOME the ticket asks for, so any reasonable
+// fix (refuse, suppress, move below) flips it.
 // Fixed, and now plain tests that pin exact bytes: SC-675 (an insert not at the start of an empty line broke the block; related SC-462), SC-679
-// (accepting a suggestion with nothing typed left the cursor in front of it) and SC-688 (a value accepted right after `key:` wrote `key:value`; a
-// value accepted mid-word doubled its tail). The helper has its own matrix in insertOwnLines.test.ts.
+// (accepting a suggestion with nothing typed left the cursor in front of it), SC-688 (a value accepted right after `key:` wrote `key:value`; a
+// value accepted mid-word doubled its tail) and SC-678 / #261 (a key accepted mid-word doubled its tail). The helper has its own matrix in insertOwnLines.test.ts.
 // Fixed, and kept as plain tests of the outcome: SC-687 (an insert command or a compendium insert run inside an existing block, or the properties,
 // wrote into it: it is refused with a Notice now; the exact refusals are in insertRefusal.test.ts and insertPositionScan.test.ts) and SC-677 / #260
 // (a Ctrl/Cmd-click copy the clipboard refused showed nothing and left an unhandled rejection).
@@ -161,17 +161,45 @@ describe('SC-677 / #260 (fixed): Ctrl/Cmd-click copy when the clipboard refuses'
 	});
 });
 
-describe('SC-678: accepting a key with the cursor in the middle of a word', () => {
-	test.failing('replaces the whole word, it does not double the tail (max|_stamina -> max_stamina)', () => {
-		const editor = new CmEditor('```ds-stam\nmax_stamina: 5', { line: 1, ch: 3 });
+describe('SC-678 / #261 (fixed): accepting a key with the cursor in the middle of a word', () => {
+	// The twin of SC-688 below for the key list: an accept replaces the whole key under the cursor, through the key characters behind it, and stops at
+	// the `:` or a space, so the value and anything after it survive.
+	const accept = (doc: string, line: number, ch: number, key: string) => {
+		const editor = new CmEditor(doc, { line, ch });
 		const s = new DsSchemaSuggest(new App() as any, registry());
-		const info = s.onTrigger({ line: 1, ch: 3 }, editor as never, null);
-		// Not offering the list mid-word is a fix too (as /ds never fires mid-word): then there is nothing to accept and the test passes.
-		if (info !== null) {
-			s.context = { editor: editor as never, file: null as never, ...info };
-			s.selectSuggestion('max_stamina');
-		}
-		expect(editor.getValue()).not.toContain('max_stamina_stamina');
+		const info = s.onTrigger({ line, ch }, editor as never, null)!;
+		s.context = { editor: editor as never, file: null as never, ...info };
+		s.selectSuggestion(key);
+		return editor;
+	};
+
+	test('`max|_stamina: 5`: the whole key is replaced, the tail is not doubled, the value survives, the cursor is behind the key', () => {
+		const editor = accept('```ds-stam\nmax_stamina: 5', 1, 3, 'max_stamina');
+		expect(editor.getValue()).toBe('```ds-stam\nmax_stamina: 5');
+		expect(editor.getCursor()).toEqual({ line: 1, ch: 11 });
+		expect(editor.writes).toHaveLength(1);
+	});
+
+	test('a key with no colon yet (`max|_stamina`) and a different key picked over a typo (`cur|rnt_stamina: 5`)', () => {
+		expect(accept('```ds-stam\nmax_stamina', 1, 3, 'max_stamina').getLine(1)).toBe('max_stamina');
+		expect(accept('```ds-stam\ncurrnt_stamina: 5', 1, 3, 'current_stamina').getLine(1)).toBe('current_stamina: 5');
+	});
+
+	test('the range stops at a space: `max|imum rest` keeps ` rest`', () => {
+		expect(accept('```ds-stam\nmaximum rest', 1, 3, 'max_stamina').getLine(1)).toBe('max_stamina rest');
+	});
+
+	test('with nothing typed the key goes in at the cursor and nothing after it is replaced: at the start of `- name: Frodo` the `-` stays', () => {
+		const editor = accept('```ds-initiative\n- name: Frodo', 1, 0, 'heroes');
+		expect(editor.getLine(1)).toBe('heroes- name: Frodo');
+		expect(editor.getCursor()).toEqual({ line: 1, ch: 6 });
+	});
+
+	test('a nested key (a hero in the initiative tracker): `max|_stamina: 80` under `- name: Frodo` is replaced whole, the indentation kept', () => {
+		const doc = '```ds-initiative\nheroes:\n  - name: Frodo\n    max_stamina: 80';
+		const editor = accept(doc, 3, 7, 'max_stamina');
+		expect(editor.getLine(3)).toBe('    max_stamina: 80');
+		expect(editor.getCursor()).toEqual({ line: 3, ch: 15 });
 	});
 });
 
@@ -212,7 +240,7 @@ describe('SC-687 (fixed): an insert command or a compendium insert run with the 
 });
 
 describe('SC-688 (fixed): the value list and a word accepted mid-value', () => {
-	// The twin of SC-678 for the enum list (ds-roll is deferred: the list exists with the experimental gate on, the suite default). An accept replaces the
+	// The twin of SC-678 / #261 for the enum list (ds-roll is deferred: the list exists with the experimental gate on, the suite default). An accept replaces the
 	// whole value word under the cursor, through the next whitespace. The other half of SC-688, an accept right after `key:` with no space, is in
 	// schemaSuggestMatrix.test.ts.
 	const accept = (doc: string, ch: number, value: string) => {

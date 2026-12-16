@@ -176,7 +176,7 @@ describe('selectSuggestion writes the key or value over the typed word only', ()
 
 	// SC-688: typing `mode:` opens the value list at once (the row in the trigger table above), and an accept there writes the space too, so the line is
 	// the mapping entry the user meant (`mode:flat` is not one: the block would render a parse error card). Only the VALUE list does this: the key list is
-	// untouched (a key is typed from column 0, SC-678 is its mid-word twin).
+	// untouched: it never adds a space (its mid-word accept, SC-678 / #261, is in authoringKnownBugs.test.ts).
 	describe('an enum value accepted right after the colon (SC-688)', () => {
 		const at = (doc: string, ch: number, value: string) => {
 			const editor = new CmEditor(doc, { line: 1, ch });
