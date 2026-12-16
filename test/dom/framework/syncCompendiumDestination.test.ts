@@ -52,6 +52,14 @@ async function seedUserVault(plugin: DrawSteelAdmonitionPlugin): Promise<{ rootF
 	return { rootFolder, files: seeded.map(([path, content]) => ({ path, content })) };
 }
 
+/** `sync` without the network: the release "downloads" at once, so the step `sync` runs before its first write (#268: the folder trash) still runs. */
+function stubSync(plugin: DrawSteelAdmonitionPlugin) {
+	return jest.spyOn(plugin.syncService, 'sync').mockImplementation(async (_options, _token, beforeApply) => {
+		await beforeApply?.();
+		return null;
+	});
+}
+
 /** Neither trash path was used: not the vault's own (`vault.trash`), not Obsidian's "Deleted files" one (`fileManager.trashFile`). */
 function expectNothingTrashed(plugin: DrawSteelAdmonitionPlugin): void {
 	expect((plugin.app.vault as unknown as FakeVault).trashCalls).toEqual([]);
@@ -111,7 +119,7 @@ describe('SC-643 — Sync with an empty Destination folder (D1)', () => {
 		const plugin = await makeLoadedPlugin(destination);
 		const { files } = await seedUserVault(plugin);
 		const writes = spyOnWrites(plugin);
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 		const detect = jest.spyOn(plugin.migrationService, 'detect');
 
 		await plugin.syncCompendium();
@@ -133,7 +141,7 @@ describe('SC-643 — Sync with an empty Destination folder (D1)', () => {
 	test('the stored setting is not rewritten (the field still shows its placeholder)', async () => {
 		const plugin = await makeLoadedPlugin('   ');
 		await seedUserVault(plugin);
-		jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		stubSync(plugin);
 		await plugin.syncCompendium();
 		expect(plugin.settings.compendiumDestinationDirectory).toBe('   ');
 	});
@@ -144,7 +152,7 @@ describe('SC-643 — Sync with an empty Destination folder (D1)', () => {
 		const vault = plugin.app.vault as unknown as FakeVault;
 		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
 		folder.children.push(vault.setFile('DS Compendium/homebrew.md', 'a note of the user\'s own'));
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 
 		await plugin.syncCompendium();
 		expect(LegacyCompendiumModal).toHaveBeenCalledTimes(1);
@@ -208,7 +216,7 @@ describe('SC-643 — Sync with a Destination folder that is the vault root (D2/D
 		const plugin = await makeLoadedPlugin('DS Compendium');
 		const { rootFolder } = await seedUserVault(plugin);
 		jest.spyOn(plugin.app.vault, 'getAbstractFileByPath').mockReturnValue(rootFolder);
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 
 		await plugin.syncCompendium();
 
@@ -223,7 +231,7 @@ describe('SC-643 — Sync with a Destination folder that is the vault root (D2/D
 		await seedUserVault(plugin);
 		const vault = plugin.app.vault as unknown as FakeVault;
 		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 		await plugin.syncCompendium();
 		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][3] as (trash: boolean) => void;
 
@@ -242,7 +250,7 @@ describe('SC-643 — Sync with a Destination folder that is the vault root (D2/D
 		await seedUserVault(plugin);
 		const vault = plugin.app.vault as unknown as FakeVault;
 		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 		await plugin.syncCompendium();
 		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][3] as (trash: boolean) => void;
 
@@ -301,7 +309,7 @@ describe('SC-643 (review L1) — the Destination folder changed to ANOTHER real 
 		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
 		const notes = await vault.createFolder('Notes');
 		notes.children.push(vault.setFile('Notes/Welcome.md', 'my notes folder'));
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 		await plugin.syncCompendium(); // the window offers "DS Compendium"
 		expect(LegacyCompendiumModal).toHaveBeenCalledTimes(1);
 		const [, shownRoot, , onChoice] = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0] as
@@ -328,7 +336,7 @@ describe('SC-643 (review L1) — the Destination folder changed to ANOTHER real 
 		await seedUserVault(plugin);
 		const vault = plugin.app.vault as unknown as FakeVault;
 		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 		await plugin.syncCompendium();
 		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][3] as (trash: boolean) => void;
 
@@ -349,7 +357,7 @@ describe('SC-653 (review LOW-1) — the folder changed while the trash window wa
 		const plugin = await makeLoadedPlugin('');
 		const vault = plugin.app.vault as unknown as FakeVault;
 		const folder = await seedMockCompendiumFolder(vault, 'DS Compendium');
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 		await plugin.syncCompendium();
 		expect(LegacyCompendiumModal).toHaveBeenCalledTimes(1);
 		const [, , facts, onChoice] = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0] as
@@ -445,7 +453,7 @@ describe('SC-643 (review L2) — the migration window\'s callbacks and offerMigr
 
 	test('syncAnyway after the setting was changed to the vault root: Notice, no markSettled, no sync, lock released', async () => {
 		const { plugin, callbacks } = await openMigrationWindow();
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 		const markSettled = jest.spyOn(plugin.migrationService, 'markSettled');
 		Notice.notices.length = 0;
 
@@ -461,7 +469,7 @@ describe('SC-643 (review L2) — the migration window\'s callbacks and offerMigr
 
 	test('syncAfter after the setting was changed to the vault root: Notice, no sync', async () => {
 		const { plugin, callbacks } = await openMigrationWindow();
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 		Notice.notices.length = 0;
 
 		plugin.settings.compendiumDestinationDirectory = '.';
@@ -474,7 +482,7 @@ describe('SC-643 (review L2) — the migration window\'s callbacks and offerMigr
 
 	test('syncAfter / syncAnyway with the setting unchanged still sync the resolved folder (the guard is not a blanket refusal)', async () => {
 		const { plugin, callbacks } = await openMigrationWindow();
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 
 		callbacks.syncAfter(report);
 		callbacks.syncAnyway();
@@ -519,7 +527,7 @@ describe('SC-706 — Sync after the Destination folder was changed', () => {
 			for (const [path, content] of Object.entries(newFolderFiles)) folder.children.push(vault.setFile(path, content));
 		}
 		jest.spyOn(plugin.manifestStore, 'load').mockResolvedValue(manifestFor(manifestRoot));
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 		return { plugin, sync };
 	}
 
@@ -562,7 +570,7 @@ describe('SC-706 — Sync after the Destination folder was changed', () => {
 		const folder = await vault.createFolder('DS Compendium');
 		folder.children.push(vault.setFile('DS Compendium/class/shadow.md', 'managed'));
 		jest.spyOn(plugin.manifestStore, 'load').mockResolvedValue(manifestFor('DS Compendium/'));
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 
 		await plugin.syncCompendium();
 
@@ -575,7 +583,7 @@ describe('SC-706 — Sync after the Destination folder was changed', () => {
 		const { rootFolder } = await seedUserVault(plugin);
 		jest.spyOn(plugin.app.vault, 'getAbstractFileByPath').mockReturnValue(rootFolder);
 		jest.spyOn(plugin.manifestStore, 'load').mockResolvedValue(manifestFor('DS Compendium'));
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 		await plugin.syncCompendium();
 		expect(Notice.notices).toContain(DESTINATION_REFUSED_NOTICE);
 		expect(LegacyCompendiumModal).not.toHaveBeenCalled();
@@ -620,7 +628,7 @@ describe('SC-706 — Sync after the Destination folder was changed', () => {
 		const vault = plugin.app.vault as unknown as FakeVault;
 		const folder = await seedMockCompendiumFolder(vault, 'Compendium');
 		jest.spyOn(plugin.manifestStore, 'load').mockResolvedValue(manifestFor('DS Compendium'));
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 
 		await plugin.syncCompendium();
 
@@ -643,7 +651,7 @@ describe('SC-653 — the first sync into a folder that holds files', () => {
 		const vault = plugin.app.vault as unknown as FakeVault;
 		const folder = await vault.createFolder('DS Compendium');
 		folder.children.push(vault.setFile('DS Compendium/homebrew.md', 'not a compendium file'));
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 
 		await plugin.syncCompendium();
 
@@ -666,7 +674,7 @@ describe('SC-653 — the first sync into a folder that holds files', () => {
 		const vault = plugin.app.vault as unknown as FakeVault;
 		const folder = await vault.createFolder('DS Compendium');
 		folder.children.push(vault.setFile('DS Compendium/homebrew.md', 'not a compendium file'));
-		jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		stubSync(plugin);
 		await plugin.syncCompendium();
 		const onChoice = (LegacyCompendiumModal as unknown as jest.Mock).mock.calls[0][3] as (trash: boolean) => void;
 
@@ -682,7 +690,7 @@ describe('SC-653 — the first sync into a folder that holds files', () => {
 		const vault = plugin.app.vault as unknown as FakeVault;
 		const folder = await vault.createFolder('DS Compendium');
 		folder.children.push(await vault.createFolder('DS Compendium/class'), await vault.createFolder('DS Compendium/rule'));
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 
 		await plugin.syncCompendium();
 
@@ -700,7 +708,7 @@ describe('SC-653 — the first sync into a folder that holds files', () => {
 			schemaVersion: MANIFEST_SCHEMA_VERSION, source: 'SteelCompendium/data-unified', releaseTag: 'v1', locale: 'en', format: 'md-dse',
 			root: 'DS Compendium', syncedAt: '2026-06-01T00:00:00.000Z', files: {},
 		});
-		const sync = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
+		const sync = stubSync(plugin);
 
 		await plugin.syncCompendium();
 

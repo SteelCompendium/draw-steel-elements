@@ -115,7 +115,8 @@ syncs straight away, like a first sync.) Which question it asks depends on what'
   is) or **Move old compendium to trash**. The trash button moves the whole folder, including any
   notes of yours in it, to the hidden `.trash` folder at the top of your vault, whatever
   Obsidian's *Deleted files* option says. It is never a permanent delete, and you can move the
-  folder back from there. A notice says where it went.
+  folder back from there. A notice says where it went. The folder is moved only after the new
+  compendium has downloaded: if the download fails, it stays where it is.
 - **Any other folder with files** (your own notes, a partial copy, or the parent of the old
   compendium folder, for example `Notes` after you changed the Destination from
   `Notes/DS Compendium`). The window is **This folder already has files in it**. There is **no

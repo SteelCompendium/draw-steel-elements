@@ -3,7 +3,7 @@ import type {Editor, MarkdownFileInfo, MarkdownView} from 'obsidian';
 import {DseSettingTab} from "@views/SettingsTab";
 import {LegacyCompendiumModal} from "@views/LegacyCompendiumModal";
 import {DSESettings, migrateSettings} from "@model/Settings";
-import {DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_NOTICE, destinationIsFileNotice, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
+import {DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_IN_DOWNLOAD_NOTICE, FOLDER_CHANGED_NOTICE, destinationIsFileNotice, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
 import {CompendiumSyncService, SyncOptions, SYNC_BUSY_NOTICE} from "@/data/CompendiumSyncService";
 import {CompendiumMigrationService} from "@/data/CompendiumMigration";
 import type {MigrationPlan, MigrationReport} from "@/data/CompendiumMigration";
@@ -357,7 +357,7 @@ export function registerFrameworkElementDefinitions(registry: ElementRegistry): 
  * fire-and-forget async callbacks (the legacy-folder choice and the migration window's "sync
  * anyway"). Once `CompendiumSyncService.sync` has been called, any failure is already reported
  * (Notice + console.error) and rethrown by design, so there is nothing to add. A failure BEFORE
- * that point (the prelude, trashing the old root, settling the migration state) reaches no
+ * that point (the prelude, the checks at the trash click, settling the migration state) reaches no
  * Notice, so it is logged rather than swallowed.
  */
 function logUnlessSyncReported(error: unknown, syncStarted: boolean): void {
@@ -845,9 +845,9 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     // just opened, awaiting a click), so it is correctly its own busy span —
                     // but trashing `root` is destructive and `root` is the SAME folder a
                     // concurrently-started sync (hotkey/command palette while the modal sits
-                    // open) would be writing into. Acquiring the lock BEFORE the trash call,
-                    // not just before `sync()`, closes that window: a sync already in flight
-                    // refuses this choice (Notice, no trash, no second run) instead of losing
+                    // open) would be writing into. Acquiring the lock here, before the folder is
+                    // checked and the trash is handed to `sync()`, closes that window: a sync already
+                    // in flight refuses this choice (Notice, no trash, no second run) instead of losing
                     // the root out from under the running sync.
                     new LegacyCompendiumModal(this.app, options.root, folder, (trashOldRoot) => {
                         // SC-646: see `logUnlessSyncReported` for the catch at the end.
@@ -871,6 +871,9 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                                     new Notice(DESTINATION_CHANGED_NOTICE, 8000);
                                     return;
                                 }
+                                // #268: the trash waits inside `sync` until the new release is downloaded and
+                                // read (`beforeApply`), so a failed lookup or download leaves the folder as it was.
+                                let trashOld: (() => Promise<boolean>) | undefined;
                                 // SC-653: only a folder that looked like a compendium when the window
                                 // opened was ever offered the trash; the other window cannot ask for it.
                                 if (trashOldRoot && folder.looksLikeCompendium) {
@@ -886,28 +889,42 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                                     // in place. So at the click: the folder must still be at the path the window
                                     // named, and must still look like a compendium with no more other files than
                                     // the window said. Otherwise nothing is moved or synced.
-                                    const now = this.app.vault.getAbstractFileByPath(normalizePath(options.root));
-                                    const again = this.migrationService.assessFolder(options.root);
-                                    if (!(now instanceof TFolder) || now.path !== normalizePath(options.root) || root.path !== now.path
-                                        || !again.looksLikeCompendium
-                                        || again.filesInRoot - again.compendiumFiles > folder.filesInRoot - folder.compendiumFiles) {
+                                    const folderIfUnchanged = (): TFolder | null => {
+                                        const now = this.app.vault.getAbstractFileByPath(normalizePath(options.root));
+                                        const again = this.migrationService.assessFolder(options.root);
+                                        return !(now instanceof TFolder) || now.path !== normalizePath(options.root) || root.path !== now.path
+                                            || !again.looksLikeCompendium
+                                            || again.filesInRoot - again.compendiumFiles > folder.filesInRoot - folder.compendiumFiles
+                                            ? null : now;
+                                    };
+                                    if (folderIfUnchanged() === null) {
                                         new Notice(FOLDER_CHANGED_NOTICE, 8000);
                                         return;
                                     }
-                                    // SC-653 (D2): never a permanent delete. `fileManager.trashFile`
-                                    // follows Obsidian's "Deleted files" option, and under "Permanently
-                                    // delete" that is `vault.delete` — this folder could hold the user's
-                                    // own notes. `vault.trash(folder, false)` always moves it into the
-                                    // vault's own `.trash` folder (a plain rename that never overwrites;
-                                    // on any failure it throws and nothing is removed). Obsidian's review
-                                    // lint warns about this call (`prefer-file-manager-trash-file`); that one
-                                    // warning is expected and stays (`npm run lint:review` lists it; the rule
-                                    // is off for main.ts in eslint.config.mjs, with the reason).
-                                    await this.app.vault.trash(root, false);
-                                    new Notice(folderTrashedNotice(options.root), 8000);
+                                    trashOld = async () => {
+                                        // #268: the download takes a while, so the folder is looked at again right before the move.
+                                        // The folder found NOW is the one moved, never the object captured when the window opened.
+                                        const current = folderIfUnchanged();
+                                        if (current === null) {
+                                            new Notice(FOLDER_CHANGED_IN_DOWNLOAD_NOTICE, 8000);
+                                            return false;
+                                        }
+                                        // SC-653 (D2): never a permanent delete. `fileManager.trashFile`
+                                        // follows Obsidian's "Deleted files" option, and under "Permanently
+                                        // delete" that is `vault.delete` — this folder could hold the user's
+                                        // own notes. `vault.trash(folder, false)` always moves it into the
+                                        // vault's own `.trash` folder (a plain rename that never overwrites;
+                                        // on any failure it throws and nothing is removed). Obsidian's review
+                                        // lint warns about this call (`prefer-file-manager-trash-file`); that one
+                                        // warning is expected and stays (`npm run lint:review` lists it; the rule
+                                        // is off for main.ts in eslint.config.mjs, with the reason).
+                                        await this.app.vault.trash(current, false);
+                                        new Notice(folderTrashedNotice(options.root), 8000);
+                                        return true;
+                                    };
                                 }
                                 syncStarted = true;
-                                await this.syncService.sync(latest, trashToken);
+                                await this.syncService.sync(latest, trashToken, trashOld);
                             } finally {
                                 this.syncService.endOperation(trashToken);
                             }

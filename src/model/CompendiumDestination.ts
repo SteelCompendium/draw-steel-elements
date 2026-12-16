@@ -102,3 +102,8 @@ export const folderTrashedNotice = (root: string): string =>
 export const FOLDER_CHANGED_NOTICE =
 	'Draw Steel Elements: the folder changed while that window was open, so nothing was moved or synced. ' +
 	'Run Sync again.';
+
+/** #268: the same check, made again after the download and right before the folder is moved to the trash. */
+export const FOLDER_CHANGED_IN_DOWNLOAD_NOTICE =
+	'Draw Steel Elements: the folder changed while the compendium was downloading, so nothing was moved or synced. ' +
+	'Run Sync again.';
