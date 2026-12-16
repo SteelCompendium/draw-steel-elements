@@ -8,7 +8,7 @@ import staminaBarSchemaYaml from "@model/schemas/StaminaBarSchema.yaml";
  *  below) — every field stays optional here and is still read with a truthy-check/
  *  default (or passed straight through) below, same as the pre-existing `any`-typed
  *  code. */
-interface RawStaminaBarData {
+export interface RawStaminaBarData {
 	collapsible?: boolean;
 	collapse_default?: boolean;
 	max_stamina?: number;
