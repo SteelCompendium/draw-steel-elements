@@ -4,6 +4,13 @@ Obsidian plugin that renders Draw Steel TTRPG content as interactive, styled ele
 Users write YAML in `ds-*` fenced code blocks and the plugin renders ability cards,
 statblocks, initiative trackers, negotiation trackers, stamina bars, and more.
 
+## Contributing
+
+**Outside contributors:** pull requests target `develop` (not `main`), one commit each, linked
+to an issue; leave `CHANGELOG.md` and versions to the maintainer. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md). Maintainer work follows its own flow and is not bound
+by these PR rules.
+
 ## Repository Documentation
 
 This repo uses standardized `.repo-docs/` documentation. **Read `.repo-docs/index.md`
