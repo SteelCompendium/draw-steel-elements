@@ -2133,8 +2133,13 @@ Before your first sync it reads "No compendium synced yet."</p>
 <ul>
 <li>A blank or spaces-only field means <code>DS Compendium</code>. Spaces at the start or end of the
   folder name are ignored.</li>
-<li>The vault root (<code>/</code>, <code>.</code>, <code>./</code>) and anything outside the vault (<code>..</code>) are refused. Sync and
-  Migrate do nothing and show a notice asking you to choose a folder.</li>
+<li>These are refused: the vault root (<code>/</code>, <code>.</code>, <code>./</code>), anything outside the vault (<code>..</code>), and
+  a folder whose name starts with a dot, such as <code>.obsidian</code> (Obsidian's settings) or
+  <code>.trash</code>, or any folder inside one. Obsidian hides those folders, so the compendium would
+  not show up in your vault. Sync and Migrate do nothing and show a notice asking you to
+  choose a folder.</li>
+<li>A file that already exists, such as a note <code>Notes.md</code>, is refused too, and so is a folder
+  path that runs through one (<code>Notes.md/Compendium</code>). The notice names the file.</li>
 </ul>
 <h2 id="sync-and-check-for-updates">Sync, and check for updates<a class="headerlink" href="#sync-and-check-for-updates" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2242,7 +2247,8 @@ featureblocks accept the same code inside their own blocks: see <a href="../stat
 <li><strong>A link to a compendium file can break after a sync.</strong> The rules are still in development,
   so a later release may rename or move a file. Link with
   <a href="../compendium-links/">compendium links</a>, which follow the entry, or lock a <strong>Release</strong>.</li>
-<li><strong>The vault root isn't allowed as the destination.</strong> Pick a folder inside the vault.</li>
+<li><strong>Some destinations aren't allowed:</strong> the vault root, a folder whose name starts with a dot
+  (<code>.obsidian</code>, <code>.trash</code>) and an existing file. Pick a folder inside the vault.</li>
 </ul>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">&para;</a></h2>
 <ul>
