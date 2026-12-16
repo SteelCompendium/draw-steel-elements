@@ -8,7 +8,7 @@ import { expect } from '@wdio/globals';
 import { browser } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import {
-	clickRow, closeList, drawn, editorState, expectNoList, insertCommandIds, listRows, openEditor, paletteRows, pressList, savedText, scaffoldOf, keyBurst, selectedListRow, spliced, toReading, typeKeys, waitList, waitNoList,
+	clickRow, closeList, drawn, editorState, expectNoList, insertCommandIds, listRows, openEditor, paletteRows, pressList, savedText, scaffoldOf, keyBurst, spliced, toReading, typeKeys, waitList, waitNoList, waitSelectedRow,
 } from '../../driver/authoring';
 import { advertised, commandTrip, CURSOR, NOTE_BEFORE } from '../../driver/authoringTrips';
 
@@ -57,7 +57,7 @@ describe('authoring with the experimental gate on', () => {
 		expect(await savedText(rel)).toBe('```ds-roll\nmode: opposed\n```\n');
 		// (the accept left the cursor after the value and no list on screen: SC-679, AUTH-G13..G15)
 		await typeKeys('\ndifficulty: m', 'authoring.schema.trigger');
-		expect((await waitList(1)).map((r) => [r.id, r.text])).toEqual([['authoring.schema.value', 'medium']]);
+		expect((await waitList(1, 'authoring.schema.value')).map((r) => [r.id, r.text])).toEqual([['authoring.schema.value', 'medium']]);
 		await pressList('Enter');
 		await closeList();
 		expect(await savedText(rel)).toBe('```ds-roll\nmode: opposed\ndifficulty: medium\n```\n');
@@ -128,7 +128,7 @@ describe('authoring with the experimental gate on', () => {
 		await typeKeys('mode: ', 'authoring.schema.trigger');
 		await waitList(4);
 		await browser.keys(['ArrowDown', 'ArrowDown']); // raw keys: the manifest has no `press:ArrowDown` pair for a value row
-		expect(await selectedListRow()).toBe(2);
+		await waitSelectedRow(2);
 		await pressList('Enter');
 		await waitNoList();
 		expect((await editorState()).cursor).toEqual({ line: 1, ch: 13 });
@@ -191,7 +191,7 @@ describe('authoring with the experimental gate on', () => {
 		const rel = 'Authoring/gate-typed.md';
 		await openEditor(rel, '```ds-roll\n\n```\n', 'live-preview', { line: 1, ch: 0 });
 		await typeKeys('mode: op', 'authoring.schema.trigger');
-		expect((await waitList(1)).map((r) => r.text)).toEqual(['opposed']);
+		expect((await waitList(1, 'authoring.schema.value')).map((r) => r.text)).toEqual(['opposed']);
 		await pressList('Enter');
 		await waitNoList();
 		expect((await editorState()).cursor).toEqual({ line: 1, ch: 13 });
@@ -218,7 +218,7 @@ describe('authoring with the experimental gate on', () => {
 		const rel = 'Authoring/gate-midword.md';
 		await openEditor(rel, '```ds-roll\nmode: oed\n```\n', 'live-preview', { line: 1, ch: 7 });
 		await typeKeys('ppos', 'authoring.schema.trigger');
-		expect((await waitList(1)).map((r) => r.text)).toEqual(['opposed']);
+		expect((await waitList(1, 'authoring.schema.value')).map((r) => r.text)).toEqual(['opposed']);
 		await pressList('Enter');
 		await waitNoList();
 		expect(await savedText(rel)).toBe('```ds-roll\nmode: opposed\n```\n');

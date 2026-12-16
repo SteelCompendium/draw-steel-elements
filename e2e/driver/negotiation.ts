@@ -134,7 +134,7 @@ export const onNthOfControl = (id: string, n = 0): Promise<number> =>
 /** Open the options menu with a real click and wait for the native menu to show. */
 export async function openMenu(root: Scope): Promise<void> {
 	await dse.click(root.control('negotiation.menu'));
-	await dse.waitFor(`document.querySelectorAll('.menu').length === 1`, 'the options menu to open');
+	await dse.waitForMenu('the options menu to open');
 }
 
 /** SC-648: where the open options menu sits against the card's options button (`lp`: the Live Preview card, else Reading view), in viewport px. */
@@ -178,9 +178,7 @@ export async function resetFromKeyboard(
 	opts: { key?: 'Enter' | 'Space'; writes?: boolean; item?: 'negotiation.menu.reset' | 'negotiation.menu.reset-argument' } = {},
 ): Promise<void> {
 	await dse.press(opts.key ?? 'Enter', root.control('negotiation.menu'));
-	await dse.waitFor(`document.querySelectorAll('.menu').length === 1`, 'the menu to open');
-	// The menu takes its keys a moment after it shows: an ArrowDown sent 9 ms after a Space-opened menu appeared was ignored (measured, SC-639), with or without the fix.
-	await dse.page(`new Promise((r) => setTimeout(r, 300))`);
+	await dse.waitForMenu();
 	const item = opts.item ?? 'negotiation.menu.reset';
 	await dse.press('ArrowDown');
 	if (item === 'negotiation.menu.reset-argument') await dse.press('ArrowDown');

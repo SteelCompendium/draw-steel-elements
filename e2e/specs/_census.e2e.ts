@@ -318,6 +318,7 @@ describe('real-Obsidian census: the negotiation tracker', () => {
 	it('[CENSUS-14] the open options menu (Obsidian\'s native Menu): its Reset item is an identified control', async () => {
 		await dse.openNote('Negotiation/basic.md');
 		await dse.click(dse.block('ds-negotiation').control('negotiation.menu'));
+		await dse.waitForMenu();
 		await dse.waitFor(`!!document.querySelector('.menu [data-dse-control="negotiation.menu.reset"]')`, 'the Reset item in the open menu');
 		const nodes = await eventfulNodes(['.menu *'], null);
 		expect(censusFindings(nodes, NEGO_IDS)).toEqual([]);

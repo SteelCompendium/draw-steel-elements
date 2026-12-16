@@ -215,7 +215,7 @@ describe('conditions-modal: typing after a click on the title or on empty space 
 		expect(await bodyHasFocus()).toBe(true);
 		// A real right-click cannot reach the page behind the window, so the file explorer's context menu is asked for the way the app asks (a contextmenu event).
 		expect(await dse.page<boolean>(`(() => { const item = document.querySelector('.nav-file-title, .tree-item-self'); if (!item) return false; item.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 50, clientY: 50, button: 2 })); return true; })()`)).toBe(true);
-		await dse.waitFor(`document.querySelectorAll('.menu').length === 1`, 'the context menu to open');
+		await dse.waitForMenu('the context menu to open');
 		await dse.expectNoWrite(TRACKER, async () => {
 			await dse.press('d'); // the menu has the page's keys: Obsidian does not cancel a letter, so only the window's own guard keeps it
 			expect(await dse.page<boolean>(`document.querySelectorAll('.menu').length === 1`)).toBe(true);

@@ -124,7 +124,7 @@ describe('negotiation: keyboard focus after a save in Live Preview', () => {
 		await dse.focusByScript(menu);
 		await dse.press('Enter', menu);
 		try {
-			await dse.waitFor(`document.querySelectorAll('.menu').length === 1`, 'the menu to open');
+			await dse.waitForMenu();
 			expectMenuAtButton(await menuPlacement(true));
 		} finally {
 			await dse.press('Escape');

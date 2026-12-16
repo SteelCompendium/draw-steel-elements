@@ -10,7 +10,7 @@ import { ev } from './page';
  */
 export const PAGE_HELPERS = `(() => {
   if (window.__dse) return true;
-  const lc = window.__dse = { mods: [], notices: [], errs: [], n: 0 };
+  const lc = window.__dse = { mods: [], notices: [], errs: [], n: 0, keyedMenu: null };
   app.vault.on('modify', (f) => lc.mods.push({ n: ++lc.n, path: f.path }));
   const seenNotices = new WeakSet();
   // Known Obsidian HOST CHROME is excluded rather than allowlisting DSE's own prefix: a
@@ -28,6 +28,14 @@ export const PAGE_HELPERS = `(() => {
       }
     }
   }).observe(document.body, { childList: true, subtree: true });
+  // #299: Obsidian draws a menu first and pushes the menu's keymap scope up to 15 ms later (measured). A key sent in between never reaches
+  // the menu. Remember which menu was on screen at the last push (waitForMenu): nothing else pushes a scope while these tests open a menu.
+  const pushScope = app.keymap.pushScope;
+  app.keymap.pushScope = function (...a) {
+    const r = pushScope.apply(this, a);
+    lc.keyedMenu = document.querySelector('.menu');
+    return r;
+  };
   window.addEventListener('error', (e) => lc.errs.push({ n: ++lc.n, text: String(e.message) }));
   window.addEventListener('unhandledrejection', (e) => lc.errs.push({ n: ++lc.n, text: 'rejection: ' + String(e.reason && (e.reason.stack || e.reason)) }));
   const origError = console.error.bind(console);
@@ -79,6 +87,7 @@ export async function installRecorders(): Promise<void> {
  * Several Obsidian windows can share one X display and only one has OS focus; Chromium
  * suppresses focus/blur events in an unfocused page. That is precisely the class these tests
  * check (click-away commits, S1 B7), so every session emulates a focused page.
+ * It holds for the window the driver is on, so a second window needs its own call (`openSettings`).
  */
 export async function enableFocusEmulation(): Promise<void> {
 	await browser.sendCommandAndGetResult('Emulation.setFocusEmulationEnabled', { enabled: true });

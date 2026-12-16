@@ -9,7 +9,7 @@
 //      throws before a single file is trashed. The write goes to the disposable copy's `.obsidian/app.json`, never to a tracked file.
 //   3. the TRASH CANARY, once per spec session: a throwaway file is trashed through the same `app.fileManager.trashFile` the plugin uses and
 //      must turn up under `<vault>/.trash/` on disk. If it does not, no trash scenario runs.
-//   4. the network guard / fixture release, `resetSyncTree()` and the pristine-tree assertion (see below).
+//   4. `resetSyncTree()`, the network guard / fixture release and the pristine-tree assertion (see below).
 import { browser } from '@wdio/globals';
 import { obsidianPage } from 'wdio-obsidian-service';
 import * as crypto from 'node:crypto';
@@ -49,9 +49,15 @@ export async function assertDisposableVault(): Promise<string> {
 	return base;
 }
 
-/** Put Obsidian's "Deleted files" option on the vault's `.trash` (or "Permanently delete") and read it back. Never `'system'`. */
+/**
+ * Put Obsidian's "Deleted files" option on the vault's `.trash` (or "Permanently delete") and read it back. Never `'system'`.
+ *
+ * Written to app.json before this returns: `setConfig` alone saves a second later, and a config reload before then puts the old value back. That
+ * is the likely cause of SYNC-G03's flake (GH #299): forcing a reload reverts the setting, but what starts one in a real run is not known. The
+ * delayed save still follows and writes the same content.
+ */
 export async function setTrash(mode: TrashMode): Promise<void> {
-	await ev(`(() => { app.vault.setConfig('trashOption', ${JSON.stringify(mode)}); return true; })()`);
+	await ev(`(async () => { app.vault.setConfig('trashOption', ${JSON.stringify(mode)}); await app.vault.saveConfig(); return true; })()`);
 	const now = await ev<unknown>(`app.vault.getConfig('trashOption')`);
 	if (now !== mode) throw new Error(`O3: Obsidian's "Deleted files" option reads ${JSON.stringify(now)} after setting ${JSON.stringify(mode)}; no trash scenario may run`);
 }
@@ -570,7 +576,7 @@ function fixtureTree(): Tree {
 	return { files, dirs: dirs.sort() };
 }
 
-/** What Obsidian's config folder looks like at the start of the session (before this driver wrote anything): the baseline every scenario must return to. */
+/** What Obsidian's config folder looks like at the start of the session (before a scenario ran): the baseline every scenario must return to. */
 interface ObsBaseline {
 	files: Record<string, Entry>;
 	dirs: string[];
@@ -623,6 +629,7 @@ async function resetSyncTree(): Promise<void> {
 		const mem = app.vault.config ?? {};
 		for (const k of Object.keys(mem)) if (!['trashOption', 'alwaysUpdateLinks'].includes(k) && !(k in base)) app.vault.setConfig(k, undefined);
 		for (const [k, v] of Object.entries(base)) if (JSON.stringify(mem[k]) !== JSON.stringify(v)) app.vault.setConfig(k, v);
+		await app.vault.saveConfig(); // now, so a config reload cannot put the old values back (GH #299, see setTrash)
 		const p = ${PLUGIN};
 		p.settings.compendiumDestinationDirectory = 'DS Compendium';
 		p.settings.compendiumReleaseTag = '';
@@ -659,8 +666,11 @@ function assertPristine(t: Tree): void {
 	if (problems.length) throw new Error(`the vault copy is not pristine at the start of the scenario:\n - ${problems.join('\n - ')}`);
 }
 
-/** Wait until the tree on disk has stopped changing for three polls (a released run finishing its file in flight, writing its report note and state). */
-async function quiesce(base: string): Promise<void> {
+/**
+ * Wait until the tree on disk has stopped changing for three polls (Obsidian's own saves at the start of a session, or a released run finishing its file
+ * in flight, writing its report note and state). Returns that tree.
+ */
+async function quiesce(base: string): Promise<Tree> {
 	let last = snapshot(base);
 	let quiet = 0;
 	await browser.waitUntil(
@@ -671,22 +681,30 @@ async function quiesce(base: string): Promise<void> {
 			last = now;
 			return quiet >= 3;
 		},
-		{ timeout: 20000, interval: 10, timeoutMsg: 'the vault copy never went quiet after the previous scenario' },
+		{ timeout: 20000, interval: 10, timeoutMsg: 'the vault copy never went quiet (at the start of the session or after the previous scenario)' },
 	);
+	return last;
 }
 
 /**
- * The first call of EVERY sync scenario. In order: the runner's own reset (`dse.openNote`), the O2 disposable-vault guard, the O3 trash setting
- * (read back), the link setting, the trash canary (once per session), the fixture release, `resetSyncTree()`, the pristine assertion. Returns the
- * tree to compare against.
+ * The first call of EVERY sync scenario. In order: the runner's own reset (`dse.openNote`), the O2 disposable-vault guard, the config-folder baseline
+ * (once per session), the O3 trash setting (read back), the link setting, the trash canary (once per session), the release of a run an earlier
+ * scenario left held, `resetSyncTree()`, the fixture release, the pristine assertion. Returns the tree to compare against.
  */
 export async function startSyncTest(opts: StartOptions = {}): Promise<SyncTest> {
 	await dse.openNote('Stamina/basic.md');
 	const base = await assertDisposableVault();
-	if (obsBaseline === null) obsBaseline = obsOf(snapshot(base)); // before this driver writes anything into the session
+	if (obsBaseline === null) {
+		// Obsidian saves app.json, community-plugins.json and core-plugins.json in the first seconds of a session, up to a second apart, and each one is
+		// empty for a moment. A baseline read too early missed core-plugins.json or held an empty file, so every later scenario differed from it
+		// (GH #299: CENSUS-35..41, SYNC-E10, SYNC-E11). Saved here, they already hold what Obsidian's own late saves will write.
+		await ev(`(async () => { await app.vault.saveConfig(); await app.plugins.saveConfig(); await app.internalPlugins.saveConfig(); return true; })()`);
+		// the tree `quiesce` saw unchanged, not a new read: that could hit the empty moment of a late save
+		obsBaseline = obsOf(await quiesce(base));
+	}
 	if (configBaseline === null) configBaseline = withoutHarness(await memoryConfig());
 	await setTrash(opts.trash ?? 'local');
-	await ev(`(() => { app.vault.setConfig('alwaysUpdateLinks', ${opts.updateLinks !== false}); return true; })()`);
+	await ev(`(async () => { app.vault.setConfig('alwaysUpdateLinks', ${opts.updateLinks !== false}); await app.vault.saveConfig(); return true; })()`);
 	await trashCanary(base);
 	await setTrash(opts.trash ?? 'local');
 	expectedHarness = { trashOption: opts.trash ?? 'local', alwaysUpdateLinks: opts.updateLinks !== false };

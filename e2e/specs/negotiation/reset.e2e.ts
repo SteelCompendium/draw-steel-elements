@@ -33,7 +33,7 @@ describe('negotiation: Reset negotiation', () => {
 		await dse.tabTo(menu, TABS);
 		await dse.expectNoWrite(BASIC, async () => {
 			await dse.press('Enter', menu);
-			await dse.waitFor(`document.querySelectorAll('.menu').length === 1`, 'the menu to open from the keyboard');
+			await dse.waitForMenu('the menu to open from the keyboard');
 			await expect(dse.control({ css: '.menu .menu-item' })).toHaveText('Reset negotiation');
 			await dse.press('Escape');
 			await dse.waitFor(`document.querySelectorAll('.menu').length === 0`, 'the menu to close');
@@ -75,7 +75,7 @@ describe('negotiation: Reset negotiation', () => {
 		const menu = root.control('negotiation.menu');
 		await dse.tabTo(menu, TABS);
 		await dse.press('Enter', menu);
-		await dse.waitFor(`document.querySelectorAll('.menu').length === 1`, 'the menu to open');
+		await dse.waitForMenu();
 		await dse.press('ArrowDown'); // the menu's own Scope selects its first item
 		const w = await dse.waitForWrite(BASIC, () => dse.press('Enter', dse.aimedAt('negotiation.menu.reset')));
 		expect(w.count).toBe(1);
@@ -94,7 +94,7 @@ describe('negotiation: Reset negotiation', () => {
 		await dse.tabTo(menu, TABS);
 		await dse.press('Enter', menu);
 		try {
-			await dse.waitFor(`document.querySelectorAll('.menu').length === 1`, 'the menu to open');
+			await dse.waitForMenu();
 			expectMenuAtButton(await menuPlacement());
 		} finally {
 			await dse.press('Escape');
@@ -108,15 +108,10 @@ describe('negotiation: Reset negotiation', () => {
 		await dse.tabTo(menu, TABS);
 		await dse.press('Space', menu);
 		try {
-			await dse.waitFor(`document.querySelectorAll('.menu').length === 1`, 'the menu to open');
+			await dse.waitForMenu();
 			expectMenuAtButton(await menuPlacement());
 		} finally {
-			// A menu opened with Space ignores the FIRST Escape about 4 times in 10 (measured the same on the base, before SC-648: not about
-			// the position), so close it with up to three Escapes, each followed by a look.
-			for (let i = 0; i < 3 && (await dse.page<number>(`document.querySelectorAll('.menu').length`)) > 0; i++) {
-				await dse.press('Escape');
-				await dse.page(`new Promise((r) => setTimeout(r, 400))`);
-			}
+			await dse.press('Escape');
 			await dse.waitFor(`document.querySelectorAll('.menu').length === 0`, 'the menu to close');
 		}
 	});

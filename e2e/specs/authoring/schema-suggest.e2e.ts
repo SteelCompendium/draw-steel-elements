@@ -8,7 +8,7 @@
 // key, not just the part before the cursor (AUTH-K27).
 import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
-import { clickRow, closeList, drawn, editorState, expectNoList, leaveBlock, listRows, openEditor, pressList, savedText, selectedListRow, setCursor, spliced, toReading, typeKeys, typeThenEnter, waitList, waitNoList } from '../../driver/authoring';
+import { clickRow, closeList, drawn, editorState, expectNoList, leaveBlock, listRows, openEditor, pressList, savedText, setCursor, spliced, toReading, typeKeys, typeThenEnter, waitList, waitNoList, waitSelectedRow } from '../../driver/authoring';
 
 const TRIGGER = 'authoring.schema.trigger';
 const KEY = 'authoring.schema.key';
@@ -58,7 +58,7 @@ describe('in-fence key autocomplete', () => {
 		await typeKeys('re', TRIGGER);
 		expect((await waitList(2)).map((r) => r.text)).toEqual(['recoveries', 'recoveries_max']);
 		await pressList('ArrowDown');
-		expect(await selectedListRow()).toBe(1);
+		await waitSelectedRow(1);
 		await pressList('Enter');
 		await closeList();
 		expect(await savedText(rel)).toBe(spliced(STAM, AT, undefined, 'recoveries_max'));
@@ -316,7 +316,7 @@ describe('in-fence key autocomplete', () => {
 		const at = { line: 6, ch: 8 };
 		await openEditor(rel, note, 'source', at);
 		await typeKeys('squad_role: ca', 'authoring.schema.trigger');
-		expect((await waitList(1)).map((r) => [r.id, r.text])).toEqual([['authoring.schema.value', 'captain']]);
+		expect((await waitList(1, 'authoring.schema.value')).map((r) => [r.id, r.text])).toEqual([['authoring.schema.value', 'captain']]);
 		await pressList('Enter');
 		await closeList();
 		expect(await savedText(rel)).toBe(spliced(note, at, undefined, 'squad_role: captain'));

@@ -8,9 +8,10 @@
 // window and puts wdio back on the main window; `ensureMainWindow()` is the safety net `closeEverything` runs, so one failing test cannot
 // leave the next one talking to a window that is about to go away.
 //
-// This module imports only `@wdio/globals` and `./page`, never `./dse`: `dse` imports `./cleanup`, which calls `ensureMainWindow`.
+// This module imports only `@wdio/globals`, `./page` and `./recorders`, never `./dse`: `dse` imports `./cleanup`, which calls `ensureMainWindow`.
 import { $, browser } from '@wdio/globals';
 import { ev, waitFor } from './page';
+import { enableFocusEmulation } from './recorders';
 
 /** The plugin's app handle, from either window (the main window has `app`, the settings popout reaches it through `opener`). */
 export const APP = `(window.app ?? window.opener.app)`;
@@ -44,6 +45,9 @@ export async function openSettings(): Promise<void> {
 	await browser.waitUntil(async () => (await browser.getWindowHandles()).length > 1, { timeout: 8000, interval: 40, timeoutMsg: 'the settings window never opened' });
 	const popout = (await browser.getWindowHandles()).find((h) => h !== mainHandle)!;
 	await browser.switchToWindow(popout);
+	// The session's focus emulation covers the main window only. Without it here, a window another shard opens takes the focus and Obsidian
+	// closes an open file picker under the test (#299, SET-X03: 5 of 176 openings, 0 of 176 with it).
+	await enableFocusEmulation();
 	await waitFor(`!!document.querySelector('.vertical-tab-content-container [data-dse-control^="settings."]')`, 'the settings index to draw', 10000);
 }
 

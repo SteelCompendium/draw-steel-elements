@@ -26,5 +26,9 @@ export async function waitFor(expr: string, what: string, timeoutMs = 15000): Pr
 	});
 }
 
+/** Wait until one menu is open AND takes keys: Obsidian listens for a menu's keys a moment after it draws it, and drops a key sent in between (#299, `PAGE_HELPERS`). Main window only. */
+export const waitForMenu = (what = 'the menu to open'): Promise<void> =>
+	waitFor(`(() => { const m = document.querySelectorAll('.menu'); return m.length === 1 && window.__dse.keyedMenu === m[0]; })()`, what);
+
 /** The DSE plugin's ViewRegistry, as a page-side expression. */
 export const REGISTRY = `app.plugins.plugins['draw-steel-elements'].viewRegistry`;

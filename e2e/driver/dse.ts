@@ -16,7 +16,7 @@ import { closeEverything, closeModals, waitWriteIdle } from './cleanup';
 import { diskData } from './settings';
 import { E2E } from './env';
 import { fencesOf } from './noteFences';
-import { ev, REGISTRY, waitFor } from './page';
+import { ev, REGISTRY, waitFor, waitForMenu } from './page';
 import { eventsSince, mark } from './recorders';
 import { readFixture, recordDrive, state } from './state';
 import './session';
@@ -639,6 +639,7 @@ export const dse = {
 	settle,
 	page,
 	waitFor,
+	waitForMenu,
 	focusedControl,
 	externalEdit,
 	noteText,
