@@ -3,7 +3,7 @@
 // changes it writes a plain number; a map or list as the title or description, and a block that is not a map of keys, is a plain error card that writes nothing). SC-629 (the verdict word and the rule line
 // below it must agree, in whatever words) is still a marker.
 // Montage/wrong-title.md (`title: 2024`), wrong-title-bool.md (`title: true`), wrong-title-map.md (a map as the title), quoted-rounds.md (`rounds: "3"`),
-// quoted-current-round.md (`current_round: "1"`), quoted-successes.md (`successes: "2"`), wrong-description.md (`description: 5`), wrong-block.md (the block is the text `hello`), no-action.md.
+// quoted-current-round.md (`current_round: "1"`), quoted-successes.md (`successes: "2"`), wrong-entries.md (logged actions, GH #244), wrong-description.md (`description: 5`), wrong-block.md (the block is the text `hello`), no-action.md.
 import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import { blockOf, MONTAGE } from '../../driver/montage';
@@ -113,6 +113,23 @@ describe('montage: values the Director typed by hand', () => {
 		await dse.expectNoWrite('Montage/wrong-block.md', () => dse.block(MONTAGE).root.click());
 		expect(await dse.noteText('Montage/wrong-block.md')).toBe(before);
 		expect(before).toContain('```ds-montage\nhello\n```');
+	});
+
+	it('[MONT-W11] logged actions typed with the wrong type: `round: "1"` is drawn on the board, and a write (Add a round) deletes none of them and gives each back as typed', async () => {
+		const note = 'Montage/wrong-entries.md';
+		await dse.openNote(note);
+		const root = dse.block(MONTAGE);
+		await expect(root.control({ css: '.dse-error-card' })).not.toBeExisting();
+		expect(await dse.page<number>(`document.querySelectorAll('.markdown-reading-view [data-dse-element="montage"] [data-round="1"][data-kind="success"]').length`)).toBe(1);
+		await dse.hover(root.root);
+		await dse.waitForWrite(note, () => dse.click(root.control('montage.chrome.add-round')));
+		const b = await blockOf(note);
+		expect(b.rounds).toBe(4);
+		expect(b.entries as unknown).toEqual([
+			{ hero: 'Kira', round: '1', result: 'success', note: 7 },
+			{ hero: 5, round: 1, result: 'success' },
+			{ hero: 'Bram', round: 1, result: 5 },
+		]);
 	});
 
 	it('[MONT-W03] a montage whose rounds ran out with nothing logged reads "Final result" / "Total Failure", and the rule line says the same', async () => {

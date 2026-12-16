@@ -105,10 +105,10 @@ export type MontageResult = 'success' | 'failure' | 'assist';
  * `result` is a bare `string`, NOT narrowed to `MontageResult` — a deliberate widening,
  * fix-round-1 L-2 (owner ruling, not the reviewer's own first-draft fix). A Director typo
  * (`result: sucess`) used to drop the WHOLE entry, note included, silently — the next
- * debounced write would then erase it from the note on disk with no trace. `sanitizeEntry`
- * now only requires `result` to be a non-empty STRING (a genuinely wrong-TYPE `result` — a
- * number, `null` — still can't be preserved and still drops the entry, §G's own "dropped,
- * never crashes" sanction). An entry whose `result` isn't one of the three known values
+ * debounced write would then erase it from the note on disk with no trace. `readEntry`
+ * only requires `result` to be a non-empty STRING. An action whose `result` is the wrong TYPE (a
+ * number, `null`) is left off the board but stays in the note as typed (GH #244).
+ * An entry whose `result` isn't one of the three known values
  * round-trips through parse→serialize byte-for-byte untouched (§B.5), and the view renders
  * it exactly like "nothing recorded" (`data-kind` `none`) — but its `note`, if any, is NOT
  * lost: the cell's note mark still shows and the text still lists in the outcome band,
@@ -134,7 +134,7 @@ export function isKnownMontageResult(result: string): result is MontageResult {
  * logged action) is carried as an OWN property of the model / entry, after the known ones, and `serialize` writes it
  * back after the known keys in its original relative order. "Known" is every key the montage READS (there is no legacy
  * spelling or alias to account for: each key is read under exactly one name), including one it reads and then leaves
- * off because the value is empty or the wrong type (`skill: ''`, `description: 3`) — that stays dropped as before.
+ * off because the value is empty (`skill: ''`) — that stays dropped as before.
  * The value is carried as it parsed (a nested map or list included); its formatting is whatever `stringifyYaml` does
  * today (SC-599's question, not this one).
  *
@@ -186,61 +186,108 @@ export interface MontageModel {
 }
 
 /**
- * Sanitizes one raw `entries[]` item (§G "a null/wrong-type entry field is dropped,
- * never crashes"). `hero`/`round` are required and must be the right TYPE — a raw entry
- * missing one, or holding the wrong type for one, is unusable and DROPPED WHOLESALE
- * (`undefined` — the caller filters it out and warns) rather than fabricating a hero name
- * or round number nobody authored. `result` only has to be a non-empty STRING (fix-round-1
- * L-2 — see `MontageEntry`'s own doc comment): an unrecognised value is PRESERVED, not
- * dropped, because it is exactly the shape a Director's typo takes and the entry (and its
- * `note`) must survive a write-back untouched. `skill`/`note` are optional: a `null` or
- * non-string value for either is simply left off the sanitized entry — the field-level
- * counterpart of the same rule, and how the entry stays omit-when-empty on the next
- * serialize (§B.5).
+ * GH #244 — what the Director typed for one logged action, where the board reads it as something else: a quoted round
+ * (`round: "2"`), or a `skill` / `note` that is not text. `text` is how the value reads, `undefined` for a map or list, which
+ * the board ignores. Keyed by the entry object (a copy of an entry loses it) and module-private, for the same reason as
+ * `TypedValues` below. `orderEntry` writes the raw value back only while the entry still holds the value it was read as.
  */
-function sanitizeEntry(raw: unknown): MontageEntry | undefined {
+interface TypedEntryValues {
+	round?: { value: number; raw: unknown };
+	skill?: { text: string | undefined; raw: unknown };
+	note?: { text: string | undefined; raw: unknown };
+}
+const typedEntryValues = new WeakMap<MontageEntry, TypedEntryValues>();
+
+/** Reads an action's optional `skill` / `note`. Empty values (`''`, `null`, `[]`) read as absent and are not written back
+ *  (§B.5); a number or boolean reads as its text, like `title`; a map or list reads as absent but is remembered for the write. */
+function readEntryText(key: 'skill' | 'note', raw: unknown, typed: TypedEntryValues): string | undefined {
+	if (isEmptyItem(raw)) return undefined;
+	if (typeof raw === 'string') return raw;
+	const text = typeof raw === 'number' || typeof raw === 'boolean' ? String(raw) : undefined;
+	typed[key] = { text, raw };
+	return text;
+}
+
+/**
+ * Reads one raw `entries[]` item, or returns `undefined` when the board cannot use it: `hero` must be non-empty text, `round` a
+ * finite number (a quoted one reads as that number, SC-628's rule) and `result` non-empty text. The montage never makes up a
+ * hero name or a round nobody typed; the caller keeps such an item as typed (GH #244). `hero: 5` is not read as the text "5":
+ * a hero typed as `name: 5` is not on the board either (`isHero`). An unrecognised `result` text is still a
+ * usable entry (fix-round-1 L-2 — see `MontageEntry`'s own doc comment).
+ */
+function readEntry(raw: unknown): MontageEntry | undefined {
 	if (raw === null || typeof raw !== 'object') return undefined;
 	const r = raw as Record<string, unknown>;
+	const round = typeof r.round === 'string' ? numberFromText(r.round) : r.round;
 	if (typeof r.hero !== 'string' || r.hero.length === 0) return undefined;
-	if (typeof r.round !== 'number' || !Number.isFinite(r.round)) return undefined;
+	if (typeof round !== 'number' || !Number.isFinite(round)) return undefined;
 	if (typeof r.result !== 'string' || r.result.length === 0) return undefined;
-	const entry: MontageEntry = { hero: r.hero, round: r.round, result: r.result };
-	if (typeof r.skill === 'string' && r.skill.length > 0) entry.skill = r.skill;
-	if (typeof r.note === 'string' && r.note.length > 0) entry.note = r.note;
+	const entry: MontageEntry = { hero: r.hero, round, result: r.result };
+	const typed: TypedEntryValues = {};
+	if (round !== r.round) typed.round = { value: round, raw: r.round };
+	const skill = readEntryText('skill', r.skill, typed);
+	if (skill !== undefined) entry.skill = skill;
+	const note = readEntryText('note', r.note, typed);
+	if (note !== undefined) entry.note = note;
+	if (Object.keys(typed).length > 0) typedEntryValues.set(entry, typed);
 	carryUnknown(entry, unknownPairs(r, KNOWN_ENTRY_KEYS)); // SC-625
 	return entry;
 }
 
-/** Sanitizes the whole raw `entries` value. A non-array input and an all-dropped array
- *  both come back `undefined` so the caller never materializes an empty `[]` (§B.5).
- *
- *  Fix-round-1 L-2: a whole-entry DROP (missing/wrong-type `hero`, `round` or `result`) is
- *  now `console.warn`ed with the raw offending item — §G sanctions the drop itself
- *  ("dropped, never crashes"), what was wrong was the SILENCE. An unrecognised but
- *  otherwise well-shaped `result` (a Director typo) is no longer a drop at all — see
- *  `sanitizeEntry` — and is warned about separately so its presence is still visible
- *  somewhere. A first-write `Notice` is slice 4's job (once there is a write path that
- *  could actually discard something). */
-function sanitizeEntries(raw: unknown): MontageEntry[] | undefined {
-	if (!Array.isArray(raw)) return undefined;
+/**
+ * GH #244 — the `entries` value as typed, remembered only when a list of the board's actions would not give it back. `list` is every item in
+ * its typed order: an action the board reads, or the raw item it leaves off. `raw` is a whole value the board
+ * cannot read (`entries: text`, a map of actions). `single` is the one action typed straight under `entries:` without its `- `.
+ * `entriesToWrite` puts them back.
+ */
+type EntrySlot = { entry: MontageEntry } | { raw: unknown };
+type TypedEntries = { list: EntrySlot[] } | { raw: unknown } | { single: MontageEntry };
+
+/** Says so in the console when an action's `result` is text the board does not know (a Director's typo). */
+function warnUnknownResult(entry: MontageEntry, raw: unknown): void {
+	if (isKnownMontageResult(entry.result)) return;
+	console.warn(
+		`Draw Steel Elements: montage entry for "${entry.hero}" round ${entry.round} has an unrecognised result "${entry.result}" — preserved as-is, rendered as unrecorded`,
+		raw,
+	);
+}
+
+/** Reads the whole raw `entries` value. `undefined` when there is no action the board can use, so the caller never materializes an
+ *  empty `[]` (§B.5). What the board cannot read is remembered on `typed`, so a write gives it back; an item with nothing in it
+ *  (`isEmptyItem`) is not kept, as in `participants`. Each thing the board leaves off or does not recognise is `console.warn`ed. */
+function readEntries(raw: unknown, typed: TypedValues): MontageEntry[] | undefined {
+	if (isEmptyItem(raw)) return undefined;
+	if (!Array.isArray(raw)) {
+		// One action typed without its dash. It must be read now: left unread, it would appear on the board by itself after the next
+		// logged action turned `entries` into a list.
+		const single = readEntry(raw);
+		if (single !== undefined) {
+			warnUnknownResult(single, raw);
+			typed.entries = { single };
+			return [single];
+		}
+		console.warn('Draw Steel Elements: montage entries is not a list — no logged actions on the board; left as typed in the note', raw);
+		typed.entries = { raw };
+		return undefined;
+	}
 	const entries: MontageEntry[] = [];
-	for (const item of raw) {
-		const entry = sanitizeEntry(item);
+	const list: EntrySlot[] = [];
+	for (const item of raw as unknown[]) {
+		const entry = readEntry(item);
 		if (!entry) {
+			if (isEmptyItem(item)) continue;
 			console.warn(
-				'Draw Steel Elements: montage dropped a malformed entries[] item (missing/invalid hero or round) — it will not be written back on the next save',
+				'Draw Steel Elements: montage skipped an entries[] item it cannot read (missing/invalid hero, round or result) — left off the board; written back as typed',
 				item,
 			);
+			list.push({ raw: item });
 			continue;
 		}
-		if (!isKnownMontageResult(entry.result)) {
-			console.warn(
-				`Draw Steel Elements: montage entry for "${entry.hero}" round ${entry.round} has an unrecognised result "${entry.result}" — preserved as-is, rendered as unrecorded`,
-				item,
-			);
-		}
+		warnUnknownResult(entry, item);
 		entries.push(entry);
+		list.push({ entry });
 	}
+	if (list.length > entries.length) typed.entries = { list };
 	return entries.length > 0 ? entries : undefined;
 }
 
@@ -294,6 +341,7 @@ type TextKey = 'title' | 'description';
 interface TypedValues {
 	texts: Map<TextKey, { text: string; raw: unknown }>;
 	numbers: Map<NumberKey, { value: number; raw: unknown }>;
+	entries?: TypedEntries;
 }
 const typedValues = new WeakMap<object, TypedValues>();
 
@@ -354,7 +402,7 @@ function parseModel(data: unknown, _raw: string): MontageModel {
 	// `[]` on disk carries no information an omitted key doesn't already carry.
 	const participants = sanitizeParticipants(d.participants);
 	if (participants !== undefined) model.participants = participants;
-	const entries = sanitizeEntries(d.entries);
+	const entries = readEntries(d.entries, typed);
 	if (entries !== undefined) model.entries = entries;
 	model.current_round = readNumber('current_round', d.current_round, typed);
 	if (d._dse_anchor !== undefined) model._dse_anchor = d._dse_anchor as string;
@@ -392,13 +440,39 @@ function typedNumber(model: MontageModel, key: NumberKey, typed: TypedValues | u
 
 /** One entry in §B.5's fixed key order (hero, round, result, skill, note), then the keys the montage does not
  *  know in their original order (SC-625). A fresh object: a correction that sets `skill`/`note` on an entry that
- *  had none appends them to the entry itself, after its unknown keys, so the order is fixed here, not there. */
+ *  had none appends them to the entry itself, after its unknown keys, so the order is fixed here, not there.
+ *  A value the montage did not change is written as it was typed (GH #244). */
 function orderEntry(entry: MontageEntry): MontageEntry {
-	const ordered = { hero: entry.hero, round: entry.round, result: entry.result } as MontageEntry;
-	if (entry.skill !== undefined) ordered.skill = entry.skill;
-	if (entry.note !== undefined) ordered.note = entry.note;
+	const typed = typedEntryValues.get(entry);
+	const ordered: Record<string, unknown> = {
+		hero: entry.hero,
+		round: typed?.round !== undefined && typed.round.value === entry.round ? typed.round.raw : entry.round,
+		result: entry.result,
+	};
+	for (const key of ['skill', 'note'] as const) {
+		const t = typed?.[key];
+		const value = t !== undefined && t.text === entry[key] ? t.raw : entry[key];
+		if (value !== undefined) ordered[key] = value;
+	}
 	carryUnknown(ordered, unknownPairs(entry, KNOWN_ENTRY_KEYS));
-	return ordered;
+	return ordered as unknown as MontageEntry;
+}
+
+/** What `serialize` writes for `entries`, or `undefined` for no key. Items the board could not read go back where they were typed,
+ *  among the actions still on the board; new actions follow. A value that was not a list (unread, or a single action) stays as typed
+ *  while it is all there is, and becomes the list's first item once an action is logged (as `addMontageHero` does for `participants`). */
+function entriesToWrite(model: MontageModel, typed: TypedEntries | undefined): unknown {
+	const entries = model.entries ?? [];
+	const written = entries.map(orderEntry);
+	if (typed !== undefined && 'raw' in typed) return written.length > 0 ? [typed.raw, ...written] : typed.raw;
+	if (typed !== undefined && 'single' in typed && entries.length === 1 && entries[0] === typed.single) return written[0];
+	if (typed === undefined || 'single' in typed) return written.length > 0 ? written : undefined;
+	const left = new Set(entries);
+	const placed = typed.list.flatMap((slot): unknown[] => {
+		if ('raw' in slot) return [slot.raw];
+		return left.delete(slot.entry) ? [orderEntry(slot.entry)] : [];
+	});
+	return [...placed, ...[...left].map(orderEntry)]; // never empty: a list is only remembered with an unread item in it
 }
 
 /**
@@ -427,7 +501,8 @@ export function serialize(model: MontageModel): string {
 	if (model.participants !== undefined && !(Array.isArray(model.participants) && model.participants.length === 0)) {
 		ordered.participants = model.participants;
 	}
-	if (model.entries && model.entries.length > 0) ordered.entries = model.entries.map(orderEntry);
+	const entries = entriesToWrite(model, typed?.entries);
+	if (entries !== undefined) ordered.entries = entries as MontageEntry[]; // only ever handed to `stringifyYaml`
 	ordered.current_round = typedNumber(model, 'current_round', typed);
 	if (model._dse_anchor !== undefined) ordered._dse_anchor = model._dse_anchor;
 	carryUnknown(ordered, unknownPairs(model, KNOWN_MODEL_KEYS)); // SC-625: after the known keys, in their original order
@@ -681,6 +756,13 @@ export function correctMontageEntry(m: MontageModel, existing: MontageEntry, nex
 	const sameTally = tallyKeyFor(existing.result) === tallyKeyFor(next.result);
 	if (!sameTally) applyTallyDelta(m, existing.result, -1);
 	if (!sameSkill) removeSkillOccurrence(m, existing.hero, existing.skill);
+	// Forget the typed value of what this changes, so changing it back later does not bring the typed one back (GH #244).
+	const typed = typedEntryValues.get(existing);
+	if (typed !== undefined) {
+		if (existing.round !== next.round) delete typed.round;
+		if (existing.skill !== (next.skill || undefined)) delete typed.skill;
+		if (existing.note !== (next.note || undefined)) delete typed.note;
+	}
 	existing.hero = next.hero;
 	existing.round = next.round;
 	existing.result = next.result;
@@ -840,6 +922,7 @@ export function resetMontageProgress(m: MontageModel): void {
 	setNumber(m, 'failures', 0);
 	setNumber(m, 'current_round', 1);
 	m.entries = undefined;
+	delete typedValues.get(m)?.entries; // a reset clears every logged action, the ones the board could not read too (GH #244)
 	for (const participant of montageRoster(m)) {
 		// A hero with no list stays without one: resetting changes nothing for them.
 		if (skillsOf(participant).length > 0 || Array.isArray(participant.skills_used)) participant.skills_used = [];
