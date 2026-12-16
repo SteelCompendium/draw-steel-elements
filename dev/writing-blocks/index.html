@@ -2168,7 +2168,9 @@ that element accepts. After a field that only allows certain values (for example
 in a <a href="../skills-element/#layouts-style">skills block</a>), the suggestions become that field's
 allowed values.</p>
 <p>Pick a suggestion with Enter or a click. The cursor lands right after it and the list closes, even when
-you had typed nothing yet, so the next Enter starts a new line.</p>
+you had typed nothing yet, so the next Enter starts a new line. With the cursor in the middle of a word,
+the suggestion replaces the whole word: with the cursor between <code>max</code> and <code>_stamina</code> in <code>max_stamina: 30</code>,
+picking <code>max_stamina</code> gives <code>max_stamina: 30</code>.</p>
 <p>Fields inside another field are suggested too. Inside a hero in an initiative block, for example, you get
 <code>max_stamina</code>; inside a Skills block's <code>custom_skills</code> entry, <code>name</code> and <code>has_skill</code>.</p>
 <p>Nothing is suggested where the plugin can't tell which field you are in: inside <code>{ }</code> or <code>[ ]</code>, in
