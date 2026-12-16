@@ -38,7 +38,7 @@ import type { EncounterData } from '@drawSteelAdmonition/EncounterData';
 import { DEFAULT_SETTINGS } from '@model/Settings';
 import { createReferenceService } from '../../../src/framework/seams/refs';
 import type { ReferenceService } from '../../../src/framework/seams/refs';
-import { parse, serialize, minionPoolOf } from '../../../src/elements/initiative/model';
+import { parse, serialize, minionPoolOf, minionPoolMaxOf, resetEncounter } from '../../../src/elements/initiative/model';
 import { resolveInitiativeRefs } from '../../../src/elements/initiative/resolveRefs';
 import { SccResolver } from '../../../src/refs/SccResolver';
 import { SccRefProvider } from '../../../src/refs/SccRefProvider';
@@ -678,6 +678,53 @@ describe('T-2 / SC-195: with_captain merges only-if-unset, hero and creature ali
 		expect(group.minion_stamina_pool).toBe(78); // (9 + 4) x 6
 		expect(minion.minion_stamina_pool_max).toBe(78);
 		expect(minion.captain_bonus_active).toBe(true);
+	});
+
+	// GH #298: the encounter builder writes max_stamina alongside the statblock.
+	const catchpoles = (captain: boolean, inline = false) => [
+		'heroes: []',
+		'enemy_groups:',
+		'  - name: G',
+		'    is_squad: true',
+		'    creatures:',
+		inline ? '      - name: Dwarf Catchpole' : '      - statblock: Dwarf Catchpole',
+		...(inline ? ['        with_captain: "+2 bonus to Stamina"'] : []),
+		'        max_stamina: 7',
+		'        amount: 4',
+		'        squad_role: minion',
+		...(captain ? ['      - name: Captain', '        max_stamina: 30', '        squad_role: captain'] : []),
+		'malice:',
+		'  value: 0',
+	].join('\n');
+
+	test.each([
+		{ kind: 'builder with captain', captain: true, inline: false, bonus: true, total: 36 },
+		{ kind: 'builder without captain', captain: false, inline: false, bonus: true, total: 28 },
+		{ kind: 'builder without bonus', captain: true, inline: false, bonus: false, total: 28 },
+		{ kind: 'inline with captain', captain: true, inline: true, bonus: true, total: 36 },
+	])('$kind counts the Stamina bonus once when active', async ({ captain, inline, bonus, total }) => {
+		const { app, refs } = makeEnv();
+		const fields = ['name: Dwarf Catchpole', 'stamina: "7"'];
+		if (bonus) fields.push('with_captain: "+2 bonus to Stamina"');
+		app.vault.setFile('Dwarf Catchpole.md', dsNote(fields));
+		const model = await resolveLikePipeline(catchpoles(captain, inline), refs);
+		const group = model.enemy_groups[0];
+		const minion = group.creatures[0];
+		expect(minionPoolOf(group, minion)).toBe(total);
+		expect(minionPoolMaxOf(minion)).toBe(total);
+		expect(minion.captain_bonus_active).toBe(captain && bonus ? true : undefined);
+	});
+
+	test('a saved pool keeps its damage until Reset encounter rebuilds it with the captain', async () => {
+		const { app, refs } = makeEnv();
+		app.vault.setFile('Dwarf Catchpole.md', dsNote(['name: Dwarf Catchpole', 'with_captain: "+2 bonus to Stamina"']));
+		const src = catchpoles(true).replace('    creatures:', '    minion_stamina_pool: 17\n    creatures:');
+		const model = await resolveLikePipeline(src, refs);
+		expect(model.enemy_groups[0].minion_stamina_pool).toBe(17);
+		resetEncounter(model);
+		const fresh = await resolveLikePipeline(serialize(model), refs);
+		expect(fresh.enemy_groups[0].minion_stamina_pool).toBe(36);
+		expect(minionPoolMaxOf(fresh.enemy_groups[0].creatures[0])).toBe(36);
 	});
 
 	// SC-195 fix round (MEDIUM-1, owner ruling) — this async parse path (the pipeline's

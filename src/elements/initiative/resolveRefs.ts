@@ -27,7 +27,7 @@
 //      merge, byte-identical messages, legacy per-entry order (name before max_stamina),
 //      for ALL entries: a ref-FREE hero missing max_stamina must still fail here.
 //   3. RE-APPLY the max_stamina-dependent fills parse had to skip when max was
-//      statblock-sourced. Every fill is `??`/`== null`-guarded, so for a ref-free
+//      statblock-sourced, and finish preview pools whose bonus came from the ref. For a ref-free
 //      (explicit-max) model this function is a byte-identity on serialize — and the keys
 //      being filled were already INSERTED at their legacy positions by parse (assigned
 //      undefined), so refilling never reorders serialized keys.
@@ -37,11 +37,13 @@
 import type { ReferenceService, ResolvedRef } from '@/framework/seams/refs';
 import type { Creature, EncounterData, Hero } from './model';
 import {
+	captainStaminaBonus,
 	clearStaminaNotSet,
 	initMinionPool,
 	markRefused,
 	markStaminaNotSet,
 	minionPoolOf,
+	poolUnitWritten,
 	reconcileOrphanedCaptainBonus,
 	refusalOf,
 	setStatblockFile,
@@ -235,10 +237,9 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
 		}
 	}
 
-	// ---- Phase 3: re-apply the max_stamina-dependent fills parse skipped ----
+	// ---- Phase 3: finish the stamina fills after the statblock merge ----
 	// (EncounterData.ts:158 hero current, :159 hero temp, :318-319 existing instances,
-	// :305-306 fresh instances, :252-255 minion pool.) All guarded → no-ops when parse
-	// already filled them from an explicit max_stamina.
+	// :305-306 fresh instances, :252-255 minion pool.)
 	for (const hero of model.heroes) {
 		hero.current_stamina = hero.current_stamina ?? hero.max_stamina;
 		hero.temp_stamina = hero.temp_stamina ?? 0;
@@ -247,14 +248,13 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
 		for (const creature of group.creatures) {
 			if (refusalOf(creature) !== undefined) continue; // SC-393: nothing about a refused creature is filled or moved
 			if (group.is_squad && creature.squad_role === 'minion') {
-				// parse's NaN-guard deliberately left the pool unset when max_stamina was
-				// still statblock-sourced; with max merged + validated, apply the legacy
-				// init. `== null` keeps an explicit or parse-initialized pool untouched.
-				// SC-183 r3 / GH #67 — per SQUAD (see EncounterData's squad-helper note).
-				if (minionPoolOf(group, creature) == null) {
-					// SC-195: folds in the ACTIVE "With Captain" Stamina bonus if the squad is
-					// born captained (the ref-bearing case — `with_captain` is only known now
-					// that phase 1's merge has run).
+				// GH #298: the builder supplies max_stamina, so parse can build a preview
+				// pool before the statblock supplies with_captain. Finish that default
+				// only if the bonus is newly active. Never rebuild a saved or spent pool.
+				if (minionPoolOf(group, creature) == null || (
+					typeof creature.statblock === 'string' && !creature.captain_bonus_active &&
+					!poolUnitWritten(group, creature) && captainStaminaBonus(group, creature) > 0
+				)) {
 					initMinionPool(group, creature);
 				}
 				// SC-195 fix round (MEDIUM-1) — same reconciliation as the sync parse split
