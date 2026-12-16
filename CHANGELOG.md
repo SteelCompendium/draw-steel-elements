@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+The fixes below come from community contributor LegendaryGatz. Thank you.
+
+- [FIX] **Compendium sync: a Destination folder of `.obsidian`, `.trash` or a note is refused before anything is written** (#273).
+  Before: a Destination of `.obsidian` or `.trash` was accepted, and Sync wrote the whole compendium into Obsidian's settings folder or into the trash, where Obsidian doesn't show it. A Destination that was a note, such as `Notes.md`, downloaded the release and then failed with a raw `ENOTDIR` error that included the full path on your disk.
+  Now: any folder whose name starts with a dot, and any folder inside one, is refused with the same notice as the vault root. A Destination that is a file, or sits under one, is refused with a notice that names the file. In both cases nothing is downloaded or written. If an earlier Sync already put the compendium in `.obsidian` or `.trash`, choose another Destination folder and Sync again; the plugin leaves the old copy alone, so delete it there yourself (for example from your file manager, since Obsidian hides those folders).
+
+- [FIX] **A field suggestion picked with the cursor in the middle of a word replaces the whole word** (#261).
+  Before: with the cursor inside a field name, between `max` and `_stamina` in `max_stamina: 30`, picking `max_stamina` replaced only the part before the cursor and gave `max_stamina_stamina: 30`.
+  Now: the whole field name is replaced, so you get `max_stamina: 30`. The value after the colon is kept.
+
+- [FIX] **Compendium search: a copy the clipboard refuses now says so** (#260).
+  Before: holding Ctrl (Cmd on a Mac) as you picked an entry copied its code, but if the clipboard refused (for example "Document is not focused"), no notice appeared and nothing was copied, so you couldn't tell.
+  Now: a notice says "Could not copy scc:… to the clipboard." Open the search again and Ctrl-click (Cmd-click) the entry to retry.
+
 ## 7.0.2
 
 The feature and the fixes below come from community contributor LegendaryGatz. Thank you.
