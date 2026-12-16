@@ -413,16 +413,16 @@ describe('SC-191 §B.5: new-shape schema — key order, round-trip identity, omi
 		expect(out).not.toContain('note:');
 	});
 
-	test('a null/wrong-type entry field is dropped, never crashes; an unrecognised (but well-typed) result is PRESERVED, not dropped (fix-round-1 L-2)', () => {
+	test('an entry the board cannot read is left off it, never crashes; an unrecognised (but well-typed) result stays on it (fix-round-1 L-2)', () => {
 		const model = parseLikePipeline(
 			[
 				'entries:',
-				'  - hero: Kira', // valid entry, but with a null skill and a wrong-type note
+				'  - hero: Kira', // valid entry, but with a null skill and a number as the note (read as its text, GH #244)
 				'    round: 1',
 				'    result: success',
 				'    skill: null',
 				'    note: 42',
-				'  - hero: 7', // wrong-type hero -> whole entry dropped
+				'  - hero: 7', // wrong-type hero -> left off the board
 				'    round: 1',
 				'    result: success',
 				'  - hero: Bo', // unrecognised (but STRING) result -> a Director typo, preserved verbatim
@@ -432,12 +432,12 @@ describe('SC-191 §B.5: new-shape schema — key order, round-trip identity, omi
 			].join('\n'),
 		);
 		expect(model.entries).toEqual([
-			{ hero: 'Kira', round: 1, result: 'success' },
+			{ hero: 'Kira', round: 1, result: 'success', note: '42' },
 			{ hero: 'Bo', round: 1, result: 'heroics' },
 		]);
 	});
 
-	test('an entry with a wrong-TYPE result (not a string at all) still drops the whole entry — only a STRING typo is preservable (fix-round-1 L-2)', () => {
+	test('an entry with a wrong-TYPE result (not a string at all) is left off the board — only a STRING typo stays on it (fix-round-1 L-2)', () => {
 		const model = parseLikePipeline(
 			['entries:', '  - hero: Kira', '    round: 1', '    result: 42', 'rounds: 2'].join('\n'),
 		);
@@ -452,7 +452,7 @@ describe('SC-191 §B.5: new-shape schema — key order, round-trip identity, omi
 		expect(twice).toEqual(once);
 	});
 
-	describe('fix-round-1 L-2: a dropped or unrecognised entry is never SILENT — console.warn fires', () => {
+	describe('fix-round-1 L-2: a skipped or unrecognised entry is never SILENT — console.warn fires', () => {
 		let warn: jest.SpyInstance;
 		beforeEach(() => {
 			warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -461,13 +461,13 @@ describe('SC-191 §B.5: new-shape schema — key order, round-trip identity, omi
 			warn.mockRestore();
 		});
 
-		test('a whole-entry drop (wrong-type hero) warns once, naming the raw item', () => {
+		test('an entry the board cannot read (wrong-type hero) warns once, naming the raw item', () => {
 			parseLikePipeline(['entries:', '  - hero: 7', '    round: 1', '    result: success', 'rounds: 2'].join('\n'));
 			expect(warn).toHaveBeenCalledTimes(1);
-			expect(String(warn.mock.calls[0][0])).toContain('dropped a malformed entries[] item');
+			expect(String(warn.mock.calls[0][0])).toContain('skipped an entries[] item');
 		});
 
-		test('a preserved-but-unrecognised result warns once, naming the hero/round/value — distinct wording from a drop', () => {
+		test('a preserved-but-unrecognised result warns once, naming the hero/round/value — distinct wording from a skipped one', () => {
 			parseLikePipeline(
 				['entries:', '  - hero: Osric', '    round: 3', '    result: sucess', 'rounds: 3'].join('\n'),
 			);
@@ -476,7 +476,7 @@ describe('SC-191 §B.5: new-shape schema — key order, round-trip identity, omi
 			expect(message).toContain('Osric');
 			expect(message).toContain('round 3');
 			expect(message).toContain('sucess');
-			expect(message).not.toContain('dropped a malformed entries[] item');
+			expect(message).not.toContain('skipped an entries[] item');
 		});
 
 		test('a well-formed entry warns zero times', () => {
@@ -604,11 +604,11 @@ describe('keys the montage does not know survive a write (SC-625)', () => {
 		expect(serialize(parseLikePipeline(once))).toBe(once);
 	});
 
-	test('an action the parser drops stays dropped, with its unknown keys; the kept action keeps its own', () => {
+	test('an action the board cannot read is written back with its unknown keys; the other action keeps its own (GH #244)', () => {
 		jest.spyOn(console, 'warn').mockImplementation(() => undefined);
 		const m = parseLikePipeline('entries:\n  - hero: Kira\n    result: success\n    dc: 9\n  - hero: Bram\n    round: 1\n    result: success\n    dc: 8');
 		expect(m.entries).toEqual([{ hero: 'Bram', round: 1, result: 'success', dc: 8 }]);
-		expect(parseYaml(serialize(m)).entries).toEqual([{ hero: 'Bram', round: 1, result: 'success', dc: 8 }]);
+		expect(parseYaml(serialize(m)).entries).toEqual([{ hero: 'Kira', result: 'success', dc: 9 }, { hero: 'Bram', round: 1, result: 'success', dc: 8 }]);
 	});
 
 	test('a `skill`/`note` the parser leaves off because it is empty is not resurrected as an unknown key', () => {
