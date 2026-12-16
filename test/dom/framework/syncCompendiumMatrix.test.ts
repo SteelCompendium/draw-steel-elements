@@ -7,7 +7,7 @@
 // windows mocked (syncCompendiumDestination.test.ts), the SC-243 busy lock and lock-first window callbacks and the SC-646 unhandled-rejection checks
 // (syncCompendiumBusy.test.ts). Known open defects of this surface are pinned in syncCompendiumBugs.test.ts (test.failing).
 import { Notice } from '../../mocks/obsidian';
-import { DESTINATION_REFUSED_NOTICE } from '@model/CompendiumDestination';
+import { DESTINATION_REFUSED_NOTICE, destinationIsFileNotice } from '@model/CompendiumDestination';
 import { SYNC_BUSY_NOTICE } from '@/data/CompendiumSyncService';
 import {
 	MANIFEST_PATH, NO_CHANGE, STATE_PATH, captureWindows, control, diffTree, makeSyncHarness, pressEscape, seedCompendiumLikeTree, seedLegacyTree, settle, treeOf, until, windowTitles,
@@ -63,8 +63,8 @@ describe('the Destination folder: where a first Sync writes', () => {
 		expect(windowTitles()).toEqual([]);
 	});
 
-	const REFUSED = ['/', '.', './', '..', '../x', '../..', 'a/..', '\\', '//'];
-	test.each(REFUSED)('setting %j (the vault root, or outside the vault): a Notice names the setting; no request, no window, no change at all, the busy lock is free', async (setting) => {
+	const REFUSED = ['/', '.', './', '..', '../x', '../..', 'a/..', '\\', '//', '.obsidian', '.trash', '.trash/x', 'Notes/.hidden'];
+	test.each(REFUSED)('setting %j (the vault root, outside the vault, or a hidden folder, #273): a Notice names the setting; no request, no window, no change at all, the busy lock is free', async (setting) => {
 		const h = await makeSyncHarness(setting);
 		h.vault.setText('Journal.md', 'my journal');
 		h.server.publish('v1', RELEASE_V1);
@@ -77,16 +77,27 @@ describe('the Destination folder: where a first Sync writes', () => {
 		expect(h.plugin.syncService.isBusy()).toBe(false);
 	});
 
-	test('a Destination that is a FILE: the Sync fails with a Notice, nothing is written, the file is untouched, the lock is free', async () => {
-		const h = await makeSyncHarness('Notes.md');
-		h.vault.setText('Notes.md', 'my note, not a folder');
+	// #273 (SC-700): a file, or a folder under a file, is refused before the download, with a Notice that names the file (it used to fail after the
+	// download with the raw ENOTDIR error, which named the full path on disk).
+	test.each([['Notes.md', 'Notes.md'], ['Notes.md/sub', 'Notes.md'], ['a/Notes.md', 'a/Notes.md']])('a Destination of %j (a file, or under one): a Notice names %j; no request, no window, no change, the lock is free', async (setting, file) => {
+		const h = await makeSyncHarness(setting);
+		h.vault.setText(file, 'my note, not a folder');
 		h.server.publish('v1', RELEASE_V1);
 		const before = treeOf(h.vault);
-		await expect(h.plugin.syncCompendium()).rejects.toThrow(/not a directory/);
-		expect(notices()).toContain('compendium sync failed');
+		await h.plugin.syncCompendium();
+		expect(Notice.notices).toEqual([destinationIsFileNotice(file)]);
+		expect(requests(h)).toBe(0);
 		expect(diffTree(before, treeOf(h.vault))).toEqual(NO_CHANGE);
 		expect(windowTitles()).toEqual([]);
 		expect(h.plugin.syncService.isBusy()).toBe(false);
+	});
+
+	test('#273: the Migrate command refuses a file Destination the same way', async () => {
+		const h = await makeSyncHarness('Notes.md');
+		h.vault.setText('Notes.md', 'my note, not a folder');
+		await h.plugin.migrateCompendium();
+		expect(Notice.notices).toEqual([destinationIsFileNotice('Notes.md')]);
+		expect(windowTitles()).toEqual([]);
 	});
 });
 

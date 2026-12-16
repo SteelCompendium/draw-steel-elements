@@ -10,7 +10,10 @@
 //   - empty / whitespace-only  -> the default folder (`DEFAULT_SETTINGS.compendiumDestinationDirectory`,
 //     the value the field's placeholder shows); the stored setting is never rewritten;
 //   - anything that resolves to the vault root (`/`, `.`, `./`, `//`, ` / `, `a/..`) -> refused;
-//   - anything that climbs out of the vault (`..`, `a/../..`) -> refused.
+//   - anything that climbs out of the vault (`..`, `a/../..`) -> refused;
+//   - #273 (SC-700): any folder whose name starts with a dot (`.obsidian`, `.trash`, `Notes/.hidden`) -> refused. Obsidian does not
+//     index such a folder, so the plugin could not see what is already there, and a Sync wrote the whole compendium into the vault's
+//     configuration folder or its trash.
 //
 // Deliberately NOT built on Obsidian's `normalizePath`: it does not trim, does not treat `.`
 // as the root (`normalizePath('.')` is `.`, `normalizePath('./')` is `.` in real Obsidian but
@@ -20,8 +23,8 @@ import { DEFAULT_SETTINGS } from './Settings';
 
 export type CompendiumDestination =
 	| { kind: 'folder'; path: string }
-	/** Resolves to the vault root, or climbs out of the vault: never a compendium folder. */
-	| { kind: 'refused'; reason: 'root' | 'outside-vault' };
+	/** Resolves to the vault root, climbs out of the vault, or is (inside) a hidden folder: never a compendium folder. */
+	| { kind: 'refused'; reason: 'root' | 'outside-vault' | 'hidden' };
 
 /** Classify a path that is ALREADY a resolved destination (no empty -> default step): an
  *  empty string here IS the vault root. This is the form the sync/migration services use. */
@@ -36,9 +39,10 @@ export function classifyDestinationPath(raw: string | null | undefined): Compend
 		}
 		segments.push(segment);
 	}
-	return segments.length === 0
-		? { kind: 'refused', reason: 'root' }
-		: { kind: 'folder', path: segments.join('/') };
+	if (segments.length === 0) return { kind: 'refused', reason: 'root' };
+	// #273: checked after `..` is resolved, so `.obsidian/..` is the root and `a/.trash/../b` is `a/b`.
+	if (segments.some((segment) => segment.startsWith('.'))) return { kind: 'refused', reason: 'hidden' };
+	return { kind: 'folder', path: segments.join('/') };
 }
 
 /** The setting's raw value -> the folder to use (D1: blank means the default folder) or a
@@ -56,13 +60,15 @@ export function compendiumFolderPath(raw: string | null | undefined): string | n
 }
 
 /** True for a path that must never be a compendium root / trashed / migrated: the vault
- *  root itself (`''`, `/`, `.`, `./`, `//`, ...) or anything outside the vault. */
+ *  root itself (`''`, `/`, `.`, `./`, `//`, ...), anything outside the vault, or (#273) a
+ *  folder whose name starts with a dot, or a folder inside one (`.obsidian`, `.trash/x`).
+ *  The name predates #273: it answers "is this path refused", not only "is it the root". */
 export function isVaultRootPath(path: string | null | undefined): boolean {
 	return classifyDestinationPath(path).kind === 'refused';
 }
 
-/** A vault folder that is the vault root: by path, or by Obsidian's own `TFolder.isRoot()`
- *  (optional here so fakes without it are still judged by path). */
+/** A vault folder that is refused as a compendium folder (`isVaultRootPath`: the root, or #273 a dot-folder): by path, or the
+ *  vault root by Obsidian's own `TFolder.isRoot()` (optional here so fakes without it are still judged by path). */
 export function isVaultRootFolder(folder: { path: string; isRoot?: () => boolean }): boolean {
 	return isVaultRootPath(folder.path) || (typeof folder.isRoot === 'function' && folder.isRoot());
 }
@@ -75,8 +81,15 @@ export const DESTINATION_CHANGED_NOTICE =
 
 /** The Notice shown when Sync / Migrate is refused because of the Destination folder. */
 export const DESTINATION_REFUSED_NOTICE =
-	"Draw Steel Elements: the Destination folder can't be the vault root (or outside the vault). " +
-	'Choose a folder inside the vault in Settings → Draw Steel Elements → Compendium.';
+	"Draw Steel Elements: the Destination folder can't be the vault root, outside the vault, or a folder whose name starts " +
+	'with a dot (such as .obsidian or .trash). Choose a folder inside the vault in Settings → Draw Steel Elements → Compendium.';
+
+/** #273 (SC-700): the Notice shown when Sync / Migrate is refused because the Destination folder, or a folder on its path, is an
+ *  existing file (`Notes.md`). Without it the Sync downloaded the release and then failed with the raw `ENOTDIR` error, which
+ *  names the full path on disk. */
+export const destinationIsFileNotice = (path: string): string =>
+	`Draw Steel Elements: "${path}" is a file, so it can't hold the compendium. ` +
+	'Choose a folder in Settings → Draw Steel Elements → Compendium.';
 
 /** SC-653: the Notice after "Move old compendium to trash" moved the folder: says where it went. The folder
  *  always goes to the vault's own `.trash` folder (never a permanent delete), whatever "Deleted files" says. */

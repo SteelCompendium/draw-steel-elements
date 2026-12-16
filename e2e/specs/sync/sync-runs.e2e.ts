@@ -259,7 +259,7 @@ describe('sync: the Destination folder guard (SC-643)', () => {
 		await setDestination(value);
 		await fixtureRelease.publish('v1', RELEASE_A);
 		await palette.sync();
-		await waitNotice(/the Destination folder can't be the vault root \(or outside the vault\)/);
+		await waitNotice(/the Destination folder can't be the vault root, outside the vault, or a folder whose name starts with a dot/);
 		await noWindows();
 		await t.expectChange({});
 		expect(await fixtureRelease.calls()).toEqual([]);

@@ -315,17 +315,12 @@ describe('SC-699 a failed sync leaves its own files looking like a foreign folde
 	});
 });
 
-// ---------- SC-700 (Low)
-// The Destination folder may be the vault's configuration folder or its trash. (Model-based: the jest vault indexes dot-folders; the real
-// Obsidian does not index them, so there the first-sync check cannot even see an existing one.)
-describe('SC-700 a Destination of .obsidian or .trash is accepted', () => {
-	test.each([['.obsidian'], ['.trash']])('current behaviour: %s is written into', async (dest) => {
-		const h = await makeSyncHarness(dest);
-		h.server.publish('v1', { 'class/a.md': 'A1' });
-		await h.plugin.syncCompendium();
-		expect(h.vault.text(`${dest}/class/a.md`)).toBe('A1');
-	});
-	test.failing.each([['.obsidian'], ['.trash']])('correct behaviour: %s is refused with the Destination Notice and nothing is written', async (dest) => {
+// ---------- SC-700 / #273 (Low) — fixed
+// The Destination folder could be the vault's configuration folder or its trash. (Model-based: the jest vault indexes dot-folders; the real
+// Obsidian does not index them, so there the first-sync check could not even see an existing one.) Any folder whose name starts with a dot is
+// refused now; the full matrix is in syncCompendiumMatrix.test.ts.
+describe('SC-700 / #273 a Destination of .obsidian or .trash is refused', () => {
+	test.each([['.obsidian'], ['.trash']])('%s is refused with the Destination Notice and nothing is written', async (dest) => {
 		const h = await makeSyncHarness(dest);
 		h.server.publish('v1', { 'class/a.md': 'A1' });
 		const before = treeOf(h.vault);
