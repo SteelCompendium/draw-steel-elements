@@ -493,8 +493,8 @@ describe('SC-436 matrix: custom conditions (typed text -> key)', () => {
 		expect(lastEmit(o)).toEqual([{ key: 'fire-aura', duration: 'save-ends', color: '#b9770e', effect: 'glow-pulse' }]);
 	});
 
-	// SC-257 (open): a non-Latin custom name slugs to an empty key, and the pick is silently dropped.
-	test.failing('SC-257: a custom condition named in a non-Latin script is added (it slugs to nothing today)', () => {
+	// SC-257: a non-Latin custom name keeps its letters in the slug key, so the pick is added.
+	test('SC-257: a custom condition named in a non-Latin script is added', () => {
 		const o = open([]);
 		pickOption(o.container, '火', 'Add custom:');
 		expect(o.onChange).toHaveBeenCalledTimes(1);

@@ -16,22 +16,34 @@ const MAX_SLUG_LENGTH = 64;
  *  mark, leaving the base letter), then clamps length. Blank/
  *  punctuation-only input slugs to ''. */
 export function slugConditionKey(text: string): string {
-	const slug = slugWords(foldAccents(text));
-	return slug.length > MAX_SLUG_LENGTH ? slug.slice(0, MAX_SLUG_LENGTH).replace(/-+$/, '') : slug;
+	// NFC after folding: NFKD also decomposes Hangul syllables into jamo, and
+	// non-Latin combining marks we keep (e.g. Cyrillic breve) should recompose.
+	const slug = slugWords(foldAccents(text).normalize('NFC'));
+	if (slug.length <= MAX_SLUG_LENGTH) return slug;
+	// Clamp by code point so the cut never splits a surrogate pair.
+	return Array.from(slug).slice(0, MAX_SLUG_LENGTH).join('').replace(/-$/, '');
 }
 
 /** NFKD, then drop the Combining Diacritical Marks block (U+0300-U+036F) — what NFKD decomposes an accented letter INTO (e.g.
  *  'U+00DC Ü' -> 'U+0055 U' + 'U+0308 combining diaeresis'); stripping this range is what turns "Ünholy" into "Unholy" instead of
  *  dropping the accented letter's base character entirely. */
 function foldAccents(text: string): string {
-	return text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+	// Only fold marks on Latin letters: a mark on a non-Latin letter is part of
+	// that letter (Cyrillic 'й' must not fold to 'и', or 'бой'/'бои' collide).
+	return text
+		.normalize('NFKD')
+		.replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1')
+		.replace(/^[\u0300-\u036f]+/, '');
 }
 
-/** Lower-case ASCII words joined by single hyphens, no length cap. */
+/** Lower-case words joined by single hyphens, no length cap. Unicode letters,
+ *  combining marks and numbers survive (#114: a non-Latin custom name must not
+ *  slug to ''); marks are kept so e.g. Devanagari and Thai tone marks stay
+ *  attached to their base letters instead of becoming separators. */
 function slugWords(folded: string): string {
 	return folded
 		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
 		.replace(/^-|-$/g, '');
 }
 

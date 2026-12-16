@@ -22,6 +22,30 @@ describe('SC-186 fix-round LOW-2: slugConditionKey', () => {
 		expect(slugConditionKey('Hexed By The Witch')).toBe('hexed-by-the-witch');
 	});
 
+	test.each([
+		['한글 저주', '한글-저주'],
+		['日本語', '日本語'],
+		['æther-touched', 'æther-touched'],
+		['저주 Curse', '저주-curse'],
+		['हिन्दी', 'हिन्दी'],
+		['ไฟไหม้', 'ไฟไหม้'],
+	])('preserves Unicode letters and combining marks in %s (#114)', (input, expected) => {
+		expect(slugConditionKey(input)).toBe(expected);
+	});
+
+	test('recomposes decomposed Hangul into NFC syllables', () => {
+		expect(slugConditionKey('한글 저주'.normalize('NFD'))).toBe('한글-저주');
+	});
+
+	test('keeps Cyrillic й distinct from и', () => {
+		expect(slugConditionKey('бой')).toBe('бой');
+		expect(slugConditionKey('бои')).toBe('бои');
+	});
+
+	test('counts supplementary letters as whole characters at the limit', () => {
+		expect(slugConditionKey('a'.repeat(63) + '𠮷野')).toBe('a'.repeat(63) + '𠮷');
+	});
+
 	test('NFKD-normalizes accented Latin letters to their base letter, not dropping them', () => {
 		// The bug: a naive [^a-z0-9]+ strip on the RAW string drops 'Ü' entirely
 		// ("Ünholy" -> "nholy"). NFKD decomposes 'Ü' into 'U' + a combining diaeresis
@@ -48,6 +72,9 @@ describe('SC-186 fix-round LOW-2: slugConditionKey', () => {
 		const wordSlug = slugConditionKey(words);
 		expect(wordSlug.length).toBeLessThanOrEqual(64);
 		expect(wordSlug.endsWith('-')).toBe(false);
+
+		const prefix = 'a'.repeat(63);
+		expect(slugConditionKey(prefix + ' curse')).toBe(prefix);
 	});
 });
 
