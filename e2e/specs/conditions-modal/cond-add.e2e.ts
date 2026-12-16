@@ -166,5 +166,6 @@ describe('conditions-modal: custom conditions', () => {
 		await dse.press('Enter', modal.control('cond.input'));
 		await dse.settle();
 		expect(await modalNames()).toHaveLength(1);
+		await dse.closeModals();
 	});
 });
