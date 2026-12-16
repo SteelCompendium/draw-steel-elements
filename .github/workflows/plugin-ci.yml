@@ -35,6 +35,18 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Hard gate (SC-744): `lint:review` mirrors Obsidian's automated community-plugin review,
+      # the scan that rejected 7.0.0 (SC-736). It runs the stock obsidianmd rules over src/, main.ts,
+      # e2e/ and visual-harness/ (scope: the header of eslint.review.config.mjs), ignoring the
+      # per-directory rule offs in eslint.config.mjs.
+      # POLICY: fail on ERRORS only. The config downgrades everything but the two blocking
+      # classes (disabling a restricted rule, unsafe innerHTML) to a warning, so the exit code is
+      # already the whole story. There is deliberately NO `--max-warnings` ratchet: Obsidian's
+      # review passed 7.0.1 with warnings, and a warning-count cap would fail contributor PRs on
+      # count drift unrelated to their change. The warnings stay visible in this step's log.
+      - name: Lint (Obsidian review mirror)
+        run: npm run lint:review
+
       - name: Test
         run: npm test -- --ci
 

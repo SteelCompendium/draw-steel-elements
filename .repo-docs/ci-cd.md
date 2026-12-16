@@ -5,8 +5,31 @@
 | Trigger | What it does | Config file |
 |---------|-------------|-------------|
 | Push to `main` or `master` | Builds and deploys MkDocs documentation to gh-pages | `.github/workflows/ci.yml` |
+| Push to `main` or `develop`, and every pull request | **Plugin CI**: the `test` job and the `e2e` job below | `.github/workflows/plugin-ci.yml` |
 
-The CI pipeline handles **documentation deployment only**. Plugin builds and releases are done locally via the justfile.
+Plugin builds and releases are done locally via the justfile; CI does not publish them.
+
+### Plugin CI: `test` job
+
+Steps run in this order, and every one is a hard gate (no `continue-on-error`):
+
+1. `npm ci`
+2. `npm run tsc` (type check, including `e2e/`)
+3. `npm run lint`
+4. `npm run lint:review` -- mirrors Obsidian's automated community-plugin review. It **fails on
+   errors only** (disabling a restricted rule, unsafe `innerHTML`); warnings are printed in the
+   log but do not fail the step, and there is no `--max-warnings` cap.
+5. `npm test -- --ci` (jest)
+6. `npm run build-no-check` (the bundle must build)
+7. Playwright Chromium install, then `npm run parity` (Steel theme parity against the committed
+   site baseline)
+
+### Plugin CI: `e2e` job
+
+Runs the full `npm run e2e -- --shards=4` in a real Obsidian on `ubuntu-24.04`, in parallel with
+`test`. See `e2e/README.md` (CI section) for the cache, timeouts and failure artifact.
+
+Run the same checks locally before opening a PR; the list and what passing looks like are in [development.md](development.md#checks-before-a-pull-request).
 
 ## Build Process
 
@@ -37,8 +60,9 @@ no more per-component SFC-style extraction step) to `styles.css`.
 
 ## Branch Strategy
 
-- **`main`** -- primary branch, release-ready code
-- **`develop`** -- integration branch (exists as remote)
+- **`main`** -- GitHub's default branch; released code only
+- **`develop`** -- integration branch; **pull requests target `develop`** (see
+  [`CONTRIBUTING.md`](../CONTRIBUTING.md))
 - **Feature branches** -- named by feature (e.g., `initiative`, `featureblocks`, `negotiation`)
 - **`gh-pages`** -- auto-deployed docs site
 

@@ -1,5 +1,6 @@
 // `npm run lint:review` (SC-736): a local mirror of Obsidian's automated community-plugin review,
-// which rejected 7.0.0. NOT a CI gate: a pre-submission check to run before tagging a release.
+// which rejected 7.0.0. A Plugin CI gate since SC-744 (errors only, no `--max-warnings` cap) and a
+// pre-submission check to run before tagging a release.
 //
 // It is deliberately separate from eslint.config.mjs and ignores that file's per-directory rule
 // offs (e2e/ switches the obsidianmd rules off, and visual-harness/ and test/ get only the
@@ -24,9 +25,10 @@
 //            and `await-thenable` as warnings). So every rule is downgraded to "warn" below except
 //            the blocking set. `npm run lint:review` therefore exits 1 only on a blocking finding.
 //
-// Reading the output: errors must be 0 before a submission. Warnings in src/ and main.ts must be
+// Reading the output: errors must be 0 before a submission. Warnings in src/ and main.ts should be
 // 0 too except the documented `prefer-file-manager-trash-file` (SC-653 D2: the folder trash must
-// never delete permanently). Warnings in e2e/ that are Node-side by design are left, see the
+// never delete permanently) and, since #311, `hardcoded-config-path` in
+// src/model/CompendiumDestination.ts (to be cleared). Warnings in e2e/ that are Node-side by design are left, see the
 // SC-736 ledger.
 import tsparser from "@typescript-eslint/parser";
 import { defineConfig } from "eslint/config";
