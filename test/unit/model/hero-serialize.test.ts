@@ -10,6 +10,7 @@ import { parseYaml } from '../../mocks/obsidian';
 import { createValidationService } from '../../../src/framework/validation';
 import type { ValidationService } from '../../../src/framework/validation';
 import { parse, serialize, HeroModel } from '../../../src/elements/hero/model';
+import { withReservedKeys } from '../../../src/framework/chrome/collapsedKey';
 import heroSchemaYaml from '../../../src/elements/hero/schema.yaml';
 import heroExample from '../../../src/elements/hero/example.yaml';
 
@@ -536,6 +537,71 @@ describe('FOLLOWUPS #28 MED-1: trailing comment/blank lines after a state-last b
 			'characteristics: { might: 0, agility: 0, reason: 0, intuition: 0, presence: 0 }',
 		].join('\n');
 		expect(out.startsWith(`${expectedDefn}\nstate:\n`)).toBe(true);
+	});
+});
+
+// GH #255: YAML allows a block whose lines are all indented. The write used to put `state:` at column 0, which made the block invalid.
+describe('GH #255: a block whose lines are all indented', () => {
+	const DEFN = [
+		'  name: Torin  # the fury',
+		'  level: 3',
+		'  characteristics: {might: 2, agility: 2, reason: -1, intuition: 0, presence: 1}',
+		'  complication: |',
+		'    Once wrote',
+		'    state: of the realm',
+	].join('\n');
+
+	/** Sets current Stamina to 12 and writes; returns the written text after checking that it reads back with that value. */
+	function writeStamina(source: string): string {
+		const model = parseLikePipeline(source);
+		model.state.stamina.current = 12;
+		const out = serialize(model);
+		expect(out.match(/^ {2}state:/gm)).toHaveLength(1);
+		expect(parseLikePipeline(out).state.stamina.current).toBe(12);
+		expect(serialize(parseLikePipeline(out))).toBe(out); // a second write changes nothing
+		return out;
+	}
+
+	test('no state: yet: it is written at the same indent as the other keys, which stay as typed', () => {
+		const out = writeStamina(DEFN);
+		expect(out.startsWith(`${DEFN}\n  state:\n    stamina:\n`)).toBe(true);
+	});
+
+	test.each([
+		['last', `${DEFN}\n  state:\n    stamina: {current: 31, temp: 0}\n    surges: 2`],
+		['first', `  state:\n    stamina: {current: 31, temp: 0}\n    surges: 2\n${DEFN}`],
+		['inline', `${DEFN}\n  state: {stamina: {current: 31, temp: 0}, surges: 2}`],
+	])('an existing state: (%s) is replaced, not written a second time', (_where, source) => {
+		const out = writeStamina(source);
+		expect(out.startsWith(`${DEFN}\n  state:\n`)).toBe(true);
+		expect(parseLikePipeline(out).state.surges).toBe(2);
+	});
+
+	test.each([
+		['a comment at column 0 above the first key', `# my hero\n\n${DEFN}`],
+		['a `---` line above the first key', `---\n${DEFN}`],
+		['a `%YAML` line above the first key', `%YAML 1.2\n---\n${DEFN}`],
+	])('%s does not count as the indent', (_what, source) => {
+		expect(writeStamina(source).startsWith(`${source}\n  state:\n`)).toBe(true);
+	});
+
+	test.each(['  # my note', ' # my note', '# my note'])('a comment after state: is kept, at or left of the keys (%j)', (comment) => {
+		const out = writeStamina(`${DEFN}\n  state:\n    surges: 2\n${comment}`);
+		expect(out.startsWith(`${DEFN}\n${comment}\n  state:\n`)).toBe(true);
+	});
+
+	test('indented `prefs:` and `collapsed:` lines are not written a second time', () => {
+		const source = `  prefs: {boardDensity: compact}\n  collapsed: true\n${DEFN}`;
+		const write = withReservedKeys(serialize, { collapsePopped: { collapsed: true }, prefPassthrough: { present: true, value: { boardDensity: 'compact' } } });
+		const out = write(parseLikePipeline(source));
+		expect(out.startsWith(`${source}\n  state:\n`)).toBe(true);
+		expect(out.match(/prefs:|collapsed:/g)).toHaveLength(2);
+	});
+
+	test('CRLF: every line break stays CRLF', () => {
+		const out = writeStamina(DEFN.replace(/\n/g, '\r\n'));
+		expect(out.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
+		expect(out).toContain('\r\n  state:\r\n    stamina:\r\n');
 	});
 });
 
