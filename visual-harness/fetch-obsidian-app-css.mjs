@@ -71,6 +71,11 @@ export const HASH_FAILURE_REMEDY =
 	'Delete visual-harness/dist/ and re-run `npm run host-css`; if the pin itself changed ' +
 	'recently, see visual-harness/README.md → "Obsidian app.css pin" for the bump procedure.';
 
+/** #323: the `mode`s `shoot.mjs` accepts under DSE_SHOTS_STRICT=1 — exactly the ones whose bytes are the
+ *  pinned sheet (the two cache/fetch ones, and the installed Obsidian when its sheet hash-verified against
+ *  the pin). `installed-fallback` (another version's sheet) and "nothing resolved" are not. */
+export const STRICT_ACCEPTED_SOURCES = Object.freeze(['pinned-fetch', 'pinned-cache', 'installed-pinned']);
+
 export function sha256(bufOrStr) {
 	return crypto.createHash('sha256').update(bufOrStr).digest('hex');
 }

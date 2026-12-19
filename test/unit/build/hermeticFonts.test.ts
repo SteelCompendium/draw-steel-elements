@@ -55,14 +55,27 @@ describe('#323 — the harness fontconfig', () => {
 		expect(bad.join('\n')).toMatch(/not in SHA256SUMS: C\.ttf/);
 	});
 
-	it('renderFontsConf fills both placeholders and XML-escapes the paths', () => {
+	it('renderFontsConf fills the placeholders and XML-escapes the paths', () => {
 		const out: string = run(`m.renderFontsConf("<dir>@FONT_DIR@</dir><cachedir>@CACHE_DIR@</cachedir><dir>@FONT_DIR@</dir>", "/a&b/<f>", "/c")`);
 		expect(out).toBe('<dir>/a&amp;b/&lt;f&gt;</dir><cachedir>/c</cachedir><dir>/a&amp;b/&lt;f&gt;</dir>');
 	});
 
-	it('the committed template is hermetic: one font dir, no conf.d include, rgba none, no machine path', () => {
+	it('renderFontsConf keeps the emoji block (with its directory) only when an emoji directory is given', () => {
+		const tpl = 'A<!-- @EMOJI:BEGIN@ -->\n  <dir>@EMOJI_DIR@</dir>\n  <!-- @EMOJI:END@ -->\nB';
+		expect(run(`m.renderFontsConf(${JSON.stringify(tpl)}, "/f", "/c")`)).toBe('AB');
+		const withEmoji: string = run(`m.renderFontsConf(${JSON.stringify(tpl)}, "/f", "/c", "/d/e&e")`);
+		expect(withEmoji).toContain('<dir>/d/e&amp;e</dir>');
+		expect(withEmoji).not.toContain('@EMOJI_DIR@');
+	});
+
+	it('the committed template is hermetic: one vendored font dir (plus the emoji block\'s one), no conf.d include, rgba none, no machine path', () => {
 		const tpl = fs.readFileSync(path.join(fontsDir, 'fonts.conf.in'), 'utf8');
-		expect(tpl.match(/<dir>/g)).toHaveLength(1);
+		expect(tpl.match(/<dir>/g)).toHaveLength(2);
+		const without: string = run(`m.renderFontsConf(${JSON.stringify(tpl)}, "/some/fonts", "/some/cache")`);
+		expect(without.match(/<dir>/g)).toEqual(['<dir>']);
+		expect(without).not.toMatch(/<family>Noto Color Emoji|@EMOJI:/);
+		const withEmoji: string = run(`m.renderFontsConf(${JSON.stringify(tpl)}, "/some/fonts", "/some/cache", "/some/emoji")`);
+		expect(withEmoji.match(/<dir>[^<]*<\/dir>/g)).toEqual(['<dir>/some/fonts</dir>', '<dir>/some/emoji</dir>']);
 		expect(tpl).not.toMatch(/<include/);
 		expect(tpl).not.toMatch(/\/usr\/|\/home\/|~\/|\.local|\.fonts/);
 		expect(tpl).toMatch(/name="rgba"[^>]*><const>none</);
@@ -72,8 +85,9 @@ describe('#323 — the harness fontconfig', () => {
 		// Regression: a `--` inside a comment ("--font-print") made fontconfig refuse the whole file.
 		const tpl = fs.readFileSync(path.join(fontsDir, 'fonts.conf.in'), 'utf8');
 		const rendered: string = run(`m.renderFontsConf(${JSON.stringify(tpl)}, "/some/fonts", "/some/cache")`);
+		const renderedEmoji: string = run(`m.renderFontsConf(${JSON.stringify(tpl)}, "/some/fonts", "/some/cache", "/some/emoji")`);
 		const parser = new DOMParser();
-		for (const text of [rendered]) {
+		for (const text of [rendered, renderedEmoji]) {
 			const doc = parser.parseFromString(text, 'application/xml');
 			expect(doc.getElementsByTagName('parsererror')).toHaveLength(0);
 			expect(doc.documentElement.tagName).toBe('fontconfig');
@@ -95,6 +109,17 @@ describe('#323 — the harness fontconfig', () => {
 		expect(run(`m.fontSelfCheckProblems({}, 0)`)).toHaveLength(6);
 	});
 
+	it('fontSelfCheckProblems: with the emoji font configured, an emoji that drew with anything else (or nothing) fails the check', () => {
+		const good = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "Liberation Serif", "Arial": "Liberation Sans", "Times New Roman": "Liberation Serif" }`;
+		expect(run(`m.fontSelfCheckProblems(${good}, 0, { "star": "Noto Color Emoji" })`)).toEqual([]);
+		const p = run(`m.fontSelfCheckProblems(${good}, 0, { "star": "Noto Color Emoji", "sparkle": "DejaVu Sans", "x": null })`);
+		expect(p).toHaveLength(2);
+		expect(p[0]).toMatch(/emoji sparkle drew with "DejaVu Sans", expected "Noto Color Emoji"/);
+		expect(p[1]).toMatch(/emoji x drew with nothing/);
+		// not configured (no third argument): nothing is asked of emoji
+		expect(run(`m.fontSelfCheckProblems(${good}, 0)`)).toEqual([]);
+	});
+
 	it('the vendored files match SHA256SUMS exactly (nothing missing, altered or unlisted) and are listed in the README', () => {
 		const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-'));
 		try {
@@ -102,9 +127,10 @@ describe('#323 — the harness fontconfig', () => {
 				return { portable: r.portable, fileCount: r.fileCount, line: r.line, env: r.env && { f: r.env.FONTCONFIG_FILE, p: r.env.FONTCONFIG_PATH } }; })()`);
 			expect(res.portable).toBe(true);
 			expect(res.fileCount).toBe(12);
-			expect(res.line).toMatch(/^shots fonts: harness fontconfig \(12 files/);
+			expect(res.line).toMatch(/^shots fonts: harness fontconfig \(12 vendored files sha256-verified \+ emoji UNAVAILABLE: emoji draw as boxes, rgba none\)/);
 			const conf = fs.readFileSync(res.env.f, 'utf8');
 			expect(conf).toContain(`<dir>${fontsDir}</dir>`);
+			expect(conf).not.toContain('<family>Noto Color Emoji</family>');
 			expect(res.env.f.startsWith(dist)).toBe(true);
 			const readme = fs.readFileSync(path.join(fontsDir, 'README.md'), 'utf8');
 			for (const line of fs.readFileSync(path.join(fontsDir, 'SHA256SUMS'), 'utf8').trim().split('\n')) {
@@ -112,6 +138,25 @@ describe('#323 — the harness fontconfig', () => {
 				expect(readme).toContain(`\`${name}\``);
 				expect(readme).toContain(hash);
 			}
+		} finally {
+			fs.rmSync(dist, { recursive: true, force: true });
+		}
+	});
+
+	it('with the emoji font available the config lists its directory and the start line says where it came from', () => {
+		const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-emoji-'));
+		try {
+			const emojiDir = path.join(dist, 'emoji-font');
+			const res = run(`(() => { const r = m.prepareHermeticFonts({ platform: 'linux', distDir: ${JSON.stringify(dist)}, emoji: { available: true, dir: ${JSON.stringify(emojiDir)}, source: 'pinned-cache' } });
+				return { emoji: r.emoji, line: r.line, f: r.env.FONTCONFIG_FILE }; })()`);
+			expect(res.emoji).toBe(true);
+			expect(res.line).toMatch(/\+ emoji pinned-cache, rgba none\)/);
+			const conf = fs.readFileSync(res.f, 'utf8');
+			expect(conf).toContain(`<dir>${emojiDir}</dir>`);
+			expect(conf).toContain('<family>Noto Color Emoji</family>');
+			// an emoji answer that is not available is the same as none
+			const none = run(`m.prepareHermeticFonts({ platform: 'linux', distDir: ${JSON.stringify(dist)}, emoji: { available: false, reason: 'x' } }).emoji`);
+			expect(none).toBe(false);
 		} finally {
 			fs.rmSync(dist, { recursive: true, force: true });
 		}

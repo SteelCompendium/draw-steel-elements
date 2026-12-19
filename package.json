@@ -9,6 +9,7 @@
     "build-no-check": "node esbuild.config.mjs production",
     "harness:build": "node visual-harness/esbuild.mjs",
     "host-css": "node visual-harness/fetch-obsidian-app-css.mjs",
+    "emoji-font": "node visual-harness/emoji-font.mjs",
     "gen-light-island": "node visual-harness/obsidian-light-island.mjs",
     "shots": "npm run harness:build && node visual-harness/shoot.mjs",
     "freeze": "node visual-harness/freeze/check.mjs",

@@ -71,7 +71,24 @@ Liberation <https://github.com/liberationfonts/liberation-fonts> (release `2.1.5
 (the Debian copyright files, which carry the full licences): `LICENSE-DejaVu.txt`,
 `LICENSE-Liberation.txt`. `SHA256SUMS` is the machine-checked copy of the hash column.
 
-No proprietary fonts. **Noto Color Emoji is not vendored** (11 MB; the whole set would be 16.5 MB): the 10 `featureblock*--steel-dark/light.png` shots draw the ⭐ and ❇ feature icons as emoji, which this set renders as the missing-glyph box (no frozen print file draws an emoji). Whether to vendor an emoji font (or a subset of it) is an open decision.
+No proprietary fonts.
+
+## Emoji: fetched, pinned, not vendored
+
+Noto Color Emoji is 10.6 MB, so it is not committed. `../emoji-font.pin.mjs` pins one upstream release file
+(googlefonts/noto-emoji tag `v2.047`, `fonts/NotoColorEmoji.ttf`, SIL OFL 1.1, sha256
+`39ee3c587e10e89669b9ff32703261d10d5f9c4dd5ad147b6b5a1c5200591817`, 10,643,852 bytes) and
+`../emoji-font.mjs` fetches it into the gitignored `visual-harness/dist/emoji-font/` on first use
+(verified cache hit -> use; absent -> download, verify, store atomically; wrong bytes -> never stored).
+`npm run emoji-font` does the same by hand while online. The generated config then lists that directory
+and routes emoji code points to it; the text families are untouched.
+
+- Why v2.047: the Ubuntu 2.047 package the maintainer's images were made with is a distro build whose file is
+  not byte-identical to any upstream tag (11,085,148 bytes); upstream v2.047 draws the same pixels (the 10
+  `featureblock*--steel-dark/light.png` shots are byte-identical to the pre-change ones), v2.048+ does not.
+- Without the file the run warns (`emoji UNAVAILABLE: emoji draw as boxes`, exit 0) so an offline contributor can
+  still shoot, and `DSE_SHOTS_STRICT=1` (CI) fails with the fix command. No frozen print capture draws an emoji.
+- With it, the start-up self-check also requires that U+2B50 and U+2747 U+FE0F resolve to Noto Color Emoji.
 
 ## Changing the set
 

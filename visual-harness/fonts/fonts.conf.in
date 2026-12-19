@@ -12,8 +12,13 @@
     no subpixel (rgba none). The old maintainer baseline was rendered with exactly these.
   - The generic names and the two metric-compatible names the pages ask for resolve to
     the vendored files.
+  - Emoji: Noto Color Emoji is not vendored (11 MB); shoot.mjs fetches the pinned release file
+    into dist/emoji-font/ and keeps the marked block below only when that file is available
+    (see ../emoji-font.pin.mjs). The text families stay as they are: the emoji font covers
+    emoji code points only.
 
   @FONT_DIR@  absolute path of this directory      @CACHE_DIR@  a writable cache directory
+  @EMOJI_DIR@ absolute path of the directory holding NotoColorEmoji.ttf (inside the emoji block)
 -->
 <fontconfig>
   <dir>@FONT_DIR@</dir>
@@ -57,4 +62,14 @@
        (a regular face, emboldened). The 656 PNGs differ in four frozen files without this alias. -->
   <alias binding="same"><family>Times New Roman</family><prefer><family>Liberation Serif</family></prefer></alias>
   <alias binding="same"><family>Times</family><prefer><family>Liberation Serif</family></prefer></alias>
+
+  <!-- @EMOJI:BEGIN@ -->
+  <dir>@EMOJI_DIR@</dir>
+  <!-- What the distro's emoji rules do: the generic `emoji` family and a trailing fallback on the
+       three generics, so emoji code points resolve to it and nothing else does. -->
+  <alias binding="same"><family>emoji</family><prefer><family>Noto Color Emoji</family></prefer></alias>
+  <alias binding="same"><family>sans-serif</family><accept><family>Noto Color Emoji</family></accept></alias>
+  <alias binding="same"><family>serif</family><accept><family>Noto Color Emoji</family></accept></alias>
+  <alias binding="same"><family>monospace</family><accept><family>Noto Color Emoji</family></accept></alias>
+  <!-- @EMOJI:END@ -->
 </fontconfig>

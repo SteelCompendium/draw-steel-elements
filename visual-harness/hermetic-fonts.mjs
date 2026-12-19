@@ -14,7 +14,10 @@
 // OVERRIDES whatever FONTCONFIG_* the calling shell exported.
 //
 // A missing or altered font file is an ERROR, never a fallback: a silently substituted font
-// is exactly the failure this removes.
+// is exactly the failure this removes. The one exception is the emoji font: it is not vendored
+// (11 MB) but fetched, sha256-pinned, into dist/ by `emoji-font.mjs`; when it is not available
+// the template's emoji block is dropped (emoji draw as missing-glyph boxes) and shoot.mjs warns
+// -- or, under DSE_SHOTS_STRICT=1, fails.
 //
 // Pure helpers (parseSha256Sums, renderFontsConf, compareManifest) are jest-tested; the rest
 // is thin fs glue.
@@ -61,9 +64,16 @@ export function compareManifest(manifest, actual) {
 
 const xmlEscape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** Fill the template's two placeholders (paths are XML-escaped). */
-export function renderFontsConf(template, fontDir, cacheDir) {
-	return template.replaceAll('@FONT_DIR@', xmlEscape(fontDir)).replaceAll('@CACHE_DIR@', xmlEscape(cacheDir));
+const EMOJI_BLOCK = /[ \t]*<!-- @EMOJI:BEGIN@ -->[\s\S]*?<!-- @EMOJI:END@ -->\n?/;
+
+/**
+ * Fill the template's placeholders (paths are XML-escaped). The block between the
+ * `@EMOJI:BEGIN@` / `@EMOJI:END@` markers is kept (with `@EMOJI_DIR@` filled) only when
+ * `emojiDir` is given, else it is removed.
+ */
+export function renderFontsConf(template, fontDir, cacheDir, emojiDir) {
+	const body = emojiDir ? template : template.replace(EMOJI_BLOCK, '');
+	return body.replaceAll('@FONT_DIR@', xmlEscape(fontDir)).replaceAll('@CACHE_DIR@', xmlEscape(cacheDir)).replaceAll('@EMOJI_DIR@', emojiDir ? xmlEscape(emojiDir) : '');
 }
 
 const FONT_EXT = /\.(ttf|otf|ttc|woff2?|pfb)$/i;
@@ -74,12 +84,14 @@ function hashFile(file) {
 
 /**
  * Verify the vendored fonts, write dist/fonts.conf, return what to launch Chromium with.
- * @param {{platform?: string, fontsDir?: string, distDir?: string}} [opts]
- * @returns {{portable: boolean, env: Record<string,string>|null, fileCount: number, line: string}}
+ * @param {{platform?: string, fontsDir?: string, distDir?: string, emoji?: {available: boolean, dir?: string, source?: string}}} [opts]
+ *   `emoji` is `resolveEmojiFont()`'s answer; absent or unavailable = no emoji font in the config.
+ * @returns {{portable: boolean, env: Record<string,string>|null, fileCount: number, emoji?: boolean, line: string}}
  *   throws Error when a vendored file is missing / altered / unlisted, or the template is gone.
  */
 export function prepareHermeticFonts(opts = {}) {
 	const platform = opts.platform ?? process.platform;
+	const emojiDir = opts.emoji?.available ? opts.emoji.dir : undefined;
 	const fontsDir = opts.fontsDir ?? FONTS_DIR;
 	const distDir = opts.distDir ?? DIST_DIR;
 	if (platform !== 'linux') {
@@ -109,13 +121,16 @@ export function prepareHermeticFonts(opts = {}) {
 	const cacheDir = path.join(distDir, 'fontconfig-cache');
 	fs.mkdirSync(cacheDir, { recursive: true });
 	const confPath = path.join(distDir, 'fonts.conf');
-	fs.writeFileSync(confPath, renderFontsConf(fs.readFileSync(templatePath, 'utf8'), fontsDir, cacheDir));
+	fs.writeFileSync(confPath, renderFontsConf(fs.readFileSync(templatePath, 'utf8'), fontsDir, cacheDir, emojiDir));
 	return {
 		portable: true,
 		// This object is the browser's WHOLE env: every FONTCONFIG_* the caller exported is dropped first.
 		env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('FONTCONFIG_'))), FONTCONFIG_FILE: confPath, FONTCONFIG_PATH: distDir },
 		fileCount: manifest.size,
-		line: `shots fonts: harness fontconfig (${manifest.size} files, sha256-verified, rgba none) — ${path.relative(process.cwd(), confPath) || confPath}`,
+		emoji: Boolean(emojiDir),
+		line:
+			`shots fonts: harness fontconfig (${manifest.size} vendored files sha256-verified + ` +
+			`${emojiDir ? `emoji ${opts.emoji.source ?? 'pinned'}` : 'emoji UNAVAILABLE: emoji draw as boxes'}, rgba none) — ${path.relative(process.cwd(), confPath) || confPath}`,
 	};
 }
 
@@ -137,17 +152,26 @@ export const EXPECTED_PLATFORM_FONTS = {
 	'Times New Roman': 'Liberation Serif',
 };
 
+/** The family the pinned emoji file registers under, and the samples the self-check draws (U+2B50 is not in the vendored text fonts; U+2747 + VS16 is, in DejaVu, as a text glyph). */
+export const EMOJI_FAMILY = 'Noto Color Emoji';
+export const EMOJI_SAMPLES = { '\u2B50 (U+2B50)': '\u2B50', '\u2747\uFE0F (U+2747 U+FE0F)': '\u2747\uFE0F' };
+
 /**
  * Pure verdict over what the browser reported.
  * @param {Record<string,string|null>} platformFamilies CSS family -> platform font family Chromium used
  * @param {number} colouredPixels pixels of black-on-white text whose R, G, B differ (subpixel antialiasing)
+ * @param {Record<string,string|null>} [emojiFamilies] emoji sample -> platform font family; pass it only when the emoji font is configured
  * @returns {string[]} problems (empty = the harness config is in force)
  */
-export function fontSelfCheckProblems(platformFamilies, colouredPixels) {
+export function fontSelfCheckProblems(platformFamilies, colouredPixels, emojiFamilies) {
 	const problems = [];
 	for (const [css, want] of Object.entries(EXPECTED_PLATFORM_FONTS)) {
 		const got = platformFamilies[css];
 		if (got !== want) problems.push(`font-family ${css} drew with ${got === undefined ? 'nothing' : JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+	}
+	// Only when the emoji font is in the config: each emoji sample must resolve to it.
+	for (const [sample, got] of Object.entries(emojiFamilies ?? {})) {
+		if (got !== EMOJI_FAMILY) problems.push(`emoji ${sample} drew with ${got === null ? 'nothing' : JSON.stringify(got)}, expected ${JSON.stringify(EMOJI_FAMILY)}`);
 	}
 	if (colouredPixels !== 0) problems.push(`text is subpixel-antialiased (${colouredPixels} coloured pixels); the harness config says rgba none`);
 	return problems;
@@ -156,9 +180,10 @@ export function fontSelfCheckProblems(platformFamilies, colouredPixels) {
 /**
  * Ask the launched browser what it really draws with (its own context; leaves the caller's alone).
  * @param {import('playwright').Browser} browser
- * @returns {Promise<{problems: string[], platformFamilies: Record<string,string|null>, colouredPixels: number}>}
+ * @param {{emoji?: boolean}} [opts] `emoji`: the emoji font is configured, so also check that emoji resolve to it
+ * @returns {Promise<{problems: string[], platformFamilies: Record<string,string|null>, emojiFamilies?: Record<string,string|null>, colouredPixels: number}>}
  */
-export async function selfCheckBrowserFonts(browser) {
+export async function selfCheckBrowserFonts(browser, opts = {}) {
 	const context = await browser.newContext({ viewport: { width: 400, height: 300 }, deviceScaleFactor: 2 });
 	try {
 		const page = await context.newPage();
@@ -193,7 +218,22 @@ export async function selfCheckBrowserFonts(browser) {
 			for (let i = 0; i < d.length; i += 4) if (d[i] !== d[i + 1] || d[i + 1] !== d[i + 2]) n++;
 			return n;
 		}, png);
-		return { problems: fontSelfCheckProblems(platformFamilies, colouredPixels), platformFamilies, colouredPixels };
+		let emojiFamilies;
+		if (opts.emoji) {
+			// After the coloured-pixel screenshot: colour emoji would count as subpixel text.
+			emojiFamilies = {};
+			const samples = Object.entries(EMOJI_SAMPLES);
+			await page.setContent(
+				`<body>${samples.map(([, ch], i) => `<p id="e${i}" style="font-family:sans-serif;font-size:20px">${ch}</p>`).join('')}</body>`,
+			);
+			const doc = await cdp.send('DOM.getDocument');
+			for (let i = 0; i < samples.length; i++) {
+				const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: `#e${i}` });
+				const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+				emojiFamilies[samples[i][0]] = fonts.length ? fonts.sort((a, b) => b.glyphCount - a.glyphCount)[0].familyName : null;
+			}
+		}
+		return { problems: fontSelfCheckProblems(platformFamilies, colouredPixels, emojiFamilies), platformFamilies, emojiFamilies, colouredPixels };
 	} finally {
 		await context.close();
 	}
