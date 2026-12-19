@@ -1017,12 +1017,25 @@ const AUTO_DISMISS_TRUST_DIALOG = `(async () => {
   return true;
 })()`;
 
+let evSeq = 0; // per-call object group names for t.ev
 function makeHarness(cdp) {
 	const t = {
 		cdp,
 		sleep,
 		async ev(expr) {
-			const r = await cdp.call('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+			// The inspector holds the promise of an `awaitPromise: true` evaluate only WEAKLY: on Electron 43 / Chrome 150 it answered
+			// "Promise was collected" for a promise that was alive and later settled (G-S62, r2a). So evaluate into a per-call object
+			// group (a strong handle), await that object, and release the group when done. Not a retry: the expression runs once, and a
+			// promise that never settles still hits the 30 s cdp.call timeout.
+			const objectGroup = `lc-ev-${++evSeq}`;
+			let r;
+			try {
+				r = await cdp.call('Runtime.evaluate', { expression: expr, objectGroup, returnByValue: false });
+				if (!r.exceptionDetails && r.result?.subtype === 'promise') r = await cdp.call('Runtime.awaitPromise', { promiseObjectId: r.result.objectId, returnByValue: true });
+				else if (!r.exceptionDetails && r.result?.objectId) r = await cdp.call('Runtime.callFunctionOn', { objectId: r.result.objectId, functionDeclaration: 'function () { return this; }', returnByValue: true });
+			} finally {
+				cdp.call('Runtime.releaseObjectGroup', { objectGroup }).catch(() => {});
+			}
 			if (r.exceptionDetails) throw new Error(`page eval failed: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
 			return r.result?.value;
 		},
