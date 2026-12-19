@@ -1122,26 +1122,39 @@ export class ReadingModeBlockHost implements BlockHost {
 				if (lines.filter((l) => marker.test(l)).length !== 1) return null;
 			} else if (named.length !== 1) return null;
 		}
-		// SC-619: Obsidian cuts a heading HOVER's part from one character after the heading line's content (measured, 1.15.1): the LF of an LF note,
-		// but only the CR of a CRLF note, so the part starts with that note's stray LF and every line sits one lower. Drop it: the part is then
-		// compared line for line exactly as the same LF note's part. Residual (accepted, safe): a CRLF note converted to LF from outside while its hover
-		// is open is read here from the card's CRLF snapshot, so + is refused with the Notice until the preview is reopened.
+		// SC-619: Obsidian cuts a heading HOVER's part from a point just after the heading line's content, and where exactly depends on the version
+		// (measured): 1.15.1 cuts at content end + 1, 1.16.1 at content end + the length of the heading line's ending. In an LF note both are the line
+		// break. In a CRLF note 1.15.1 stops after the CR, so the part starts with a stray LF and every line sits one lower; 1.16.1 skips the whole
+		// CRLF, so the part starts on the line under the heading with no stray LF. A part that starts with LF under a CRLF heading line is therefore
+		// ambiguous: a 1.15.1 stray LF, or (1.16.1, a mixed note) a REAL blank line that ends in LF only. Which one it is is not read from a version
+		// number but from the note: the part is read as it is first (the same `partStart` choice and every-line compare as always); only when that
+		// reading does not line up with the note is the leading LF dropped and the part read again, exactly as the same LF note's part (as-is first: a part
+		// that lines up as it is IS the note's text from there, while the drop needs a reason, and 1.16.1 gives none). The two
+		// readings cannot both line up for a part that holds a fence: they would need every compared line to equal its neighbour (the same start) or
+		// its neighbour's neighbour (starts one apart), and a fence's opening line (with its language) differs from its closing line and from its
+		// `key: value` body. A CRLF note converted to LF from outside while its hover is open is read from the card's CRLF snapshot, but the part
+		// Obsidian redraws is then an LF note's part, which lines up as it is: it is saved, not refused (before SC-719 it was refused until the preview was reopened).
 		const crlfHover = hovered !== null && blockId === null && sectionText.startsWith('\n') && splitWithEols(whole).eols[start] === '\r\n';
-		const part = splitLines(crlfHover ? sectionText.slice(1) : sectionText);
-		const rel = crlfHover ? relLine - 1 : relLine;
-		const wholePart = part.slice();
-		while (wholePart.length > 0 && wholePart[wholePart.length - 1].trim() === '') wholePart.pop();
-		if (wholePart.length === 0) return null;
-		let partStart: number | null = null;
-		if (lines[start] === part[0]) partStart = start;
-		else if (blockId === null && lines[start + 1] === part[0]) {
-			// a hover's part is the heading's BODY: the line it hangs from (`start`) was never compared with anything, so it must be the heading's
-			// own line in the note text (a cache that lags a moved, pasted or deleted section points at another section's heading or a blank line)
-			if (!named.includes(start)) return null;
-			partStart = start + 1;
-		}
-		if (partStart === null) return null;
-		for (let i = 0; i < wholePart.length; i++) if (lines[partStart + i] !== wholePart[i]) return null;
+		const readPart = (text: string, at: number) => {
+			const part = splitLines(text);
+			const wholePart = part.slice();
+			while (wholePart.length > 0 && wholePart[wholePart.length - 1].trim() === '') wholePart.pop();
+			if (wholePart.length === 0) return null;
+			let partStart: number | null = null;
+			if (lines[start] === part[0]) partStart = start;
+			else if (blockId === null && lines[start + 1] === part[0]) {
+				// a hover's part is the heading's BODY: the line it hangs from (`start`) was never compared with anything, so it must be the heading's
+				// own line in the note text (a cache that lags a moved, pasted or deleted section points at another section's heading or a blank line)
+				if (!named.includes(start)) return null;
+				partStart = start + 1;
+			}
+			if (partStart === null) return null;
+			for (let i = 0; i < wholePart.length; i++) if (lines[partStart + i] !== wholePart[i]) return null;
+			return { part, wholePart, partStart, rel: at };
+		};
+		const read = readPart(sectionText, relLine) ?? (crlfHover ? readPart(sectionText.slice(1), relLine - 1) : null);
+		if (!read) return null;
+		const { part, wholePart, partStart, rel } = read;
 		const line = partStart + rel;
 		const found = this.fenceAt(whole, line);
 		if (!found) return null;

@@ -1,12 +1,17 @@
-// SC-619 -- a + / - or a block edit form Save in a hover preview of a HEADING (`[[note#Heading]]`) of a note saved with Windows line endings (CRLF).
-// Measured (SC-619 r1, Obsidian 1.15.1, Reading view and Live Preview): Obsidian gives such a hover card the note's text from ONE character after the
-// heading line's content up to the next heading. In an LF note that character is the line break, so the part starts on the line under the heading
-// (`"\n```ds-counter\n..."`, the card's `lineStart` 1). In a CRLF note it is the CR, so the part starts with the LF of the heading line's own CRLF
-// (`"\n\r\n```ds-counter\r\n..."`, `lineStart` 2): its line 0 is the (empty) rest of the HEADING line, one line more than in an LF note. Placed
-// through the link as if it started under the heading, every line of the part is compared one line too low and the write is refused although
-// nothing changed. A heading EMBED (its part starts at the heading), a block hover / embed (the block's own lines) and a whole-note hover / embed
-// are not affected (measured: saved). The rule this file holds: a CRLF note behaves exactly as the same LF note - saved where the LF note saves,
-// refused (the "changed on disk first" Notice, nothing written) where it refuses - and a write keeps the note all-CRLF (SC-453).
+// SC-619 / SC-719 -- a + / - or a block edit form Save in a hover preview of a HEADING (`[[note#Heading]]`) of a note saved with Windows line endings (CRLF).
+// Obsidian gives such a hover card the note's text from a point just after the heading line's content up to the next heading, and where that point is
+// depends on the version (measured, Reading view and Live Preview; this file runs every case over BOTH slices):
+//  - 1.15.1 (SC-619 r1): content end + 1. In an LF note that character is the line break, so the part starts on the line under the heading
+//    (`"\n```ds-counter\n..."`, the card's `lineStart` 1). In a CRLF note it is the CR, so the part starts with the LF of the heading line's own CRLF
+//    (`"\n\r\n```ds-counter\r\n..."`, `lineStart` 2): one line more than in an LF note, so a placement that assumed the LF note's shape compared every
+//    line one too low and refused although nothing changed.
+//  - 1.16.1 (SC-719 r1): content end + the length of the heading line's ending (`d += o.startsWith("\r\n", d) ? 2 : 1`). A CRLF note's part starts
+//    on the line under the heading with no stray LF (`"\r\n```ds-counter\r\n..."`, `lineStart` 1, the same as an LF note's). In a note whose heading
+//    line ends CRLF but whose next line ends LF only (mixed endings) the part starts with that line's own LF, a REAL blank line.
+// A heading EMBED (its part starts at the heading), a block hover / embed (the block's own lines) and a whole-note hover / embed are not affected
+// (measured: saved). The rule this file holds: a CRLF note behaves exactly as the same LF note - saved where the LF note saves, refused (the "changed
+// on disk first" Notice, nothing written) where it refuses - on both slices, and a write keeps the note's line endings (SC-453). The host reads a part
+// that starts with LF under a CRLF heading line as it is first and drops that LF only if the as-is reading does not line up with the note (SC-719).
 // The cache mock carries Obsidian's raw offsets (CRLF counted), and `hoverPopover.embed.data` is the raw note (measured: it holds the CRs).
 import { ReadingModeBlockHost } from '../../../src/framework/host/ReadingModeBlockHost';
 import { noteHoverLink } from '../../../src/framework/host/hoverLinks';
@@ -60,7 +65,14 @@ function secOf(part: string): Sec {
 	const lineEnd = lines.findIndex((l, i) => i > lineStart && l === '```');
 	return { text: part, lineStart, lineEnd };
 }
-/** A heading HOVER's part as Obsidian 1.15.1 slices it (measured, SC-619 r1): from one character after the heading line's content to the next heading line. */
+/** The two slices of a heading HOVER's part: the offset it starts at, from `at` = the heading line's content end (measured; see the header). */
+const SLICES = {
+	'1.15.1': { strayLf: true, from: (_text: string, at: number) => at + 1 },
+	'1.16.1': { strayLf: false, from: (text: string, at: number) => at + (text.startsWith('\r\n', at) ? 2 : 1) },
+};
+type Slice = keyof typeof SLICES;
+let slice: Slice = '1.15.1'; // set per model by the `describe.each` below
+/** A heading HOVER's part as the current model slices it: from the slice's start offset to the next heading line. */
 function hoverPart(text: string, heading: string): Sec {
 	const lines = splitWithEols(text);
 	let off = 0;
@@ -73,7 +85,7 @@ function hoverPart(text: string, heading: string): Sec {
 		off += lines.lines[i].length + lines.eols[i].length;
 	}
 	if (at < 0) throw new Error(`no ${heading}`);
-	const from = at + 1;
+	const from = SLICES[slice].from(text, at);
 	const next = /(^|\n)#{1,6} /m.exec(text.slice(from));
 	const to = next ? from + next.index + (next[1] === '\n' ? 1 : 0) : text.length;
 	return secOf(text.slice(from, to));
@@ -174,9 +186,10 @@ const dropped = [droppedWriteMessage('Note')];
 /** The fence line of `heading`'s counter in `lines` (the counter right under the heading and one blank line). */
 const fenceUnder = (lines: string[], heading: string) => lines.indexOf(heading) + 2;
 
-describe('SC-619: a hover preview of a heading of a note saved with Windows line endings (CRLF)', () => {
+describe.each(Object.keys(SLICES) as Slice[])('SC-619 / SC-719, Obsidian %s slice: a hover preview of a heading of a note saved with Windows line endings (CRLF)', (model) => {
 	let warn: jest.SpyInstance;
 	beforeEach(() => {
+		slice = model;
 		resetDroppedWriteNotices();
 		Notice.notices.length = 0;
 		warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -187,12 +200,12 @@ describe('SC-619: a hover preview of a heading of a note saved with Windows line
 		document.body.innerHTML = '';
 	});
 
-	test('SC-619: the model: the hover part of a CRLF note starts with the LF of the heading line (lineStart 2), the LF note\'s on the blank line (lineStart 1)', () => {
+	test("SC-619: the model: the hover part of a CRLF note starts with the stray LF of the heading line on 1.15.1 (lineStart 2) and on the line under the heading on 1.16.1 (lineStart 1); the LF note's on the blank line (lineStart 1)", () => {
 		const crlf = hoverPart(join(TWIN(), '\r\n'), '## Tracker');
 		const lf = hoverPart(join(TWIN(), '\n'), '## Tracker');
-		// the measured texts (r1, Obsidian 1.15.1): 84 and 75 characters
-		expect(crlf.text).toBe('\n\r\n```ds-counter\r\nname: Twin\r\ncurrent_value: 5\r\n```\r\n\r\n');
-		expect(crlf.lineStart).toBe(2);
+		// the measured texts: 1.15.1 (SC-619 r1) 84 characters; 1.16.1 (SC-719 r1) 83; the LF note's 75 on both
+		expect(crlf.text).toBe(`${SLICES[model].strayLf ? '\n' : ''}\r\n\`\`\`ds-counter\r\nname: Twin\r\ncurrent_value: 5\r\n\`\`\`\r\n\r\n`);
+		expect(crlf.lineStart).toBe(SLICES[model].strayLf ? 2 : 1);
 		expect(lf.text).toBe('\n```ds-counter\nname: Twin\ncurrent_value: 5\n```\n\n');
 		expect(lf.lineStart).toBe(1);
 	});
@@ -228,11 +241,11 @@ describe('SC-619: a hover preview of a heading of a note saved with Windows line
 		expect(r.notices).toEqual([]);
 	});
 
-	test('SC-619: the fence right under the heading (no blank line: the part is the LF, then the fence): saved', async () => {
+	test('SC-619: the fence right under the heading (no blank line: the part is the stray LF (1.15.1) or nothing (1.16.1), then the fence): saved', async () => {
 		const note = ['# N', '', '## Tracker', ...CTR(5), '', '## Other', ...CTR(5), '', 'END', ''];
 		const part = hoverPart(join(note, '\r\n'), '## Tracker');
-		expect(part.text.startsWith('\n```ds-counter\r\n')).toBe(true);
-		expect(part.lineStart).toBe(1);
+		expect(part.text.startsWith(`${SLICES[model].strayLf ? '\n' : ''}\`\`\`ds-counter\r\n`)).toBe(true);
+		expect(part.lineStart).toBe(SLICES[model].strayLf ? 1 : 0);
 		const r = await run({ eol: '\r\n', drawn: note, link: 'Note#Tracker', heading: '## Tracker' });
 
 		expect(r.after).toBe(join(edited(note, 3, 6), '\r\n'));
@@ -361,26 +374,56 @@ describe('SC-619: a hover preview of a heading of a note saved with Windows line
 		expect(app.vault.getContent('Note.md')).toBe(text.replace('current_value: 5', 'current_value: 6'));
 	});
 
-	test('SC-619: a CRLF heading line over an LF-only blank line (the part starts "\\n\\n```"; the terminator read is the HEADING line\'s, not the next line\'s): saved', async () => {
-		const text = join(TWIN(), '\r\n').replace('## Tracker\r\n\r\n', '## Tracker\r\n\n');
+	/** `text` drawn in a hover of `[[Note#Tracker]]` (the current slice), + pressed: the part, the note after, the Notices and the result. */
+	async function plusInMixed(text: string) {
 		const app = new App();
 		app.vault.setFile('Note.md', text);
 		jest.spyOn(app.metadataCache, 'getFileCache').mockImplementation(() => cacheOf(app.vault.getContent('Note.md')!) as never);
 		const sec = hoverPart(text, '## Tracker');
-		expect(sec.text.startsWith('\n\n```ds-counter\r\n')).toBe(true);
 		const el = popoverEl(app, 'Note#Tracker', text);
 		const host = new ReadingModeBlockHost(new Plugin(app) as never, el, ctxOf({ current: sec }), 'ds-counter');
 		host.setMountedBody(bodyOf(5));
 		await settle();
 		host.notePersistIntent();
 		await settle();
+		const ok = await host.replaceSource(bodyOf(6), { fromView: true });
+		return { sec, ok, after: app.vault.getContent('Note.md'), notices: Notice.notices.map(String) };
+	}
 
-		expect(await host.replaceSource(bodyOf(6), { fromView: true })).toBe(true);
-		expect(app.vault.getContent('Note.md')).toBe(text.replace('current_value: 5', 'current_value: 6'));
-		expect(Notice.notices).toEqual([]);
+	// SC-719: the part of a heading hover that starts with an LF under a CRLF heading line is a stray LF on 1.15.1 and a REAL blank line on 1.16.1
+	test('SC-719 mixA: a CRLF note, its heading line over an LF-only blank line (the part starts "\\n\\n```" on 1.15.1, "\\n```" on 1.16.1: the LF is a real blank line there): saved on both slices', async () => {
+		const text = join(TWIN(), '\r\n').replace('## Tracker\r\n\r\n', '## Tracker\r\n\n');
+		const r = await plusInMixed(text);
+
+		expect(r.sec.text.startsWith(`${SLICES[model].strayLf ? '\n' : ''}\n\`\`\`ds-counter\r\n`)).toBe(true);
+		expect(r.ok).toBe(true);
+		expect(r.after).toBe(text.replace('current_value: 5', 'current_value: 6')); // the first counter only: the twin and every ending are untouched
+		expect(r.notices).toEqual([]);
 	});
 
-	// --- a known residual (ruled acceptable, SC-619 r3 LOW-1): a note whose line endings are converted from outside while its heading hover is open ---
+	test('SC-719 mixA, a single unique counter (no identical twin): saved on both slices', async () => {
+		const note = ['# N', '', 'TOP', '', '## Tracker', '', ...CTR(5), '', '## After', '', 'END', ''];
+		const text = join(note, '\r\n').replace('## Tracker\r\n\r\n', '## Tracker\r\n\n');
+		const r = await plusInMixed(text);
+
+		expect(r.ok).toBe(true);
+		expect(r.after).toBe(text.replace('current_value: 5', 'current_value: 6'));
+		expect(r.notices).toEqual([]);
+	});
+
+	test('SC-719 mixC: an LF note whose only CRLF is the heading line (the part starts "\\n\\n```" on 1.15.1, "\\n```" on 1.16.1): saved on both slices, the LF lines stay LF', async () => {
+		const text = join(TWIN(), '\n').replace('## Tracker\n', '## Tracker\r\n');
+		const r = await plusInMixed(text);
+
+		expect(r.sec.text.startsWith(`${SLICES[model].strayLf ? '\n' : ''}\n\`\`\`ds-counter\n`)).toBe(true);
+		expect(r.ok).toBe(true);
+		expect(r.after).toBe(text.replace('current_value: 5', 'current_value: 6'));
+		expect(r.notices).toEqual([]);
+	});
+
+	// --- SC-619 r3 LOW-1, closed by SC-719: a note whose line endings are converted from outside while its heading hover is open ---
+	// (before SC-719 the card's CRLF snapshot made the host drop the LF of the LF part Obsidian redrew, so + was refused until the preview was reopened;
+	// the part is now read as it is first, and it lines up with the note, on both slices: saved into the hovered counter, no Notice)
 
 	/** A CRLF note drawn in a hover of `[[Note#Tracker]]`, converted to LF from outside, the preview redrawn with the LF part (measured); returns the app, the card's host and its element. */
 	async function convertedWhileOpen() {
@@ -400,34 +443,33 @@ describe('SC-619: a hover preview of a heading of a note saved with Windows line
 		return { app, host, el, now };
 	}
 
-	test('SC-619 residual: the CRLF note converted to LF while its heading hover is open: + is refused (nothing written, the "changed on disk first" Notice), not written into the wrong counter', async () => {
+	test('SC-719 (was the SC-619 residual): the CRLF note converted to LF while its heading hover is open: + is saved into the hovered counter on both slices (the part read as it is lines up), no Notice', async () => {
 		const { app, host, now } = await convertedWhileOpen();
 		host.notePersistIntent();
 		await settle();
 
-		expect(await host.replaceSource(bodyOf(6), { fromView: true })).toBe(false);
-		expect(app.vault.getContent('Note.md')).toBe(now);
-		expect(Notice.notices.map(String)).toEqual(dropped);
+		expect(await host.replaceSource(bodyOf(6), { fromView: true })).toBe(true);
+		expect(app.vault.getContent('Note.md')).toBe(now.replace('current_value: 5', 'current_value: 6')); // the first counter only (Tracker), the converted note stays LF
+		expect(Notice.notices).toEqual([]);
 	});
 
-	test('SC-619 residual is not persistent: after the refusal the preview reopened on the LF note (a new card) saves into the hovered counter', async () => {
-		const { app, host, el, now } = await convertedWhileOpen();
+	test('SC-719: after that save the preview reopened on the LF note (a new card) saves again into the hovered counter', async () => {
+		const { app, host, now } = await convertedWhileOpen();
 		host.notePersistIntent();
 		await settle();
-		expect(await host.replaceSource(bodyOf(6), { fromView: true })).toBe(false);
-		el.closest('.hover-popover')?.remove();
-		Notice.notices.length = 0;
-		resetDroppedWriteNotices();
+		expect(await host.replaceSource(bodyOf(6), { fromView: true })).toBe(true);
+		const after = app.vault.getContent('Note.md')!;
+		document.body.innerHTML = '';
 
-		const el2 = popoverEl(app, 'Note#Tracker', now);
-		const host2 = new ReadingModeBlockHost(new Plugin(app) as never, el2, ctxOf({ current: hoverPart(now, '## Tracker') }), 'ds-counter');
-		host2.setMountedBody(bodyOf(5));
+		const el2 = popoverEl(app, 'Note#Tracker', after);
+		const host2 = new ReadingModeBlockHost(new Plugin(app) as never, el2, ctxOf({ current: hoverPart(after, '## Tracker') }), 'ds-counter');
+		host2.setMountedBody(bodyOf(6));
 		await settle();
 		host2.notePersistIntent();
 		await settle();
 
-		expect(await host2.replaceSource(bodyOf(6), { fromView: true })).toBe(true);
-		expect(app.vault.getContent('Note.md')).toBe(join(edited(TWIN(), fenceUnder(TWIN(), '## Tracker'), 6), '\n'));
+		expect(await host2.replaceSource(bodyOf(7), { fromView: true })).toBe(true);
+		expect(app.vault.getContent('Note.md')).toBe(now.replace('current_value: 5', 'current_value: 7'));
 		expect(Notice.notices).toEqual([]);
 	});
 });
