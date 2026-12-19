@@ -131,17 +131,20 @@ a plausible example." A hand-authored approximation is fine for structural/CSS f
 statblock layout, etc.) where there's no derivation logic to fool — it is NOT fine for
 anything a classifier branches on.
 
-## `npm run obsidian-lifecycle` — which Obsidian it launches (SC-719)
+## `npm run obsidian-lifecycle` — which Obsidian it launches (GitHub #323, SC-719)
 
-`obsidian-lifecycle.mjs` drives a real, headless Obsidian over CDP (the write-lifecycle scenarios; run it in `--only=<id,id,...>` parts, see the dse-verify skill). It copies one installed app asar from
-`~/.config/obsidian/obsidian-<x.y.z>.asar` into its scratch user-data dir and launches that.
+`obsidian-lifecycle.mjs` drives a real, headless Obsidian over CDP (the write-lifecycle scenarios). The 64 scenarios take about 35 minutes, so they are split into seven parts
+(`visual-harness/lifecycle-parts.mjs`; CI runs one part per job). Arguments need their `=`: a bare `--part`, `--only` or `--obsidian`, an empty value or an unknown flag is a usage error (exit 2).
 
-- **Unset (default):** the NEWEST installed asar, chosen by a real semver compare (so `1.16.1` beats `1.9.0`; a plain string sort would pick `1.9.0`).
-- **`DSE_LIFECYCLE_ASAR=<x.y.z>`:** launch exactly that version, for example `DSE_LIFECYCLE_ASAR=1.15.1 node visual-harness/obsidian-lifecycle.mjs --only=G-S108,G-S112,G-S115`.
+- **`--part=N/7`:** run part N (`N/T` must have T equal to the number of parts, 7). `--check-parts` prints the table and checks it against the scenario list without launching anything. Every run checks the table first: a scenario in no part, in two parts, a part id that is no scenario, or an empty part is exit 2. After adding a scenario, add its id to a part.
+- **`--only=<id,id,...>`:** named scenarios (not together with `--part`).
+- **Default Obsidian:** the version pinned in `visual-harness/obsidian-lifecycle.pin.mjs` (app 1.15.1 + installer 1.15.1: the newest public release; 1.16.x is Insiders-only and cannot be downloaded without a paid login). The harness fetches it through obsidian-launcher (about 365 MB) into `$OBSIDIAN_CACHE`, default `${XDG_CACHE_HOME:-~/.cache}/dse-e2e-obsidian` (the cache `npm run e2e` uses), and launches that binary and asar with `--no-sandbox` and a private `HOME`: nothing is read from `/usr/bin/obsidian` or `~/.config/obsidian`, and nothing is written there. Offline with the pin not cached, it exits 2 and prints the command that fetches it. The run fails before any scenario if the running version differs from the pin.
+- **`--obsidian=installed`:** the machine's own Obsidian as before: `/usr/bin/obsidian` (or `DSE_LIFECYCLE_BIN`) and the NEWEST `~/.config/obsidian/obsidian-<x.y.z>.asar`, chosen by a real semver compare (so `1.16.1` beats `1.9.0`). Setting `DSE_LIFECYCLE_BIN` or `DSE_LIFECYCLE_ASAR` without the flag selects this mode too. The run prints which mode it chose and why.
+- **`DSE_LIFECYCLE_ASAR=<x.y.z>`** (installed mode): launch exactly that version, for example `DSE_LIFECYCLE_ASAR=1.15.1 node visual-harness/obsidian-lifecycle.mjs --only=G-S108,G-S112,G-S115`.
   If `~/.config/obsidian/obsidian-<x.y.z>.asar` is not installed the run fails at start-up, before Obsidian is launched, with a message that lists the versions that are installed. The value must be a plain `x.y.z`. If the version Obsidian reports at start-up differs from the pin (a file named for one version that holds another), the run fails before any scenario, naming both.
-- The run prints the asar it chose (`OBSIDIAN-LIFECYCLE asar: obsidian-1.15.1.asar (pinned by DSE_LIFECYCLE_ASAR of 1.15.1, 1.16.1)`) and, once Obsidian is up, the version that is running (`OBSIDIAN-LIFECYCLE start: obsidian 1.15.1, ...`).
+- The run prints the asar it chose (`OBSIDIAN-LIFECYCLE asar: obsidian-1.15.1.asar (pinned by visual-harness/obsidian-lifecycle.pin.mjs: app 1.15.1 + installer 1.15.1; cache hit in <dir>)`) and, once Obsidian is up, the version that is running (`OBSIDIAN-LIFECYCLE start: obsidian 1.15.1 [pinned app 1.15.1 + installer 1.15.1, cache hit], ...`).
 - Scenarios whose expectation depends on the Obsidian version read it as `t.obsidianVersion`. G-S112 (a hover preview of a heading of a CRLF note) is one: Obsidian 1.15.1 starts such a preview's part with a stray LF and 1.16.1 does not (measured on those two; the 1.16.0 boundary the check uses is assumed, not measured), so its
-  first check is exact for the running version. Pin an older asar to run the 1.15 slice; nothing runs a second version for you.
+  first check is exact for the running version. The default pin (1.15.1) runs the 1.15 slice; the 1.16 slice runs only with `--obsidian=installed` on a machine that has 1.16 (an Insiders build).
 
 ## Fonts (#323)
 
