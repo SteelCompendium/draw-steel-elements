@@ -35,13 +35,16 @@ issues are on the orphan `issue-assets` branch.
 - `npm run build` -- production build (type check + minified)
 - `npm test` -- run tests (Jest: `unit` node project + `dom` jsdom project; `npx jest --selectProjects unit|dom` to run one)
 - `npm run e2e` -- functional tests in a real Obsidian (headless, own Xvfb); **a required gate before landing any change** (Scott, SC-408); see `e2e/README.md`
+- `npm run obsidian-lifecycle` -- 64 write-lifecycle scenarios in a real Obsidian (pinned 1.15.1, fetched on first run); `-- --part=N/7` runs one of seven parts; see `visual-harness/README.md`
+- `npm run shots` -- the screenshot sweep (about 12 min, 656 PNGs); `DSE_SHOTS_STRICT=1` is what CI runs
+- `npm run freeze` -- byte check of the print PNGs against `visual-harness/freeze/baseline.sha256`; run it right after a full `npm run shots`. CI runs all of these (`shots-freeze`, `lifecycle`)
 
 ## Visual harness (see it rendered)
 
 `npm run shots` renders every element through the real pipeline in Chromium and writes
 PNGs to `visual-harness/shots/` (`<element>--<theme>-<bg>.png` + galleries) — agents can
 read these to see the plugin. Narrow with `--element=/--theme=`. `npm run shot-url -- <url>
-<out.png>` screenshots any URL. Details: `visual-harness/README.md`. Fidelity is
+<out.png>` screenshots any URL. `shots` draws text with the vendored fonts in `visual-harness/fonts/` (not the host's), which is why its PNG bytes are the same on every Linux machine and `npm run freeze` can gate them in CI. Details: `visual-harness/README.md`. Fidelity is
 close-enough (vendored default-theme vars) — final QA is real Obsidian. `npm run
 obsidian-shots` produces ground-truth PNGs from a real spawned Obsidian
 (`<element>--obsidian-<theme>-<bg>.png`) — slower; use it for sign-off, the browser harness

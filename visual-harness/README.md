@@ -13,6 +13,8 @@ still real Obsidian. Spec: workspace `docs/superpowers/dse-overhaul/F4-visual-ha
     npm run shots -- --element=statblock --bg=dark # narrowed
     npm run shots -- --readonly                    # read-only affordance variants
     npm run shot-url -- https://steelcompendium.io/v2/ visual-harness/shots/v2-home.png
+    npm run freeze                                 # after a FULL shots run: byte check of the print PNGs
+    npm run obsidian-lifecycle -- --part=7/7       # one of seven parts of the real-Obsidian gate (below)
 
 (node via the workspace devbox: `devbox run -- bash -c "cd <this repo> && npm run shots"`.)
 
@@ -131,20 +133,23 @@ a plausible example." A hand-authored approximation is fine for structural/CSS f
 statblock layout, etc.) where there's no derivation logic to fool — it is NOT fine for
 anything a classifier branches on.
 
-## `npm run obsidian-lifecycle` — which Obsidian it launches (GitHub #323, SC-719)
+## Lifecycle gate: `npm run obsidian-lifecycle` (GitHub #323, SC-719)
 
-`obsidian-lifecycle.mjs` drives a real, headless Obsidian over CDP (the write-lifecycle scenarios). The 64 scenarios take about 35 minutes, so they are split into seven parts
-(`visual-harness/lifecycle-parts.mjs`; CI runs one part per job). Arguments need their `=`: a bare `--part`, `--only` or `--obsidian`, an empty value or an unknown flag is a usage error (exit 2).
+`obsidian-lifecycle.mjs` drives a real, headless Obsidian over CDP through the 64 write-lifecycle scenarios jest cannot reproduce. It starts its own Xvfb display. A full run takes about 35 minutes, so the scenarios are split into seven parts (the table is `visual-harness/lifecycle-parts.mjs`; CI runs one part per job). Passing: `OBSIDIAN-LIFECYCLE done: n/n ok, 0 failed` and exit code 0 (64/64 for a full run). Arguments need their `=`: a bare `--part`, `--only` or `--obsidian`, an empty value or an unknown flag is a usage error (exit 2).
 
-- **`--part=N/7`:** run part N (`N/T` must have T equal to the number of parts, 7). `--check-parts` prints the table and checks it against the scenario list without launching anything. Every run checks the table first: a scenario in no part, in two parts, a part id that is no scenario, or an empty part is exit 2. After adding a scenario, add its id to a part.
+- **`--part=N/7`:** run part N (`N/T` must have T equal to the number of parts, 7). Measured here: parts 1 to 7 have 21 / 16 / 9 / 4 / 7 / 4 / 3 scenarios and take about 3 to 6.5 minutes each.
+- **`--check-parts`:** print the table and check it against the scenario list without launching anything (`test` in CI runs it).
+- **The part table is a drift guard.** Every run, in every mode, checks the table before it starts anything: a scenario in no part, a scenario in two parts, a part id that is no scenario, or an empty part is exit 2 naming the id. **When you add a scenario, add its id to exactly one part in `lifecycle-parts.mjs`**, or every run exits 2. The CI matrix lists part numbers only, never scenario ids.
 - **`--only=<id,id,...>`:** named scenarios (not together with `--part`).
-- **Default Obsidian:** the version pinned in `visual-harness/obsidian-lifecycle.pin.mjs` (app 1.15.1 + installer 1.15.1: the newest public release; 1.16.x is Insiders-only and cannot be downloaded without a paid login). The harness fetches it through obsidian-launcher (about 365 MB) into `$OBSIDIAN_CACHE`, default `${XDG_CACHE_HOME:-~/.cache}/dse-e2e-obsidian` (the cache `npm run e2e` uses), and launches that binary and asar with `--no-sandbox` and a private `HOME`: nothing is read from `/usr/bin/obsidian` or `~/.config/obsidian`, and nothing is written there. Offline with the pin not cached, it exits 2 and prints the command that fetches it. The run fails before any scenario if the running version differs from the pin.
-- **`--obsidian=installed`:** the machine's own Obsidian as before: `/usr/bin/obsidian` (or `DSE_LIFECYCLE_BIN`) and the NEWEST `~/.config/obsidian/obsidian-<x.y.z>.asar`, chosen by a real semver compare (so `1.16.1` beats `1.9.0`). Setting `DSE_LIFECYCLE_BIN` or `DSE_LIFECYCLE_ASAR` without the flag selects this mode too. The run prints which mode it chose and why.
+- **Default Obsidian:** the version pinned in `visual-harness/obsidian-lifecycle.pin.mjs` (app 1.15.1 + installer 1.15.1, Electron 43 / Chrome 150: the newest public release; 1.16.x is Insiders-only and cannot be downloaded without a paid login, so it cannot be the same for everyone). The harness fetches it through obsidian-launcher (about 365 MB, no token) into `$OBSIDIAN_CACHE`, default `${XDG_CACHE_HOME:-~/.cache}/dse-e2e-obsidian` (the cache `npm run e2e` uses; e2e keeps its own pin, 1.14.4), and launches that binary and asar with `--no-sandbox` and a private `HOME`: nothing is read from `/usr/bin/obsidian` or `~/.config/obsidian`, and nothing is written there. Offline with the pin not cached, it exits 2 and prints the command that fetches it. The run fails before any scenario if the running version differs from the pin. The harness is Linux-only (Xvfb); on another system the default mode exits 2.
+- **`--obsidian=installed`:** the machine's own Obsidian: `/usr/bin/obsidian` (or `DSE_LIFECYCLE_BIN`) and the NEWEST `~/.config/obsidian/obsidian-<x.y.z>.asar`, chosen by a real semver compare (so `1.16.1` beats `1.9.0`). Setting `DSE_LIFECYCLE_BIN` or `DSE_LIFECYCLE_ASAR` without the flag selects this mode too (`--obsidian=pinned` with either set is exit 2). The run prints which mode it chose and why. CI never runs this mode.
 - **`DSE_LIFECYCLE_ASAR=<x.y.z>`** (installed mode): launch exactly that version, for example `DSE_LIFECYCLE_ASAR=1.15.1 node visual-harness/obsidian-lifecycle.mjs --only=G-S108,G-S112,G-S115`.
   If `~/.config/obsidian/obsidian-<x.y.z>.asar` is not installed the run fails at start-up, before Obsidian is launched, with a message that lists the versions that are installed. The value must be a plain `x.y.z`. If the version Obsidian reports at start-up differs from the pin (a file named for one version that holds another), the run fails before any scenario, naming both.
+- **Other environment variables:** `OBSIDIAN_CACHE` (where the pin is cached), `XVFB_BIN` (an Xvfb binary), `DSE_LIFECYCLE_PORT` (a fixed CDP port; unset, the OS picks a free one), `DSE_LIFECYCLE_BUNDLE` (a directory holding `main.js`, `styles.css`, `manifest.json`; default: this repo).
 - The run prints the asar it chose (`OBSIDIAN-LIFECYCLE asar: obsidian-1.15.1.asar (pinned by visual-harness/obsidian-lifecycle.pin.mjs: app 1.15.1 + installer 1.15.1; cache hit in <dir>)`) and, once Obsidian is up, the version that is running (`OBSIDIAN-LIFECYCLE start: obsidian 1.15.1 [pinned app 1.15.1 + installer 1.15.1, cache hit], ...`).
 - Scenarios whose expectation depends on the Obsidian version read it as `t.obsidianVersion`. G-S112 (a hover preview of a heading of a CRLF note) is one: Obsidian 1.15.1 starts such a preview's part with a stray LF and 1.16.1 does not (measured on those two; the 1.16.0 boundary the check uses is assumed, not measured), so its
-  first check is exact for the running version. The default pin (1.15.1) runs the 1.15 slice; the 1.16 slice runs only with `--obsidian=installed` on a machine that has 1.16 (an Insiders build).
+  first check is exact for the running version. The default pin (1.15.1) runs the 1.15 slice; the 1.16 slice runs only with `--obsidian=installed` on a machine that has 1.16 (an Insiders build). Nothing in CI covers it.
+- **History.** Before #323 this gate used the Obsidian installed on the maintainer's machine, an installer 1.1.16 (Electron 21, Chrome 106), so every number measured before then is from Chrome 106. The pinned Obsidian runs Chrome 150. Two assertions changed for it: G-S52 (d) compares the fractional growth of the embed with the whole-pixel `scrollTop` within 1 px (Chrome 106 landed on 109 px of an actual 109.55, Chrome 150 on 110), and `t.ev` keeps its promise in a per-call CDP object group (a promise it held in the default group was collected on Electron 43).
 
 ## Fonts (#323)
 
@@ -176,33 +181,52 @@ own** fontconfig, and hands it to the browser as the whole `FONTCONFIG_*` enviro
 - **Linux only.** On macOS/Windows Chromium has no fontconfig: the line says `NOT PORTABLE`
   and the bytes cannot match the Linux baseline there; use the CI result. (`parity`,
   `docs-shots`, `shot-url` and the Obsidian camera still read the host's fonts.)
-- **`npm run freeze` is the byte check** — run it after a full `npm run shots`
-  (`--allow-missing` after a narrowed `--element=` run). CI runs both in the `shots-freeze`
-  job.
+- **The byte check** is `npm run freeze`, described next.
 
-## `npm run freeze` and strict mode (#323)
+## Freeze: `npm run freeze` (#323)
 
-**Freeze.** `npm run freeze` checks `shots/` against `freeze/baseline.sha256`: every listed
-`*--steel-print.png` / `*--steel-realprint.png` must be byte-identical (a differing or, in a
-full run, a missing listed file fails; `--allow-missing` is for a narrowed `--element=` run).
-A produced frozen-class file with no baseline line is reported and warned about, not failed
-(a new fixture). `--print-lines` prints paste-ready `<sha256>  <name>` lines for the
-mismatched and unbaselined files and never writes anything. **Never edit an existing baseline
-line to make a mismatch go away**: a changed line is a rebaseline and needs the maintainer's
-explicit approval; adding a line for a new fixture is a widening (the unbaselined list tells
-you which). Header of `freeze/check.mjs` has the full semantics.
+**What is frozen.** Every `*--steel-print.png` (the on-screen print twin) and `*--steel-realprint.png`
+(real `@media print`) that a full `npm run shots` writes: 320 files today. `freeze/baseline.sha256`
+(in this repo, next to `freeze/check.mjs`) lists one `<sha256>  <name>` line per file. It is versioned
+with the fixtures, so a branch that moves the bytes carries the baseline change in the same diff.
 
-**Strict.** `DSE_SHOTS_STRICT=1 npm run shots` (what CI runs) turns the soft-degrading paths
-into failures: an app.css source whose bytes are not the pinned ones (accepted:
-`pinned-fetch`, `pinned-cache`, and `installed-pinned` — the installed Obsidian when it IS
-the pinned version and its sheet hash-verifies; rejected: `installed-fallback`, nothing
-resolved), the pinned emoji font being unavailable (the message names `npm run emoji-font`),
-any sweep that printed `SKIPPED`, and the host-copy pin printing `PARTIAL` (no
-`~/.config/obsidian/obsidian-<x.y.z>.asar` at 1.15.0 or newer, so the button host model was
-never compared with Obsidian; the run stops there and the message names what to provide; CI
-fetches the app asar the lifecycle gate is pinned to into that place). A full run ends with one
-line, `shots strict: OK (0 skipped gates; app.css pinned-cache; emoji font pinned-cache;
-host-copy pin OK)`. Off by default: a local run without such an asar still passes with `PARTIAL`.
+**Running it.** After a full `npm run shots`, run `npm run freeze`. Passing: `freeze OK (N/N frozen print PNGs byte-identical ...)`, exit code 0.
+
+| Case | Result |
+|---|---|
+| a listed file has different bytes | exit 1, the names are listed |
+| a listed file was not produced | exit 1 in a full run; `--allow-missing` makes it "not produced, not fatal" (and says so) for a narrowed `--element=` run |
+| a produced frozen-class file has no line | exit 0, counted and named; under GitHub Actions also a `::warning::` (a new fixture) |
+| no shots directory, or an unreadable, malformed, empty or duplicated baseline | exit 2 |
+
+`--print-lines` prints paste-ready `<sha256>  <name>` lines for the mismatched and the unbaselined
+files (the summary goes to stderr) and never writes anything. `--collect=<dir>` copies the
+mismatched PNGs and those lines into `<dir>` (CI uploads it). The header of `freeze/check.mjs` has the full semantics.
+
+**Never edit an existing baseline line to make a mismatch go away.** A changed line is a
+rebaseline: it needs the maintainer's explicit approval, and the commit that changes it cites
+that approval. Adding a line for a new fixture is a widening and needs none (the unbaselined list
+names the files). A contributor's PR that moves print bytes says so and why; the maintainer decides.
+
+**Why the bytes are the same on every Linux machine:** see "Fonts" above. On macOS and Windows they are not, so the freeze check
+means nothing there; use the CI result (`shots-freeze`).
+
+## Strict mode: `DSE_SHOTS_STRICT=1` (#323)
+
+`DSE_SHOTS_STRICT=1 npm run shots` turns the soft-degrading paths into failures. CI runs it; it is off by default.
+It fails (exit 1, with a `shots strict: FAIL (...)` line) on:
+
+- an app.css source whose bytes are not the pinned ones (accepted: `pinned-fetch`, `pinned-cache`, and `installed-pinned`, the
+  installed Obsidian when it IS the pinned version and its sheet hash-verifies; rejected: `installed-fallback`, nothing resolved);
+- the pinned emoji font being unavailable (the message names `npm run emoji-font`);
+- any sweep that printed `SKIPPED`;
+- the host-copy pin printing `PARTIAL`: no `~/.config/obsidian/obsidian-<x.y.z>.asar` at 1.15.0 or newer, so the button host
+  model was never compared with Obsidian. The run stops there and the message names what to provide.
+
+What CI provides so that none of these trips: network access for the two pinned downloads (cached with `actions/cache`, and sha256-verified whatever the cache holds), and the
+app asar the lifecycle gate is pinned to, fetched with obsidian-launcher into `~/.config/obsidian/`. A full strict run ends with one
+line, `shots strict: OK (0 skipped gates; app.css pinned-cache; emoji font pinned-cache; host-copy pin OK)`.
+A local run without such an asar still passes with `PARTIAL` unless strict is on.
 
 ## v1 limits (spec §"Out of scope")
 
