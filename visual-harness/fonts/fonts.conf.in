@@ -1,0 +1,52 @@
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<!--
+  The shots harness's OWN fontconfig (#323). shoot.mjs fills in the two placeholders below,
+  writes the result to visual-harness/dist/fonts.conf and starts Chromium with
+  FONTCONFIG_FILE pointing at it, so the frozen print PNGs do not depend on the host's
+  fonts or its fontconfig settings. See README.md next to this file.
+
+  - ONE font directory (the files next to this template). No system or per-user font
+    directory, and NO include of the distro's conf.d rules.
+  - Rendering parameters are stated, not inherited: grayscale antialiasing, slight hinting,
+    no subpixel (rgba none). The old maintainer baseline was rendered with exactly these.
+  - The generic names and the two metric-compatible names the pages ask for resolve to
+    the vendored files.
+
+  @FONT_DIR@  absolute path of this directory      @CACHE_DIR@  a writable cache directory
+-->
+<fontconfig>
+  <dir>@FONT_DIR@</dir>
+  <cachedir>@CACHE_DIR@</cachedir>
+
+  <!-- Rendering parameters, applied to every font. -->
+  <match target="font">
+    <edit name="antialias" mode="assign"><bool>true</bool></edit>
+    <edit name="hinting" mode="assign"><bool>true</bool></edit>
+    <edit name="hintstyle" mode="assign"><const>hintslight</const></edit>
+    <edit name="autohint" mode="assign"><bool>false</bool></edit>
+    <edit name="rgba" mode="assign"><const>none</const></edit>
+    <edit name="lcdfilter" mode="assign"><const>lcddefault</const></edit>
+    <edit name="embeddedbitmap" mode="assign"><bool>true</bool></edit>
+  </match>
+
+  <!-- Any family that is not itself one of the three generics (system-ui, ui-sans-serif,
+       -apple-system, "Segoe UI", ...) ends up on sans-serif: the distro's 49-sansserif.conf. -->
+  <match target="pattern">
+    <test qual="all" name="family" compare="not_eq"><string>sans-serif</string></test>
+    <test qual="all" name="family" compare="not_eq"><string>serif</string></test>
+    <test qual="all" name="family" compare="not_eq"><string>monospace</string></test>
+    <edit name="family" mode="append_last"><string>sans-serif</string></edit>
+  </match>
+
+  <!-- Generic families. -->
+  <alias binding="same"><family>sans-serif</family><prefer><family>DejaVu Sans</family></prefer></alias>
+  <alias binding="same"><family>serif</family><prefer><family>DejaVu Serif</family></prefer></alias>
+  <alias binding="same"><family>monospace</family><prefer><family>DejaVu Sans Mono</family></prefer></alias>
+
+  <!-- Obsidian's print block ends its stack in 'Arial' (--font-print); Chromium accepts a
+       metric-compatible face for it. Liberation Sans is the one the GitHub runner has, and
+       draws the same pixels as the Arimo this maintainer's machine used to resolve it to. -->
+  <alias binding="same"><family>Arial</family><prefer><family>Liberation Sans</family></prefer></alias>
+  <alias binding="same"><family>Helvetica</family><prefer><family>Liberation Sans</family></prefer></alias>
+</fontconfig>

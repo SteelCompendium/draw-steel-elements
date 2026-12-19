@@ -1,0 +1,134 @@
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+// #323: the shots harness's own fontconfig (`visual-harness/hermetic-fonts.mjs`). It is an ESM
+// `.mjs` module and this repo's jest config has no ESM support, so — like
+// `captureViewport.test.ts` — these tests spawn a real `node --input-type=module` subprocess
+// and read back JSON.
+
+const repoRoot = path.resolve(__dirname, '../../..');
+const mod = path.join(repoRoot, 'visual-harness/hermetic-fonts.mjs');
+const fontsDir = path.join(repoRoot, 'visual-harness/fonts');
+
+function run(expr: string): any {
+	const stdout = execFileSync(
+		'node',
+		[
+			'--input-type=module',
+			'-e',
+			`import * as m from ${JSON.stringify(mod)};
+			 const r = await (async () => (${expr}))();
+			 console.log(JSON.stringify(r));`,
+		],
+		{ cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }, // keep the expected-throw stderr out of jest's output
+	);
+	return JSON.parse(stdout.trim().split('\n').pop() as string);
+}
+
+const H1 = 'a'.repeat(64);
+const H2 = 'b'.repeat(64);
+
+describe('#323 — the harness fontconfig', () => {
+	it('parses sha256sum lines and rejects a malformed or duplicated one', () => {
+		expect(run(`[...m.parseSha256Sums("${H1}  A.ttf\\n${H2} *B.ttf\\n\\n")]`)).toEqual([
+			['A.ttf', H1],
+			['B.ttf', H2],
+		]);
+		expect(() => run(`m.parseSha256Sums("nothex  A.ttf")`)).toThrow();
+		expect(() => run(`m.parseSha256Sums("${H1}  A.ttf\\n${H2}  A.ttf")`)).toThrow();
+	});
+
+	it('compareManifest: silent when files and manifest agree, names a missing, altered or unlisted font', () => {
+		const ok = `m.compareManifest(new Map([["A.ttf","${H1}"]]), new Map([["A.ttf","${H1}"]]))`;
+		expect(run(ok)).toEqual([]);
+		const bad = run(
+			`m.compareManifest(new Map([["A.ttf","${H1}"],["B.ttf","${H1}"]]), new Map([["A.ttf","${H2}"],["C.ttf","${H1}"]]))`,
+		);
+		expect(bad).toHaveLength(3);
+		expect(bad.join('\n')).toMatch(/sha256 differs: A\.ttf/);
+		expect(bad.join('\n')).toMatch(/missing: B\.ttf/);
+		expect(bad.join('\n')).toMatch(/not in SHA256SUMS: C\.ttf/);
+	});
+
+	it('renderFontsConf fills both placeholders and XML-escapes the paths', () => {
+		const out: string = run(`m.renderFontsConf("<dir>@FONT_DIR@</dir><cachedir>@CACHE_DIR@</cachedir><dir>@FONT_DIR@</dir>", "/a&b/<f>", "/c")`);
+		expect(out).toBe('<dir>/a&amp;b/&lt;f&gt;</dir><cachedir>/c</cachedir><dir>/a&amp;b/&lt;f&gt;</dir>');
+	});
+
+	it('the committed template is hermetic: one font dir, no conf.d include, rgba none, no machine path', () => {
+		const tpl = fs.readFileSync(path.join(fontsDir, 'fonts.conf.in'), 'utf8');
+		expect(tpl.match(/<dir>/g)).toHaveLength(1);
+		expect(tpl).not.toMatch(/<include/);
+		expect(tpl).not.toMatch(/\/usr\/|\/home\/|~\/|\.local|\.fonts/);
+		expect(tpl).toMatch(/name="rgba"[^>]*><const>none</);
+	});
+
+	it('the vendored files match SHA256SUMS exactly (nothing missing, altered or unlisted) and are listed in the README', () => {
+		const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-'));
+		try {
+			const res = run(`(() => { const r = m.prepareHermeticFonts({ platform: 'linux', distDir: ${JSON.stringify(dist)} });
+				return { portable: r.portable, fileCount: r.fileCount, line: r.line, env: r.env && { f: r.env.FONTCONFIG_FILE, p: r.env.FONTCONFIG_PATH } }; })()`);
+			expect(res.portable).toBe(true);
+			expect(res.fileCount).toBe(10);
+			expect(res.line).toMatch(/^shots fonts: harness fontconfig \(10 files/);
+			const conf = fs.readFileSync(res.env.f, 'utf8');
+			expect(conf).toContain(`<dir>${fontsDir}</dir>`);
+			expect(res.env.f.startsWith(dist)).toBe(true);
+			const readme = fs.readFileSync(path.join(fontsDir, 'README.md'), 'utf8');
+			for (const line of fs.readFileSync(path.join(fontsDir, 'SHA256SUMS'), 'utf8').trim().split('\n')) {
+				const [hash, name] = line.split(/\s+/);
+				expect(readme).toContain(`\`${name}\``);
+				expect(readme).toContain(hash);
+			}
+		} finally {
+			fs.rmSync(dist, { recursive: true, force: true });
+		}
+	});
+
+	it('a missing or altered vendored font fails the run instead of falling back', () => {
+		const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-bad-'));
+		try {
+			for (const f of fs.readdirSync(fontsDir)) fs.copyFileSync(path.join(fontsDir, f), path.join(tmp, f));
+			const call = `m.prepareHermeticFonts({ platform: 'linux', fontsDir: ${JSON.stringify(tmp)}, distDir: ${JSON.stringify(path.join(tmp, 'd'))} }).fileCount`;
+			expect(run(call)).toBe(10);
+			fs.appendFileSync(path.join(tmp, 'DejaVuSans.ttf'), 'x'); // altered
+			expect(() => run(call)).toThrow(/sha256 differs: DejaVuSans\.ttf/);
+			fs.copyFileSync(path.join(fontsDir, 'DejaVuSans.ttf'), path.join(tmp, 'DejaVuSans.ttf'));
+			fs.rmSync(path.join(tmp, 'LiberationSans-Bold.ttf')); // missing
+			expect(() => run(call)).toThrow(/missing: LiberationSans-Bold\.ttf/);
+		} finally {
+			fs.rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it('off Linux it says the bytes are not portable and returns no env (carries on)', () => {
+		const r = run(`m.prepareHermeticFonts({ platform: 'darwin' })`);
+		expect(r.portable).toBe(false);
+		expect(r.env).toBeNull();
+		expect(r.line).toMatch(/NOT PORTABLE on darwin/);
+	});
+
+	it('the browser env drops a FONTCONFIG_FILE the caller exported', () => {
+		const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-env-'));
+		try {
+			const stdout = execFileSync(
+				'node',
+				[
+					'--input-type=module',
+					'-e',
+					`import { prepareHermeticFonts } from ${JSON.stringify(mod)};
+					 const e = prepareHermeticFonts({ platform: 'linux', distDir: ${JSON.stringify(dist)} }).env;
+					 console.log(JSON.stringify({ f: e.FONTCONFIG_FILE, sysroot: e.FONTCONFIG_SYSROOT ?? null }));`,
+				],
+				{ cwd: repoRoot, encoding: 'utf8', env: { ...process.env, FONTCONFIG_FILE: '/hostile/fonts.conf', FONTCONFIG_SYSROOT: '/hostile' } },
+			);
+			const out = JSON.parse(stdout.trim().split('\n').pop() as string);
+			expect(out.f).toBe(path.join(dist, 'fonts.conf'));
+			expect(out.sysroot).toBeNull();
+		} finally {
+			fs.rmSync(dist, { recursive: true, force: true });
+		}
+	});
+});
