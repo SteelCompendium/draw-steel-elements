@@ -6,7 +6,7 @@
 import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import {
-	clearNotices, clickRow, drawn, editorState, expectNoList, leaveBlock, listRows, noticeTexts, openEditor, pressList, savedText, scaffoldOf, selectedListRow, setCursor, spliced, toReading, typeKeys, underPrefix, waitList, waitNoList,
+	clearNotices, clickRow, drawn, editorState, expectNoList, leaveBlock, listRows, noticeTexts, openEditor, pressList, savedText, scaffoldOf, setCursor, spliced, toReading, typeKeys, underPrefix, waitList, waitNoList, waitSelectedRow,
 } from '../../driver/authoring';
 import { existingBlocksIntactProblem } from '../../driver/authoringIntact';
 import { advertised, el } from '../../driver/authoringTrips';
@@ -82,9 +82,9 @@ describe('/ds suggest: accept', () => {
 		await waitList(13);
 		await pressList('ArrowDown');
 		await pressList('ArrowDown');
-		expect(await selectedListRow()).toBe(2);
+		await waitSelectedRow(2);
 		await pressList('ArrowUp');
-		expect(await selectedListRow()).toBe(1);
+		await waitSelectedRow(1);
 		await pressList('Enter');
 		await expectNoList(); // SC-682: the pick closes the list; nothing is sent to dismiss it
 		expect(await savedText(rel)).toBe(spliced(before, { line: 1, ch: 2 }, undefined, underPrefix(scaffoldOf('skills', 'ds-skills'), '  ')));

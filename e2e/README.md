@@ -61,8 +61,8 @@ that PR's run in progress; pushes to `main` / `develop` are never cancelled. `np
 (preinstalled on the image), so the job has no build, apt or `DISPLAY` step; `wdio-obsidian-service` launches Obsidian
 with `--no-sandbox` on Linux, so Ubuntu 24.04's restriction on unprivileged user namespaces does not matter.
 
-- **No retries.** No retry wrapper, no `continue-on-error`, `specFileRetries: 0`. A known flake (INIT-W10, SC-654;
-  SET-X03 / SET-X04, SC-657) turns the job red like any other failure.
+- **No retries.** No retry wrapper, no `continue-on-error`, `specFileRetries: 0`. A known flake (INIT-W10, SC-654)
+  turns the job red like any other failure.
 - **Failure artifact.** On failure (or cancellation) the job uploads `e2e/.out/` as the artifact `e2e-out-<run attempt>` (14 days): `<run>/<test-id>/`
   holds `screenshot.png`, the DOM, the note before / after / diff, `events.json` and a vault copy, exactly as on your own
   machine. Download it from the run's Summary page.
@@ -241,6 +241,8 @@ it('[STAM-X01] what a user sees happen', async () => {
   (driving one is flagged by the gate). Repeated nodes: `control('recov.marker', { nth: 4 })`.
 - Negative checks: `dse.expectNoWrite(path, action)` waits for write-idle, never sleeps. Never `sleep`; wait
   for a state. No retries: a flake is a bug.
+- **Menus.** Before a key for an open Obsidian menu, wait with `dse.waitForMenu()`, not for `.menu` in the DOM: Obsidian draws the menu
+  up to 15 ms before it listens for its keys, and drops a key sent in between (#299).
 - **Known bugs.** `knownBug('SC-123', '[ID] correct behaviour', fn, { failsWith: /msg/ })` encodes the
   CORRECT behaviour; it passes while `fn` fails and FAILS the moment it passes ("known bug SC-123 appears
   fixed - remove the marker"). Pin today's behaviour of something a ticket has

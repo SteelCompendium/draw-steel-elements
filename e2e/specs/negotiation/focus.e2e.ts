@@ -14,7 +14,7 @@ describe('negotiation: keyboard focus after a save', () => {
 		const menu = root.control('negotiation.menu');
 		await dse.tabTo(menu, TABS);
 		await dse.press('Enter', menu);
-		await dse.waitFor(`document.querySelectorAll('.menu').length === 1`, 'the menu to open');
+		await dse.waitForMenu();
 		await dse.press('ArrowDown');
 		await dse.waitForWrite(BASIC, () => dse.press('Enter', dse.aimedAt('negotiation.menu.reset')));
 		await dse.settle();
@@ -33,7 +33,7 @@ describe('negotiation: keyboard focus after a save', () => {
 		expect(patienceOf(await blockOf(BASIC))).toBe(3);
 		expect(await focusState()).toMatchObject({ inCard: true, ctl: 'negotiation.menu' });
 		await dse.press('Enter', root.control('negotiation.menu')); // the landed button is the live one, not a stale node
-		await dse.waitFor(`document.querySelectorAll('.menu').length === 1`, 'the menu to open again');
+		await dse.waitForMenu('the menu to open again');
 		await dse.press('Escape');
 		await dse.waitFor(`document.querySelectorAll('.menu').length === 0`, 'the menu to close');
 	});

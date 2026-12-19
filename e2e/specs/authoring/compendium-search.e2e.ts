@@ -9,8 +9,8 @@ import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import { releaseStub } from '../../driver/settingsDrive';
 import {
-	ABILITY, buttonClick, drawn, editorState, GOBLIN, indexedCount, installCompendium, KIT, leaveBlock, MALICE, modifierClick, openEditor, palette, pressSearch, savedText, searchFor, searchRows,
-	selectedSearchRow, spliced, toReading, waitSearchClosed,
+	ABILITY, buttonClick, drawn, editorState, expectInserted, GOBLIN, indexedCount, installCompendium, KIT, leaveBlock, MALICE, modifierClick, openEditor, palette, pressSearch, savedText, searchFor, searchRows,
+	selectedSearchRow, spliced, toReading, waitSearchClosed, waitSelectedRow,
 } from '../../driver/authoring';
 import { goldenSnapshot, sameDataAsJest, CURSOR, NOTE_BEFORE } from '../../driver/authoringTrips';
 
@@ -107,10 +107,11 @@ describe('compendium search: the reference command', () => {
 		expect(hits.map((r) => `${r.name} [${r.type}]`).sort()).toEqual(['Hit and Run [ability]', 'Hit and Run [feature]']);
 		expect(await selectedSearchRow()).toBe(0);
 		await pressSearch('ArrowDown');
-		expect(await selectedSearchRow()).toBe(1);
+		await waitSelectedRow(1, selectedSearchRow);
 		await pressSearch('ArrowUp');
-		expect(await selectedSearchRow()).toBe(0);
+		await waitSelectedRow(0, selectedSearchRow);
 		await pressSearch('ArrowDown');
+		await waitSelectedRow(1, selectedSearchRow);
 		await pressSearch('Enter');
 		await waitSearchClosed();
 		// the second row, whichever of the two it is: a typed `ds-feature` reference to ITS code
@@ -165,7 +166,7 @@ describe('compendium search: the snapshot command', () => {
 		await searchFor('stinker', 1);
 		await dse.click(dse.control(RESULT, { nth: 0 }));
 		await waitSearchClosed();
-		expect(await savedText(rel)).toBe(spliced(NOTE_BEFORE, CURSOR, undefined, goldenSnapshot('goblin-stinker')));
+		await expectInserted(rel, spliced(NOTE_BEFORE, CURSOR, undefined, goldenSnapshot('goblin-stinker')));
 		expect(sameDataAsJest('goblin-stinker', goldenSnapshot('goblin-stinker'))).toBe(true);
 		await leaveBlock(1);
 		expect(await drawn('live-preview')).toEqual({ roots: ['statblock'], errors: [] });
@@ -177,7 +178,7 @@ describe('compendium search: the snapshot command', () => {
 		await searchFor('malice', 1);
 		await pressSearch('Enter');
 		await waitSearchClosed();
-		expect(await savedText(rel)).toBe(spliced(NOTE_BEFORE, CURSOR, undefined, goldenSnapshot('devil-malice')));
+		await expectInserted(rel, spliced(NOTE_BEFORE, CURSOR, undefined, goldenSnapshot('devil-malice')));
 		expect(sameDataAsJest('devil-malice', goldenSnapshot('devil-malice'))).toBe(true);
 		await toReading(rel);
 		expect(await drawn('reading')).toEqual({ roots: ['featureblock'], errors: [] });
@@ -190,7 +191,7 @@ describe('compendium search: the snapshot command', () => {
 		await searchFor('coat', 1);
 		await modifierClick(0, 'Control');
 		await waitSearchClosed();
-		expect(await savedText(rel)).toBe(spliced(NOTE_BEFORE, CURSOR, undefined, goldenSnapshot('coat-the-blade')));
+		await expectInserted(rel, spliced(NOTE_BEFORE, CURSOR, undefined, goldenSnapshot('coat-the-blade')));
 		expect(sameDataAsJest('coat-the-blade', goldenSnapshot('coat-the-blade'))).toBe(true);
 		expect(await dse.page<number>(`document.querySelectorAll('.notice').length`)).toBe(0);
 		await leaveBlock(1);
@@ -206,7 +207,7 @@ describe('compendium search: the snapshot command ignores Shift too', () => {
 		await searchFor('stinker', 1);
 		await modifierClick(0, 'Shift');
 		await waitSearchClosed();
-		expect(await savedText(rel)).toBe(spliced(NOTE_BEFORE, CURSOR, undefined, goldenSnapshot('goblin-stinker')));
+		await expectInserted(rel, spliced(NOTE_BEFORE, CURSOR, undefined, goldenSnapshot('goblin-stinker')));
 		expect(await dse.page<number>(`document.querySelectorAll('.notice').length`)).toBe(0);
 		await toReading(rel);
 		expect(await drawn('reading')).toEqual({ roots: ['statblock'], errors: [] });
