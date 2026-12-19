@@ -9,7 +9,7 @@
 
 ## Running the checks
 
-Problems with `tsc`, `lint`, `lint:review`, `jest` and `e2e` themselves (the list is in
+Problems with `tsc`, `lint`, `lint:review`, `jest`, `e2e`, `obsidian-lifecycle`, `shots` and `freeze` themselves (the list is in
 [development.md](development.md#checks-before-a-pull-request)), not with the plugin.
 
 ### Jest fails with "X is not a function" on code you just changed
@@ -77,6 +77,40 @@ code is 2 for usage and environment errors, 1 for failed tests.
 
 **Fix:** read the first lines of its output. Install Xvfb (or use `devbox shell`, which provides it); on macOS or
 Windows run the other four checks and leave e2e to CI.
+
+### `npm run obsidian-lifecycle` exits 2: the pinned Obsidian is not cached and there is no network
+
+**Cause:** the default mode needs Obsidian 1.15.1 (app and installer), and downloads it once. Offline with an empty cache,
+it stops before any scenario and prints the command that fetches it.
+
+**Fix:** go online and run what it prints, `npx obsidian-launcher download desktop -v 1.15.1 -i 1.15.1 -c <cache dir>`
+(the cache dir is `~/.cache/dse-e2e-obsidian` unless `OBSIDIAN_CACHE` is set), or just run `npm run obsidian-lifecycle` again online.
+Always pass `-i`: without it the launcher picks the earliest installer. `-- --obsidian=installed` runs the Obsidian installed on your machine instead.
+
+### `npm run obsidian-lifecycle` exits 2 naming a scenario id
+
+**Cause:** the part table (`visual-harness/lifecycle-parts.mjs`) does not match the scenario list: a scenario in no part or in two parts,
+an id that is not a scenario, or an empty part.
+
+**Fix:** put the id in exactly one part, or remove the stale id. `npm run obsidian-lifecycle -- --check-parts` checks it without launching anything.
+
+### `npm run shots` warns `emoji UNAVAILABLE`, or fails with `shots strict: FAIL (the pinned emoji font is unavailable ...)`
+
+**Cause:** the emoji font (Noto Color Emoji, 10.6 MB) is fetched on first use and is not cached, and there is no network. Without it the
+10 `featureblock*--steel-dark/light.png` shots draw their icons as boxes. A default run only warns; strict mode (CI) fails.
+
+**Fix:** go online and run `npm run emoji-font`. `npm run host-css` does the same for Obsidian's `app.css`.
+
+### `npm run freeze` fails after I changed nothing
+
+**Cause:** check these in order. (1) The shots were not from a FULL `npm run shots`: a narrowed run (`--element=`, `--bg=`) leaves
+the listed files unproduced, which fails; run the full sweep, or use `npm run freeze -- --allow-missing` for a narrowed run. (2) The shots on disk
+are from before your last change or from another branch: run `npm run shots` again. (3) Playwright's Chromium differs from the lockfile's:
+run `npm ci` and `npx playwright install chromium`. (4) You are not on Linux: the bytes cannot match (see "macOS and Windows" in
+[`CONTRIBUTING.md`](../CONTRIBUTING.md)). The first lines of the `npm run shots` output show `shots fonts: harness fontconfig ... (12 vendored files ...)` when the vendored fonts are in force; if it
+says `NOT PORTABLE` you are not on Linux.
+
+**Fix:** the freeze output names the files. Do not edit `visual-harness/freeze/baseline.sha256` to make them match: if the change to print output is intended, say so in the PR and let the maintainer decide.
 
 ## Known Issues
 

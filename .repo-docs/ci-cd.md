@@ -5,7 +5,7 @@
 | Trigger | What it does | Config file |
 |---------|-------------|-------------|
 | Push to `main` or `master` | Builds and deploys MkDocs documentation to gh-pages | `.github/workflows/ci.yml` |
-| Push to `main` or `develop`, and every pull request | **Plugin CI**: the `test` job and the `e2e` job below | `.github/workflows/plugin-ci.yml` |
+| Push to `main` or `develop`, and every pull request | **Plugin CI**: the `test`, `e2e`, `shots-freeze`, `lifecycle-part` (7 cells) and `lifecycle` jobs below | `.github/workflows/plugin-ci.yml` |
 
 Plugin builds and releases are done locally via the justfile; CI does not publish them.
 
@@ -21,13 +21,46 @@ Steps run in this order, and every one is a hard gate (no `continue-on-error`):
    log but do not fail the step, and there is no `--max-warnings` cap.
 5. `npm test -- --ci` (jest)
 6. `npm run build-no-check` (the bundle must build)
-7. Playwright Chromium install, then `npm run parity` (Steel theme parity against the committed
+7. `node visual-harness/obsidian-lifecycle.mjs --check-parts`: every lifecycle scenario is in exactly one
+   of the seven parts (exit 2 names the id that is not)
+8. Playwright Chromium install, then `npm run parity` (Steel theme parity against the committed
    site baseline)
 
 ### Plugin CI: `e2e` job
 
 Runs the full `npm run e2e -- --shards=4` in a real Obsidian on `ubuntu-24.04`, in parallel with
 `test`. See `e2e/README.md` (CI section) for the cache, timeouts and failure artifact.
+
+### Plugin CI: `shots-freeze` job
+
+`npm run shots` with `DSE_SHOTS_STRICT=1`, then `npm run freeze` (320 print PNGs byte-identical to
+`visual-harness/freeze/baseline.sha256`). One job because the PNGs are about 270 MB. Measured on
+GitHub: 9m55s to 11m30s. The sweep runs on the vendored fonts in `visual-harness/fonts/`, so the bytes
+equal the maintainer's (656 of 656 PNGs identical on two different runner VMs). Before the sweep the job puts the lifecycle-pinned Obsidian
+app asar (25 MB, fetched with obsidian-launcher) in `~/.config/obsidian/`, because strict mode fails when the
+host-copy pin has nothing to compare against. Cache: `visual-harness/dist/obsidian-1.13.7.asar.gz` and
+`visual-harness/dist/emoji-font/NotoColorEmoji.ttf` under `shots-pinned-downloads-<hash of the two pin files>`
+(both are sha256-verified whatever the cache holds). On failure it uploads `shots-freeze-out-<run attempt>` (14 days):
+`shots.log`, any `--ERROR.png`, and the PNGs that changed with `freeze-lines.txt`.
+
+### Plugin CI: `lifecycle-part` matrix and the `lifecycle` job
+
+`lifecycle-part` runs `npm run obsidian-lifecycle -- --part=N/7` for N = 1 to 7, one runner each, in a real Obsidian
+that the harness downloads: the version pinned in `visual-harness/obsidian-lifecycle.pin.mjs` (1.15.1). Measured job
+times: 3.8 to 7.7 minutes per cell, about 7.7 minutes for the whole matrix (the longest cell). Cache:
+`~/.cache/dse-lifecycle-obsidian` (365 MB) under
+`dse-lifecycle-obsidian-<os>-<arch>-<app>-<installer>-launcher-<launcher version>`, saved by cell 1 only. `fail-fast` is off, so
+every cell reports. On failure a cell uploads `lifecycle-out-part<N>-<run attempt>` (14 days): its log and the FAIL screenshots.
+
+`lifecycle` is the one check to require for this gate: it fails unless every cell succeeded (skipped and cancelled
+cells fail it too), and its name does not change when the number of parts does.
+
+None of the jobs retries anything. A red job stays red until its log is read.
+
+### Check names to require
+
+The names of the checks, for branch protection (a repository setting, changed by the maintainer, not by a PR): `test`, `e2e`, `lifecycle`, `shots-freeze`.
+Do not require the `lifecycle-part (N)` cells.
 
 Run the same checks locally before opening a PR; the list and what passing looks like are in [development.md](development.md#checks-before-a-pull-request).
 

@@ -7,7 +7,7 @@
 | Node.js | >= 22.15 | `package.json` engines field |
 | npm | (bundled with Node) | |
 | Obsidian | >= 1.13.0 | `manifest.json` minAppVersion (SC-131: the declarative settings API the settings tab is built on landed in 1.13.0) |
-| devbox (optional) | any | `devbox.json` pins Node 24, Xvfb (needed by `npm run e2e`), `gh` and `jq`. Plain Node per the row above works too |
+| devbox (optional) | any | `devbox.json` pins Node 24, Xvfb (needed by `npm run e2e` and `npm run obsidian-lifecycle`), `gh` and `jq`. Plain Node per the row above works too |
 
 ## Setup
 
@@ -79,15 +79,17 @@ Skips `tsc` and just runs esbuild in production mode. Used by the release recipe
   `npx jest --selectProjects unit` (or `dom`), or one file with `npx jest <path>`.
 - **Real-Obsidian functional tests:** `npm run e2e` drives a real Obsidian headlessly with real
   input and asserts the note file; per-control coverage manifests are gated. See `e2e/README.md`.
-- **Real-Obsidian write-lifecycle gate:** `npm run obsidian-lifecycle`. Slow (it takes about 15 minutes),
-  not part of CI and not required for a pull request.
-  It launches the newest Obsidian installed under `~/.config/obsidian`; `DSE_LIFECYCLE_ASAR=<x.y.z>` picks another installed version
-  (see `visual-harness/README.md`).
+- **Real-Obsidian write-lifecycle gate:** `npm run obsidian-lifecycle` (64 scenarios, about 35 minutes;
+  `-- --part=N/7` runs one of the seven parts CI runs). It downloads and launches the Obsidian pinned in
+  `visual-harness/obsidian-lifecycle.pin.mjs` (1.15.1), not the one installed on your machine;
+  `-- --obsidian=installed` uses the installed one. See `visual-harness/README.md`.
+- **Screenshots and the byte check:** `npm run shots` renders every element in Chromium (about 12 minutes);
+  `npm run freeze` then checks the print PNGs against `visual-harness/freeze/baseline.sha256`. See `visual-harness/README.md`.
 
 ### Checks before a pull request
 
 Run these from the repo root and fix anything red before you open the PR. Plugin CI runs the same checks on
-every PR (see [ci-cd.md](ci-cd.md)), and `npm run e2e` needs a Linux machine (below).
+every PR (see [ci-cd.md](ci-cd.md)), and `npm run e2e`, `npm run obsidian-lifecycle`, `npm run shots` and `npm run freeze` need a Linux machine (below).
 
 | Check | Command | What passing looks like |
 |-------|---------|-------------------------|
@@ -96,13 +98,20 @@ every PR (see [ci-cd.md](ci-cd.md)), and `npm run e2e` needs a Linux machine (be
 | Obsidian review mirror | `npm run lint:review` | The summary reads `N problems (0 errors, M warnings)` and the exit code is 0. Warnings are allowed (there are some today) and do not fail the check; any error does. Please do not add new warnings in `src/` or `main.ts`: the maintainer has to clear them before a release. It mirrors the scan Obsidian runs on community plugins, which rejects a release on errors such as disabling a restricted lint rule or assigning unsafe HTML to `innerHTML`. |
 | Unit and DOM tests | `npx jest` | Every suite passes: neither the `Test Suites:` line nor the `Tests:` line of the summary contains `failed`, and the exit code is 0. (A suite that cannot load, for example on a broken import, appears only on the `Test Suites:` line.) A few `skipped` tests and one skipped suite are normal. |
 | Real-Obsidian e2e | `npm run e2e` | The summary line reads `OBSIDIAN-E2E done: N/M ok, 0 failed, K known-bug, coverage: Y/Y pairs` (near the end of the output; a line or two may follow it). The two things that matter are `0 failed` and `Y/Y` (every manifest control and interaction pair is driven). Known-bug tests are expected failures and count as ok. |
+| Real-Obsidian lifecycle | `npm run obsidian-lifecycle` | `OBSIDIAN-LIFECYCLE done: 64/64 ok, 0 failed`, exit code 0. About 35 minutes; `-- --part=N/7` (N = 1 to 7) runs one part and prints `done: n/n ok, 0 failed`. |
+| Screenshot sweep | `npm run shots` | Exit code 0 and no `FAIL` line (about 12 minutes; 656 PNGs in `visual-harness/shots/`). |
+| Freeze (byte check) | `npm run freeze` | `freeze OK (N/N frozen print PNGs byte-identical ...)`, exit code 0. Run it right after a full `npm run shots`; after a narrowed shots run add `--allow-missing`. |
 
 Notes on running them:
 
 - **`npm run e2e` is written for Linux.** It starts its own virtual display (Xvfb, so `xvfb` must be
   installed, or use `devbox shell`), downloads a pinned Obsidian on the first run (about 1 GB on disk, cached under
   `~/.cache/dse-e2e-obsidian`) and exits 2 when there is no Xvfb. On macOS or Windows, skip it and say so in the
-  PR: CI runs the full suite on every pull request. A full run takes about 6 to 12 minutes on 4 cores. Options (`--element`, `--only`, `--shards`) are in `e2e/README.md`; a partial run does not apply
+  PR: CI runs the full suite on every pull request. The same goes for `npm run obsidian-lifecycle` (it
+  downloads Obsidian 1.15.1, 365 MB, into the same cache) and for `npm run shots` and `npm run freeze` (the PNG bytes are
+  only comparable on Linux, and `shots` needs Playwright's Chromium: `npx playwright install --with-deps chromium`;
+  it also fetches two pinned files, Obsidian's `app.css` and an emoji font, into `visual-harness/dist/`).
+  [`CONTRIBUTING.md`](../CONTRIBUTING.md) lists what each needs and what to do on macOS and Windows. A full run takes about 6 to 12 minutes on 4 cores. Options (`--element`, `--only`, `--shards`) are in `e2e/README.md`; a partial run does not apply
   the coverage gate, so it is not a substitute for the full run.
 - **Read the tool's own summary line and its exit code.** Do not pipe a check into `tail` or `tee` and then
   trust what you see; see "A failing check looks green" in [troubleshooting.md](troubleshooting.md).

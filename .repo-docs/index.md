@@ -25,6 +25,8 @@ An Obsidian plugin that renders Draw Steel TTRPG (by MCDM Productions) content a
 | Run tests | `npm test` |
 | All checks before a PR | see [development.md](development.md#checks-before-a-pull-request) |
 | Functional tests in a real Obsidian | `npm run e2e` (see `e2e/README.md`) |
+| Write-lifecycle scenarios in a real Obsidian | `npm run obsidian-lifecycle` (see `visual-harness/README.md`) |
+| Screenshots, then the byte check | `npm run shots`, then `npm run freeze` (see `visual-harness/README.md`) |
 | Build for production | `npm run build` |
 | Type check only | `npm run tsc` |
 | Prepare release | `just release <version>` |

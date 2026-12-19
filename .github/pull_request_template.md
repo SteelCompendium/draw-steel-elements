@@ -11,5 +11,5 @@ See [CONTRIBUTING.md](https://github.com/SteelCompendium/draw-steel-elements/blo
 - [ ] This PR's base branch is `develop` (not `main`)
 - [ ] It is linked to its issue above
 - [ ] It is one commit
-- [ ] `npm run tsc`, `npm run lint`, `npm run lint:review` (0 errors), `npx jest` and `npm run e2e` pass. If you could not run e2e, say so here.
+- [ ] `npm run tsc`, `npm run lint`, `npm run lint:review` (0 errors), `npx jest`, `npm run e2e`, `npm run obsidian-lifecycle`, `npm run shots` and `npm run freeze` pass. If you could not run one (for example on macOS or Windows), say which here.
 - [ ] I did not edit `CHANGELOG.md`, `manifest.json`, `versions.json` or the `version` in `package.json`
