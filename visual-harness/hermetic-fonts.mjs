@@ -134,6 +134,7 @@ export const EXPECTED_PLATFORM_FONTS = {
 	monospace: 'DejaVu Sans Mono',
 	serif: 'DejaVu Serif',
 	Arial: 'Liberation Sans',
+	'Times New Roman': 'Liberation Serif',
 };
 
 /**

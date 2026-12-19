@@ -21,7 +21,7 @@ baseline hashes matched on GitHub. With this config both sides render the same b
 - **Rendering**: grayscale antialiasing, slight hinting, `rgba` none, default LCD filter (the
   values the maintainer's machine resolved when the baseline was made).
 - **Names**: `sans-serif`/`system-ui`/any unknown family -> DejaVu Sans, `serif` -> DejaVu Serif,
-  `monospace` -> DejaVu Sans Mono, `Arial`/`Helvetica` -> Liberation Sans.
+  `monospace` -> DejaVu Sans Mono, `Arial`/`Helvetica` -> Liberation Sans, `Times New Roman`/`Times` -> Liberation Serif.
 - `shoot.mjs` writes the effective config (absolute `<dir>`, a cache dir) to
   `visual-harness/dist/fonts.conf` (gitignored) at every start, and **passes it as the browser's
   whole environment**: a `FONTCONFIG_FILE` exported by the caller is ignored.
@@ -38,11 +38,16 @@ for the freeze check.
 Copied from Ubuntu's packages (the same builds a stock Ubuntu runner carries), not from the
 upstream tarballs: the upstream release files are not byte-identical to the distro's builds
 (different sha256), and the distro builds are what the baseline hashes were made with. Total
-4,748,080 bytes. Only the faces the fixtures' text actually uses are vendored (found with CDP
+5,511,752 bytes. Only the faces the fixtures' text actually uses are vendored (found with CDP
 `CSS.getPlatformFontsForNode` over every fixture page: DejaVu Sans Regular/Bold/Oblique, DejaVu
 Sans Mono Regular/Bold, and Liberation Sans Regular/Bold/Italic), plus DejaVu Serif so that the
-`serif` generic resolves like it does on a normal machine. Bold-oblique and mono-oblique faces are
-not vendored; a fixture that needs them would get a synthesised slant, identically everywhere.
+`serif` generic resolves like it does on a normal machine, plus Liberation Serif Regular/Bold: no
+fixture draws with it, but Blink only takes its normal per-character fallback route when
+`Times New Roman` resolves to a metric-compatible font. Without one, Chromium's fallback glyph
+search becomes weight-aware and draws a bold fallback glyph (the diamond/check in the negotiation
+chips) from DejaVu Sans Bold instead of an emboldened regular face, which moved 4 frozen PNGs.
+Bold-oblique and mono-oblique faces are not vendored; a fixture that needs them would get a
+synthesised slant, identically everywhere.
 
 | File | Family | Version | Package / source | sha256 | Licence |
 |---|---|---|---|---|---|
@@ -56,13 +61,15 @@ not vendored; a fixture that needs them would get a synthesised slant, identical
 | `LiberationSans-Regular.ttf` | Liberation Sans | 2.1.5 | Ubuntu `fonts-liberation2` 2.1.5-1 | `8d91388f1d3604b3b8ae0e3ee2d140e50cd6122f9214514f4aca772540a4076d` | SIL OFL 1.1 |
 | `LiberationSans-Bold.ttf` | Liberation Sans Bold | 2.1.5 | `fonts-liberation2` | `ba0e0dc3f7aca5b0afbc31e800531ee43be3aa79ae35b2ef1f6470a9547765c4` | same |
 | `LiberationSans-Italic.ttf` | Liberation Sans Italic | 2.1.5 | `fonts-liberation2` | `01f559e5c501d3d5777647c6a92b3ff37a4523bcf4f3b6e97ae052af567618b1` | same |
+| `LiberationSerif-Regular.ttf` | Liberation Serif | 2.1.5 | `fonts-liberation2` | `29d12439831b7f59194efec85872f24f54eff05738933f9a860220d2abff88ba` | same |
+| `LiberationSerif-Bold.ttf` | Liberation Serif Bold | 2.1.5 | `fonts-liberation2` | `446a4421f297698427170fd7db20e59169a4188baaaf940e9bea58af6341a723` | same |
 
 Upstream: DejaVu <https://github.com/dejavu-fonts/dejavu-fonts> (release `version_2_37`);
 Liberation <https://github.com/liberationfonts/liberation-fonts> (release `2.1.5`). Licence texts
 (the Debian copyright files, which carry the full licences): `LICENSE-DejaVu.txt`,
 `LICENSE-Liberation.txt`. `SHA256SUMS` is the machine-checked copy of the hash column.
 
-No proprietary fonts. Noto Color Emoji is **not** vendored (11 MB): no fixture draws an emoji.
+No proprietary fonts. **Noto Color Emoji is not vendored** (11 MB; the whole set would be 16.5 MB): the 10 `featureblock*--steel-dark/light.png` shots draw the ⭐ and ❇ feature icons as emoji, which this set renders as the missing-glyph box (no frozen print file draws an emoji). Whether to vendor an emoji font (or a subset of it) is an open decision.
 
 ## Changing the set
 

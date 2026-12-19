@@ -84,15 +84,15 @@ describe('#323 — the harness fontconfig', () => {
 	});
 
 	it('fontSelfCheckProblems: silent when the browser resolved every family to the vendored font with grayscale text, names every deviation otherwise', () => {
-		const good = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "DejaVu Serif", "Arial": "Liberation Sans" }`;
+		const good = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "DejaVu Serif", "Arial": "Liberation Sans", "Times New Roman": "Liberation Serif" }`;
 		expect(run(`m.fontSelfCheckProblems(${good}, 0)`)).toEqual([]);
 		// what a host-config fallback looks like on the maintainer's machine: Arial -> Arimo, plus subpixel text
-		const hostFallback = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "DejaVu Serif", "Arial": "Arimo" }`;
+		const hostFallback = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "DejaVu Serif", "Arial": "Arimo", "Times New Roman": "Liberation Serif" }`;
 		const p = run(`m.fontSelfCheckProblems(${hostFallback}, 312)`);
 		expect(p).toHaveLength(2);
 		expect(p[0]).toMatch(/Arial drew with "Arimo", expected "Liberation Sans"/);
 		expect(p[1]).toMatch(/subpixel-antialiased \(312 coloured pixels\)/);
-		expect(run(`m.fontSelfCheckProblems({}, 0)`)).toHaveLength(5);
+		expect(run(`m.fontSelfCheckProblems({}, 0)`)).toHaveLength(6);
 	});
 
 	it('the vendored files match SHA256SUMS exactly (nothing missing, altered or unlisted) and are listed in the README', () => {
@@ -101,8 +101,8 @@ describe('#323 — the harness fontconfig', () => {
 			const res = run(`(() => { const r = m.prepareHermeticFonts({ platform: 'linux', distDir: ${JSON.stringify(dist)} });
 				return { portable: r.portable, fileCount: r.fileCount, line: r.line, env: r.env && { f: r.env.FONTCONFIG_FILE, p: r.env.FONTCONFIG_PATH } }; })()`);
 			expect(res.portable).toBe(true);
-			expect(res.fileCount).toBe(10);
-			expect(res.line).toMatch(/^shots fonts: harness fontconfig \(10 files/);
+			expect(res.fileCount).toBe(12);
+			expect(res.line).toMatch(/^shots fonts: harness fontconfig \(12 files/);
 			const conf = fs.readFileSync(res.env.f, 'utf8');
 			expect(conf).toContain(`<dir>${fontsDir}</dir>`);
 			expect(res.env.f.startsWith(dist)).toBe(true);
@@ -122,7 +122,7 @@ describe('#323 — the harness fontconfig', () => {
 		try {
 			for (const f of fs.readdirSync(fontsDir)) fs.copyFileSync(path.join(fontsDir, f), path.join(tmp, f));
 			const call = `m.prepareHermeticFonts({ platform: 'linux', fontsDir: ${JSON.stringify(tmp)}, distDir: ${JSON.stringify(path.join(tmp, 'd'))} }).fileCount`;
-			expect(run(call)).toBe(10);
+			expect(run(call)).toBe(12);
 			fs.appendFileSync(path.join(tmp, 'DejaVuSans.ttf'), 'x'); // altered
 			expect(() => run(call)).toThrow(/sha256 differs: DejaVuSans\.ttf/);
 			fs.copyFileSync(path.join(fontsDir, 'DejaVuSans.ttf'), path.join(tmp, 'DejaVuSans.ttf'));

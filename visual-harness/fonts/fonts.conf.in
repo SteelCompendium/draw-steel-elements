@@ -49,4 +49,12 @@
        draws the same pixels as the Arimo this maintainer's machine used to resolve it to. -->
   <alias binding="same"><family>Arial</family><prefer><family>Liberation Sans</family></prefer></alias>
   <alias binding="same"><family>Helvetica</family><prefer><family>Liberation Sans</family></prefer></alias>
+
+  <!-- Blink asks for its standard serif face, "Times New Roman" (then "Times"), before it falls back to
+       a per-character search, and Chromium takes that route only when that name resolves to a
+       metric-compatible font. Without Liberation Serif the search is weight-aware and picks
+       DejaVu Sans Bold for a bold fallback glyph; with it Chromium behaves as on a normal machine
+       (a regular face, emboldened). The 656 PNGs differ in four frozen files without this alias. -->
+  <alias binding="same"><family>Times New Roman</family><prefer><family>Liberation Serif</family></prefer></alias>
+  <alias binding="same"><family>Times</family><prefer><family>Liberation Serif</family></prefer></alias>
 </fontconfig>

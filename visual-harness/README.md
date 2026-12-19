@@ -141,7 +141,7 @@ anything a classifier branches on.
 config template in `fonts/` (see `fonts/README.md` for each file's version, source, sha256
 and licence), written to `dist/fonts.conf` at every start and handed to the browser as its
 whole `FONTCONFIG_*` environment (a `FONTCONFIG_FILE` exported in your shell is ignored). The
-first output line says so (`shots fonts: harness fontconfig (10 files, sha256-verified, rgba
+first output line says so (`shots fonts: harness fontconfig (12 files, sha256-verified, rgba
 none)`). A missing or altered font file fails the run. Result: on Linux x86-64 the PNG bytes
 do not depend on the host's fonts or its subpixel setting, so a contributor's frozen print
 PNGs equal GitHub's. macOS/Windows have no fontconfig in Chromium: the line says `NOT
