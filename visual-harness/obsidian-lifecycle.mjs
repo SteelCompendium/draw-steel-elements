@@ -243,9 +243,17 @@
 // SC-480 r6: swap-solo (a twin-free block swapped with a different block by the outside edit): the click lands in it, no Notice.
 // Controls: the same deletion with no twin (one Notice, as before), and the race (the outside edit only MOVES the clicked block, the twin above or below it): the + lands in the clicked block.
 //
-// Usage: npm run obsidian-lifecycle   (builds the plugin first)
-//        node visual-harness/obsidian-lifecycle.mjs [--only=G-S7a,G-S6a]
-// Env:   XVFB_BIN, DSE_LIFECYCLE_BIN (default /usr/bin/obsidian),
+// Usage: npm run obsidian-lifecycle   (builds the plugin first; all 64 scenarios, about 35 min)
+//        npm run obsidian-lifecycle -- --part=3/7        (one of the seven parts in visual-harness/lifecycle-parts.mjs; CI runs one per job)
+//        npm run obsidian-lifecycle -- --only=G-S7a,G-S6a   (named scenarios; every argument needs its `=`, a bare `--only` is a usage error)
+//        npm run obsidian-lifecycle -- --check-parts     (prints the part table and checks it against SCENARIOS; launches nothing)
+//        npm run obsidian-lifecycle -- --obsidian=installed   (the machine's own Obsidian, see below)
+// Obsidian: by default the version pinned in visual-harness/obsidian-lifecycle.pin.mjs, fetched through obsidian-launcher into
+//        $OBSIDIAN_CACHE (default ${XDG_CACHE_HOME:-~/.cache}/dse-e2e-obsidian, e2e's cache dir) and run with a private HOME, so nothing
+//        is read from /usr/bin/obsidian or ~/.config/obsidian and nothing is written to them. `--obsidian=installed` (also selected by
+//        setting DSE_LIFECYCLE_BIN or DSE_LIFECYCLE_ASAR) runs /usr/bin/obsidian and the newest ~/.config/obsidian/obsidian-<x.y.z>.asar as before.
+//        A bad part table (a scenario in no part, in two, an unknown id, an empty part) or a bad argument is exit 2, before anything starts.
+// Env:   XVFB_BIN, DSE_LIFECYCLE_BIN (installed mode; default /usr/bin/obsidian), DSE_LIFECYCLE_ASAR (installed mode), OBSIDIAN_CACHE (pinned mode),
 //        DSE_LIFECYCLE_PORT (default: unset = an OS-assigned free CDP port, read back from OUR Obsidian, so two runs never
 //        share one - SC-551; a pinned port n still works: it must be free, and our Obsidian must report it, else exit 2),
 //        DSE_LIFECYCLE_BUNDLE (dir holding main.js/styles.css/manifest.json; default: this repo)
@@ -256,13 +264,20 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CdpOwnershipError, clearStaleReport, portInUse, proveCdpOwned, servesBrowser } from '../scripts/cdp-owned.mjs';
 import { displayRange, startOwnedXvfb, XvfbSpawnError } from '../scripts/xvfb-owned.mjs';
+import { checkParts, formatPartTable, LIFECYCLE_PARTS, parseLifecycleArgs } from './lifecycle-parts.mjs';
+import { LIFECYCLE_OBSIDIAN } from './obsidian-lifecycle.pin.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.dirname(dir);
-const BIN = process.env.DSE_LIFECYCLE_BIN ?? '/usr/bin/obsidian';
+// Arguments first: a usage error must exit before the scratch dir below exists.
+const CLI = parseLifecycleArgs(process.argv.slice(2), LIFECYCLE_PARTS.length);
+if (CLI.errors.length) {
+	for (const e of CLI.errors) console.log(`OBSIDIAN-LIFECYCLE environment: usage: ${e}`);
+	process.exit(2);
+}
 // SC-551: unset = port 0 (Chromium picks a free port; we read it back from our own Obsidian). Set = pinned.
 const REQUESTED_PORT = process.env.DSE_LIFECYCLE_PORT === undefined ? 0 : Number(process.env.DSE_LIFECYCLE_PORT);
-const ONLY = (process.argv.find((a) => a.startsWith('--only=')) ?? '').slice(7).split(',').filter(Boolean);
+const ONLY = CLI.only ?? (CLI.part ? LIFECYCLE_PARTS[CLI.part.n - 1] : []);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-obsidian-lifecycle-'));
 const vault = path.join(work, 'vault');
 const udd = path.join(work, 'udd');
@@ -9413,6 +9428,21 @@ const SCENARIOS = [
 	},
 ];
 
+// ---------------------------------------------------------------------------- the part table (GitHub #323)
+// On EVERY run, in every mode, before anything is launched: a scenario that is in no part would be skipped by every CI cell, so it fails them all.
+{
+	const problems = checkParts(SCENARIOS.map((s) => s.id), LIFECYCLE_PARTS);
+	for (const p of problems) console.log(`OBSIDIAN-LIFECYCLE environment: part table (visual-harness/lifecycle-parts.mjs): ${p}`);
+	if (!problems.length && CLI.checkParts) {
+		for (const l of formatPartTable(LIFECYCLE_PARTS)) console.log(`OBSIDIAN-LIFECYCLE ${l}`);
+		console.log(`OBSIDIAN-LIFECYCLE parts ok: ${LIFECYCLE_PARTS.length} parts, ${SCENARIOS.length} scenarios, each in exactly one part`);
+	}
+	if (problems.length || CLI.checkParts) {
+		fs.rmSync(work, { recursive: true, force: true });
+		process.exit(problems.length ? 2 : 0);
+	}
+}
+
 // ---------------------------------------------------------------------------- Obsidian versions (SC-719)
 /** `x.y.z` as numbers; anything else is an error naming the text (a version compare must never guess). */
 function semverParts(v) {
@@ -9426,6 +9456,92 @@ function semverCmp(a, b) {
 	const y = semverParts(b);
 	for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
 	return 0;
+}
+
+// ---------------------------------------------------------------------------- which Obsidian (GitHub #323, SC-719)
+/** Where the pinned Obsidian lives: the same cache dir `npm run e2e` uses (obsidian-launcher's layout, Linux). */
+function pinnedFiles() {
+	const cache = path.resolve(process.env.OBSIDIAN_CACHE ?? path.join(process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), '.cache'), 'dse-e2e-obsidian'));
+	const { app, installer } = LIFECYCLE_OBSIDIAN;
+	return {
+		cache,
+		bin: path.join(cache, 'obsidian-installer', `linux-${process.arch}`, `Obsidian-${installer}`, 'obsidian'),
+		asar: path.join(cache, 'obsidian-app', `obsidian-${app}.asar`),
+	};
+}
+const pinnedPresent = (f) => fs.existsSync(f.bin) && fs.existsSync(f.asar);
+
+/** Decides which Obsidian to launch, fetching the pinned one when it is not cached. Returns
+ *  `{ bin, asarPath, asarName, expectVersion, expectedBy, label, asarNote, noSandbox, env }`. Environment problems are envFail (exit 2). */
+async function resolveObsidian() {
+	const bin = process.env.DSE_LIFECYCLE_BIN;
+	const asarEnv = process.env.DSE_LIFECYCLE_ASAR;
+	const installed = CLI.obsidian === 'installed' || (CLI.obsidian === null && (bin !== undefined || asarEnv !== undefined));
+	if (installed) {
+		const why = CLI.obsidian === 'installed' ? '--obsidian=installed' : `${bin !== undefined ? 'DSE_LIFECYCLE_BIN' : 'DSE_LIFECYCLE_ASAR'} is set`;
+		console.log(`OBSIDIAN-LIFECYCLE obsidian: installed mode (${why}): the machine's own Obsidian, not the pin in visual-harness/obsidian-lifecycle.pin.mjs`);
+		const BIN = bin ?? '/usr/bin/obsidian';
+		if (!fs.existsSync(BIN)) envFail(`no Obsidian binary at ${BIN}`);
+		const cfg = path.join(os.homedir(), '.config', 'obsidian');
+		// SC-719: the installed asars, oldest to newest by a real semver compare (a plain sort puts 1.9.x after 1.16.x). DSE_LIFECYCLE_ASAR=<x.y.z> launches that one (a hard failure when it is not installed, listing what is);
+		// unset launches the newest.
+		const asars = (fs.existsSync(cfg) ? fs.readdirSync(cfg) : [])
+			.map((f) => ({ f, v: /^obsidian-(\d+\.\d+\.\d+)\.asar$/.exec(f)?.[1] }))
+			.filter((a) => a.v)
+			.sort((a, b) => semverCmp(a.v, b.v));
+		if (!asars.length) envFail('no obsidian-<x.y.z>.asar in ~/.config/obsidian — open Obsidian once so it self-updates');
+		if (asarEnv !== undefined && !/^\d+\.\d+\.\d+$/.test(asarEnv)) envFail(`DSE_LIFECYCLE_ASAR must be an x.y.z version (for obsidian-<x.y.z>.asar), got ${JSON.stringify(asarEnv)}`);
+		const asar = asarEnv === undefined ? asars.at(-1) : asars.find((a) => a.v === asarEnv);
+		if (!asar) envFail(`DSE_LIFECYCLE_ASAR=${asarEnv}: no ${path.join(cfg, `obsidian-${asarEnv}.asar`)}; installed: ${asars.map((a) => a.v).join(', ')}`);
+		return {
+			bin: BIN,
+			asarPath: path.join(cfg, asar.f),
+			asarName: asar.f,
+			expectVersion: asarEnv,
+			expectedBy: `DSE_LIFECYCLE_ASAR=${asarEnv}`,
+			label: `installed ${BIN}`,
+			asarNote: `${asarEnv === undefined ? 'newest' : 'pinned by DSE_LIFECYCLE_ASAR'} of ${asars.map((a) => a.v).join(', ')}`,
+			noSandbox: false,
+			env: {},
+		};
+	}
+	if (CLI.obsidian === 'pinned' && (bin !== undefined || asarEnv !== undefined)) envFail('--obsidian=pinned with DSE_LIFECYCLE_BIN / DSE_LIFECYCLE_ASAR set: those two only apply to --obsidian=installed (unset them, or drop --obsidian=pinned)');
+	const { app, installer } = LIFECYCLE_OBSIDIAN;
+	console.log(`OBSIDIAN-LIFECYCLE obsidian: pinned mode (${CLI.obsidian === 'pinned' ? '--obsidian=pinned' : 'the default'}): app ${app} + installer ${installer} from visual-harness/obsidian-lifecycle.pin.mjs`);
+	if (process.platform !== 'linux') envFail(`the pinned Obsidian is the Linux build (this harness needs Xvfb); on ${process.platform} use --obsidian=installed`);
+	const f = pinnedFiles();
+	const fetchCmd = `npx obsidian-launcher download desktop -v ${app} -i ${installer} -c ${f.cache}`;
+	let from = 'cache hit';
+	if (!pinnedPresent(f)) {
+		console.log(`OBSIDIAN-LIFECYCLE obsidian: not cached; downloading Obsidian ${app} (app) + installer ${installer} through obsidian-launcher into ${f.cache} (about 365 MB)`);
+		try {
+			const { default: ObsidianLauncher } = await import('obsidian-launcher');
+			const launcher = new ObsidianLauncher({ cacheDir: f.cache });
+			await launcher.downloadInstaller(installer);
+			await launcher.downloadApp(app);
+		} catch (e) {
+			envFail(`could not fetch the pinned Obsidian ${app} / installer ${installer} (${e instanceof Error ? e.message : String(e)}); fetch it with: ${fetchCmd}`);
+		}
+		if (!pinnedPresent(f)) envFail(`obsidian-launcher finished but ${fs.existsSync(f.bin) ? f.asar : f.bin} is missing; fetch it with: ${fetchCmd}`);
+		from = 'downloaded now';
+	}
+	const home = path.join(work, 'home');
+	for (const d of ['', '.config', '.cache', '.local/share']) fs.mkdirSync(path.join(home, d), { recursive: true });
+	return {
+		bin: f.bin,
+		asarPath: f.asar,
+		asarName: path.basename(f.asar),
+		expectVersion: app,
+		expectedBy: `the pin (visual-harness/obsidian-lifecycle.pin.mjs: app ${app} + installer ${installer})`,
+		label: `pinned app ${app} + installer ${installer}, ${from}`,
+		asarNote: `pinned by visual-harness/obsidian-lifecycle.pin.mjs: app ${app} + installer ${installer}; ${from} in ${f.cache}`,
+		// The launcher's chrome-sandbox is not setuid root, and Ubuntu 24.04 (the CI runner) blocks the unprivileged-user-namespace sandbox
+		// for an unconfined binary, so Electron would abort at start-up. e2e gets the same flag from wdio-obsidian-service. Not a test setting:
+		// the page under test is our own vault.
+		noSandbox: true,
+		// A private HOME (and XDG dirs): the run reads nothing from ~/.config/obsidian and leaves nothing in the user's own profile.
+		env: { HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'), XDG_DATA_HOME: path.join(home, '.local/share') },
+	};
 }
 
 // ---------------------------------------------------------------------------- main
@@ -9459,26 +9575,14 @@ async function main() {
 		for (const f of ['main.js', 'styles.css', 'manifest.json']) {
 			if (!fs.existsSync(path.join(bundleDir, f))) envFail(`missing built ${f} in ${bundleDir} — run \`npm run obsidian-lifecycle\` (it builds first)`);
 		}
-		if (!fs.existsSync(BIN)) envFail(`no Obsidian binary at ${BIN}`);
 		// SC-551: a pinned port must be free (fast, clear failure; any listener counts, not only a CDP server). Not a proof
 		// of anything: the port can be taken between this check and our Obsidian's bind, which is what proveCdpOwned
 		// below catches. Port 0 needs no pre-check - the OS hands out a free one.
 		// Checked outside any try/catch that could swallow envFail's throw (portInUse never throws).
 		if (!Number.isInteger(REQUESTED_PORT) || REQUESTED_PORT < 0 || REQUESTED_PORT > 65535) envFail(`DSE_LIFECYCLE_PORT must be a port number (1-65535) or unset, got ${JSON.stringify(process.env.DSE_LIFECYCLE_PORT)}`);
 		if (REQUESTED_PORT !== 0 && (await portInUse(REQUESTED_PORT))) envFail(`port ${REQUESTED_PORT} is already in use — another instance owns it`);
-		const cfg = path.join(os.homedir(), '.config', 'obsidian');
-		// SC-719: the installed asars, oldest to newest by a real semver compare (a plain sort puts 1.9.x after 1.16.x). DSE_LIFECYCLE_ASAR=<x.y.z> launches that one (a hard failure when it is not installed, listing what is);
-		// unset launches the newest.
-		const asars = (fs.existsSync(cfg) ? fs.readdirSync(cfg) : [])
-			.map((f) => ({ f, v: /^obsidian-(\d+\.\d+\.\d+)\.asar$/.exec(f)?.[1] }))
-			.filter((a) => a.v)
-			.sort((a, b) => semverCmp(a.v, b.v));
-		if (!asars.length) envFail('no obsidian-<x.y.z>.asar in ~/.config/obsidian — open Obsidian once so it self-updates');
-		const pinned = process.env.DSE_LIFECYCLE_ASAR;
-		if (pinned !== undefined && !/^\d+\.\d+\.\d+$/.test(pinned)) envFail(`DSE_LIFECYCLE_ASAR must be an x.y.z version (for obsidian-<x.y.z>.asar), got ${JSON.stringify(pinned)}`);
-		const asar = pinned === undefined ? asars.at(-1) : asars.find((a) => a.v === pinned);
-		if (!asar) envFail(`DSE_LIFECYCLE_ASAR=${pinned}: no ${path.join(cfg, `obsidian-${pinned}.asar`)}; installed: ${asars.map((a) => a.v).join(', ')}`);
-		console.log(`OBSIDIAN-LIFECYCLE asar: ${asar.f} (${pinned === undefined ? 'newest' : 'pinned by DSE_LIFECYCLE_ASAR'} of ${asars.map((a) => a.v).join(', ')})`);
+		const ob = await resolveObsidian();
+		console.log(`OBSIDIAN-LIFECYCLE asar: ${ob.asarName} (${ob.asarNote})`);
 
 		// scratch vault = demo-vault copy (no plugins, no workspace) + fixtures + the fresh build
 		spawnSync('bash', ['-c', `mkdir -p "${vault}" && cd "${path.join(repo, 'demo-vault')}" && tar --exclude=./.obsidian/plugins --exclude=./.obsidian/workspace.json -cf - . | tar -xf - -C "${vault}"`], { stdio: 'inherit' });
@@ -9496,12 +9600,12 @@ async function main() {
 		fs.mkdirSync(udd, { recursive: true });
 		fs.writeFileSync(path.join(udd, 'obsidian.json'), JSON.stringify({ vaults: { [VAULT_ID]: { path: vault, ts: Date.now(), open: true } } }));
 		fs.writeFileSync(path.join(udd, `${VAULT_ID}.json`), JSON.stringify({ x: 0, y: 0, width: 1440, height: 1100, isMaximized: false, devTools: false, zoom: 0 }));
-		fs.copyFileSync(path.join(cfg, asar.f), path.join(udd, asar.f));
+		fs.copyFileSync(ob.asarPath, path.join(udd, ob.asarName));
 
 		const x = await startXvfb();
 		clearStaleReport(udd); // fresh scratch dir: a no-op, but the proof below must only ever read a file our child wrote
-		const child = spawn(BIN, [`--user-data-dir=${udd}`, `--remote-debugging-port=${REQUESTED_PORT}`, '--window-size=1440,1100'], {
-			env: { ...process.env, DISPLAY: x.display },
+		const child = spawn(ob.bin, [`--user-data-dir=${udd}`, `--remote-debugging-port=${REQUESTED_PORT}`, '--window-size=1440,1100', ...(ob.noSandbox ? ['--no-sandbox'] : [])], {
+			env: { ...process.env, ...ob.env, DISPLAY: x.display },
 			stdio: 'ignore',
 		});
 		liveObsidian = child; // tracked now, not only if start-up completes (Important-2)
@@ -9553,8 +9657,8 @@ async function main() {
 		const version = await t.ev('require("electron").ipcRenderer.sendSync("version")');
 		t.obsidianVersion = version; // SC-719: scenarios whose expectation depends on the running Obsidian (G-S112's hover slice) read it here
 		// SC-719 r3 INFO-4: the asar is chosen by its file NAME; a pin that names a file holding another version must not run (before any scenario)
-		if (pinned !== undefined && version !== pinned) envFail(`DSE_LIFECYCLE_ASAR=${pinned} launched Obsidian ${version}: the pinned file does not hold the version it is named for`);
-		console.log(`OBSIDIAN-LIFECYCLE start: obsidian ${version}, display ${x.display}, port ${PORT}, ${selected.length} scenario(s)`);
+		if (ob.expectVersion !== undefined && version !== ob.expectVersion) envFail(`${ob.expectedBy} launched Obsidian ${version}: the pinned file does not hold the version it is named for`);
+		console.log(`OBSIDIAN-LIFECYCLE start: obsidian ${version} [${ob.label}], display ${x.display}, port ${PORT}, ${selected.length} scenario(s)`);
 		for (const s of selected) {
 			try {
 				const summary = await s.run(t);
