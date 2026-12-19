@@ -118,3 +118,82 @@ export function prepareHermeticFonts(opts = {}) {
 		line: `shots fonts: harness fontconfig (${manifest.size} files, sha256-verified, rgba none) — ${path.relative(process.cwd(), confPath) || confPath}`,
 	};
 }
+
+// ── Start-up self-check ────────────────────────────────────────────────────────────────────
+// Chromium's bundled fontconfig does NOT fail loudly when it cannot load FONTCONFIG_FILE (an
+// XML error in the config, an unreadable path): it prints one line to the browser's stderr and
+// silently falls back to the HOST config, which is exactly what this module exists to avoid. So
+// after launch the harness asks the browser what it actually draws with.
+
+/** What the harness config must make Chromium resolve each CSS family to. */
+export const EXPECTED_PLATFORM_FONTS = {
+	// Chromium's own default for the generic sans-serif is "Arial" (-> Liberation Sans here, Arimo on a host that has it);
+	// `system-ui` is the fontconfig default sans, which is what the pages' --font-default reaches.
+	'sans-serif': 'Liberation Sans',
+	'system-ui': 'DejaVu Sans',
+	monospace: 'DejaVu Sans Mono',
+	serif: 'DejaVu Serif',
+	Arial: 'Liberation Sans',
+};
+
+/**
+ * Pure verdict over what the browser reported.
+ * @param {Record<string,string|null>} platformFamilies CSS family -> platform font family Chromium used
+ * @param {number} colouredPixels pixels of black-on-white text whose R, G, B differ (subpixel antialiasing)
+ * @returns {string[]} problems (empty = the harness config is in force)
+ */
+export function fontSelfCheckProblems(platformFamilies, colouredPixels) {
+	const problems = [];
+	for (const [css, want] of Object.entries(EXPECTED_PLATFORM_FONTS)) {
+		const got = platformFamilies[css];
+		if (got !== want) problems.push(`font-family ${css} drew with ${got === undefined ? 'nothing' : JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+	}
+	if (colouredPixels !== 0) problems.push(`text is subpixel-antialiased (${colouredPixels} coloured pixels); the harness config says rgba none`);
+	return problems;
+}
+
+/**
+ * Ask the launched browser what it really draws with (its own context; leaves the caller's alone).
+ * @param {import('playwright').Browser} browser
+ * @returns {Promise<{problems: string[], platformFamilies: Record<string,string|null>, colouredPixels: number}>}
+ */
+export async function selfCheckBrowserFonts(browser) {
+	const context = await browser.newContext({ viewport: { width: 400, height: 300 }, deviceScaleFactor: 2 });
+	try {
+		const page = await context.newPage();
+		const families = Object.keys(EXPECTED_PLATFORM_FONTS);
+		await page.setContent(
+			`<body style="margin:0;background:#fff;color:#000;font-size:20px">${families
+				.map((f, i) => `<p id="f${i}" style="margin:4px;font-family:${f.includes(' ') ? JSON.stringify(f) : f}">Hamburgefonstiv 0123</p>`)
+				.join('')}</body>`,
+		);
+		const cdp = await context.newCDPSession(page);
+		await cdp.send('DOM.enable');
+		await cdp.send('CSS.enable');
+		const { root } = await cdp.send('DOM.getDocument');
+		const platformFamilies = {};
+		for (let i = 0; i < families.length; i++) {
+			const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: `#f${i}` });
+			const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+			platformFamilies[families[i]] = fonts.length ? fonts.sort((a, b) => b.glyphCount - a.glyphCount)[0].familyName : null;
+		}
+		const png = (await page.screenshot({ type: 'png' })).toString('base64');
+		const colouredPixels = await page.evaluate(async (b64) => {
+			const img = new Image();
+			img.src = `data:image/png;base64,${b64}`;
+			await img.decode();
+			const c = document.createElement('canvas');
+			c.width = img.width;
+			c.height = img.height;
+			const g = c.getContext('2d');
+			g.drawImage(img, 0, 0);
+			const d = g.getImageData(0, 0, c.width, c.height).data;
+			let n = 0;
+			for (let i = 0; i < d.length; i += 4) if (d[i] !== d[i + 1] || d[i + 1] !== d[i + 2]) n++;
+			return n;
+		}, png);
+		return { problems: fontSelfCheckProblems(platformFamilies, colouredPixels), platformFamilies, colouredPixels };
+	} finally {
+		await context.close();
+	}
+}

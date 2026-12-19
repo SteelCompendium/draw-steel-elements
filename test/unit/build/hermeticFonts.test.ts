@@ -1,3 +1,6 @@
+/**
+ * @jest-environment jsdom
+ */
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -63,6 +66,33 @@ describe('#323 — the harness fontconfig', () => {
 		expect(tpl).not.toMatch(/<include/);
 		expect(tpl).not.toMatch(/\/usr\/|\/home\/|~\/|\.local|\.fonts/);
 		expect(tpl).toMatch(/name="rgba"[^>]*><const>none</);
+	});
+
+	it('the committed template and the config rendered from it are well-formed XML (Chromium silently falls back to the HOST fontconfig on a parse error)', () => {
+		// Regression: a `--` inside a comment ("--font-print") made fontconfig refuse the whole file.
+		const tpl = fs.readFileSync(path.join(fontsDir, 'fonts.conf.in'), 'utf8');
+		const rendered: string = run(`m.renderFontsConf(${JSON.stringify(tpl)}, "/some/fonts", "/some/cache")`);
+		const parser = new DOMParser();
+		for (const text of [rendered]) {
+			const doc = parser.parseFromString(text, 'application/xml');
+			expect(doc.getElementsByTagName('parsererror')).toHaveLength(0);
+			expect(doc.documentElement.tagName).toBe('fontconfig');
+		}
+		// and the check can fail: the same text with a double hyphen in a comment is rejected
+		const broken = parser.parseFromString(rendered.replace('<!--', '<!-- bad -- comment'), 'application/xml');
+		expect(broken.getElementsByTagName('parsererror').length).toBeGreaterThan(0);
+	});
+
+	it('fontSelfCheckProblems: silent when the browser resolved every family to the vendored font with grayscale text, names every deviation otherwise', () => {
+		const good = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "DejaVu Serif", "Arial": "Liberation Sans" }`;
+		expect(run(`m.fontSelfCheckProblems(${good}, 0)`)).toEqual([]);
+		// what a host-config fallback looks like on the maintainer's machine: Arial -> Arimo, plus subpixel text
+		const hostFallback = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "DejaVu Serif", "Arial": "Arimo" }`;
+		const p = run(`m.fontSelfCheckProblems(${hostFallback}, 312)`);
+		expect(p).toHaveLength(2);
+		expect(p[0]).toMatch(/Arial drew with "Arimo", expected "Liberation Sans"/);
+		expect(p[1]).toMatch(/subpixel-antialiased \(312 coloured pixels\)/);
+		expect(run(`m.fontSelfCheckProblems({}, 0)`)).toHaveLength(5);
 	});
 
 	it('the vendored files match SHA256SUMS exactly (nothing missing, altered or unlisted) and are listed in the README', () => {

@@ -44,7 +44,7 @@
   <alias binding="same"><family>serif</family><prefer><family>DejaVu Serif</family></prefer></alias>
   <alias binding="same"><family>monospace</family><prefer><family>DejaVu Sans Mono</family></prefer></alias>
 
-  <!-- Obsidian's print block ends its stack in 'Arial' (--font-print); Chromium accepts a
+  <!-- Obsidian's print block ends its stack in 'Arial' (its font-print variable); Chromium accepts a
        metric-compatible face for it. Liberation Sans is the one the GitHub runner has, and
        draws the same pixels as the Arimo this maintainer's machine used to resolve it to. -->
   <alias binding="same"><family>Arial</family><prefer><family>Liberation Sans</family></prefer></alias>
