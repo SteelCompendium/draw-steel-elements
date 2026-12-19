@@ -308,13 +308,16 @@ jobs:
       - name: Install Chromium for the harness
         run: npx playwright install --with-deps chromium
 
-      # The pinned Obsidian app.css source (8.8 MB, sha256-verified by the harness whatever
-      # the cache holds). Optional: a cold cache just downloads it from github.com.
-      - name: Cache the pinned Obsidian app.css download
+      # The two pinned downloads the harness fetches into visual-harness/dist/: Obsidian's app.css
+      # source (8.8 MB) and Noto Color Emoji (10.6 MB). Both are sha256-verified by the harness
+      # whatever the cache holds, and a cold cache just downloads them from github.com.
+      - name: Cache the pinned downloads (Obsidian app.css, emoji font)
         uses: actions/cache@v4
         with:
-          path: visual-harness/dist/obsidian-1.13.7.asar.gz
-          key: obsidian-app-css-${{ hashFiles('visual-harness/obsidian-app-css.pin.mjs') }}
+          path: |
+            visual-harness/dist/obsidian-1.13.7.asar.gz
+            visual-harness/dist/emoji-font/NotoColorEmoji.ttf
+          key: shots-pinned-downloads-${{ hashFiles('visual-harness/obsidian-app-css.pin.mjs', 'visual-harness/emoji-font.pin.mjs') }}
 
       # `shell: bash` = `bash -eo pipefail`, so the tee does not hide a failing sweep.
       - name: Screenshot sweep (strict)
