@@ -426,12 +426,12 @@ jobs:
           mkdir -p "$TMPDIR"
           npm run obsidian-lifecycle -- --part=${{ matrix.part }}/7 2>&1 | tee "$RUNNER_TEMP/lifecycle-part${{ matrix.part }}.log"
 
-      # Save only a COMPLETE download (a red run can stop mid-download and the key is immutable). On a cold key
-      # all seven cells download and then race to save the same key: the losers get "Unable to reserve cache ...
-      # another job may be creating this cache", which actions/cache logs as a message and does not fail on.
+      # Save only a COMPLETE download (a red run can stop mid-download and the key is immutable), and only from
+      # part 1: on a cold key all seven cells download, and seven saves of one immutable key leave six "Cache save
+      # failed." warning annotations. Every cell still restores.
       - name: Check the Obsidian download is complete
         id: obsidian-complete
-        if: ${{ !cancelled() && steps.obsidian-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && matrix.part == 1 && steps.obsidian-cache.outputs.cache-hit != 'true' }}
         env:
           APP: ${{ steps.pin.outputs.app }}
           INSTALLER: ${{ steps.pin.outputs.installer }}
