@@ -260,3 +260,85 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
+
+  # ── Screenshot sweep + byte-level freeze gate (#323) ──────────────────────────────
+  # `npm run shots` (browser camera, 656 PNGs, plus its in-run host-leak / capture-clip /
+  # text-scale gates), then `npm run freeze`: every `*--steel-print.png` and
+  # `*--steel-realprint.png` must hash exactly as visual-harness/freeze/baseline.sha256 says.
+  # One job because the PNGs are ~270 MB and must not travel between jobs.
+  #
+  # Why the bytes are comparable here: shoot.mjs runs Chromium on its OWN fontconfig and font
+  # files (visual-harness/fonts/, sha256-checked at start-up), so neither the runner image's
+  # fonts nor its subpixel setting reach the pixels. The baseline is versioned with the
+  # fixtures in this repo; never edit an existing line to get green (a rebaseline needs the
+  # maintainer's approval; adding a line for a new fixture is fine).
+  #
+  # DSE_SHOTS_STRICT=1: a missing pinned app.css or a skipped sweep fails the run instead of
+  # passing with rc 0. NO RETRIES, no continue-on-error: the run is deterministic (656/656
+  # identical run to run), so a red result is a result. Pinned to ubuntu-24.04 for the same
+  # reason as `e2e`.
+  shots-freeze:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    concurrency:
+      group: shots-freeze-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    # ~10 min measured on a runner for the sweep itself; the step timeout is shorter than the
+    # job's so that a hang still reaches the artifact upload.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: ${{ runner.os }}-playwright-
+
+      - name: Install Chromium for the harness
+        run: npx playwright install --with-deps chromium
+
+      # The pinned Obsidian app.css source (8.8 MB, sha256-verified by the harness whatever
+      # the cache holds). Optional: a cold cache just downloads it from github.com.
+      - name: Cache the pinned Obsidian app.css download
+        uses: actions/cache@v4
+        with:
+          path: visual-harness/dist/obsidian-1.13.7.asar.gz
+          key: obsidian-app-css-${{ hashFiles('visual-harness/obsidian-app-css.pin.mjs') }}
+
+      # `shell: bash` = `bash -eo pipefail`, so the tee does not hide a failing sweep.
+      - name: Screenshot sweep (strict)
+        id: shots
+        timeout-minutes: 20
+        shell: bash
+        env:
+          DSE_SHOTS_STRICT: '1'
+        run: npm run shots 2>&1 | tee shots.log
+
+      - name: Freeze check
+        id: freeze
+        run: npm run freeze -- --collect=freeze-out
+
+      # Not the whole shots dir (~270 MB): the log, any failed-mount capture, and for a freeze
+      # failure the moved PNGs plus freeze-lines.txt (ready-to-paste `<sha256>  <name>` lines).
+      - name: Upload failure evidence
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-freeze-out-${{ github.run_attempt }}
+          path: |
+            shots.log
+            visual-harness/shots/*--ERROR.png
+            freeze-out/
+          if-no-files-found: warn
+          retention-days: 14
