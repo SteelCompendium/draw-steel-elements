@@ -25,7 +25,7 @@ import { parseYaml, stringifyYaml } from '../../mocks/obsidian';
 import type { EncounterData } from '@drawSteelAdmonition/EncounterData';
 import { recordedResults } from '../../_initiativeRecorded';
 import recordedFile from '../../fixtures/initiative/recorded/serialize.json';
-import { parse, serialize, resetEncounter } from '../../../src/elements/initiative/model';
+import { parse, serialize, resetEncounter, changeCaptain, minionPoolOf, promoteCaptain, relieveCaptain, squadsOfCaptain } from '../../../src/elements/initiative/model';
 import quickStart from '../../fixtures/initiative/quick-start.yaml';
 import squad from '../../fixtures/initiative/squad.yaml';
 
@@ -596,5 +596,116 @@ describe('SC-377: the optional encounter title (`name`)', () => {
 		const model = parseLikePipeline(`${base}name: Keep Me\n`);
 		resetEncounter(model);
 		expect(model.name).toBe('Keep Me');
+	});
+});
+
+// GH #238: two same-named squads in one group.
+describe('GH #238: same-named squads through a write', () => {
+	const source = (captain: string) => [
+		'heroes: []',
+		'enemy_groups:',
+		'  - name: G',
+		'    is_squad: true',
+		'    creatures:',
+		`      - {name: Flow, max_stamina: 3, amount: 4, squad_role: minion, with_captain_stamina: 2}`,
+		`      - {name: Flow, max_stamina: 3, amount: 4, squad_role: minion, with_captain_stamina: 2}`,
+		`      - {name: Cap, max_stamina: 40, amount: 1, ${captain}}`,
+	].join('\n');
+
+	// The live parse builds each captained pool with its bonus: (3 + 2) x 4 = 20, or 12 without a captain.
+	const pools = (group: EncounterData['enemy_groups'][0]) => group.creatures.slice(0, 2).map((c) => minionPoolOf(group, c));
+
+	test.each([0, 1])('a captain promoted onto squad %i reads back onto that squad only', (index) => {
+		const model = parseLikePipeline(source('squad_role: attached'));
+		const group = model.enemy_groups[0];
+		changeCaptain(group, group.creatures[index], () => promoteCaptain(group, group.creatures[2], group.creatures[index]));
+		const again = parseLikePipeline(serialize(model)).enemy_groups[0];
+		expect(squadsOfCaptain(again, again.creatures[2])).toEqual([again.creatures[index]]);
+		expect(again.creatures.filter((c) => c.squad_id !== undefined)).toEqual([again.creatures[index]]);
+		expect(pools(again)).toEqual([0, 1].map((i) => (i === index ? 20 : 12))); // (3 + 2) x 4 with the captain, 3 x 4 without
+	});
+
+	test('a note saved by a released version (plain name, bonus on both squads) is written back byte for byte', () => {
+		// what 7.0.6 writes for this tracker, copied from its output
+		const saved = [
+			'heroes: []',
+			'enemy_groups:',
+			'  - name: G',
+			'    is_squad: true',
+			'    creatures:',
+			'      - name: Flow',
+			'        max_stamina: 3',
+			'        amount: 4',
+			'        squad_role: minion',
+			'        with_captain_stamina: 2',
+			'        minion_stamina_pool: 17',
+			'        minion_stamina_pool_max: 20',
+			'        captain_bonus_active: true',
+			'        captain_bonus_n: 2',
+			'      - name: Flow',
+			'        max_stamina: 3',
+			'        amount: 4',
+			'        squad_role: minion',
+			'        with_captain_stamina: 2',
+			'        minion_stamina_pool: 17',
+			'        minion_stamina_pool_max: 20',
+			'        captain_bonus_active: true',
+			'        captain_bonus_n: 2',
+			'      - name: Cap',
+			'        max_stamina: 40',
+			'        amount: 1',
+			'        squad_role: captain',
+			'        captain_of: Flow',
+		].join('\n');
+		const model = parseLikePipeline(saved);
+		const group = model.enemy_groups[0];
+		expect(squadsOfCaptain(group, group.creatures[2])).toEqual(group.creatures.slice(0, 2));
+		expect(group.creatures.slice(0, 2).map((c) => [c.minion_stamina_pool, c.minion_stamina_pool_max])).toEqual([[17, 20], [17, 20]]);
+		expect(serialize(model)).toBe(saved);
+	});
+
+	test('a captain who led both squads and is put on one: the other loses the bonus', () => {
+		const group = parseLikePipeline(source('squad_role: captain, captain_of: Flow')).enemy_groups[0];
+		const [, second, cap] = group.creatures;
+		expect(pools(group)).toEqual([20, 20]);
+		changeCaptain(group, second, () => promoteCaptain(group, cap, second));
+		expect(squadsOfCaptain(group, cap)).toEqual([second]);
+		expect(pools(group)).toEqual([12, 20]);
+	});
+
+	test('relieving a captain who led both squads takes the bonus from both', () => {
+		const group = parseLikePipeline(source('squad_role: captain, captain_of: Flow')).enemy_groups[0];
+		const [first, , cap] = group.creatures;
+		changeCaptain(group, first, () => relieveCaptain(cap));
+		expect(pools(group)).toEqual([12, 12]);
+	});
+
+	test('someone else made captain of one of the two: the old captain leaves both, and it reads back that way', () => {
+		const model = parseLikePipeline(source('squad_role: captain, captain_of: Flow') + '\n      - {name: Second, max_stamina: 40, amount: 1, squad_role: attached}');
+		const [, second, , other] = model.enemy_groups[0].creatures;
+		changeCaptain(model.enemy_groups[0], second, () => promoteCaptain(model.enemy_groups[0], other, second));
+		const again = parseLikePipeline(serialize(model)).enemy_groups[0];
+		expect(again.creatures.slice(2).map((c) => [c.name, c.squad_role, c.captain_of])).toEqual([['Cap', 'attached', undefined], ['Second', 'captain', 'flow-2']]);
+		expect(pools(again)).toEqual([12, 20]);
+	});
+
+	test.each([['raised', 3], ['removed', undefined]])('the bonus in the note was %s after it was added: leaving a squad takes off what was added', (_what, now) => {
+		const group = parseLikePipeline(source('squad_role: captain, captain_of: Flow')).enemy_groups[0];
+		const [first, second, cap] = group.creatures;
+		first.with_captain_stamina = now;
+		changeCaptain(group, second, () => promoteCaptain(group, cap, second));
+		expect(pools(group)).toEqual([12, 20]);
+	});
+
+	test('a new captain for the second squad adds no bonus to the first, whose captain stays and whose pool was saved without one', () => {
+		const text = source('squad_role: captain, captain_of: a')
+			.replace('minion, with', 'minion, squad_id: a, minion_stamina_pool: 12, with') // the first squad, from before the bonus existed
+			+ '\n      - {name: Second, max_stamina: 40, amount: 1, squad_role: attached}';
+		const group = parseLikePipeline(text).enemy_groups[0];
+		const [, second, , other] = group.creatures;
+		expect(pools(group)).toEqual([12, 12]);
+		changeCaptain(group, second, () => promoteCaptain(group, other, second));
+		expect(squadsOfCaptain(group, group.creatures[2])).toEqual([group.creatures[0]]);
+		expect(pools(group)).toEqual([12, 20]);
 	});
 });

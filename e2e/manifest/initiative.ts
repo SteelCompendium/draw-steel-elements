@@ -54,9 +54,12 @@ export default surface('initiative', {
 		//    reach row `init.cond.add` is in manifest/conditions-modal.ts.)
 		'init.cond.remove': c(['click'], ['C01', 'F15', 'F16']),
 
-		// -- K. The captain badge on the open creature's name line: "Make captain" (promote) or "Captain" (relieve).
+		// -- K. The captain badge on the open creature's name line: "Make captain" (promote) or "Captain" (relieve;
+		//    "Captain? <N> squads" while the pick buttons below are offered).
 		'init.captain.make': c(['click', 'press:Enter'], ['K01', 'F04']),
 		'init.captain.relieve': c(['click', 'press:Enter'], ['K02', 'F04']),
+		//    GH #238: on a captain whose plain `captain_of` names several same-named squads, one button per squad (repeated: nth).
+		'init.captain.pick': c(['click', 'press:Enter'], ['K03', 'K04']),
 
 		// -- S. A roster cell (repeated: nth) selects its instance. The id kept its SC-408 name, `init.cell.stamina`, because
 		//    the cell's double-click was the first thing driven (the stamina modals' reach row); a click is selection.

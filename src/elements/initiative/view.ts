@@ -85,7 +85,7 @@ import { StaminaEditModal, statblockLinkLabel } from '@views/StaminaEditModal';
 import type { StatblockLink } from '@views/StaminaEditModal';
 import { ResetEncounterModal } from '@views/ResetEncounterModal';
 import { ConditionsModal } from '@views/ConditionsModal';
-import { MinionStaminaPoolModal } from '@views/MinionStaminaPoolModal';
+import { MinionStaminaPoolModal, isDrawnSquad, squadLabel } from '@views/MinionStaminaPoolModal';
 import { SetMaxStaminaModal } from '@views/SetMaxStaminaModal';
 import {
 	Creature,
@@ -97,6 +97,7 @@ import {
 	applyCaptainBonusTransition,
 	applyMaliceChange,
 	captainOfSquad,
+	changeCaptain,
 	EMPTY_SQUAD_ACTIONS,
 	foldedCaptainStaminaBonus,
 	isCaptainDown,
@@ -114,10 +115,9 @@ import {
 	parse as parseModel,
 	serialize as serializeModel,
 	setMaxStamina,
-	squadOfCaptain,
+	squadsOfCaptain,
 	staminaNotSetOf,
 	statblockFileOf,
-	withCaptainStaminaN,
 } from './model';
 import type { ActorActions, MaliceLogEntry, SquadActions } from './model';
 import { resolveInitiativeRefs } from './resolveRefs';
@@ -1583,16 +1583,59 @@ export class InitiativeView extends ElementView<EncounterData> {
 	}
 
 	/** SC-195 (D2) — the captain badge's bonus suffix: "" when no Stamina bonus is
-	 *  currently active for the squad this captain leads (no N configured, an
+	 *  currently active for a squad this captain leads (no N configured, an
 	 *  unparseable/non-Stamina `with_captain` string, or the squad's own persisted bonus
 	 *  flag is simply off), else ` +N Sta` — the number is part of the WORD, never a
 	 *  colour-only signal. Reads the squad's PERSISTED `captain_bonus_active` flag (never
-	 *  re-derives it) so the badge always agrees with the pool numbers it explains. */
+	 *  re-derives it) and N so the badge always agrees with the pool numbers it explains.
+	 *  GH #238: "" too when the captain leads several squads and their bonuses differ, or one has none.
+	 *  A squad with no minions is not drawn and does not count. */
 	private captainBonusSuffix(group: EnemyGroup, captain: Creature): string {
-		const squad = squadOfCaptain(group, captain);
-		if (!squad?.captain_bonus_active) return '';
-		const n = withCaptainStaminaN(squad);
-		return n ? ` +${n} Sta` : '';
+		const led = squadsOfCaptain(group, captain).filter(isDrawnSquad);
+		const n = led.length > 0 ? foldedCaptainStaminaBonus(led[0]) : 0;
+		return n !== 0 && led.every((squad) => foldedCaptainStaminaBonus(squad) === n) ? ` +${n} Sta` : '';
+	}
+
+	/** GH #238: the squads to choose from for a captain whose plain `captain_of` names several same-named ones; empty
+	 *  when there is no choice. A squad with no minions is not drawn, so it is not a choice. */
+	private squadsToPick(group: EnemyGroup, captain: Creature): Creature[] {
+		const led = squadsOfCaptain(group, captain).filter(isDrawnSquad);
+		return led.length > 1 ? led : [];
+	}
+
+	/** The captain badge's word. GH #238: while the captain's plain `captain_of` names several squads it says how many,
+	 *  with a `?` near the front because a roster cell cuts the word short. It is not worded as a request: a click on
+	 *  the badge relieves the captain, and the buttons beside the opened creature's badge (`buildCaptainPicks`) pick a squad. */
+	private captainWord(group: EnemyGroup, captain: Creature): string {
+		const squads = this.squadsToPick(group, captain).length;
+		const question = squads > 0 ? `? ${squads} squads` : '';
+		return isCaptainDown(captain) ? `Captain down${question}` : `Captain${question}${this.captainBonusSuffix(group, captain)}`;
+	}
+
+	/** GH #238: a captain whose plain `captain_of` names several same-named squads leads them all, as
+	 *  released versions did. One button per squad puts the captain on that squad alone. A pick
+	 *  removes these buttons, so the focus goes to the captain's `badge` first and the rebuild keeps it there. */
+	private buildCaptainPicks(parent: HTMLElement, captain: Creature, group: EnemyGroup, owner: Component, badge: HTMLElement | null): void {
+		if (!this.canWrite) return;
+		for (const squad of this.squadsToPick(group, captain)) {
+			const label = squadLabel(group, squad);
+			const { buttonEl } = iconButton(
+				parent,
+				{
+					label: `Lead only ${label}: make ${captain.name} captain of this squad alone`,
+					control: 'init.captain.pick',
+					onClick: () => {
+						if (buttonEl.ownerDocument.activeElement === buttonEl) badge?.focus({ preventScroll: true });
+						changeCaptain(group, squad, () => promoteCaptain(group, captain, squad));
+						void this.rebuildAndPersist();
+					},
+				},
+				owner,
+			);
+			buttonEl.addClass('dse-init__captain');
+			buttonEl.setAttribute('data-role', 'candidate');
+			buttonEl.createSpan({ cls: 'dse-init__captain-word', text: `Lead only ${label}` });
+		}
 	}
 
 	/* ------------------------------------------------------------------ SC-183 r3:
@@ -1612,7 +1655,9 @@ export class InitiativeView extends ElementView<EncounterData> {
 	                                relieves them (the squad keeps the creature).
 	     - a promotable creature  → "Make captain" (+ the squad's name when the group holds
 	                                more than one), aria-pressed=false; click promotes.
-	     - a minion, or read-only → no control at all; the captain still shows its word. */
+	     - a minion, or read-only → no control at all; the captain still shows its word.
+	   GH #238: a captain whose note doesn't say which of several same-named squads they lead
+	   also gets one button per squad beside the badge (`buildCaptainPicks`). */
 	private buildCaptainBadge(
 		parent: HTMLElement,
 		creature: Creature,
@@ -1629,19 +1674,15 @@ export class InitiativeView extends ElementView<EncounterData> {
 		if (!isCaptain && !promotable) return null;
 
 		const squads = minionCreatures(group);
-		const target = isCaptain ? squadOfCaptain(group, creature) : this.promotionTarget(group);
+		const target = isCaptain ? squadsOfCaptain(group, creature)[0] : this.promotionTarget(group);
 		if (!isCaptain && !target) return null;
 		// D2 (SC-195): the bonus folds into the pool numbers silently — the badge's WORD
 		// is where the "why" lives, word first (Scott is colourblind; the crown glyph and
 		// the ink stay the second/third channels only).
-		const word = isCaptain
-			? down
-				? 'Captain down'
-				: `Captain${this.captainBonusSuffix(group, creature)}`
-			: 'Make captain';
+		const word = isCaptain ? this.captainWord(group, creature) : 'Make captain';
 		// Only name the squad when there is more than one to name — a one-squad group's
 		// badge reads exactly as it did in round 2.
-		const suffix = !isCaptain && squads.length > 1 && target ? `: ${target.name}` : '';
+		const suffix = !isCaptain && squads.length > 1 && target ? `: ${squadLabel(group, target)}` : '';
 
 		const paint = (el: HTMLElement): void => {
 			el.addClass('dse-init__captain');
@@ -1667,17 +1708,18 @@ export class InitiativeView extends ElementView<EncounterData> {
 			{
 				label: isCaptain
 					? `Relieve ${creature.name} as captain`
-					: `Make ${creature.name} captain of ${target.name}`,
+					: `Make ${creature.name} captain of ${squadLabel(group, target)}`,
 				pressed: isCaptain,
 				control: isCaptain ? 'init.captain.relieve' : 'init.captain.make',
 				onClick: () => {
-					if (isCaptain) relieveCaptain(creature);
-					else promoteCaptain(group, creature, target);
 					// SC-195 (B1 — symmetric): a promote/relieve may flip whether `target`
-					// squad's captain Stamina bonus is active. `target` was captured above,
+					// squad's captain Stamina bonus is active (`changeCaptain` settles it). `target` was captured above,
 					// BEFORE the role change, so it is still the right squad even for the
-					// relieve branch (where `squadOfCaptain` would return undefined after).
-					applyCaptainBonusTransition(group, target);
+					// relieve branch (where `squadsOfCaptain` would be empty after).
+					changeCaptain(group, target, () => {
+						if (isCaptain) relieveCaptain(creature);
+						else promoteCaptain(group, creature, target);
+					});
 					// A captain change moves the roster's leading cell (the Steel `order`
 					// reflow), every badge's word and the group's own state attribute, so
 					// this is the one tracker mutation that legitimately wants the coarse
@@ -2256,7 +2298,8 @@ export class InitiativeView extends ElementView<EncounterData> {
 		// "Captain" (click to relieve) for the captain, "Make captain" for any other
 		// non-minion creature in the squad group. Base-hidden, so print is unchanged.
 		if (this.isSquad(group) && creature.squad_role) {
-			this.buildCaptainBadge(nameEl, creature, group, owner);
+			const badge = this.buildCaptainBadge(nameEl, creature, group, owner);
+			if (creature.squad_role === 'captain') this.buildCaptainPicks(nameEl, creature, group, owner, badge);
 		}
 		// GH #78: after the captain badge, so the name and its badge read together. The statblock is the creature's, not this instance's.
 		this.buildRowStatblockLink(nameEl, creature, creature.name, owner);
@@ -2363,7 +2406,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 				const down = owner ? isCaptainDown(owner) : anyDown;
 				badge.setAttribute('data-down', down ? 'on' : 'off');
 				// D2 (SC-195): the bonus suffix rides the same word this always repainted.
-				const word = down ? 'Captain down' : `Captain${owner ? this.captainBonusSuffix(group, owner) : ''}`;
+				const word = owner ? this.captainWord(group, owner) : down ? 'Captain down' : 'Captain';
 				badge.querySelector<HTMLElement>('.dse-init__captain-word')?.setText(word);
 			});
 	}
@@ -2425,8 +2468,10 @@ export class InitiativeView extends ElementView<EncounterData> {
 					// control already does — a bonus crossing gets the coarse rebuild instead
 					// of trying to hand-patch every affected instrument in place.
 					if (group && this.isSquad(group) && creature.squad_role === 'captain') {
-						const squad = squadOfCaptain(group, creature);
-						if (squad && applyCaptainBonusTransition(group, squad)) {
+						// every squad they lead (several only for a plain `captain_of` that same-named squads share, GH #238)
+						let moved = false;
+						for (const squad of squadsOfCaptain(group, creature)) moved = applyCaptainBonusTransition(group, squad) || moved;
+						if (moved) {
 							void this.rebuildAndPersist();
 							return;
 						}

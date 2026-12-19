@@ -186,6 +186,13 @@ name.
   group as an ordinary creature (`squad_role: attached`).
 - Any other creature that isn't a minion shows **Make captain**. Clicking it promotes that
   creature. If the group has more than one squad, the badge names the squad.
+- **Captain? 2 squads** (or **Captain down? 2 squads**, or a higher number) means the note
+  doesn't say which of the squads with that name this captain leads, as in notes written by
+  earlier versions. The captain leads all of those squads, as before, until you pick one with
+  the buttons beside the badge, such as **Lead only Flow of the River (squad 1)**. If you
+  relieve this captain, or make someone else captain of one of those squads, this captain
+  stops leading all of them. The badge shows a Stamina bonus (below) only when all of
+  those squads have the same one.
 - Minions can never be captain: the rules require a creature that isn't a minion.
 
 **The "With Captain" Stamina bonus.** In Draw Steel, "while a minion squad has a captain,
@@ -571,6 +578,17 @@ more than one squad, give each captain `captain_of:` with the `name` of the mini
 they lead. For a minion with only a `statblock:`, use the name its statblock gives it. With
 only one squad, leave it out: a captain without `captain_of` leads the group's first squad.
 
+If two squads share a name, give each captained one a `squad_id:` of your own and
+have its captain name that instead:
+
+```yaml title="Inside a squad group"
+- {name: Flow, max_stamina: 3, amount: 4, squad_role: minion, squad_id: east}
+- {name: Flow, max_stamina: 3, amount: 4, squad_role: minion, squad_id: west}
+- {name: Warden, max_stamina: 40, squad_role: captain, captain_of: west}
+```
+
+When squads share a name, making a captain from the tracker writes the `squad_id` for you.
+
 ### 5. Malice
 
 ```yaml title="Inside the block"
@@ -683,7 +701,8 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 | `statblock` | Copies name, Stamina and image from a statblock, and adds a [button that opens it](#open-a-statblock) | No | `statblock: scc.v1:mcdm.monsters.v1/…` |
 | `image` | Portrait: a vault path, an image embed, or a web address | No | `image: tokens/goblin.png` |
 | `squad_role` | In a squad: `minion`, `captain` or `attached`. Every creature in a squad needs one | In a squad | `squad_role: minion` |
-| `captain_of` | For a captain in a group with **several** squads: the `name` of the minion creature they lead | No | `captain_of: Dire Wolf` |
+| `captain_of` | For a captain in a group with **several** squads: the `name` of the minion creature they lead, or its `squad_id` when two squads share a name | No | `captain_of: Dire Wolf` |
+| `squad_id` | On a minion: an id you choose for its squad, for `captain_of` to name. Unique in the group, and not another squad's `name` | No | `squad_id: west` |
 | `with_captain_stamina` | On a minion: extra Stamina per minion while a captain leads the squad. Wins over the statblock's value | No | `with_captain_stamina: 4` |
 | `instances` | One entry per creature, with its own Stamina and conditions ([details](#fields-the-tracker-writes-for-you)) | Tracker | |
 | `minion_stamina_pool` | On a minion, in a group with several squads: that squad's own shared Stamina | Tracker | |

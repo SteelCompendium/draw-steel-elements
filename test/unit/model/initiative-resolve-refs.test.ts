@@ -850,6 +850,28 @@ describe('GH #129 / #297: captain_of may name a minion whose name comes from its
 		expect(minionPoolOf(group, hobgoblin)).toBe(78);
 	});
 
+	test('GH #238: two squads named by the same statblock: a `captain_of` with the squad_id of the second leads only that one', async () => {
+		const { app, refs } = makeEnv();
+		app.vault.setFile('Hobgoblin Recruit.md', recruitNote);
+		const src = squadSource([...recruit, ...recruit, '        squad_id: west'], captainOf('west'));
+		const model = await resolveLikePipeline(src, refs);
+		const group = model.enemy_groups[0];
+		const [first, second, captain] = group.creatures;
+		expect(captainOfSquad(group, first)).toBeUndefined();
+		expect(captainOfSquad(group, second)).toBe(captain);
+		expect(minionPoolOf(group, second)).toBe(78);
+		expect(first.captain_bonus_active).not.toBe(true);
+	});
+
+	test('GH #238: a squad_id that is the name another squad gets from its statblock is refused once the names are known', async () => {
+		const { app, refs } = makeEnv();
+		app.vault.setFile('Hobgoblin Recruit.md', recruitNote);
+		const wolves = ['      - name: Wolf', '        max_stamina: 5', '        amount: 2', '        squad_role: minion', '        squad_id: Hobgoblin Recruit'];
+		const src = squadSource([...recruit, ...wolves], []);
+		const message = "has the 'squad_id' 'Hobgoblin Recruit', which is the name of another minion squad in this group.";
+		await expect(resolveLikePipeline(src, refs)).rejects.toThrow(message);
+	});
+
 	test('a captain_of that matches no minion is still refused once the names are known, with the same message', async () => {
 		const { app, refs } = makeEnv();
 		app.vault.setFile('Hobgoblin Recruit.md', recruitNote);
