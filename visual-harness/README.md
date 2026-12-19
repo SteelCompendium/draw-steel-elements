@@ -23,18 +23,26 @@ part of full (unnarrowed) sweeps. A failed mount saves `…--ERROR.png` and exit
 before trusting any shot. An unrecognized `--element=`/`--bg=` value is a different failure
 mode — no shots are attempted, the offending value is named on stderr, and it exits 2.
 
-**SC-170 — the TWO print classes, and the assertion between them.** `--steel-print` is the
+**SC-170 — the TWO print classes, and the assertions between them.** `--steel-print` is the
 on-screen preview **twin** (`?print=1` stamps `data-dse-print="on"`; the medium stays
-`screen`) and is the frozen class. `--steel-realprint` is real paper: no attribute,
-Playwright `emulateMedia({ media: 'print' })` — what Obsidian's Ctrl-P / "Export to PDF"
-actually renders. Nothing in the battery emulated the print medium before, so real print
-had **zero** byte coverage, and it was carrying the full Steel plate into every PDF. After
-each unnarrowed sweep `shoot.mjs` asserts the two classes are **byte-identical** per
-capture id and exits 1 naming the offenders. That assertion, not either class on its own,
-is the regression gate for a Steel rule reaching paper.
+`screen`). `--steel-realprint` is real paper: no attribute, Playwright
+`emulateMedia({ media: 'print' })` — what Obsidian's Ctrl-P / "Export to PDF" actually
+renders. Nothing in the battery emulated the print medium before SC-170, so real print had
+**zero** byte coverage, and it was carrying the full Steel plate into every PDF. Both
+classes are the **frozen class**: `npm run freeze` checks every `*--steel-print.png` and
+`*--steel-realprint.png` against `freeze/baseline.sha256` (see "Freeze" below). They are
+**not** byte-identical to each other: SC-170 through SC-202 r6b asserted that, and r6c
+replaced it, because the twin is screen-media rendering with the print attribute set while
+paper is real print-media rendering over a different ambient DOM. After each unnarrowed
+sweep `shoot.mjs` instead runs the **print-twin delta** (`assertPrintTwinDelta`): per capture
+id the same DOM, no horizontal or size drift, vertical drift under 24 px, and a
+computed-style diff in which only properties the pinned app.css's own `@media print` block
+declares (and can reach plugin DOM) may differ. It exits 1 naming the offenders. That
+assertion, not either class on its own, is the regression gate for a Steel rule reaching
+paper.
 
 It also asserts **coverage**: a capture that produced one print class and not the other
-fails the run. Both halves exist because they catch different things — byte parity catches
+fails the run. Both halves exist because they catch different things — the delta catches
 a Steel rule reaching paper, coverage catches a sweep loop that never shot the realprint
 combo at all (which otherwise looks like a clean run with two fewer files). Both read the
 list of captures **this run** wrote, not the directory, so a narrowed run can neither
@@ -104,7 +112,7 @@ One-time setup: `npx playwright install chromium`.
 `test/dom/visual-harness/fixtures.test.ts` is jest's gate on this harness — it imports
 `entry.ts` under jest, where `obsidian` maps to the TEST mock, not `shim/obsidian.ts`. Touching
 the shim doesn't move that gate at all, so after editing `shim/obsidian.ts` re-run
-`npm run shots` yourself — CI won't catch a shim regression.
+`npm run shots` yourself — CI's `shots-freeze` job would catch one, but only after you push.
 
 **Fixture-authoring convention (plan 25 / SC-102 H-1 lesson).** A hand-authored fixture can
 pass every gate — tsc, jest, freeze, parity, a clean visual read — while the shipped content it
@@ -135,18 +143,41 @@ anything a classifier branches on.
 - Scenarios whose expectation depends on the Obsidian version read it as `t.obsidianVersion`. G-S112 (a hover preview of a heading of a CRLF note) is one: Obsidian 1.15.1 starts such a preview's part with a stray LF and 1.16.1 does not (measured on those two; the 1.16.0 boundary the check uses is assumed, not measured), so its
   first check is exact for the running version. Pin an older asar to run the 1.15 slice; nothing runs a second version for you.
 
-## Portable PNG bytes, `npm run freeze`, strict mode (#323)
+## Fonts (#323)
 
-**Fonts.** `shoot.mjs` launches Chromium on its own fontconfig: the font files and the
-config template in `fonts/` (see `fonts/README.md` for each file's version, source, sha256
-and licence), written to `dist/fonts.conf` at every start and handed to the browser as its
-whole `FONTCONFIG_*` environment (a `FONTCONFIG_FILE` exported in your shell is ignored). The
-first output line says so (`shots fonts: harness fontconfig (12 files, sha256-verified, rgba
-none)`). A missing or altered font file fails the run. Result: on Linux x86-64 the PNG bytes
-do not depend on the host's fonts or its subpixel setting, so a contributor's frozen print
-PNGs equal GitHub's. macOS/Windows have no fontconfig in Chromium: the line says `NOT
-PORTABLE` and the bytes cannot match the Linux baseline there. The old "no CI pixel gates"
-limit below is gone for Linux: CI runs the `shots-freeze` job.
+Chromium on Linux draws text through its bundled fontconfig, and that reads the **host's**
+configuration: which system fonts exist (`system-ui`, Obsidian's print stack ending in
+`'Arial'`, the mono digits) and the rendering parameters (subpixel `rgba` moves every
+screen-media glyph). Left alone, the same tree rendered different bytes on a maintainer's
+machine and on GitHub's runner (only 134 of 280 frozen hashes matched), so the freeze check
+could only run where the baseline was made. `shoot.mjs` therefore launches Chromium on **its
+own** fontconfig, and hands it to the browser as the whole `FONTCONFIG_*` environment (a
+`FONTCONFIG_FILE` exported in your shell is ignored):
+
+- **The vendored set** — 12 files, 5.5 MB, in `fonts/` (DejaVu Sans / Sans Mono / Serif,
+  Liberation Sans / Serif; `fonts/README.md` lists each file's version, source, sha256 and
+  licence) plus `fonts/fonts.conf.in`, rendered to `dist/fonts.conf` at every start. A
+  missing, altered or unlisted file fails the run.
+- **The emoji font, fetched not vendored** — Noto Color Emoji is 10.6 MB, so
+  `emoji-font.pin.mjs` pins one upstream release file (URL + sha256) and `emoji-font.mjs`
+  fetches it into the gitignored `dist/emoji-font/` on first use (verified cache hit, else
+  download + verify + atomic store; wrong bytes are never used). `npm run emoji-font` primes
+  it while online. Without it the 10 `featureblock*--steel-dark/light.png` shots draw the
+  ⭐ / ❇ icons as boxes: that is a warning in a default run (exit 0, the start line says
+  `emoji UNAVAILABLE`) and a **failure** under `DSE_SHOTS_STRICT=1`.
+- **Proof it is in force** — Chromium falls back to the host config without a word when it
+  cannot load ours, so right after launch the harness asks the browser what each family
+  really draws with (and that emoji resolve to the emoji font, and that text is grayscale);
+  a mismatch exits 1. The first line says which set is active, e.g. `shots fonts: harness
+  fontconfig (12 vendored files sha256-verified + emoji pinned-cache, rgba none)`.
+- **Linux only.** On macOS/Windows Chromium has no fontconfig: the line says `NOT PORTABLE`
+  and the bytes cannot match the Linux baseline there; use the CI result. (`parity`,
+  `docs-shots`, `shot-url` and the Obsidian camera still read the host's fonts.)
+- **`npm run freeze` is the byte check** — run it after a full `npm run shots`
+  (`--allow-missing` after a narrowed `--element=` run). CI runs both in the `shots-freeze`
+  job.
+
+## `npm run freeze` and strict mode (#323)
 
 **Freeze.** `npm run freeze` checks `shots/` against `freeze/baseline.sha256`: every listed
 `*--steel-print.png` / `*--steel-realprint.png` must be byte-identical (a differing or, in a
@@ -159,9 +190,12 @@ explicit approval; adding a line for a new fixture is a widening (the unbaseline
 you which). Header of `freeze/check.mjs` has the full semantics.
 
 **Strict.** `DSE_SHOTS_STRICT=1 npm run shots` (what CI runs) turns the soft-degrading paths
-into failures: an app.css source other than the pinned fetch/cache, and any sweep that
-printed `SKIPPED`. It ends with one line, `shots strict: OK (0 skipped gates; app.css
-pinned-cache; host-copy pin PARTIAL …)`. The host-copy pin's `PARTIAL` (no Obsidian asar
+into failures: an app.css source whose bytes are not the pinned ones (accepted:
+`pinned-fetch`, `pinned-cache`, and `installed-pinned` — the installed Obsidian when it IS
+the pinned version and its sheet hash-verifies; rejected: `installed-fallback`, nothing
+resolved), the pinned emoji font being unavailable (the message names `npm run emoji-font`),
+and any sweep that printed `SKIPPED`. It ends with one line, `shots strict: OK (0 skipped
+gates; app.css pinned-cache; emoji font pinned-cache; host-copy pin PARTIAL …)`. The host-copy pin's `PARTIAL` (no Obsidian asar
 >= 1.15.0 under `~/.config/obsidian/`) is allowed for now and named in that line. Off by
 default: a local run behaves as before.
 
@@ -258,7 +292,8 @@ the real sheet is actually turned on in the harness — SC-202 round 6b onward):
    overwrite it).
 4. Run the full battery. If the real sheet is already turned on in the harness at that point,
    expect frozen/shot bytes to move and follow the freeze-delta sanction flow (dse-verify
-   skill → "Freeze semantics"); while the sheet is off (r6a/r6b's own scope), a pin bump
+   skill → "Freeze semantics"; the rebaseline is a maintainer-approved commit to
+   `freeze/baseline.sha256`); while the sheet is off (r6a/r6b's own scope), a pin bump
    should move zero shot/frozen bytes.
 5. **SC-127 (added r7): regenerate the print preview's "light island."** The `.theme-dark
    [data-dse-element][data-dse-print="on"]…` host block in `styles-source.css` (between its
