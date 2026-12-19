@@ -17,6 +17,9 @@ main.js
 
 # obsidian
 data.json
+# Compendium sync's manifest (src/data/manifest.ts), written next to data.json in the
+# plugin folder; the demo vault's plugin folder is a symlink to this repo root.
+compendium-manifest.json
 
 # Exclude macOS Finder (System Explorer) View States
 .DS_Store
