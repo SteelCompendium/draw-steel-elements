@@ -81,6 +81,8 @@ Skips `tsc` and just runs esbuild in production mode. Used by the release recipe
   input and asserts the note file; per-control coverage manifests are gated. See `e2e/README.md`.
 - **Real-Obsidian write-lifecycle gate:** `npm run obsidian-lifecycle`. Slow (it takes about 15 minutes),
   not part of CI and not required for a pull request.
+  It launches the newest Obsidian installed under `~/.config/obsidian`; `DSE_LIFECYCLE_ASAR=<x.y.z>` picks another installed version
+  (see `visual-harness/README.md`).
 
 ### Checks before a pull request
 

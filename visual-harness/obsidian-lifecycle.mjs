@@ -215,12 +215,18 @@
 // no outside edit (RV); (i) a card + with none (LP); (j) + twice on one card, the second after the first write (RV); (k) a sibling twin's + and then this card's + inside the sibling's round (LP). Red at the c0995beb bundle: (a)-(g) and (l)-(o); (h)-(k) are green there too.
 //
 // SC-619 appends G-S112 (63 scenarios in all; it sits after G-S108 and before G-S56, which stays last, and runs with G-S108 in the seventh `--only` part, about 65 s with the build and the start-up): a hover preview of a HEADING
-// (`[[note#Tracker]]`) of a note saved with Windows line endings (CRLF). Obsidian cuts such a preview's part from ONE character after the heading line's content: the line break of an LF note, but only the CR of a CRLF note, so the part
-// started with a stray LF and the card's write was refused ("changed on disk first", nothing written) although nothing had changed (SC-619; `cardLinkLine`). One CRLF note per phase, two identical counters under `## Tracker` / `## Other`:
+// (`[[note#Tracker]]`) of a note saved with Windows line endings (CRLF). Where Obsidian cuts such a preview's part depends on the version (measured): 1.15.1 cuts ONE character after the heading line's content (the line break of an LF note,
+// but only the CR of a CRLF note, so the part starts with a stray LF and the card's write was refused ("changed on disk first", nothing written) although nothing had changed: SC-619, `cardLinkLine`); 1.16.1 cuts after the heading line's
+// whole line break (SC-719 r1: no stray LF in a CRLF note, and in a note whose heading line is CRLF over an LF-only line that LF is a REAL blank line). One CRLF note per phase, two identical counters under `## Tracker` / `## Other`:
 // (a) Reading view, a real + in the hover of #Tracker; (b) Live Preview, the same; (c) a real + in the hover of #Other (the lower one); (d) Reading view, the Edit form opened in the hover, renamed, a real Save: each lands in the hovered
 // counter, no Notice, the note stays all-CRLF, the text outside the fences and the twin are untouched. (e) the two heading names swapped from outside while the preview is open, a real +; (f) two ADJACENT identical `## Tracker` sections,
 // the upper (hovered) one deleted from outside, a real +: each is refused as in an LF note (nothing written, exactly one Notice). (g) the fence right under the heading (no blank line), a real +: saved. Red at the 1f1ae442 bundle: (a)-(d)
 // and (g); (e) and (f) pass there too (everything is refused) and hold the fix. A phase's note is rewritten by `t.reset` (CRLF bytes), and the checks compare values and names, not fixture text.
+// SC-719 (the same scenario, one more cell): (h) the MIXED note, a CRLF note whose heading line is CRLF over an LF-only blank line, a real + in the hover of #Tracker (Reading view): saved on EVERY Obsidian, no Notice, and the note
+// is byte-identical to the fixture but for the hovered counter's value (the twin, every line outside the written block and each line's own ending untouched; the note is NOT all-CRLF, so (h) compares bytes instead). Red at the 6f067850
+// bundle on 1.16.1 (the SC-619 branch dropped a real blank line and refused). Each phase's anti-vacuity check reads the hover's first three characters and is exact for the running Obsidian (`t.obsidianVersion`, a semver compare):
+// below 1.16.0 the part must start with the stray LF; from 1.16.0 it must be exactly the line-break form ((a)-(f) `"\r\n`"`, (g) the fence, (h) `"\n``"`) and, for (a)-(g), must NOT start with an LF; anything else fails naming the
+// version and the head. The harness runs the newest installed Obsidian; `DSE_LIFECYCLE_ASAR=1.15.1` runs the 1.15 slice (see `visual-harness/README.md`).
 //
 // SC-621 appends G-S115 (64 scenarios in all; it sits after G-S112 and before G-S56, which stays last, and runs with G-S108 and G-S112 in the seventh `--only` part): a counter in a hover preview / an embed of PART of a note (`#Tracker`,
 // `#^p`) while ONE outside write deletes the counter the card was drawn from AND edits a line on one side of the pair (the part's own text is unchanged, so Obsidian does not redraw the preview). A scripted + (or the pencil, then Save) on the OLD
@@ -708,7 +714,7 @@ Object.assign(FIXTURES, {
 		FIXTURES[`Lifecycle/gs108-${id}.md`] = `# gs108 ${id}\n\nTOP\n\n${COUNTER(5, 'Twin')}\n\n${COUNTER(5, 'Twin')}\n\n${COUNTER(9, 'Other')}\n\nBOTTOM\n`;
 	}
 	// SC-619 (G-S112): one CRLF note per phase (every line break CRLF), a LF host note that links to it. TWIN: two identical counters under `## Tracker` / `## Other`; ADJ: two ADJACENT identical `## Tracker` sections;
-	// NOGAP: the fence right under the heading.
+	// NOGAP: the fence right under the heading; MIXA (SC-719): TWIN with the blank line under `## Tracker` ending in LF only (a CRLF note, heading line CRLF over an LF-only line: the NOT all-CRLF phase (h)).
 	{
 		const sec = (name, value) => `## ${name}\n\n${COUNTER(value, 'Twin')}\n\n`;
 		const crlf = (text) => text.replace(/\n/g, '\r\n');
@@ -716,6 +722,7 @@ Object.assign(FIXTURES, {
 			twin: (id) => crlf(`# gs112 ${id}\n\nTOP\n\n${sec('Tracker', 5)}${sec('Other', 5)}## After\n\nEND\n`),
 			adj: (id) => crlf(`# gs112 ${id}\n\nTOP\n\n${sec('Tracker', 5)}${sec('Tracker', 5)}## After\n\nEND\n`),
 			nogap: (id) => crlf(`# gs112 ${id}\n\nTOP\n\n## Tracker\n${COUNTER(5, 'Twin')}\n\n## Other\n${COUNTER(5, 'Twin')}\n\n## After\n\nEND\n`),
+			mixa: (id) => note.twin(id).replace('## Tracker\r\n\r\n', '## Tracker\r\n\n'),
 		};
 		for (const [id, shape, link] of [
 			['a-rv', 'twin', '#Tracker'],
@@ -725,6 +732,7 @@ Object.assign(FIXTURES, {
 			['e-rv', 'twin', '#Tracker'],
 			['f-rv', 'adj', '#Tracker'],
 			['g-rv', 'nogap', '#Tracker'],
+			['h-rv', 'mixa', '#Tracker'],
 		]) {
 			FIXTURES[`Lifecycle/gs112-${id}-src.md`] = note[shape](id);
 			FIXTURES[`Lifecycle/gs112-${id}-host.md`] = `# gs112 ${id} host\n\nsee [[gs112-${id}-src${link}]] here\n\nfiller\n`;
@@ -9014,7 +9022,8 @@ const SCENARIOS = [
 		},
 	},
 	{
-		// G-S112 (SC-619): a hover preview of a HEADING of a note saved with CRLF. See the header. (a)-(d), (g) are saved into the hovered counter; (e), (f) are refused with one Notice, nothing written.
+		// G-S112 (SC-619, SC-719): a hover preview of a HEADING of a note saved with CRLF. See the header. (a)-(d), (g) are saved into the hovered counter; (e), (f) are refused with one Notice, nothing written;
+		// (h) the mixed-ending note (heading line CRLF over an LF-only blank line) is saved too, on every Obsidian.
 		// It sits before G-S56, which runs last and replaces every other leaf. One note per phase (a card Notice is rate limited per note).
 		id: 'G-S112',
 		async run(t) {
@@ -9036,7 +9045,10 @@ const SCENARIOS = [
 				['e-rv', 'rv', 'plus', 'swapNames', { refused: true }, '(e) Reading view, the two heading names swapped from outside, +'],
 				['f-rv', 'rv', 'plus', 'delFirstTracker', { refused: true }, '(f) Reading view, the upper of two adjacent identical sections deleted from outside, +'],
 				['g-rv', 'rv', 'plus', null, { values: [6, 5] }, '(g) Reading view, the fence right under the heading (no blank line), + in the hover of #Tracker'],
+				['h-rv', 'rv', 'plus', null, { values: [6, 5], mixed: true }, '(h) Reading view, a CRLF heading line over an LF-only blank line (mixed endings), + in the hover of #Tracker'],
 			];
+			// the hover part's first three characters, exact per Obsidian version: [below 1.16.0 (starts with), from 1.16.0 (exactly)]
+			const HEADS = { def: ['\n', '\r\n`'], 'g-rv': ['\n', '```'], 'h-rv': ['\n\n`', '\n``'] };
 			const files = cells.flatMap(([id]) => [`Lifecycle/gs112-${id}-src.md`, `Lifecycle/gs112-${id}-host.md`]);
 			const problems = [];
 			const outcomes = [];
@@ -9059,16 +9071,22 @@ const SCENARIOS = [
 						await t.reset(SRC);
 						await t.reset(HOST);
 						const before = t.read(SRC);
-						t.expect(before === FIXTURES[SRC] && allCrlf(before), `${label}: the note is not the all-CRLF fixture: ${J(before)}`);
+						t.expect(before === FIXTURES[SRC] && (want.mixed ? before.includes('## Tracker\r\n\n') && !allCrlf(before) : allCrlf(before)), `${label}: the note is not the ${want.mixed ? 'mixed-ending' : 'all-CRLF'} fixture: ${J(before)}`);
 						const mk = await t.mark();
 						const link = await K.openHost(HOST, mode);
 						await K.hover(link, SRC);
 						await t.sleep(700);
 						await K.moveTo(`(${ES})[0].root`);
 						await t.sleep(300);
-						// the shape under test: Obsidian's part for a heading hover starts one character after the heading line's content, here the LF of the heading's CRLF
+						// the shape under test, exact for the running Obsidian (SC-719): below 1.16.0 the part starts one character after the heading line's content, here the stray LF of the heading's CRLF; from 1.16.0 it starts after the
+						// heading's whole line break, so no stray LF. A head that is neither (or the wrong one for this version) fails: the slice the phase was written for was not reached.
 						const head = await t.ev(`(() => { const e = (${ES})[0]; let sec = null; try { sec = e.host.ctx.getSectionInfo(e.host.containerEl); } catch (x) {} return sec ? sec.text.slice(0, 3) : null; })()`);
-						if (head === null || !head.startsWith('\n')) bad.push(`the hover's part does not start with the heading line's LF (${J(head)}): the CRLF slice was not reached`);
+						const [headOld, headNew] = HEADS[id] ?? HEADS.def;
+						if (semverCmp(t.obsidianVersion, '1.16.0') < 0) {
+							if (head === null || !head.startsWith(headOld)) bad.push(`Obsidian ${t.obsidianVersion} (below 1.16.0): the hover's part must start with ${J(headOld)}, got ${J(head)}: the slice this phase expects was not reached`);
+						} else if (head !== headNew || (!want.mixed && head.startsWith('\n'))) {
+							bad.push(`Obsidian ${t.obsidianVersion} (1.16.0 or later): the hover's part must start with exactly ${J(headNew)}${want.mixed ? '' : ' and not with an LF'}, got ${J(head)}: the slice this phase expects was not reached`);
+						}
 						if (editName) {
 							edited = null;
 							await t.edit(SRC, EDIT[editName]);
@@ -9103,8 +9121,10 @@ const SCENARIOS = [
 							if (!want.names && J(namesOf(note)) !== J(['Twin', 'Twin'])) bad.push(`names ${J(namesOf(note))}: the twin or the hovered counter was renamed`);
 							if (ns.length) bad.push(`unexpected Notice ${J(ns)}`);
 							if (outside(note) !== outside(before)) bad.push(`the text outside the fences changed: ${J(outside(note))}`);
+							// (h): every byte outside the hovered counter's value, the twin and each line's own ending included, is the fixture's
+							if (want.mixed && note !== before.replace('current_value: 5', 'current_value: 6')) bad.push(`the note is not the fixture with only the hovered counter's value changed: ${J(note)}`);
 						}
-						if (!allCrlf(note)) bad.push(`the note is no longer all-CRLF: ${J(note)}`);
+						if (!want.mixed && !allCrlf(note)) bad.push(`the note is no longer all-CRLF: ${J(note)}`);
 						if (await t.ev(`!!document.querySelector('.modal-container')`) && !want.refused) bad.push('a modal is left open');
 					} catch (e) {
 						bad.push(`error: ${e.message}`);
@@ -9119,7 +9139,7 @@ const SCENARIOS = [
 						await t.ev(`(() => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
 					}
 					if (bad.length) problems.push(`${label}: ${bad.join('; ')} (note ${J(note)})`);
-					else outcomes.push(`${label}: ${want.refused ? 'nothing written, one Notice' : 'saved into the hovered counter, no Notice, all-CRLF'}`);
+					else outcomes.push(`${label}: ${want.refused ? 'nothing written, one Notice' : want.mixed ? 'saved into the hovered counter, no Notice, every other byte unchanged' : 'saved into the hovered counter, no Notice, all-CRLF'}`);
 				}
 			} finally {
 				await t.ev(`${prefs}.set('authoringControls', false)`);
@@ -9369,6 +9389,21 @@ const SCENARIOS = [
 	},
 ];
 
+// ---------------------------------------------------------------------------- Obsidian versions (SC-719)
+/** `x.y.z` as numbers; anything else is an error naming the text (a version compare must never guess). */
+function semverParts(v) {
+	const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v));
+	if (!m) throw new Error(`not an x.y.z Obsidian version: ${JSON.stringify(v)}`);
+	return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+/** A real semver compare (1.9.0 < 1.16.0, which a plain string sort gets wrong): negative, 0 or positive. */
+function semverCmp(a, b) {
+	const x = semverParts(a);
+	const y = semverParts(b);
+	for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+	return 0;
+}
+
 // ---------------------------------------------------------------------------- main
 async function main() {
 	// DSE_LIFECYCLE_BUNDLE: take the built plugin from another dir (used to prove the gate
@@ -9408,8 +9443,18 @@ async function main() {
 		if (!Number.isInteger(REQUESTED_PORT) || REQUESTED_PORT < 0 || REQUESTED_PORT > 65535) envFail(`DSE_LIFECYCLE_PORT must be a port number (1-65535) or unset, got ${JSON.stringify(process.env.DSE_LIFECYCLE_PORT)}`);
 		if (REQUESTED_PORT !== 0 && (await portInUse(REQUESTED_PORT))) envFail(`port ${REQUESTED_PORT} is already in use — another instance owns it`);
 		const cfg = path.join(os.homedir(), '.config', 'obsidian');
-		const asars = fs.existsSync(cfg) ? fs.readdirSync(cfg).filter((f) => /^obsidian-.*\.asar$/.test(f)).sort() : [];
-		if (!asars.length) envFail('no obsidian-*.asar in ~/.config/obsidian — open Obsidian once so it self-updates');
+		// SC-719: the installed asars, oldest to newest by a real semver compare (a plain sort puts 1.9.x after 1.16.x). DSE_LIFECYCLE_ASAR=<x.y.z> launches that one (a hard failure when it is not installed, listing what is);
+		// unset launches the newest.
+		const asars = (fs.existsSync(cfg) ? fs.readdirSync(cfg) : [])
+			.map((f) => ({ f, v: /^obsidian-(\d+\.\d+\.\d+)\.asar$/.exec(f)?.[1] }))
+			.filter((a) => a.v)
+			.sort((a, b) => semverCmp(a.v, b.v));
+		if (!asars.length) envFail('no obsidian-<x.y.z>.asar in ~/.config/obsidian — open Obsidian once so it self-updates');
+		const pinned = process.env.DSE_LIFECYCLE_ASAR;
+		if (pinned !== undefined && !/^\d+\.\d+\.\d+$/.test(pinned)) envFail(`DSE_LIFECYCLE_ASAR must be an x.y.z version (for obsidian-<x.y.z>.asar), got ${JSON.stringify(pinned)}`);
+		const asar = pinned === undefined ? asars.at(-1) : asars.find((a) => a.v === pinned);
+		if (!asar) envFail(`DSE_LIFECYCLE_ASAR=${pinned}: no ${path.join(cfg, `obsidian-${pinned}.asar`)}; installed: ${asars.map((a) => a.v).join(', ')}`);
+		console.log(`OBSIDIAN-LIFECYCLE asar: ${asar.f} (${pinned === undefined ? 'newest' : 'pinned by DSE_LIFECYCLE_ASAR'} of ${asars.map((a) => a.v).join(', ')})`);
 
 		// scratch vault = demo-vault copy (no plugins, no workspace) + fixtures + the fresh build
 		spawnSync('bash', ['-c', `mkdir -p "${vault}" && cd "${path.join(repo, 'demo-vault')}" && tar --exclude=./.obsidian/plugins --exclude=./.obsidian/workspace.json -cf - . | tar -xf - -C "${vault}"`], { stdio: 'inherit' });
@@ -9427,7 +9472,7 @@ async function main() {
 		fs.mkdirSync(udd, { recursive: true });
 		fs.writeFileSync(path.join(udd, 'obsidian.json'), JSON.stringify({ vaults: { [VAULT_ID]: { path: vault, ts: Date.now(), open: true } } }));
 		fs.writeFileSync(path.join(udd, `${VAULT_ID}.json`), JSON.stringify({ x: 0, y: 0, width: 1440, height: 1100, isMaximized: false, devTools: false, zoom: 0 }));
-		fs.copyFileSync(path.join(cfg, asars.at(-1)), path.join(udd, asars.at(-1)));
+		fs.copyFileSync(path.join(cfg, asar.f), path.join(udd, asar.f));
 
 		const x = await startXvfb();
 		clearStaleReport(udd); // fresh scratch dir: a no-op, but the proof below must only ever read a file our child wrote
@@ -9482,6 +9527,7 @@ async function main() {
 		await sleep(800);
 		await t.ev(PAGE_HELPERS);
 		const version = await t.ev('require("electron").ipcRenderer.sendSync("version")');
+		t.obsidianVersion = version; // SC-719: scenarios whose expectation depends on the running Obsidian (G-S112's hover slice) read it here
 		console.log(`OBSIDIAN-LIFECYCLE start: obsidian ${version}, display ${x.display}, port ${PORT}, ${selected.length} scenario(s)`);
 		for (const s of selected) {
 			try {
