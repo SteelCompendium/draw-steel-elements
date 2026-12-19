@@ -223,7 +223,7 @@
 // the upper (hovered) one deleted from outside, a real +: each is refused as in an LF note (nothing written, exactly one Notice). (g) the fence right under the heading (no blank line), a real +: saved. Red at the 1f1ae442 bundle: (a)-(d)
 // and (g); (e) and (f) pass there too (everything is refused) and hold the fix. A phase's note is rewritten by `t.reset` (CRLF bytes), and the checks compare values and names, not fixture text.
 // SC-719 (the same scenario, one more cell): (h) the MIXED note, a CRLF note whose heading line is CRLF over an LF-only blank line, a real + in the hover of #Tracker (Reading view): saved on EVERY Obsidian, no Notice, and the note
-// is byte-identical to the fixture but for the hovered counter's value (the twin, every line outside the written block and each line's own ending untouched; the note is NOT all-CRLF, so (h) compares bytes instead). Red at the 6f067850
+// is byte-identical to the fixture outside the written block, which stays CRLF (the twin, every line outside the block and each line's own ending untouched; the note is NOT all-CRLF, so (h) compares bytes instead). Red at the 6f067850
 // bundle on 1.16.1 (the SC-619 branch dropped a real blank line and refused). Each phase's anti-vacuity check reads the hover's first three characters and is exact for the running Obsidian (`t.obsidianVersion`, a semver compare):
 // below 1.16.0 the part must start with the stray LF; from 1.16.0 it must be exactly the line-break form ((a)-(f) `"\r\n`"`, (g) the fence, (h) `"\n``"`) and, for (a)-(g), must NOT start with an LF; anything else fails naming the
 // version and the head. The harness runs the newest installed Obsidian; `DSE_LIFECYCLE_ASAR=1.15.1` runs the 1.15 slice (see `visual-harness/README.md`).
@@ -9121,8 +9121,13 @@ const SCENARIOS = [
 							if (!want.names && J(namesOf(note)) !== J(['Twin', 'Twin'])) bad.push(`names ${J(namesOf(note))}: the twin or the hovered counter was renamed`);
 							if (ns.length) bad.push(`unexpected Notice ${J(ns)}`);
 							if (outside(note) !== outside(before)) bad.push(`the text outside the fences changed: ${J(outside(note))}`);
-							// (h): every byte outside the hovered counter's value, the twin and each line's own ending included, is the fixture's
-							if (want.mixed && note !== before.replace('current_value: 5', 'current_value: 6')) bad.push(`the note is not the fixture with only the hovered counter's value changed: ${J(note)}`);
+							// (h): every byte outside the written block (the hovered, FIRST counter: the card re-serialises its own fields), the twin and each line's own ending included, is the fixture's; the block itself stays CRLF
+							if (want.mixed) {
+								const fence = /```ds-counter[\s\S]*?```/;
+								const block = fence.exec(note)?.[0] ?? '';
+								if (note.replace(fence, '@@BLOCK@@') !== before.replace(fence, '@@BLOCK@@')) bad.push(`a byte outside the written block changed: ${J(note)}`);
+								if (!block.includes('current_value: 6') || /[^\r]\n/.test(block)) bad.push(`the written block is not the hovered counter at 6 with CRLF endings: ${J(block)}`);
+							}
 						}
 						if (!want.mixed && !allCrlf(note)) bad.push(`the note is no longer all-CRLF: ${J(note)}`);
 						if (await t.ev(`!!document.querySelector('.modal-container')`) && !want.refused) bad.push('a modal is left open');
