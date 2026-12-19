@@ -808,10 +808,12 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                 if (root instanceof TFolder && root.children.length > 0) {
                     const detection = this.migrationService.detect(options.root);
                     if (detection.isLegacyLayout || (migrationPending && detection.legacyPaths > 0)) {
-                        await this.offerMigration(options.root);
-                        return;
-                    }
-                    if (migrationPending) {
+                        // GH #271: when every old file is blocked by a file already at its new path, there is
+                        // nothing to move and nothing a sync could make impossible, so the sync carries on below:
+                        // into the first-sync window, or straight into the sync when this folder has a manifest.
+                        const outcome = await this.offerMigration(options.root);
+                        if (outcome !== 'nothing-to-move') return;
+                    } else if (migrationPending) {
                         // Nothing left to migrate — stop re-offering and carry on.
                         await this.migrationService.markSettled(options.root);
                     }
@@ -956,16 +958,24 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
     /**
      * Build the dry-run plan and put it in front of the user.
      *
-     * Review H2: this NEVER chains into a sync on its own. A sync creates every
-     * destination and so makes the remaining moves impossible — that is a decision
-     * only the user gets to make, from a button that says so. Declining, dismissing,
-     * or stopping half-way all leave the compendium untouched and re-arm the offer.
+     * Review H2: this never chains into a sync on its own while a move is still possible.
+     * A sync creates every destination and so makes the remaining moves impossible — that
+     * is a decision only the user gets to make, from a button that says so. Declining or
+     * dismissing leaves the compendium untouched, stopping half-way keeps the moves already
+     * made, and each of these re-arms the offer.
+     *
+     * Returns 'nothing-to-move' only when the plan moves no file because every old file's
+     * 7.0.0 path is already taken, and a Notice explains why nothing moves. A caller that
+     * was about to sync may then go on, since no move is left for the sync to make
+     * impossible (GH #271). That case does NOT settle the folder: a declined or stopped
+     * migration stays owed, so each Sync plans again and offers the move as soon as a
+     * blocking file is gone. Every other outcome returns 'handled'.
      */
-    private async offerMigration(root: string): Promise<void> {
+    private async offerMigration(root: string): Promise<'nothing-to-move' | 'handled'> {
         // SC-643 (D3): the vault root is never the migration root, whatever reached here.
         if (isVaultRootPath(root)) {
             new Notice(DESTINATION_REFUSED_NOTICE, 8000);
-            return;
+            return 'handled';
         }
         const notice = new Notice('Draw Steel Elements: checking the compendium layout…', 0);
         let plan: MigrationPlan;
@@ -979,19 +989,30 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
             const message = error instanceof Error ? error.message : String(error);
             console.error('Draw Steel Elements: could not plan the compendium migration:', error);
             new Notice(`Draw Steel Elements: could not check the compendium layout — ${message}`, 8000);
-            return;
+            return 'handled';
         } finally {
             notice.hide();
         }
 
         if (plan.renames.length === 0) {
-            await this.migrationService.markSettled(root);
-            new Notice(
-                plan.detection.filesInRoot === 0
+            if (plan.detection.filesInRoot === 0 || plan.blocked.length === 0) {
+                await this.migrationService.markSettled(root);
+                new Notice(plan.detection.filesInRoot === 0
                     ? `Draw Steel Elements: nothing to migrate — "${root}" is empty.`
-                    : 'Draw Steel Elements: nothing to migrate — no pre-7.0.0 compendium files found.',
-                6000);
-            return;
+                    : 'Draw Steel Elements: nothing to migrate — no pre-7.0.0 compendium files found.', 6000);
+                return 'handled';
+            }
+            // GH #271: old-layout files whose new paths are all taken are not "no files found". The planner
+            // blocks a file only when its 7.0.0 path is in the vault already or claimed by an earlier rename,
+            // and with no rename planned nothing was claimed.
+            const n = plan.blocked.length;
+            new Notice(n === 1
+                ? 'Draw Steel Elements: nothing to migrate — one pre-7.0.0 compendium file stays where it is, ' +
+                  'because its 7.0.0 path is already taken.'
+                : `Draw Steel Elements: nothing to migrate — ${n} pre-7.0.0 compendium files stay where they are, ` +
+                  'because their 7.0.0 paths are already taken.',
+                10000);
+            return 'nothing-to-move';
         }
 
         const declined = () => {
@@ -1065,6 +1086,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     'and do not sync first.', 12000);
             },
         }).open();
+        return 'handled';
     }
 
     /** One Notice after a migration run, pointing at the report note for the detail. */
