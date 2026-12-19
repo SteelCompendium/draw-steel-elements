@@ -5675,20 +5675,26 @@ const SCENARIOS = [
 				await park('below');
 				const text = await firstLineBelowEmbed();
 				t.expect(!!text, '(d) no text line on screen under the embed');
-				const h0 = await t.ev(`Math.round((${embedOf(A)}).getBoundingClientRect().height)`);
+				// unrounded on purpose: the growth is fractional (109.546875 px measured), see the scrollTop check below
+				const h0 = await t.ev(`(${embedOf(A)}).getBoundingClientRect().height`);
 				await record({ text, inEmbed: false });
 				const newName = `Added ${Date.now() % 100000}`;
 				await t.edit(rel, `c.replace('enemy_groups: []', ${JSON.stringify(`  - name: "${newName}"\n    max_stamina: 30\nenemy_groups: []`)})`);
 				const m = await t.ev('window.__gs52rec');
-				const h1 = await t.ev(`Math.round((${embedOf(A)}).getBoundingClientRect().height)`);
-				t.expect(h1 - h0 >= 50, `(d) the embed did not grow (${h0} -> ${h1} px) - the phase cannot reach the height change`);
-				t.expect(m.stEnd - m.st0 === h1 - h0, `(d) the host's scrollTop did not take the growth above the viewport: ${m.st0} -> ${m.stEnd}, embed ${h0} -> ${h1} px`);
+				const h1 = await t.ev(`(${embedOf(A)}).getBoundingClientRect().height`);
+				t.expect(h1 - h0 >= 50, `(d) the embed did not grow (${h0.toFixed(2)} -> ${h1.toFixed(2)} px) - the phase cannot reach the height change`);
+				// WHY "< 1" and not "=== growth": scrollTop is a WHOLE number and the growth is fractional (109.546875 px measured), so the
+				// browser rounds the compensated scrollTop: Chrome 106 landed 7509 -> 7618 (+109), Chrome 150 lands 7510 -> 7620 (+110).
+				// Less than one pixel is the tightest bound that is true on both. The failure this guards is a clamp of 41+ px (stock: +69,
+				// or 6800 -> 3745 with the hold off); a control bundle with holdEmbedsOf disabled still fails this check (7510 -> 7551).
+				t.expect(Math.abs(m.stEnd - m.st0 - (h1 - h0)) < 1, `(d) the host's scrollTop did not take the growth above the viewport: ${m.st0} -> ${m.stEnd} (+${m.stEnd - m.st0}), embed ${h0.toFixed(2)} -> ${h1.toFixed(2)} px (+${(h1 - h0).toFixed(2)}); allowed difference < 1 px`);
 				// scrollTop moves by the growth (that is how the text stays put): the text's settled position is checked, not every frame -
 				// CodeMirror compensates a widget growing above the viewport at its next measure, one frame after the growth, on stock too
 				// (measured: stock +178 px for that frame then +69 for good; with the hold 0 px for good).
-				t.expect(!m.refLost && m.refEnd === m.ref0, `(d) below the embed, a hero added: the text on screen moved: ${pos(m)}`);
-				const took = `scrollTop ${m.st0} -> ${m.stEnd} as the embed grew ${h0} -> ${h1} px`;
-				Object.assign(m, { stMin: m.st0, stMax: m.st0, stEnd: m.st0, refMin: m.ref0, refMax: m.ref0 });
+				// the reference line's top is a Math.round()ed reading, so a true leftover below 1 px (-0.45 px on Chrome 150) can read as 1
+				t.expect(!m.refLost && Math.abs(m.refEnd - m.ref0) <= 1, `(d) below the embed, a hero added: the text on screen moved by more than 1 px: ${pos(m)}`);
+				const took = `scrollTop ${m.st0} -> ${m.stEnd} as the embed grew ${h0.toFixed(2)} -> ${h1.toFixed(2)} px`;
+				Object.assign(m, { stMin: m.st0, stMax: m.st0, stEnd: m.st0, refMin: m.ref0, refMax: m.ref0, refEnd: m.ref0 });
 				return `${check('(d) below the embed, a hero added', m, t.read(rel).includes(newName)).replace(/host held at \d+ over/, 'text settled where it was after')}, ${took}`;
 			});
 			// (e) a real click on the embedded card (adoption on: the click is adopted, nothing is redrawn): Obsidian's embed click handler
