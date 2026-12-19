@@ -3,8 +3,8 @@
 ## Unreleased
 
 - [FIX] **On Obsidian 1.16, + / - and the edit form's Save work in the hover preview of a heading of a note that mixes Windows and Unix line endings** (#287).
-  Before: on Obsidian 1.16, when a note had Windows (CRLF) line endings on a heading line but Unix (LF) endings on the line under it, pressing + or - on a counter in the hover preview of that heading (or saving its edit form) did nothing and showed "changed on disk first", although nothing had changed.
-  Now: the change is saved into the counter you are hovering. Notes with only Windows or only Unix line endings were not affected, and nothing else about the note changes: every line keeps its own line ending.
+  Before: on Obsidian 1.16, when a note had a heading line with a Windows (CRLF) line ending and, under it, an empty line with a Unix (LF) line ending, pressing + or - on a counter in the hover preview of that heading (or saving its edit form) did nothing and showed "changed on disk first", although nothing had changed.
+  Now: the change is saved into the counter you are hovering. Notes with only Windows or only Unix line endings were not affected, and nothing else about the note changes: every line outside the counter keeps its own line ending. Also, a Windows-ending note that is converted to Unix endings while its heading preview is open now saves too, where before it showed the same notice until you reopened the preview.
 
 ## 7.0.3
 

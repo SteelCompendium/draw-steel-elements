@@ -225,8 +225,8 @@
 // SC-719 (the same scenario, one more cell): (h) the MIXED note, a CRLF note whose heading line is CRLF over an LF-only blank line, a real + in the hover of #Tracker (Reading view): saved on EVERY Obsidian, no Notice, and the note
 // is byte-identical to the fixture outside the written block, which stays CRLF (the twin, every line outside the block and each line's own ending untouched; the note is NOT all-CRLF, so (h) compares bytes instead). Red at the 6f067850
 // bundle on 1.16.1 (the SC-619 branch dropped a real blank line and refused). Each phase's anti-vacuity check reads the hover's first three characters and is exact for the running Obsidian (`t.obsidianVersion`, a semver compare):
-// below 1.16.0 the part must start with the stray LF; from 1.16.0 it must be exactly the line-break form ((a)-(f) `"\r\n`"`, (g) the fence, (h) `"\n``"`) and, for (a)-(g), must NOT start with an LF; anything else fails naming the
-// version and the head. The harness runs the newest installed Obsidian; `DSE_LIFECYCLE_ASAR=1.15.1` runs the 1.15 slice (see `visual-harness/README.md`).
+// below 1.16.0 the part must be exactly the stray-LF form ((a)-(f) `"\n\r\n"`, (g) `"\n``"`, (h) `"\n\n`"`); from 1.16.0 it must be exactly the line-break form ((a)-(f) `"\r\n`"`, (g) the fence, (h) `"\n``"`) and, for (a)-(g), must NOT start with an LF; anything else fails naming the
+// version and the head. Measured on 1.15.1 and 1.16.1 only: the 1.16.0 boundary is assumed, not measured (if 1.16.0 sliced like 1.15.1 this check would fail loudly there, not pass). The harness runs the newest installed Obsidian; `DSE_LIFECYCLE_ASAR=1.15.1` runs the 1.15 slice (see `visual-harness/README.md`).
 //
 // SC-621 appends G-S115 (64 scenarios in all; it sits after G-S112 and before G-S56, which stays last, and runs with G-S108 and G-S112 in the seventh `--only` part): a counter in a hover preview / an embed of PART of a note (`#Tracker`,
 // `#^p`) while ONE outside write deletes the counter the card was drawn from AND edits a line on one side of the pair (the part's own text is unchanged, so Obsidian does not redraw the preview). A scripted + (or the pencil, then Save) on the OLD
@@ -9047,8 +9047,8 @@ const SCENARIOS = [
 				['g-rv', 'rv', 'plus', null, { values: [6, 5] }, '(g) Reading view, the fence right under the heading (no blank line), + in the hover of #Tracker'],
 				['h-rv', 'rv', 'plus', null, { values: [6, 5], mixed: true }, '(h) Reading view, a CRLF heading line over an LF-only blank line (mixed endings), + in the hover of #Tracker'],
 			];
-			// the hover part's first three characters, exact per Obsidian version: [below 1.16.0 (starts with), from 1.16.0 (exactly)]
-			const HEADS = { def: ['\n', '\r\n`'], 'g-rv': ['\n', '```'], 'h-rv': ['\n\n`', '\n``'] };
+			// the hover part's first three characters, exactly, per Obsidian version: [below 1.16.0, from 1.16.0] (measured on 1.15.1 and 1.16.1; the 1.16.0 boundary is assumed)
+			const HEADS = { def: ['\n\r\n', '\r\n`'], 'g-rv': ['\n``', '```'], 'h-rv': ['\n\n`', '\n``'] };
 			const files = cells.flatMap(([id]) => [`Lifecycle/gs112-${id}-src.md`, `Lifecycle/gs112-${id}-host.md`]);
 			const problems = [];
 			const outcomes = [];
@@ -9083,7 +9083,7 @@ const SCENARIOS = [
 						const head = await t.ev(`(() => { const e = (${ES})[0]; let sec = null; try { sec = e.host.ctx.getSectionInfo(e.host.containerEl); } catch (x) {} return sec ? sec.text.slice(0, 3) : null; })()`);
 						const [headOld, headNew] = HEADS[id] ?? HEADS.def;
 						if (semverCmp(t.obsidianVersion, '1.16.0') < 0) {
-							if (head === null || !head.startsWith(headOld)) bad.push(`Obsidian ${t.obsidianVersion} (below 1.16.0): the hover's part must start with ${J(headOld)}, got ${J(head)}: the slice this phase expects was not reached`);
+							if (head !== headOld) bad.push(`Obsidian ${t.obsidianVersion} (below 1.16.0): the hover's part must start with exactly ${J(headOld)} (the stray LF), got ${J(head)}: the slice this phase expects was not reached`);
 						} else if (head !== headNew || (!want.mixed && head.startsWith('\n'))) {
 							bad.push(`Obsidian ${t.obsidianVersion} (1.16.0 or later): the hover's part must start with exactly ${J(headNew)}${want.mixed ? '' : ' and not with an LF'}, got ${J(head)}: the slice this phase expects was not reached`);
 						}
@@ -9397,7 +9397,7 @@ const SCENARIOS = [
 // ---------------------------------------------------------------------------- Obsidian versions (SC-719)
 /** `x.y.z` as numbers; anything else is an error naming the text (a version compare must never guess). */
 function semverParts(v) {
-	const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v));
+	const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v));
 	if (!m) throw new Error(`not an x.y.z Obsidian version: ${JSON.stringify(v)}`);
 	return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
@@ -9533,6 +9533,8 @@ async function main() {
 		await t.ev(PAGE_HELPERS);
 		const version = await t.ev('require("electron").ipcRenderer.sendSync("version")');
 		t.obsidianVersion = version; // SC-719: scenarios whose expectation depends on the running Obsidian (G-S112's hover slice) read it here
+		// SC-719 r3 INFO-4: the asar is chosen by its file NAME; a pin that names a file holding another version must not run (before any scenario)
+		if (pinned !== undefined && version !== pinned) envFail(`DSE_LIFECYCLE_ASAR=${pinned} launched Obsidian ${version}: the pinned file does not hold the version it is named for`);
 		console.log(`OBSIDIAN-LIFECYCLE start: obsidian ${version}, display ${x.display}, port ${PORT}, ${selected.length} scenario(s)`);
 		for (const s of selected) {
 			try {

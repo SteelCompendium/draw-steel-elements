@@ -130,9 +130,9 @@ anything a classifier branches on.
 
 - **Unset (default):** the NEWEST installed asar, chosen by a real semver compare (so `1.16.1` beats `1.9.0`; a plain string sort would pick `1.9.0`).
 - **`DSE_LIFECYCLE_ASAR=<x.y.z>`:** launch exactly that version, for example `DSE_LIFECYCLE_ASAR=1.15.1 node visual-harness/obsidian-lifecycle.mjs --only=G-S108,G-S112,G-S115`.
-  If `~/.config/obsidian/obsidian-<x.y.z>.asar` is not installed the run fails at start-up, before Obsidian is launched, with a message that lists the versions that are installed. The value must be a plain `x.y.z`.
+  If `~/.config/obsidian/obsidian-<x.y.z>.asar` is not installed the run fails at start-up, before Obsidian is launched, with a message that lists the versions that are installed. The value must be a plain `x.y.z`. If the version Obsidian reports at start-up differs from the pin (a file named for one version that holds another), the run fails before any scenario, naming both.
 - The run prints the asar it chose (`OBSIDIAN-LIFECYCLE asar: obsidian-1.15.1.asar (pinned by DSE_LIFECYCLE_ASAR of 1.15.1, 1.16.1)`) and, once Obsidian is up, the version that is running (`OBSIDIAN-LIFECYCLE start: obsidian 1.15.1, ...`).
-- Scenarios whose expectation depends on the Obsidian version read it as `t.obsidianVersion`. G-S112 (a hover preview of a heading of a CRLF note) is one: Obsidian 1.15.1 starts such a preview's part with a stray LF and 1.16.0 and later do not, so its
+- Scenarios whose expectation depends on the Obsidian version read it as `t.obsidianVersion`. G-S112 (a hover preview of a heading of a CRLF note) is one: Obsidian 1.15.1 starts such a preview's part with a stray LF and 1.16.1 does not (measured on those two; the 1.16.0 boundary the check uses is assumed, not measured), so its
   first check is exact for the running version. Pin an older asar to run the 1.15 slice; nothing runs a second version for you.
 
 ## v1 limits (spec §"Out of scope")

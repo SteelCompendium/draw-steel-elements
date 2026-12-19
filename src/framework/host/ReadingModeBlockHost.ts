@@ -1132,8 +1132,11 @@ export class ReadingModeBlockHost implements BlockHost {
 		// that lines up as it is IS the note's text from there, while the drop needs a reason, and 1.16.1 gives none). The two
 		// readings cannot both line up for a part that holds a fence: they would need every compared line to equal its neighbour (the same start) or
 		// its neighbour's neighbour (starts one apart), and a fence's opening line (with its language) differs from its closing line and from its
-		// `key: value` body. A CRLF note converted to LF from outside while its hover is open is read from the card's CRLF snapshot, but the part
-		// Obsidian redraws is then an LF note's part, which lines up as it is: it is saved, not refused (before SC-719 it was refused until the preview was reopened).
+		// `key: value` body. A CRLF note converted to LF from outside while its hover is open: the card's CRLF snapshot only confirms which block it was drawn
+		// from (read as it is, it lines up with the LF part Obsidian redraws, and is mapped line for line onto the note as it is now). The write itself is
+		// spliced into the note as `Vault.process` reads it, so the conversion and any outside edit are kept. It is saved, not refused (before SC-719 it was
+		// refused until the preview was reopened). An LF note converted to CRLF while open is unchanged: saved on 1.16, refused on 1.15 (its snapshot does not
+		// line up with the stray-LF part).
 		const crlfHover = hovered !== null && blockId === null && sectionText.startsWith('\n') && splitWithEols(whole).eols[start] === '\r\n';
 		const readPart = (text: string, at: number) => {
 			const part = splitLines(text);
