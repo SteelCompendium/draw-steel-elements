@@ -10,9 +10,8 @@
 //   * the subscriptions are bound to `owner` (F1 §4.5), so unloading it drops every one of them — a view
 //     that unloads can never be rebuilt by a later flip.
 //
-// Used today by `ElementPipeline` for the chrome prefs (collapsibleDefault, authoringControls). SC-645
-// ("Edit Recoveries with a popover" does not reach an open stamina bar) is the next consumer: declare its
-// key and say what to rebuild.
+// Used by `ElementPipeline` for the chrome prefs (collapsibleDefault, authoringControls), and by the stamina
+// bar and the hero sheet for `staminaRecoveryPopover` (GH #241).
 import type { Component } from 'obsidian';
 import type { DsePrefs, PreferenceStore } from './seams/prefs';
 

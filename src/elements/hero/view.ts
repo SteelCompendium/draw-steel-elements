@@ -131,6 +131,7 @@ export class HeroSheetView extends ElementView<HeroModel> {
 		// SC-644: ds-hero opts out of the pipeline's pencil (noAuthoringButton) and draws its own "Edit definition" button, so the pipeline's
 		// rebuild of the chrome does not reach it. Re-render of the whole sheet is expensive (see renderCharacteristicsRegion): only the button moves.
 		watchPrefs(cx.prefs, this, ['authoringControls'], () => this.syncEditDefinition());
+		watchPrefs(cx.prefs, this, ['staminaRecoveryPopover'], (_key, on) => this.recStrip?.setPopoverEditor(on)); // GH #241: as on the stamina bar
 	}
 
 	private get readOnly(): boolean {
