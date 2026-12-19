@@ -29,8 +29,8 @@
 // instead of the hero sheet. This is a framework-level gap (any future schema'd element
 // hits it identically the day it's first sidebar-mounted), not a hero-specific one, so the
 // fix lives in `prepareModel` (pipeline.ts): `_dse_anchor` is excluded from what SCHEMA
-// VALIDATION sees (a shallow clone, never mutating `rawData` itself) — `def.parse` still
-// receives the unmodified `rawData` AND the untouched raw `source` text, so an element
+// VALIDATION sees (a shallow clone; only the validator's own value rewrites are copied back, GH #201) —
+// `def.parse` still receives `rawData`, anchor included, AND the untouched raw `source` text, so an element
 // whose `parse()` passes `_dse_anchor` through as an ordinary field (e.g. initiative's
 // passthrough parse) keeps working exactly as before, and `ds-hero`'s own raw-TEXT
 // `defnRaw` splice (model.ts) never looks at the parsed `data` object for the anchor at

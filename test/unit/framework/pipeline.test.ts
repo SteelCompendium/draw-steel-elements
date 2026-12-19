@@ -3,6 +3,9 @@ import { prepareModel } from '../../../src/framework/pipeline';
 import type { ValidationService } from '../../../src/framework/validation';
 import type { PrepareModelDeps } from '../../../src/framework/pipeline';
 import type { ElementDefinition } from '../../../src/framework/registry';
+import { FRAMEWORK_V2_DEPENDENCY_SCHEMAS } from 'main';
+import { staminaBarElement } from '@/elements/stamina-bar/definition';
+import { skillsElement } from '@/elements/skills/definition';
 import { createPreferenceStore } from '../../../src/framework/seams/prefs';
 import { createReferenceService } from '../../../src/framework/seams/refs';
 import { App, Plugin } from '../../mocks/obsidian';
@@ -91,5 +94,23 @@ describe('D7 Task 10 (review round 2): anchor-key validation exclusion', () => {
 		expect(errors).toContainEqual(expect.objectContaining({
 			message: expect.stringMatching(/must not have additional properties|additionalProperties/i),
 		}));
+	});
+
+	// GH #201: the schemas of these two trim and lower-case `style`, but with an anchor the rewrite landed on the validator's
+	// clone, so a pinned `style: Chips` skills block was not drawn as chips.
+	test.each([
+		['stamina bar', staminaBarElement, 'max_stamina: 20\nstyle: Sheet', 'sheet'],
+		['skills', skillsElement, 'skills: [climb]\nstyle: " Chips "', 'chips'],
+	] as [string, ElementDefinition<any>, string, string][])('(c) a %s reads `style` the same with and without _dse_anchor', async (_name, def, rawYaml, style) => {
+		for (const { id, schema } of FRAMEWORK_V2_DEPENDENCY_SCHEMAS) validation.addDependencySchema(id, schema);
+		expect((await prepareModel(def, rawYaml, deps)).model.style).toBe(style);
+		expect((await prepareModel(def, `${rawYaml}\n${ANCHOR_KEY}: abc123`, deps)).model.style).toBe(style);
+	});
+
+	test('(d) the anchor and the key order are kept when the validator rewrites a value', async () => {
+		const schema = { ...restrictiveSchema, properties: { name: { type: 'string', transform: ['toLowerCase'] }, level: { type: 'number' } } };
+		const def = { ...makeElementDef(), id: 'test-transform', schema: JSON.stringify({ ...schema, $id: 'https://test.example.com/schemas/test-transform-1.0.0' }) };
+		const { model } = await prepareModel(def, `${ANCHOR_KEY}: abc123\nname: TEST\nlevel: 2`, deps);
+		expect(Object.entries(model as object)).toEqual([[ANCHOR_KEY, 'abc123'], ['name', 'test'], ['level', 2]]);
 	});
 });
