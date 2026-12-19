@@ -74,7 +74,7 @@ const init = (body: string) => offered(real(), 'ds-initiative', body);
 const x = (body: string) => offered(synth(), 'ds-x', body);
 
 const HERO_KEYS = ['name', 'max_stamina', 'statblock', 'current_stamina', 'temp_stamina', 'image', 'conditions'];
-const CREATURE_KEYS = ['name', 'max_stamina', 'amount', 'statblock', 'image', 'squad_role', 'captain_of', 'with_captain_stamina'];
+const CREATURE_KEYS = ['name', 'max_stamina', 'amount', 'statblock', 'image', 'squad_role', 'captain_of', 'squad_id', 'with_captain_stamina'];
 /** #281: `keys` without the ones the cursor's object already has (they are left out of the list). */
 const without = (keys: string[], ...written: string[]) => keys.filter((k) => !written.includes(k));
 

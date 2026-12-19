@@ -67,12 +67,13 @@ enemy_groups:
         statblock: Goblin
         image: images/goblin.png
         squad_role: minion
+        squad_id: east
         with_captain_stamina: 3
       - name: Goblin Captain
         max_stamina: 40
         amount: 1
         squad_role: captain
-        captain_of: Goblin
+        captain_of: east
 malice:
   value: 5
   round_gain: 2
