@@ -72,6 +72,7 @@ import {
 	minionPoolOf,
 	reconcileOrphanedCaptainBonus,
 	setCreatureExclusion,
+	squadMinionNamesPending,
 	validateSquad,
 } from '@drawSteelAdmonition/EncounterData';
 import { adoptAsDefault, isUntouchedDefault, omitUntouchedDefaults, recordAbsentDefaults } from '../shared/undeclaredDefaults';
@@ -96,6 +97,7 @@ export {
 	setMinionPool,
 	squadOfCaptain,
 	validateSquad,
+	validateSquadCaptains,
 	withCaptainStaminaN,
 } from '@drawSteelAdmonition/EncounterData';
 
@@ -538,7 +540,9 @@ export function parse(input: unknown, _raw: string): EncounterData {
 			// (i.e. before the merge even in legacy), so its creature.name interpolation
 			// matches legacy byte-for-byte too. SC-183 r3 / GH #67 lifted the two-creature
 			// and one-minion-type caps; the surviving rules live in `validateSquad`, shared
-			// verbatim with the async oracle so the split cannot drift from it.
+			// verbatim with the async oracle so the split cannot drift from it. GH #129 / #297:
+			// the captain_of checks read the minions' names, so they wait for resolveRefs phase 2
+			// while a minion's name is still to come from its statblock (squadMinionNamesPending).
 			validateSquad(group);
 		}
 
@@ -547,10 +551,17 @@ export function parse(input: unknown, _raw: string): EncounterData {
 		// would bind a captain with no `captain_of` to a minion that is about to be refused. resolveRefs phase 3 runs both derivations, after
 		// the refusals. With ONE minion entry the binding cannot change, so parse derives as it always did: the Edit form's preview
 		// (FormModal) mounts parse output without resolveRefs (SC-729) and must still show the pool of a `statblock:` + `max_stamina:` squad.
+		// GH #129 / #297: with ONE minion entry the binding can change too, but only when that minion's name is still to come from its
+		// statblock AND a captain names it with captain_of: until resolveRefs merges the name, that captain is bound to nothing and the pool
+		// would be built without its "With Captain" bonus (with that one entry unnamed, no captain_of can match a name yet). A captain
+		// with no captain_of leads the first squad whatever its name, so that shape derives here as before and the Edit form's preview
+		// keeps its pool; only the captain_of shape waits for resolveRefs.
 		const deferSquadDerivations =
 			!!group.is_squad &&
-			group.creatures.filter((c) => c.squad_role === 'minion').length >= 2 &&
-			group.creatures.some((c) => typeof c.statblock === 'string');
+			((group.creatures.filter((c) => c.squad_role === 'minion').length >= 2 &&
+				group.creatures.some((c) => typeof c.statblock === 'string')) ||
+				(squadMinionNamesPending(group) &&
+					group.creatures.some((c) => c.squad_role === 'captain' && c.captain_of != null)));
 
 		for (const creature of group.creatures) {
 			rememberAuthored(creature); // SC-393 r6: before parse resizes, fills or repairs anything on it

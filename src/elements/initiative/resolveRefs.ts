@@ -25,7 +25,8 @@
 //      instead.
 //   2. VALIDATE — the four checks Task 1 deferred because legacy ran them only after the
 //      merge, byte-identical messages, legacy per-entry order (name before max_stamina),
-//      for ALL entries: a ref-FREE hero missing max_stamina must still fail here.
+//      for ALL entries: a ref-FREE hero missing max_stamina must still fail here. Then the
+//      squad captain checks (GH #129 / #297), which need the merged minion names.
 //   3. RE-APPLY the max_stamina-dependent fills parse had to skip when max was
 //      statblock-sourced. Every fill is `??`/`== null`-guarded, so for a ref-free
 //      (explicit-max) model this function is a byte-identity on serialize — and the keys
@@ -47,6 +48,7 @@ import {
 	setStatblockFile,
 	snapshotFilledDefaults,
 	staminaNotSetOf,
+	validateSquadCaptains,
 } from './model';
 import { mergeStatblockStamina } from '@model/StatblockStamina';
 import { heroSideRefusal, heroSideRefusalKind } from '@model/HeroSide';
@@ -233,6 +235,10 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
 				);
 			}
 		}
+		// GH #129 / #297: parse skipped the captain checks while a minion's name was still to come from its statblock.
+		// They run again for every squad group: written names are never replaced by the merge, so for a group parse
+		// already checked this gives the same result.
+		if (group.is_squad) validateSquadCaptains(group);
 	}
 
 	// ---- Phase 3: re-apply the max_stamina-dependent fills parse skipped ----
