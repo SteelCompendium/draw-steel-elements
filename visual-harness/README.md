@@ -135,10 +135,40 @@ anything a classifier branches on.
 - Scenarios whose expectation depends on the Obsidian version read it as `t.obsidianVersion`. G-S112 (a hover preview of a heading of a CRLF note) is one: Obsidian 1.15.1 starts such a preview's part with a stray LF and 1.16.1 does not (measured on those two; the 1.16.0 boundary the check uses is assumed, not measured), so its
   first check is exact for the running version. Pin an older asar to run the 1.15 slice; nothing runs a second version for you.
 
+## Portable PNG bytes, `npm run freeze`, strict mode (#323)
+
+**Fonts.** `shoot.mjs` launches Chromium on its own fontconfig: the font files and the
+config template in `fonts/` (see `fonts/README.md` for each file's version, source, sha256
+and licence), written to `dist/fonts.conf` at every start and handed to the browser as its
+whole `FONTCONFIG_*` environment (a `FONTCONFIG_FILE` exported in your shell is ignored). The
+first output line says so (`shots fonts: harness fontconfig (10 files, sha256-verified, rgba
+none)`). A missing or altered font file fails the run. Result: on Linux x86-64 the PNG bytes
+do not depend on the host's fonts or its subpixel setting, so a contributor's frozen print
+PNGs equal GitHub's. macOS/Windows have no fontconfig in Chromium: the line says `NOT
+PORTABLE` and the bytes cannot match the Linux baseline there. The old "no CI pixel gates"
+limit below is gone for Linux: CI runs the `shots-freeze` job.
+
+**Freeze.** `npm run freeze` checks `shots/` against `freeze/baseline.sha256`: every listed
+`*--steel-print.png` / `*--steel-realprint.png` must be byte-identical (a differing or, in a
+full run, a missing listed file fails; `--allow-missing` is for a narrowed `--element=` run).
+A produced frozen-class file with no baseline line is reported and warned about, not failed
+(a new fixture). `--print-lines` prints paste-ready `<sha256>  <name>` lines for the
+mismatched and unbaselined files and never writes anything. **Never edit an existing baseline
+line to make a mismatch go away**: a changed line is a rebaseline and needs the maintainer's
+explicit approval; adding a line for a new fixture is a widening (the unbaselined list tells
+you which). Header of `freeze/check.mjs` has the full semantics.
+
+**Strict.** `DSE_SHOTS_STRICT=1 npm run shots` (what CI runs) turns the soft-degrading paths
+into failures: an app.css source other than the pinned fetch/cache, and any sweep that
+printed `SKIPPED`. It ends with one line, `shots strict: OK (0 skipped gates; app.css
+pinned-cache; host-copy pin PARTIAL …)`. The host-copy pin's `PARTIAL` (no Obsidian asar
+>= 1.15.0 under `~/.config/obsidian/`) is allowed for now and named in that line. Off by
+default: a local run behaves as before.
+
 ## v1 limits (spec §"Out of scope")
 
-Static states only in THIS (browser) camera — no hover/focus scripting, no CI pixel
-gates, default Obsidian theme only. **Modals, the settings tab, sidebar leaves and canvas
+Static states only in THIS (browser) camera — no hover/focus scripting, default Obsidian
+theme only (the Linux pixel gate is `npm run freeze`, above). **Modals, the settings tab, sidebar leaves and canvas
 are covered by the Obsidian camera instead** (SC-121 Batch 4, catalog D-5..D-8): this page
 vendors only the Obsidian variables `styles-source.css` reads, not Obsidian's own
 `.modal-container`/`.modal`/`.setting-item`/canvas chrome, so a browser shot of those

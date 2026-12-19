@@ -7563,7 +7563,38 @@ function readOneTaggedTlcbMatchingChecked({ props, pseudo }) {
 // already ran by the time this file starts, so this is not the first thing in the combined
 // `npm run shots` output, but it is the first thing THIS file does. Prints the single
 // provenance line + the single drift line (see `ensurePinnedObsidianAppCss`'s own doc).
-await ensurePinnedObsidianAppCss();
+// #323 — DSE_SHOTS_STRICT=1 (CI sets it; off by default, so local behaviour is unchanged): the
+// soft-degrading paths that exit 0 become failures. That is (a) an app.css source other than the
+// pinned fetch / pinned cache (`installed-fallback`, `FETCH UNAVAILABLE`, nothing resolved) —
+// refused right after the sheet is resolved, before ten minutes of capture — and (b) any sweep
+// that prints `SKIPPED`, judged at the end. The host-copy pin's `PARTIAL` (no pinned Obsidian
+// asar on the machine) stays allowed for now but is named in the summary line.
+const STRICT = process.env.DSE_SHOTS_STRICT === '1';
+const strictSeen = { skipped: [], hostCopyPartial: false };
+if (STRICT) {
+	for (const k of ['log', 'warn', 'error']) {
+		const orig = console[k].bind(console);
+		console[k] = (...a) => {
+			for (const x of a) {
+				if (typeof x !== 'string') continue;
+				const sk = /(^|\n)([^\n]*\bSKIPPED\b[^\n]*)/.exec(x);
+				if (sk) strictSeen.skipped.push(sk[2].trim());
+				if (/host-copy pin PARTIAL/.test(x)) strictSeen.hostCopyPartial = true;
+			}
+			orig(...a);
+		};
+	}
+}
+
+// The same unreachable-host hook `npm run host-css` has: lets a strict run be proven to FAIL offline.
+const appCss = await ensurePinnedObsidianAppCss({ urlOverride: process.env.SC202_HOST_CSS_URL_OVERRIDE || undefined });
+if (STRICT && !(appCss.resolved && (appCss.mode === 'pinned-fetch' || appCss.mode === 'pinned-cache'))) {
+	console.error(
+		`\nshots strict: FAIL (app.css source is ${appCss.resolved ? appCss.mode : 'none resolved'}, not the pinned fetch or the pinned cache — ` +
+			`a run on a different sheet proves nothing; check the network and visual-harness/obsidian-app-css.pin.mjs)`,
+	);
+	process.exit(1);
+}
 
 // #323: Chromium reads the HOST's fontconfig (system fonts + subpixel `rgba`), which made the
 // frozen print PNGs differ between machines. Give it the harness's own, unconditionally on
@@ -8655,3 +8686,13 @@ if (failures.length) {
 assertNestedCornerRadius();
 assertNoClippedCapture();
 console.log(`\nall shots written to ${shotsDir}`);
+if (STRICT) {
+	const hostCopy = strictSeen.hostCopyPartial ? 'host-copy pin PARTIAL (no pinned Obsidian asar here)' : 'host-copy pin checked';
+	if (strictSeen.skipped.length) {
+		console.error(
+			`\nshots strict: FAIL (${strictSeen.skipped.length} skipped gates: ${strictSeen.skipped.join(' | ')}; app.css ${appCss.mode}; ${hostCopy})`,
+		);
+		process.exit(1);
+	}
+	console.log(`\nshots strict: OK (0 skipped gates; app.css ${appCss.mode}; ${hostCopy})`);
+}
