@@ -197,10 +197,12 @@ into failures: an app.css source whose bytes are not the pinned ones (accepted:
 `pinned-fetch`, `pinned-cache`, and `installed-pinned` — the installed Obsidian when it IS
 the pinned version and its sheet hash-verifies; rejected: `installed-fallback`, nothing
 resolved), the pinned emoji font being unavailable (the message names `npm run emoji-font`),
-and any sweep that printed `SKIPPED`. It ends with one line, `shots strict: OK (0 skipped
-gates; app.css pinned-cache; emoji font pinned-cache; host-copy pin PARTIAL …)`. The host-copy pin's `PARTIAL` (no Obsidian asar
->= 1.15.0 under `~/.config/obsidian/`) is allowed for now and named in that line. Off by
-default: a local run behaves as before.
+any sweep that printed `SKIPPED`, and the host-copy pin printing `PARTIAL` (no
+`~/.config/obsidian/obsidian-<x.y.z>.asar` at 1.15.0 or newer, so the button host model was
+never compared with Obsidian; the run stops there and the message names what to provide; CI
+fetches the app asar the lifecycle gate is pinned to into that place). A full run ends with one
+line, `shots strict: OK (0 skipped gates; app.css pinned-cache; emoji font pinned-cache;
+host-copy pin OK)`. Off by default: a local run without such an asar still passes with `PARTIAL`.
 
 ## v1 limits (spec §"Out of scope")
 

@@ -324,6 +324,24 @@ jobs:
             visual-harness/dist/emoji-font/NotoColorEmoji.ttf
           key: shots-pinned-downloads-${{ hashFiles('visual-harness/obsidian-app-css.pin.mjs', 'visual-harness/emoji-font.pin.mjs') }}
 
+      # The host-copy pin inside `npm run shots` compares the button host model with a real Obsidian
+      # app.css: it reads ~/.config/obsidian/obsidian-<x.y.z>.asar (>= 1.15.0) and, with none, prints
+      # `host-copy pin PARTIAL`, which strict mode turns into a failure. A runner has no Obsidian, so place
+      # the app asar the lifecycle gate is pinned to (visual-harness/obsidian-lifecycle.pin.mjs; the public
+      # release, app only, ~25 MB, so no cache step) where the pin looks. Not the installer: only app.css is read.
+      - name: Fetch the pinned Obsidian app asar for the host-copy pin
+        shell: bash
+        run: |
+          app="$(node --input-type=module -e "import { LIFECYCLE_OBSIDIAN as p } from './visual-harness/obsidian-lifecycle.pin.mjs'; console.log(p.app);")"
+          if [ -z "$app" ]; then
+            echo "::error::could not read the pinned Obsidian app version"
+            exit 1
+          fi
+          node node_modules/obsidian-launcher/dist/cli.js download app -v "$app" -c "$RUNNER_TEMP/obsidian-app-cache"
+          mkdir -p "$HOME/.config/obsidian"
+          cp "$RUNNER_TEMP/obsidian-app-cache/obsidian-app/obsidian-$app.asar" "$HOME/.config/obsidian/obsidian-$app.asar"
+          ls -l "$HOME/.config/obsidian/"
+
       # `shell: bash` = `bash -eo pipefail`, so the tee does not hide a failing sweep.
       - name: Screenshot sweep (strict)
         id: shots

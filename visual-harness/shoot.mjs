@@ -7569,11 +7569,13 @@ function readOneTaggedTlcbMatchingChecked({ props, pseudo }) {
 // pinned fetch / pinned cache / the hash-verified installed 1.13.7 (`installed-fallback`,
 // `FETCH UNAVAILABLE`, nothing resolved: bytes that are NOT the pinned ones) — refused right after
 // the sheet is resolved, before ten minutes of capture — (b) the pinned emoji font not being
-// available (the review shots would draw boxes), and (c) any sweep that prints `SKIPPED`, judged
-// at the end. The host-copy pin's `PARTIAL` (no pinned Obsidian
-// asar on the machine) stays allowed for now but is named in the summary line.
+// available (the review shots would draw boxes), (c) any sweep that prints `SKIPPED`, and (d) the
+// host-copy pin printing `PARTIAL` (no `obsidian-<x.y.z>.asar` at or above PINNED_OBSIDIAN in
+// `~/.config/obsidian/`, so the button host model was never compared with Obsidian); (c) is judged
+// at the end, (d) the moment it is printed. Off by default: a local run without such an asar still
+// passes with PARTIAL.
 const STRICT = process.env.DSE_SHOTS_STRICT === '1';
-const strictSeen = { skipped: [], hostCopyPartial: false };
+const strictSeen = { skipped: [], hostCopyPartial: false, hostCopyOk: false };
 if (STRICT) {
 	for (const k of ['log', 'warn', 'error']) {
 		const orig = console[k].bind(console);
@@ -7583,8 +7585,18 @@ if (STRICT) {
 				const sk = /(^|\n)([^\n]*\bSKIPPED\b[^\n]*)/.exec(x);
 				if (sk) strictSeen.skipped.push(sk[2].trim());
 				if (/host-copy pin PARTIAL/.test(x)) strictSeen.hostCopyPartial = true;
+				if (/host-copy pin OK/.test(x)) strictSeen.hostCopyOk = true;
 			}
 			orig(...a);
+			// (d): the pin runs once, in the middle of a full sweep; stop there instead of ten minutes later.
+			if (strictSeen.hostCopyPartial) {
+				orig(
+					`\nshots strict: FAIL (host-copy pin PARTIAL: the button host model was not compared with Obsidian itself. Provide ` +
+						`~/.config/obsidian/obsidian-<x.y.z>.asar at ${PINNED_OBSIDIAN} or newer: CI fetches the lifecycle-pinned app asar into it, ` +
+						`locally run Obsidian once or copy that file there)`,
+				);
+				process.exit(1);
+			}
 		};
 	}
 }
@@ -8714,7 +8726,7 @@ assertNestedCornerRadius();
 assertNoClippedCapture();
 console.log(`\nall shots written to ${shotsDir}`);
 if (STRICT) {
-	const hostCopy = strictSeen.hostCopyPartial ? 'host-copy pin PARTIAL (no pinned Obsidian asar here)' : 'host-copy pin checked';
+	const hostCopy = strictSeen.hostCopyOk ? 'host-copy pin OK' : 'host-copy pin not run (narrowed run)';
 	if (strictSeen.skipped.length) {
 		console.error(
 			`\nshots strict: FAIL (${strictSeen.skipped.length} skipped gates: ${strictSeen.skipped.join(' | ')}; app.css ${appCss.mode}; ${hostCopy})`,
