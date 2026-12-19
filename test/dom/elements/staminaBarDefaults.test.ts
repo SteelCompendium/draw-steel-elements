@@ -177,6 +177,19 @@ describe('SC-466: a write adds no default keys the user never wrote', () => {
 	});
 });
 
+describe('#264: a write keeps the keys the stamina bar does not read', () => {
+	test('a Damage, then a second one, keeps a scalar and a map after the bar\'s own keys; the reserved `prefs:` / `collapsed:` keys are written once; the text around the block is untouched', async () => {
+		const body = 'note_to_self: keep me\nprefs: compact\ncollapsed: yes\nmax_stamina: 20\nextra:\n  a: 1\ncurrent_stamina: 15';
+		const note = noteOf([{ lang: 'ds-stamina-bar', body }]);
+		const m = await mount(new App(), note, 0, 'ds-stamina-bar', body);
+		const written = (current: number) => `prefs: compact\ncollapsed: yes\nmax_stamina: 20\ncurrent_stamina: ${current}\nnote_to_self: keep me\nextra:\n  a: 1`;
+		await damage(m, 3);
+		expect(m.note()).toBe(note.replace(body, written(12)));
+		await damage(m, 2);
+		expect(m.note()).toBe(note.replace(body, written(10)));
+	});
+});
+
 describe('SC-466: blocks the plugin builds itself keep the whole-instance output', () => {
 	test('serialize() of a StaminaBar that was never parsed from a source still writes every key', () => {
 		const built = new StaminaBar(false, false, 20, 15, 0, 1);

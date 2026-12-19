@@ -434,6 +434,17 @@ describe('T-7: "Log respite" — increments current_respite', () => {
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toContain('current_respite: 3');
 	});
+
+	test('#264: the write keeps the keys the project does not read, after its own', async () => {
+		jest.useFakeTimers();
+		const { root, host } = await renderProject('note_to_self: keep me\ngoal_name: Airship\nextra:\n  a: 1\ncurrent_respite: 1');
+
+		logRespiteBtn(root)!.click();
+		await flush();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+
+		expect(host.replaceSource.mock.calls.map((c) => c[0])).toEqual(['goal_name: Airship\ncurrent_respite: 2\nnote_to_self: keep me\nextra:\n  a: 1']);
+	});
 });
 
 describe('T-7: canPersist=false — read-only renders WITHOUT write affordances, zero writes (F1 §4.4)', () => {

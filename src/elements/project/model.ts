@@ -18,7 +18,10 @@
 // filled in. Every key the source declared is written (even if equal to its default); an absent
 // key whose value changed is written (a logged roll writes `accrued` and `rolls`); key ORDER is
 // unchanged. The record lives in src/elements/shared/undeclaredDefaults.ts.
-import { recordingDefaults, stringifyOmittingUntouched } from '../shared/undeclaredDefaults';
+//
+// #264: the keys of the source a project does not read are written back after all of these (shared/unknownKeys.ts).
+import { recordingDefaults } from '../shared/undeclaredDefaults';
+import { recordingUnknownKeys, stringifyWithUnknownKeys } from '../shared/unknownKeys';
 
 export interface ProjectRoll {
 	respite: number;
@@ -66,10 +69,16 @@ function parseModel(data: unknown, _raw: string): ProjectModel {
 /** The keys parseModel fills a default into when the source did not declare them (SC-482). */
 const PARSER_DEFAULT_KEYS = ['accrued', 'rolls', 'current_respite'] as const;
 
-export const parse = recordingDefaults(parseModel, PARSER_DEFAULT_KEYS);
+/** #264: the keys parseModel reads. Any other key the user wrote is kept through a write (shared/unknownKeys.ts). `satisfies` ties the list to
+ *  `ProjectModel`: a field added to the interface and not here does not compile. */
+const KNOWN_KEYS: ReadonlySet<string> = new Set(Object.keys({
+	goal_name: true, goal_code: true, goal_points: true, accrued: true, prerequisites: true, rolls: true, current_respite: true, _dse_anchor: true,
+} satisfies Record<keyof ProjectModel, true>));
+
+export const parse = recordingDefaults(recordingUnknownKeys(parseModel, KNOWN_KEYS), PARSER_DEFAULT_KEYS);
 
 export function serialize(model: ProjectModel): string {
-	return stringifyOmittingUntouched(model);
+	return stringifyWithUnknownKeys(model);
 }
 
 /** AGENT line 878: a natural 19-20 grants +20 points on top of the roll's own points,
