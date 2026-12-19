@@ -81,7 +81,9 @@ describe('#323 freeze — the CLI', () => {
 	let shots: string;
 	let baseline: string;
 	const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
-	const cli = (...args: string[]) => spawnSync('node', [mod, `--shots-dir=${shots}`, `--baseline=${baseline}`, ...args], { cwd: repoRoot, encoding: 'utf8' });
+	// GITHUB_ACTIONS is already 'true' when this suite runs in CI and would add `::error`/`::warning` lines to stdout.
+	const cli = (...args: string[]) =>
+		spawnSync('node', [mod, `--shots-dir=${shots}`, `--baseline=${baseline}`, ...args], { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: '' } });
 
 	beforeEach(() => {
 		tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-freeze-'));
