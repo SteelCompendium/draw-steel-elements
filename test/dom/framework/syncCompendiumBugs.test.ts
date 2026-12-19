@@ -3,7 +3,7 @@
 // defect, and a later fix breaks it loudly), and a `test.failing` that encodes the CORRECT behaviour and asserts only what any fix must satisfy,
 // never a specific design. When a ticket is fixed: delete the plain test, drop `.failing`.
 // Each defect's describe title carries its ticket (SC-441 ledger O13); a fixer flips the pair when the ticket lands.
-// SC-653 and SC-701 are fixed: their pairs became plain tests (below).
+// SC-653, SC-695 and SC-701 are fixed: their pairs became plain tests (below).
 import { Notice } from '../../mocks/obsidian';
 import { DESTINATION_REFUSED_NOTICE } from '@model/CompendiumDestination';
 import {
@@ -131,33 +131,83 @@ describe('SC-694 a Sync keeps a compendium file the user edited', () => {
 	});
 });
 
-// ---------- SC-695 (High)
-// "Move old compendium to trash" trashes the folder BEFORE the release is looked up or downloaded. Offline (or a GitHub outage, a rate limit, a
-// broken release), the user ends with the old compendium in the trash and nothing in its place.
-describe('SC-695 "Move old compendium to trash" trashes the folder before the download can fail', () => {
+// ---------- SC-695 / #268 (High) — fixed
+// "Move old compendium to trash" used to trash the folder BEFORE the release was looked up and downloaded: offline (or a GitHub outage, a rate limit,
+// a broken release), the user ended with the old compendium in the trash and nothing in its place. Now the folder is moved once the release is
+// downloaded and read, right before the first write.
+describe('SC-695 / #268 "Move old compendium to trash" moves the folder only once the new release is downloaded and read', () => {
 	async function arrange() {
 		const h = await makeSyncHarness();
 		seedCompendiumLikeTree(h.vault, 20); // a folder that looks like a compendium: the only kind the window offers to trash (SC-653)
 		h.vault.setText(`${ROOT}/old.md`, 'old compendium file');
 		h.vault.setText(`${ROOT}/mine.md`, 'the user\'s note');
 		h.server.publish('v1', { 'class/a.md': 'A1' });
-		h.server.lookupStatus = 503; // offline / GitHub down
 		await h.plugin.syncCompendium();
-		control('sync.legacy.trash').click();
-		await until(() => notices().includes('compendium sync failed'), 'the sync to fail');
 		return h;
 	}
-	test('current behaviour: the sync fails and the folder is already in the trash, with nothing synced', async () => {
+	const expectUntouched = (h: Awaited<ReturnType<typeof arrange>>, before: Record<string, string>): void => {
+		expect(h.vault.trashCalls).toEqual([]);
+		expect(h.fileManager.trashed).toEqual([]);
+		expect(treeOf(h.vault)).toEqual(before);
+		expect(notices()).not.toContain('".trash" folder');
+		expect(h.plugin.syncService.isBusy()).toBe(false);
+	};
+
+	test.each<[string, (h: Awaited<ReturnType<typeof arrange>>) => void]>([
+		['the release lookup fails', (h) => { h.server.lookupStatus = 503; }],
+		['the download fails', (h) => { h.server.downloadStatus = 500; }],
+		['the downloaded file is not a zip', (h) => { h.server.brokenZip = true; }],
+		['the downloaded zip holds no files', (h) => { h.server.publish('v1', {}); }],
+	])('%s: the sync reports it and the vault is as it was', async (_what, breakIt) => {
 		const h = await arrange();
-		expect(notices()).toContain('compendium sync failed');
-		expect(h.vault.text(`${ROOT}/old.md`)).toBeUndefined();
-		expect(h.vault.text('.trash/DS Compendium/old.md')).toBe('old compendium file');
-		expect(h.vault.text(`${ROOT}/class/a.md`)).toBeUndefined();
+		const before = treeOf(h.vault);
+		breakIt(h);
+		control('sync.legacy.trash').click();
+		await until(() => notices().includes('compendium sync failed'), 'the sync to fail');
+		await until(() => !h.plugin.syncService.isBusy(), 'the lock to clear');
+		expectUntouched(h, before);
 	});
-	test.failing('correct behaviour: when the sync cannot start, nothing was trashed (the folder is where it was)', async () => {
+
+	test.each<[string, (h: Awaited<ReturnType<typeof arrange>>) => void]>([
+		['a file of the user\'s lands in the folder', (h) => { h.vault.setText(`${ROOT}/new note.md`, 'written during the download'); }],
+		['the folder is deleted', (h) => { for (const p of h.vault.paths()) if (p.startsWith(`${ROOT}/`)) h.vault.files.delete(p); }],
+	])('%s during the download: nothing is moved or synced, and the Notice says to run Sync again', async (_what, change) => {
 		const h = await arrange();
-		expect(h.vault.text(`${ROOT}/old.md`)).toBe('old compendium file');
-		expect(h.vault.text(`${ROOT}/mine.md`)).toBe('the user\'s note');
+		let release!: () => void;
+		h.server.gate = new Promise<void>((resolve) => { release = resolve; });
+		control('sync.legacy.trash').click();
+		await until(() => h.server.calls.length === 1, 'the release lookup');
+		expect(h.vault.trashCalls).toEqual([]); // still in place while the sync waits for the network
+		change(h);
+		const before = treeOf(h.vault);
+		release();
+		await until(() => notices().includes('changed while the compendium was downloading'), 'the Notice');
+		await until(() => !h.plugin.syncService.isBusy(), 'the lock to clear');
+		expectUntouched(h, before);
+		expect(notices()).not.toMatch(/synced \u2014|sync failed/);
+	});
+
+	test('the move to the trash itself fails: the sync reports it and writes nothing', async () => {
+		const h = await arrange();
+		const before = treeOf(h.vault);
+		const trash = jest.spyOn(h.vault, 'trash').mockRejectedValue(new Error('EPERM: the folder is in use'));
+		control('sync.legacy.trash').click();
+		await until(() => notices().includes('compendium sync failed'), 'the sync to fail');
+		await until(() => !h.plugin.syncService.isBusy(), 'the lock to clear');
+		expect(trash).toHaveBeenCalledTimes(1);
+		expect(notices()).toContain('EPERM: the folder is in use');
+		expectUntouched(h, before);
+	});
+
+	test('the download succeeds: the old folder is in .trash with its bytes and the new compendium is in its place', async () => {
+		const h = await arrange();
+		const old = Object.entries(treeOf(h.vault)).filter(([p]) => p.startsWith(`${ROOT}/`)).map(([p, text]) => [`.trash/${p}`, text]);
+		expect(old).toHaveLength(22);
+		control('sync.legacy.trash').click();
+		await until(() => notices().includes('compendium v1 synced'), 'the sync');
+		expect(h.vault.trashCalls).toEqual([{ path: ROOT, system: false }]);
+		expect(treeOf(h.vault)).toMatchObject(Object.fromEntries(old));
+		expect(h.vault.paths().filter((p) => p.startsWith(`${ROOT}/`))).toEqual([`${ROOT}/class/a.md`]);
 	});
 });
 

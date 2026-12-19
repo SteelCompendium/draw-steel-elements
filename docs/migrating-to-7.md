@@ -178,9 +178,10 @@ compendium, the first sync asks a different question, and which one depends on t
 - A folder that looks like a compendium (at least twenty compendium files) opens
   "Existing compendium folder found". It says how many files the folder holds and how many
   are not compendium files. **Keep everything** syncs into it as it is; **Move old compendium
-  to trash** moves the whole folder, notes of yours included, to the hidden `.trash` folder
-  at the top of your vault (never a permanent delete, whatever Obsidian's *Deleted files*
-  option says) and then syncs. You can move the folder back from `.trash`.
+  to trash** downloads the new compendium first, then moves the whole old folder, notes of
+  yours included, to the hidden `.trash` folder at the top of your vault (never a permanent
+  delete, whatever Obsidian's *Deleted files* option says), and then writes the new one. You
+  can move the folder back from `.trash`.
 - Any other folder with files, such as your own notes, opens "This folder already has files
   in it", with no trash button. **Cancel** does nothing; **Sync into** adds the compendium
   beside your files, which are never changed or removed.

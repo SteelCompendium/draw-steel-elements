@@ -332,8 +332,15 @@ export class CompendiumSyncService {
 	 * it. Every real caller passes a token it just got from its own `beginOperation`, so
 	 * this never fires in practice; it exists so a future caller's bug degrades to a
 	 * refusal, not a silent double-run.
+	 *
+	 * #268: `beforeApply` runs once the release is downloaded and read, right before the first vault write: the
+	 * place for a step that must not happen when the download fails ("Move old compendium to trash"). When it
+	 * returns false the sync stops there, writes nothing and returns null; the callback has told the user why.
+	 * When it throws, the sync fails like any other error.
 	 */
-	public async sync(options: SyncOptions, heldToken?: BusyToken): Promise<SyncReport | null> {
+	public async sync(
+		options: SyncOptions, heldToken?: BusyToken, beforeApply?: () => Promise<boolean>,
+	): Promise<SyncReport | null> {
 		// SC-643 (D3): defence in depth behind `main.syncOptions()` — a root that is the vault
 		// root (or outside the vault) never reaches the network or a vault write. A caller
 		// holding its own token still releases it itself.
@@ -359,6 +366,10 @@ export class CompendiumSyncService {
 				notice.setMessage("Draw Steel Elements: reading archive…");
 				const incoming = await this.readZip(zipBuffer);
 				const oldManifest = await this.store.load();
+				if (beforeApply !== undefined && !(await beforeApply())) {
+					notice.hide();
+					return null;
+				}
 				const { report } = await this.applySync(
 					incoming, oldManifest, options, tag,
 					(done, total) => notice.setMessage(
