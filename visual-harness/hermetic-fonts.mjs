@@ -132,7 +132,7 @@ export const EXPECTED_PLATFORM_FONTS = {
 	'sans-serif': 'Liberation Sans',
 	'system-ui': 'DejaVu Sans',
 	monospace: 'DejaVu Sans Mono',
-	serif: 'DejaVu Serif',
+	serif: 'Liberation Serif', // Chromium's own default for the generic serif is "Times New Roman"
 	Arial: 'Liberation Sans',
 	'Times New Roman': 'Liberation Serif',
 };

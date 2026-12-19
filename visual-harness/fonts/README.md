@@ -20,7 +20,9 @@ baseline hashes matched on GitHub. With this config both sides render the same b
   and no include of `/etc/fonts/conf.d`.
 - **Rendering**: grayscale antialiasing, slight hinting, `rgba` none, default LCD filter (the
   values the maintainer's machine resolved when the baseline was made).
-- **Names**: `sans-serif`/`system-ui`/any unknown family -> DejaVu Sans, `serif` -> DejaVu Serif,
+- **Names** (as fontconfig resolves them; Chromium's own defaults for the CSS generics `sans-serif` and
+  `serif` are `Arial` and `Times New Roman`, so those draw with Liberation Sans / Liberation Serif):
+  `system-ui`/any unknown family -> DejaVu Sans, `serif` -> DejaVu Serif,
   `monospace` -> DejaVu Sans Mono, `Arial`/`Helvetica` -> Liberation Sans, `Times New Roman`/`Times` -> Liberation Serif.
 - `shoot.mjs` writes the effective config (absolute `<dir>`, a cache dir) to
   `visual-harness/dist/fonts.conf` (gitignored) at every start, and **passes it as the browser's

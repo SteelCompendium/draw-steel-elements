@@ -84,10 +84,10 @@ describe('#323 — the harness fontconfig', () => {
 	});
 
 	it('fontSelfCheckProblems: silent when the browser resolved every family to the vendored font with grayscale text, names every deviation otherwise', () => {
-		const good = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "DejaVu Serif", "Arial": "Liberation Sans", "Times New Roman": "Liberation Serif" }`;
+		const good = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "Liberation Serif", "Arial": "Liberation Sans", "Times New Roman": "Liberation Serif" }`;
 		expect(run(`m.fontSelfCheckProblems(${good}, 0)`)).toEqual([]);
 		// what a host-config fallback looks like on the maintainer's machine: Arial -> Arimo, plus subpixel text
-		const hostFallback = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "DejaVu Serif", "Arial": "Arimo", "Times New Roman": "Liberation Serif" }`;
+		const hostFallback = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "Liberation Serif", "Arial": "Arimo", "Times New Roman": "Liberation Serif" }`;
 		const p = run(`m.fontSelfCheckProblems(${hostFallback}, 312)`);
 		expect(p).toHaveLength(2);
 		expect(p[0]).toMatch(/Arial drew with "Arimo", expected "Liberation Sans"/);
