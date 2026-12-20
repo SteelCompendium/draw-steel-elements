@@ -175,10 +175,17 @@ own** fontconfig, and hands it to the browser as the whole `FONTCONFIG_*` enviro
   it while online. Without it the 10 `featureblock*--steel-dark/light.png` shots draw the
   ⭐ / ❇ icons as boxes: that is a warning in a default run (exit 0, the start line says
   `emoji UNAVAILABLE`) and a **failure** under `DSE_SHOTS_STRICT=1`.
+- **The locale is fixed too** — `text-transform: uppercase` follows the browser's locale, and
+  under `tr_TR` / `az_AZ` it draws `PREREQUİSİTE`, which moves PNG bytes like a font would. The
+  browser is launched with `LANG=LC_ALL=C.UTF-8`, an empty `LANGUAGE` and `--lang=en-US`, whatever
+  your shell has.
 - **Proof it is in force** — Chromium falls back to the host config without a word when it
   cannot load ours, so right after launch the harness asks the browser what each family
   really draws with (and that emoji resolve to the emoji font, and that text is grayscale);
-  a mismatch exits 1. The first line says which set is active, e.g. `shots fonts: harness
+  a mismatch exits 1. One of the families is a **sentinel**, `dse-hermetic-sentinel`, that only
+  `fonts/fonts.conf.in` defines (strongly bound to DejaVu Serif): the six real families can give
+  the same answers on a host config as on ours (GitHub's runner does), so only the sentinel proves
+  the harness file was actually loaded. The first line says which set is active, e.g. `shots fonts: harness
   fontconfig (12 vendored files sha256-verified + emoji pinned-cache, rgba none)`.
 - **Linux only.** On macOS/Windows Chromium has no fontconfig: the line says `NOT PORTABLE`
   and the bytes cannot match the Linux baseline there; use the CI result. (`parity`,
@@ -198,6 +205,7 @@ with the fixtures, so a branch that moves the bytes carries the baseline change 
 |---|---|
 | a listed file has different bytes | exit 1, the names are listed |
 | a listed file was not produced | exit 1 in a full run; `--allow-missing` makes it "not produced, not fatal" (and says so) for a narrowed `--element=` run |
+| `--allow-missing`, and not one baseline file was produced | exit 2, `nothing was checked` (never `freeze OK`) |
 | a produced frozen-class file has no line | exit 0, counted and named; under GitHub Actions also a `::warning::` (a new fixture) |
 | no shots directory, or an unreadable, malformed, empty or duplicated baseline | exit 2 |
 
@@ -231,12 +239,15 @@ It fails (exit 1, with a `shots strict: FAIL (...)` line) on:
   installed Obsidian when it IS the pinned version and its sheet hash-verifies; rejected: `installed-fallback`, nothing resolved);
 - the pinned emoji font being unavailable (the message names `npm run emoji-font`);
 - any sweep that printed `SKIPPED`;
+- running anywhere but Linux (the PNG bytes cannot be the frozen ones there);
 - the host-copy pin printing `PARTIAL`: no `~/.config/obsidian/obsidian-<x.y.z>.asar` at 1.15.0 or newer, so the button host
   model was never compared with Obsidian. The run stops there and the message names what to provide.
 
 What CI provides so that none of these trips: network access for the two pinned downloads (cached with `actions/cache`, and sha256-verified whatever the cache holds), and the
 app asar the lifecycle gate is pinned to, fetched with obsidian-launcher into `~/.config/obsidian/`. A full strict run ends with one
 line, `shots strict: OK (0 skipped gates; app.css pinned-cache; emoji font pinned-cache; host-copy pin OK)`.
+The last field says what happened to the host-copy pin: `host-copy pin OK`, or `not run (narrowed run: --element=<id>)`
+(the pin only runs in a sweep without `--element`), or `not run (no OK line was printed by an unnarrowed run)`.
 A local run without such an asar still passes with `PARTIAL` unless strict is on.
 
 ## v1 limits (spec §"Out of scope")
