@@ -455,7 +455,11 @@ jobs:
           INSTALLER: ${{ steps.pin.outputs.installer }}
         run: |
           c="$OBSIDIAN_CACHE"
-          if [ -x "$c/obsidian-installer/linux-x64/Obsidian-$INSTALLER/obsidian" ] \
+          if [ ! -d "$c" ]; then
+            # The harness exited before it downloaded anything (the part-table guard, a failed build, a usage error):
+            # there is nothing to save and nothing incomplete, so no annotation (the step that failed says why).
+            echo "nothing was downloaded; not saving the cache"
+          elif [ -x "$c/obsidian-installer/linux-x64/Obsidian-$INSTALLER/obsidian" ] \
              && [ -f "$c/obsidian-app/obsidian-$APP.asar" ]; then
             echo "complete=true" >> "$GITHUB_OUTPUT"
           else
