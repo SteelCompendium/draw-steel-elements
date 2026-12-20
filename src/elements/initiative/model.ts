@@ -549,13 +549,14 @@ export function parse(input: unknown, _raw: string): EncounterData {
 		// SC-393 r8/r10: a squad group with two or more minion entries and any `statblock:` ref cannot derive its pool or settle its captain
 		// bonus yet: which creatures are refused (and so which minion a captain binds to) is only known once resolveRefs has run, and parse
 		// would bind a captain with no `captain_of` to a minion that is about to be refused. resolveRefs phase 3 runs both derivations, after
-		// the refusals. With ONE minion entry the binding cannot change, so parse derives as it always did: the Edit form's preview
-		// (FormModal) mounts parse output without resolveRefs (SC-729) and must still show the pool of a `statblock:` + `max_stamina:` squad.
+		// the refusals. With ONE minion entry the binding cannot change (save the GH #129 / #297 case below), so parse derives as it
+		// always did: a squad whose one minion entry has `statblock:` + a usable authored `max_stamina:` gets its pool from parse alone,
+		// whether or not a resolveRefs follows.
 		// GH #129 / #297: with ONE minion entry the binding can change too, but only when that minion's name is still to come from its
 		// statblock AND a captain names it with captain_of: until resolveRefs merges the name, that captain is bound to nothing and the pool
 		// would be built without its "With Captain" bonus (with that one entry unnamed, no captain_of can match a name yet). A captain
-		// with no captain_of leads the first squad whatever its name, so that shape derives here as before and the Edit form's preview
-		// keeps its pool; only the captain_of shape waits for resolveRefs.
+		// with no captain_of leads the first squad whatever its name, so that shape derives here as before; only the captain_of shape
+		// waits for resolveRefs.
 		const deferSquadDerivations =
 			!!group.is_squad &&
 			((group.creatures.filter((c) => c.squad_role === 'minion').length >= 2 &&
