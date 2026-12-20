@@ -7431,6 +7431,10 @@ const SCENARIOS = [
 		// blocks unchanged, and, in Live Preview, a per-frame recorder that no card with a pending edit sits on a block other than the one it was clicked on.
 		// SC-557: the recorder also counts cards that do not match their block in the editor's document: a card that shows the disk value while the document has not taken it
 		// yet is catching up (bounded by CATCH_UP_CAP_MS, not counted); 3 other such frames in a row fail (see the recorder's comment).
+		// #254: Obsidian writes a note by emptying the file and then filling it, so a disk read can land inside its own write (a torn read). The recorder now sees every
+		// write of the note (it wraps the adapter's writeFile while it records) and judges such a torn frame against the value that write carries, so the stale-card check
+		// runs in that frame instead of being blind. It also fails the phase when the disk holds a value no write it saw produced (a missed write) or when the note
+		// changed while it saw no write at all, so the new reference can not go quietly wrong (see the recorder's comment).
 		// (a) LP 3 callouts, upper then middle; (b) the same with a third click at ~280 ms; (c) LP 4 callouts, blocks 1 and 2; (d) LP callouts of two counters, X then Y;
 		// (e) LP: the upper's edit form open, a script + on the middle, Save 120 ms later; (f) LP plain fences; (g) Reading view callouts; (h) Reading view plain
 		// fences; (i) two panes, upper in Live Preview, middle in the Reading view pane; (j) controls that were clean before and must stay clean.
@@ -7451,13 +7455,16 @@ const SCENARIOS = [
 			// the disk); 10 runs after it at 0.8-13.9: at most 4 frames / 83 ms (71 ms behind); 6 more at 0.5-18.2: 4 frames / 67 ms; quiet machine: 1 frame / 17 ms. 1000 ms
 			// is about eight times the worst of them, and still far below what an editor that never catches up would show.
 			const CATCH_UP_CAP_MS = 1000;
-			const staleStats = (rec) => ` [catching up: longest ${rec.catchUp.frames} frame(s) / ${rec.catchUp.ms} ms, document behind the disk up to ${rec.cuSinceMax} ms after the write; stale cards: catching up ${rec.k.cu}, on a torn disk read ${rec.k.u}, document had the disk value ${rec.k.dd}, neither ${rec.k.x}; disk reads: torn in ${rec.torn} frame(s) (longest run ${rec.tornLongest}), failed in ${rec.readErr}${rec.odd.length ? '; counted: ' + rec.odd.join(', ') : ''}]`;
+			const staleStats = (rec) => ` [catching up: longest ${rec.catchUp.frames} frame(s) / ${rec.catchUp.ms} ms, document behind the disk up to ${rec.cuSinceMax} ms after the write; stale cards: catching up ${rec.k.cu}, on a torn disk read ${rec.k.u}, document had the disk value ${rec.k.dd}, neither ${rec.k.x}; disk reads: torn in ${rec.torn} frame(s) (${rec.tornExpl} explained by a write in flight; longest run of the others ${rec.tornLongest}; longest run of torn frames of any kind, what the old rule judged: ${rec.tornAnyLongest}), failed in ${rec.readErr}; writes of the note seen ${rec.writes} (longest ${rec.wMaxMs} ms), missed ${rec.missed}${rec.odd.length ? '; counted: ' + rec.odd.join(', ') : ''}]`;
 			/** The problem the recorder found, or null. */
 			const wrongCards = (rec) => {
 				// The counted frames come first in the message: the first samples of the run are usually catching-up frames.
 				const seen = `${rec.pending} frame(s) of ${rec.frames} with a pending edit on a block the card was not clicked on, ${rec.counted} frame(s) (${rec.longest} in a row) with a card that did not match its block and was not catching up (${[...rec.odd, ...rec.samples].join(' | ')})`;
 				// A recorder that cannot read the note cannot tell a card that is ahead from a card that is wrong: it fails the phase rather than judge without the disk.
 				if (rec.readErr > 0) return `the recorder could not read the note from disk in ${rec.readErr} frame(s), so its stale-frame check did not run (${seen})`;
+				// #254: the torn-read reference is the write the recorder saw, so a write it did not see (or none at all) leaves it judging against the wrong value.
+				if (rec.missed > 0) return `the recorder missed a write of the note: the disk held values that no write it saw produced, in ${rec.missed} read(s) (${rec.missedSamples.join(' | ')}), so its reference may be wrong (${seen})`;
+				if (rec.noWrite) return `the recorder saw no write of the note, but the note's values changed on disk during the recording (${rec.noWrite}), so its reference was never the written value (${seen})`;
 				if (rec.pending > 0 || rec.longest >= 3) return `wrong cards on screen - ${seen}`;
 				if (rec.tornLongest >= 3) return `the recorder's disk read was torn in ${rec.tornLongest} frames in a row, so its stale-frame check did not run (${seen})`;
 				if (rec.catchUp.ms > CATCH_UP_CAP_MS) return `the editor document did not catch up with the write within ${CATCH_UP_CAP_MS} ms: a card showed the note's new value for ${rec.catchUp.frames} frame(s) / ${rec.catchUp.ms} ms while the document still held the old one (${rec.samples.join(' | ')})`;
@@ -7524,19 +7531,75 @@ const SCENARIOS = [
 				 *    editor that never catches up still fails.
 				 *  - STALE (counted): the document already holds the disk value and the card differs, or the card matches neither the document nor the disk. A run of 3 such
 				 *    frames fails; a catching-up frame inside the run neither adds to it nor ends it, only a frame with no wrong card does.
-				 * A disk read can land inside Obsidian's write: the file is opened (emptied) and written only when the main thread gets to it, so under load it can hold fewer
-				 * values than the document for a frame or two, and reading it again in the same frame does not help (the write needs this thread). Such a TORN frame can not be
-				 * judged against the disk: it adds to a counted run that is already going (so a torn frame can not lower the count of a wrong card) and is otherwise judged
-				 * catching up (bounded by the cap like any other). Judging it against the last whole read instead counted a card that is merely ahead of the document (measured:
-				 * 2 such frames in a row under load). A read that THROWS leaves every stale card judged against nothing: they are counted, and the phase fails
-				 * (readErr), because the check would otherwise be silently off. Likewise a read that is torn in 3 frames in a row (green: at most 2) fails the phase:
-				 * every frame would be judged catching up and the check would be off.
+				 * A disk read can land inside Obsidian's write. Obsidian writes a note with a non-atomic fsPromises.writeFile (the file is emptied, then filled; each step resumes on
+				 * this thread), so under load a read can hold fewer values than the document for a frame or more, and reading it again in the same frame does not help (the write needs
+				 * this thread). #254: while it records, the recorder wraps app.vault.adapter.fsPromises.writeFile (a pass-through: it returns the original promise, and recStop puts
+				 * the original back) and keeps, for the recorded note only, the writes issued and not settled (inFlight) and the values of the most recently issued write's data (last),
+				 * taken at the call, so they can not be torn.
+				 *  - A WHOLE read is the reference, as before.
+				 *  - A TORN read with a write of the note in flight whose value count equals the document's is EXPLAINED: the frame is judged against last with the same rule as a
+				 *    whole read (cu / dd / x), so the stale-card check runs in that frame instead of being blind. An explained frame neither adds to nor ends the run of unexplained
+				 *    torn frames below.
+				 *  - Any other TORN read (no write in flight, or one whose count does not fit the document) can not be judged against the disk: it adds to a counted run that is already
+				 *    going (so a torn frame can not lower the count of a wrong card) and is otherwise judged catching up (bounded by the cap like any other). Judging it against the
+				 *    last whole read instead counted a card that is merely ahead of the document (measured: 2 such frames in a row under load). 3 such frames in a row (green: at most
+				 *    2) fail the phase: every frame would be judged catching up and the check would be off.
+				 *  - The new reference must not go quietly wrong: a whole read with no write in flight that differs from last is a MISSED WRITE (a write that did not pass through the
+				 *    wrapper), and so is the final read at recStop; a note whose values changed between the first and the final read while no write was seen at all fails too.
+				 *  - A read that THROWS leaves every stale card judged against nothing: they are counted, and the phase fails (readErr), because the check would otherwise be silently off.
+				 * The outcome line reports the writes seen, the torn frames explained by a write in flight and the longest run of torn frames of any kind (what the old rule judged),
+				 * so a green run shows where the old recorder would have gone red.
 				 */
 				P.recStart = (leaf) => {
-					const R = (P.rec = { frames: 0, pending: 0, stale: 0, hard: 0, run: 0, longest: 0, samples: [], stop: false, k: { cu: 0, u: 0, dd: 0, x: 0 }, torn: 0, tornRun: 0, tornLongest: 0, readErr: 0, odd: [], cuRun: { n: 0, t0: 0, max: 0, maxMs: 0 }, cuSinceMax: 0 });
+					if (P.recUnwrap) P.recUnwrap();
+					const R = (P.rec = { frames: 0, pending: 0, stale: 0, hard: 0, run: 0, longest: 0, samples: [], stop: false, k: { cu: 0, u: 0, dd: 0, x: 0 }, torn: 0, tornRun: 0, tornLongest: 0, tornExpl: 0, tornAnyRun: 0, tornAnyLongest: 0, readErr: 0, odd: [], cuRun: { n: 0, t0: 0, max: 0, maxMs: 0 }, cuSinceMax: 0, writes: 0, inFlight: 0, last: null, wMaxMs: 0, firstWhole: null, missed: 0, missedSamples: [], noWrite: '', done: null });
 					const fs = (window.require ?? require)('fs');
 					const diskFile = app.vault.adapter.getFullPath(leaf.view.file.path);
 					const valuesOf = (text) => { const out = []; text.replace(/current_value: (\\d+)/g, (_, v) => out.push(Number(v))); return out; };
+					const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+					// #254: the wrapper runs synchronously at the call, never throws into the product, returns the ORIGINAL promise and follows its settlement on a side chain that
+					// handles both outcomes (the product still sees a rejection, and no unhandled one is made here).
+					const fsp = app.vault.adapter.fsPromises;
+					const origWrite = fsp.writeFile;
+					const wrapped = function (...args) {
+						let t0 = null;
+						try {
+							if (!R.stop && args[0] === diskFile) {
+								R.writes++;
+								R.inFlight++;
+								t0 = performance.now();
+								R.last = valuesOf(String(args[1]));
+							}
+						} catch (e) {
+							R.wErr = String(e).slice(0, 80);
+						}
+						const done = () => { try { if (t0 !== null) { R.inFlight--; R.wMaxMs = Math.max(R.wMaxMs, Math.round(performance.now() - t0)); } } catch (e) { R.wErr = String(e).slice(0, 80); } };
+						let pr;
+						try {
+							pr = origWrite.apply(this, args);
+						} catch (e) {
+							done();
+							throw e;
+						}
+						if (t0 !== null) { try { pr.then(done, done); } catch (e) { done(); } }
+						return pr;
+					};
+					fsp.writeFile = wrapped;
+					// Puts the original back, only if the installed function is still this recorder's own (another wrapper on top of it is left alone).
+					P.recUnwrap = () => { try { if (fsp.writeFile === wrapped) fsp.writeFile = origWrite; } catch (e) { /* nothing to restore */ } P.recUnwrap = null; };
+					// The final read, at recStop: with no write in flight the disk must hold what the last write carried (a write that did not pass through the wrapper is a missed
+					// one); with no write seen at all, the note's values must be what they were at the first whole read.
+					R.finish = () => {
+						if (R.inFlight > 0) return;
+						try {
+							const fin = valuesOf(fs.readFileSync(diskFile, 'utf8'));
+							if (R.last !== null) {
+								if (!same(fin, R.last)) { R.missed++; if (R.missedSamples.length < 3) R.missedSamples.push('final read ' + JSON.stringify(fin) + ' vs the last write ' + JSON.stringify(R.last)); }
+							} else if (R.firstWhole !== null && !same(fin, R.firstWhole)) R.noWrite = 'from ' + JSON.stringify(R.firstWhole) + ' to ' + JSON.stringify(fin);
+						} catch (e) {
+							R.readErr++;
+						}
+					};
 					const tick = (ts) => {
 						if (R.stop) return;
 						R.frames++;
@@ -7545,19 +7608,35 @@ const SCENARIOS = [
 						let since = null;
 						let ref = null;
 						let torn = false;
+						let explained = false;
 						try {
 							const read = valuesOf(fs.readFileSync(diskFile, 'utf8'));
 							since = Math.round(Date.now() - fs.statSync(diskFile).mtimeMs);
-							if (read.length === dv.length) ref = read;
-							else {
+							if (read.length === dv.length) {
+								ref = read;
+								if (R.firstWhole === null) R.firstWhole = read;
+								if (R.inFlight === 0 && R.last !== null && !same(read, R.last)) { R.missed++; if (R.missedSamples.length < 3) R.missedSamples.push('frame ' + R.frames + ': disk ' + JSON.stringify(read) + ' vs the last write ' + JSON.stringify(R.last)); }
+							} else {
 								torn = true;
 								R.torn++;
+								// EXPLAINED: a write of the note is in flight and carries as many values as the document: judged against it, as a whole read is.
+								if (R.inFlight > 0 && R.last !== null && R.last.length === dv.length) {
+									explained = true;
+									ref = R.last;
+									R.tornExpl++;
+								}
 							}
 						} catch (e) {
 							R.readErr++;
 						}
-						R.tornRun = torn ? R.tornRun + 1 : 0;
-						R.tornLongest = Math.max(R.tornLongest, R.tornRun);
+						const refName = explained ? 'write' : 'disk';
+						R.tornAnyRun = torn ? R.tornAnyRun + 1 : 0;
+						R.tornAnyLongest = Math.max(R.tornAnyLongest, R.tornAnyRun);
+						// An explained frame neither adds to nor resets the run of unexplained torn frames.
+						if (!explained) {
+							R.tornRun = torn ? R.tornRun + 1 : 0;
+							R.tornLongest = Math.max(R.tornLongest, R.tornRun);
+						}
 						const live = reg.liveEntries();
 						const pend = [];
 						const stale = [];
@@ -7569,13 +7648,13 @@ const SCENARIOS = [
 								if (c.root.__gs61 !== undefined && P.clickBlock[c.root.__gs61] !== c.block) pend.push(c);
 							} else if (c.value !== dv[c.block]) {
 								stale.push(c);
-								const kind = torn ? (R.run > 0 ? 'x' : 'u') : ref === null ? 'x' : dv[c.block] !== ref[c.block] ? (c.value === ref[c.block] ? 'cu' : 'x') : 'dd';
+								const kind = torn && !explained ? (R.run > 0 ? 'x' : 'u') : ref === null ? 'x' : dv[c.block] !== ref[c.block] ? (c.value === ref[c.block] ? 'cu' : 'x') : 'dd';
 								R.k[kind]++;
 								if (kind === 'cu' || kind === 'u') {
 									if (since !== null) R.cuSinceMax = Math.max(R.cuSinceMax, since);
 								} else {
 									counted = true;
-									if (R.odd.length < 6) R.odd.push(kind + ' b' + c.block + '=' + c.value + '/doc' + dv[c.block] + '/disk' + (ref ? ref[c.block] : 'unread') + ' +' + since + 'ms');
+									if (R.odd.length < 6) R.odd.push(kind + ' b' + c.block + '=' + c.value + '/doc' + dv[c.block] + '/' + refName + (ref ? ref[c.block] : 'unread') + ' +' + since + 'ms');
 								}
 							}
 						}
@@ -7594,12 +7673,13 @@ const SCENARIOS = [
 							R.cuRun.maxMs = Math.max(R.cuRun.maxMs, ts - R.cuRun.t0);
 							R.cuRun.n = 0;
 						}
-						if ((pend.length || stale.length) && R.samples.length < 4) R.samples.push([...pend.map((c) => 'pending b' + c.block + '=' + c.value + '/clicked' + P.clickBlock[c.root.__gs61]), ...stale.map((c) => 'b' + c.block + '=' + c.value + '/doc' + dv[c.block] + '/disk' + (ref ? ref[c.block] : 'unread') + ' +' + since + 'ms')].join(' '));
+						if ((pend.length || stale.length) && R.samples.length < 4) R.samples.push([...pend.map((c) => 'pending b' + c.block + '=' + c.value + '/clicked' + P.clickBlock[c.root.__gs61]), ...stale.map((c) => 'b' + c.block + '=' + c.value + '/doc' + dv[c.block] + '/' + refName + (ref ? ref[c.block] : 'unread') + ' +' + since + 'ms')].join(' '));
 						requestAnimationFrame(tick);
 					};
 					requestAnimationFrame(tick);
 				};
-				P.recStop = () => { const R = P.rec; if (!R) return null; R.stop = true; return { frames: R.frames, pending: R.pending, stale: R.stale, counted: R.hard, longest: R.longest, samples: R.samples, k: R.k, torn: R.torn, tornLongest: R.tornLongest, readErr: R.readErr, odd: R.odd, catchUp: { frames: R.cuRun.max, ms: Math.round(R.cuRun.maxMs) }, cuSinceMax: R.cuSinceMax }; };
+				// Idempotent: the scenario also calls it from a finally; the first call does the final read and puts the original writeFile back.
+				P.recStop = () => { const R = P.rec; if (!R) return null; if (R.done) return R.done; R.stop = true; if (R.finish) R.finish(); if (P.recUnwrap) P.recUnwrap(); return (R.done = { frames: R.frames, pending: R.pending, stale: R.stale, counted: R.hard, longest: R.longest, samples: R.samples, k: R.k, torn: R.torn, tornLongest: R.tornLongest, tornExpl: R.tornExpl, tornAnyLongest: R.tornAnyLongest, readErr: R.readErr, odd: R.odd, catchUp: { frames: R.cuRun.max, ms: Math.round(R.cuRun.maxMs) }, cuSinceMax: R.cuSinceMax, writes: R.writes, wMaxMs: R.wMaxMs, missed: R.missed, missedSamples: R.missedSamples, noWrite: R.noWrite }); };
 				return true;
 			})()`);
 			const A = 'window.__gs61.A';
@@ -7785,7 +7865,7 @@ const SCENARIOS = [
 					problems.push(`(j4): ${e.message}`);
 				}
 			} finally {
-				await t.ev(`(() => { const P = window.__gs61; if (P?.modRef) app.vault.offref(P.modRef); if (P?.rec) P.rec.stop = true; return true; })()`);
+				await t.ev(`(() => { const P = window.__gs61; if (P?.modRef) app.vault.offref(P.modRef); if (P?.rec) P.rec.stop = true; if (P?.recUnwrap) P.recUnwrap(); return true; })()`);
 				await t.ev(`${prefs}.set('authoringControls', false)`);
 				await t.ev(`document.getElementById('lc-gs61-notice')?.remove()`);
 				await t.ev(`(() => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
