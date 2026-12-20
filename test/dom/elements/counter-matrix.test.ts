@@ -617,14 +617,26 @@ describe('SC-442 [X] the user\'s note around the block', () => {
 	});
 });
 
-// ----------------------------------------------------------------------------------------------------------------- known bugs
-
-describe('SC-442 known bugs (the CORRECT behaviour; each passes while the bug exists and fails when it is fixed)', () => {
-	// Typing -0 (or -1e-3) from a non-zero value commits the number -0, which the YAML writer prints as `-0`.
-	test.failing('[K01] typing -0 and Enter never leaves -0 in the note [known bug SC-673]', async () => {
-		const m = await mount(body({ value: 5, min: 0, max: 10 }));
-		typeAndCommit(m.root(), '-0', 'Enter');
+describe('GH #257: the number box writes only what the user typed', () => {
+	// -0 (or -1e-3, truncated) used to commit the number -0, which the YAML writer prints as `-0`.
+	test.each(['-0', '-1e-3'])('[K01] typing %s and Enter writes 0, never -0', async (typed) => {
+		const m = await mount(body({ value: 5, min: -5, max: 10 }));
+		typeAndCommit(m.root(), typed, 'Enter');
 		await settle();
-		expect(bodyOf(m.note())).not.toMatch(/current_value:\s*-0\b/);
+		expect(bodyOf(m.note())).toMatch(/current_value:\s*0\b/);
+	});
+
+	test.each([
+		['over the maximum', { value: 25, min: 0, max: 20 }],
+		['under the minimum', { value: -5, min: 0, max: 20 }],
+		['a fraction', { value: 7.5, min: 0, max: 20 }],
+	])('an untouched box writes nothing on Enter or blur: a stored value %s stays', async (_name, spec) => {
+		const m = await mount(body(spec));
+		for (const how of ['Enter', 'blur'] as const) {
+			typeAndCommit(m.root(), String(spec.value), how);
+			await settle();
+		}
+		expect(m.writes()).toBe(0);
+		expect(field(m.root()).value).toBe(String(spec.value));
 	});
 });

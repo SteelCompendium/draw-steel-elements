@@ -1,8 +1,8 @@
 // SC-442: the counter's wrong-value and out-of-range behaviour in real Obsidian. CTR-U01 (a write keeps the keys the counter does not know; SC-671, fixed),
 // CTR-W01 / CTR-W02 (a block that is not a map keeps the user's text; an empty block never shows a raw JavaScript error; SC-672, fixed) and CTR-Q01 (a
-// quoted number steps as a number; SC-674 / #258, fixed) are plain tests. The knownBug tests encode the CORRECT behaviour (each passes while its
+// quoted number steps as a number; SC-674 / #258, fixed) are plain tests, and so are
+// CTR-V01 / CTR-V02 (leaving the untouched box writes nothing; GH #257, fixed). The knownBug tests encode the CORRECT behaviour (each passes while its
 // ticket's bug exists and fails the moment a fix lands: remove the marker then); each asserts only the outcome any reasonable fix must produce.
-//   SC-673 focus + blur / Enter in the untouched box rewrites an out-of-range value
 //   SC-680 a mouse-wheel notch over the focused number box changes the value, and the click away saves it
 // Every marker pins WHY it fails today (`failsWith`), so a different failure (a timeout, a missing control) is a red test, not a hidden "known bug".
 // CTR-W01 / CTR-W02 stay beside SC-672's own CTR-W03.. (counter-wrong-block.e2e.ts): they pin the ruled outcome any fix must give, with the raw-JS-error check.
@@ -40,7 +40,7 @@ describe('counter: a value a hand edit left past its limit (Counter/out-of-range
 		await expect(root.control('counter.inc')).toBeDisabled();
 	});
 
-	knownBug('SC-673', '[CTR-V01] focusing the number box and clicking away leaves the note alone: 25 stays 25', async () => {
+	it('[CTR-V01] focusing the number box and clicking away leaves the note alone: 25 stays 25', async () => {
 		await dse.openNote(NOTE);
 		const root = dse.block(COUNTER);
 		const input = root.control('counter.input');
@@ -48,9 +48,9 @@ describe('counter: a value a hand edit left past its limit (Counter/out-of-range
 		await dse.expectNoWrite(NOTE, () => dse.blur(input, away()));
 		await dse.expectNoteBlock(NOTE, COUNTER).toMatchObject({ current_value: 25 });
 		await expect(input).toHaveValue('25');
-	}, { failsWith: /expected no write to Counter\/out-of-range\.md, saw 1/ });
+	});
 
-	knownBug('SC-673', '[CTR-V02] Enter in the untouched number box leaves the note alone: 25 stays 25', async () => {
+	it('[CTR-V02] Enter in the untouched number box leaves the note alone: 25 stays 25', async () => {
 		await dse.openNote(NOTE);
 		const root = dse.block(COUNTER);
 		const input = root.control('counter.input');
@@ -58,7 +58,7 @@ describe('counter: a value a hand edit left past its limit (Counter/out-of-range
 		await dse.expectNoWrite(NOTE, () => dse.press('Enter', input));
 		await dse.expectNoteBlock(NOTE, COUNTER).toMatchObject({ current_value: 25 });
 		await expect(input).toHaveValue('25');
-	}, { failsWith: /expected no write to Counter\/out-of-range\.md, saw 1/ });
+	});
 });
 
 describe('counter: blocks the product cannot read as a counter, and keys it does not know', () => {
