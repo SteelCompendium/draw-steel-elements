@@ -92,6 +92,8 @@ export interface RecoveriesStripHandle {
 	readonly rootEl: HTMLElement;
 	readonly catchBreathEl: HTMLButtonElement;
 	update(state: RecoveriesStripState): void;
+	/** GH #241: turns the ALT stepper popover on or off on a strip already drawn. Turning it off closes an open popover. */
+	setPopoverEditor(on: boolean): void;
 }
 
 /**
@@ -168,6 +170,7 @@ export function renderRecoveriesStrip(
 	);
 
 	let current = 0;
+	let popoverEditor = opts.popoverEditor ?? false;
 	// SC-428: the latest availability, kept so a popover opened AFTER an update (the popover
 	// is built on demand) paints the same disabled state + reason as the strip button.
 	let cbDisabled = false;
@@ -256,7 +259,7 @@ export function renderRecoveriesStrip(
 			// ring on every marker click. adoptView remembers the ring state across the re-draw.
 			const focusOptions: FocusOptions & { focusVisible: boolean } = { preventScroll: true, focusVisible: false };
 			pipsEl.focus(focusOptions);
-			if (opts.popoverEditor) {
+			if (popoverEditor) {
 				togglePopover();
 				return;
 			}
@@ -278,7 +281,7 @@ export function renderRecoveriesStrip(
 			// through would be the setting only half-on. So a value key opens the popover
 			// instead of committing; the popover's − / + are real buttons in the tab
 			// order, so the keyboard can still do the edit, just deliberately.
-			if (opts.popoverEditor) {
+			if (popoverEditor) {
 				if (VALUE_KEYS.has(evt.key)) {
 					evt.preventDefault();
 					openPopover();
@@ -358,6 +361,10 @@ export function renderRecoveriesStrip(
 				else catchBreath.setLabel(CATCH_BREATH_LABEL);
 			}
 			repaintPopover?.();
+		},
+		setPopoverEditor(on: boolean): void {
+			popoverEditor = on;
+			if (!on) closePopover();
 		},
 	};
 }

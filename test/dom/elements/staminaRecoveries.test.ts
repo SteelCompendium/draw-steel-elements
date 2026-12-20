@@ -557,6 +557,42 @@ describe('SC-132: the ALT stepper popover is a SETTING, off by default', () => {
 });
 
 /* ==================================================================== */
+/*  GH #241 — the popover setting reaches a bar already on screen        */
+/* ==================================================================== */
+describe('GH #241: flipping "Edit Recoveries with a popover" with the bar on screen', () => {
+	const popovers = (root: HTMLElement) => root.querySelectorAll('.dse-stamina-rec__pop').length;
+	const filled = (root: HTMLElement) => pips(root).filter((p) => p.hasClass('dse-stamina-rec__pip--filled')).length;
+
+	test('switched on: a marker click and an arrow key open the popover and change nothing', async () => {
+		const { root, deps } = await mountRecoveries();
+		const before = filled(root);
+		await deps.prefs.set('staminaRecoveryPopover', true);
+		pips(root)[1].click();
+		expect([popovers(root), filled(root)]).toEqual([1, before]);
+		pips(root)[1].click(); // a second click closes it
+		expect(popovers(root)).toBe(0);
+		root.querySelector('.dse-stamina-rec__pips')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+		expect([popovers(root), filled(root)]).toEqual([1, before]);
+	});
+
+	test('switched off: an open popover closes and a marker click sets the count again', async () => {
+		const { root, deps } = await mountRecoveries({ popover: true });
+		pips(root)[1].click();
+		expect(popovers(root)).toBe(1);
+		await deps.prefs.set('staminaRecoveryPopover', false);
+		expect(popovers(root)).toBe(0);
+		pips(root)[1].click();
+		expect([popovers(root), filled(root)]).toEqual([0, 1]);
+	});
+
+	test('a bar with no Recoveries row ignores the flip', async () => {
+		const { root, deps } = await mountRecoveries({ yaml: 'max_stamina: 30\ncurrent_stamina: 12' });
+		await deps.prefs.set('staminaRecoveryPopover', true);
+		expect(popovers(root)).toBe(0);
+	});
+});
+
+/* ==================================================================== */
 /*  SC-570 — the popover's − / + presses and Catch breath share ONE       */
 /*  debounced write path                                                 */
 /* ==================================================================== */
