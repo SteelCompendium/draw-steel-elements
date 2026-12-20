@@ -18,4 +18,13 @@
 // ON A BUMP: change the two numbers (the CI cache key follows them), run all seven parts
 // (`npm run obsidian-lifecycle -- --part=N/7`, N = 1..7) and confirm 64/64, and update the numbers in
 // the dse-verify skill. `--obsidian=installed` still runs whatever Obsidian is installed on the machine.
+// Two more things read this pin:
+//  - the `shots-freeze` job (.github/workflows/plugin-ci.yml, step "Fetch the pinned Obsidian app asar")
+//    downloads the APP asar named here into ~/.config/obsidian for the button host-copy pin, so on a bump
+//    also run a full `DSE_SHOTS_STRICT=1 npm run shots` with that asar in ~/.config/obsidian/ and expect
+//    `host-copy pin OK`; a changed app.css can print HOST COPY DRIFTED and turn that job red for a reason
+//    the seven lifecycle parts never show.
+//  - app and installer versions must stay EQUAL. A truncated cached app asar is not detected (only the
+//    version it reports is checked): Obsidian then falls back to the app bundled inside the installer without
+//    a word, which is harmless only while that bundled app is the same version as the pinned one.
 export const LIFECYCLE_OBSIDIAN = Object.freeze({ app: '1.15.1', installer: '1.15.1' });
