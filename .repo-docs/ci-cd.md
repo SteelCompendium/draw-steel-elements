@@ -22,7 +22,9 @@ Steps run in this order, and every one is a hard gate (no `continue-on-error`):
 5. `npm test -- --ci` (jest)
 6. `npm run build-no-check` (the bundle must build)
 7. `node visual-harness/obsidian-lifecycle.mjs --check-parts`: every lifecycle scenario is in exactly one
-   of the seven parts (exit 2 names the id that is not)
+   of the seven parts (exit 2 names the id that is not). A scenario in no part is normally caught one step
+   earlier: `test/unit/build/lifecycleParts.test.ts` runs the same check in the jest step (5), so `test` goes red
+   there and this step is skipped (measured on GitHub, run 50555807434)
 8. Playwright Chromium install, then `npm run parity` (Steel theme parity against the committed
    site baseline)
 
@@ -53,7 +55,11 @@ times: 3.8 to 7.7 minutes per cell, about 7.7 minutes for the whole matrix (the 
 every cell reports. On failure a cell uploads `lifecycle-out-part<N>-<run attempt>` (14 days): its log and the FAIL screenshots.
 
 `lifecycle` is the one check to require for this gate: it fails unless every cell succeeded (skipped and cancelled
-cells fail it too), and its name does not change when the number of parts does.
+cells fail it too), and its name does not change when the number of parts does. Measured on GitHub with a deliberately
+failing scenario (run 50555779604): only that cell went red, the other six ran to the end, `lifecycle` went red, and the
+failing cell's artifact held its log and the FAIL screenshot. The cache is saved by cell 1 on a miss only (no "Cache save
+failed" annotations from the other six), and the `shots-freeze` job's asar download worked on the first PR run
+(24.7 MB, `host-copy pin OK`).
 
 None of the jobs retries anything. A red job stays red until its log is read.
 

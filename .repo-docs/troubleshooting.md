@@ -90,7 +90,8 @@ Always pass `-i`: without it the launcher picks the earliest installer. `-- --ob
 ### `npm run obsidian-lifecycle` exits 2 naming a scenario id
 
 **Cause:** the part table (`visual-harness/lifecycle-parts.mjs`) does not match the scenario list: a scenario in no part or in two parts,
-an id that is not a scenario, or an empty part.
+an id that is not a scenario, or an empty part. In CI the first sign is a red `test` job at the jest step
+(`test/unit/build/lifecycleParts.test.ts`), and all seven `lifecycle-part` cells exit 2 within a minute.
 
 **Fix:** put the id in exactly one part, or remove the stale id. `npm run obsidian-lifecycle -- --check-parts` checks it without launching anything.
 
