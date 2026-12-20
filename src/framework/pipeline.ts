@@ -162,9 +162,10 @@ async function runStageAsync<T>(stage: ErrorStage, fn: () => Promise<T>): Promis
  * it's first sidebar-mounted.
  *
  * The fix excludes `_dse_anchor` from what SCHEMA VALIDATION sees only — a shallow clone,
- * never mutating `rawData` itself (unlike `extractPrefOverrides`, which permanently pops
- * `prefs:` before BOTH validation and `def.parse`). `def.parse` still receives the
- * unmodified `rawData` AND the untouched raw `source` text, so an element whose `parse()`
+ * never taking the key out of `rawData` itself (unlike `extractPrefOverrides`, which permanently pops
+ * `prefs:` before BOTH validation and `def.parse`). The values the validator rewrites on the
+ * clone are copied back onto `rawData` by `prepareModel` (GH #201). `def.parse` still receives
+ * `rawData`, anchor included, AND the untouched raw `source` text, so an element whose `parse()`
  * passes `_dse_anchor` through as an ordinary field (e.g. initiative's passthrough parse)
  * keeps working exactly as before, and `ds-hero`'s own raw-TEXT `defnRaw` splice
  * (`elements/hero/model.ts`) never looks at the parsed `data` object for the anchor at
@@ -415,6 +416,9 @@ export async function prepareModel<M>(
 		// `error: Error | ValidationResult` contract documented at this function's top.
 		// eslint-disable-next-line @typescript-eslint/only-throw-error -- see comment above (SC-136/FOLLOWUPS #61)
 		if (!result.valid) throw result;
+		// GH #201: a schema `transform` (`style: Sheet` -> `sheet`) rewrites the object it validates, and `def.parse` relies on it.
+		// An anchored block validated a clone, so put the rewritten top-level values on `rawData` (nested objects are shared).
+		if (forValidation !== rawData) Object.assign(rawData as object, forValidation);
 	}
 
 	// Steps 4-5 (F1 §2.4.3 PROSE — not the simplified §2.2 diagram): resolveRefs takes
