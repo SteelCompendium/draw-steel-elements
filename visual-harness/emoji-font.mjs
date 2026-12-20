@@ -51,7 +51,9 @@ export async function resolveEmojiFont({ pin = EMOJI_FONT_PIN, fetchImpl = fetch
 		return { available: false, reason: `HASH MISMATCH for the download from ${url}: got ${got} (${buf.length} bytes), the pin says ${pin.sha256} (${pin.bytes} bytes) — not stored` };
 	}
 	fs.mkdirSync(dir, { recursive: true });
-	const tmp = `${file}.${process.pid}.tmp`;
+	// The temp file lives NEXT to the emoji directory, not in it: fontconfig scans that whole directory, and a crash between the
+	// write and the rename must not leave a stray file there (hermetic-fonts.mjs refuses a directory with anything else in it).
+	const tmp = path.join(distDir, `${EMOJI_DIR_NAME}.${pin.file}.${process.pid}.tmp`);
 	fs.writeFileSync(tmp, buf);
 	fs.renameSync(tmp, file);
 	return { available: true, source: 'pinned-fetch', dir, file, sha256: got };

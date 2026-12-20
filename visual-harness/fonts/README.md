@@ -29,7 +29,10 @@ baseline hashes matched on GitHub. With this config both sides render the same b
   whole environment**: a `FONTCONFIG_FILE` exported by the caller is ignored.
 - Before launching, `shoot.mjs` hashes every font file here against `SHA256SUMS`. A missing,
   altered or unlisted font file makes the run **fail** (exit 1) rather than render with a
-  substitute. Check by hand: `cd visual-harness/fonts && sha256sum -c SHA256SUMS`.
+  substitute. "Unlisted" means every file here except `README.md`, `SHA256SUMS`, `fonts.conf.in`
+  and `LICENSE-*.txt`, whatever its name or extension (fontconfig loads by content), and any
+  subdirectory; the same holds for `dist/emoji-font/`, which must contain exactly the one pinned
+  file. Check by hand: `cd visual-harness/fonts && sha256sum -c SHA256SUMS`.
 
 macOS and Windows: Chromium has no fontconfig there, so none of this applies, the start-up line
 says `NOT PORTABLE`, and the PNG bytes cannot match the Linux baseline. Use the Linux CI result

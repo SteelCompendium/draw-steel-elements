@@ -15,7 +15,7 @@
 // LOCALE (see HERMETIC_LOCALE_ENV): Blink follows `LANG`, and under a Turkish locale the 18
 // `text-transform: uppercase` rules draw `İ`, which moves PNG bytes the same way a font does.
 //
-// A missing or altered font file is an ERROR, never a fallback: a silently substituted font
+// A missing, altered or UNLISTED font file is an ERROR, never a fallback (fontconfig scans fonts/ and the emoji directory by content, so a stray file would be loaded): a silently substituted font
 // is exactly the failure this removes. The one exception is the emoji font: it is not vendored
 // (11 MB) but fetched, sha256-pinned, into dist/ by `emoji-font.mjs`; when it is not available
 // the template's emoji block is dropped (emoji draw as missing-glyph boxes) and shoot.mjs warns
@@ -89,7 +89,12 @@ export function renderFontsConf(template, fontDir, cacheDir, emojiDir) {
 export const HERMETIC_LOCALE_ENV = { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', LANGUAGE: '' };
 export const HERMETIC_BROWSER_ARGS = ['--lang=en-US'];
 
-const FONT_EXT = /\.(ttf|otf|ttc|woff2?|pfb)$/i;
+/**
+ * The files in `fonts/` that are NOT fonts. Everything else there is a font as far as fontconfig is concerned
+ * (it scans by CONTENT, not by extension, and descends into subdirectories), so everything else must be listed
+ * in SHA256SUMS or the run fails (r5a L1: a stray `zz-extra.bin` used to be loaded unchecked).
+ */
+export const isNonFontFile = (name) => name === 'README.md' || name === 'SHA256SUMS' || name === 'fonts.conf.in' || /^LICENSE-[\w.-]+\.txt$/.test(name);
 
 function hashFile(file) {
 	return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -121,14 +126,26 @@ export function prepareHermeticFonts(opts = {}) {
 	if (!fs.existsSync(templatePath)) throw new Error(`shots fonts: ${templatePath} is missing`);
 	const manifest = parseSha256Sums(fs.readFileSync(manifestPath, 'utf8'));
 	const actual = new Map();
+	const dirs = [];
 	for (const name of fs.readdirSync(fontsDir)) {
-		if (FONT_EXT.test(name)) actual.set(name, hashFile(path.join(fontsDir, name)));
+		if (isNonFontFile(name)) continue;
+		const full = path.join(fontsDir, name);
+		if (fs.statSync(full).isDirectory()) dirs.push(name);
+		else actual.set(name, hashFile(full));
 	}
-	const problems = compareManifest(manifest, actual);
+	const problems = [...compareManifest(manifest, actual), ...dirs.map((d) => `directory ${d}/ (fontconfig would scan it; fonts must sit directly in fonts/)`)];
+	// The emoji directory is scanned whole too: it must hold exactly the one verified file (emoji-font.mjs writes
+	// its temp file OUTSIDE it, so only a foreign file or a pre-r7 leftover can be in there).
+	if (emojiDir) {
+		const want = opts.emoji.file ? path.basename(opts.emoji.file) : null;
+		const have = fs.existsSync(emojiDir) ? fs.readdirSync(emojiDir) : [];
+		for (const name of have) if (name !== want) problems.push(`unlisted file in the emoji directory ${emojiDir}: ${name} (delete it, or delete the directory and re-run \`npm run emoji-font\`)`);
+		if (want && !have.includes(want)) problems.push(`missing from the emoji directory ${emojiDir}: ${want} (re-run \`npm run emoji-font\`)`);
+	}
 	if (problems.length) {
 		throw new Error(
-			`shots fonts: the vendored font set in ${fontsDir} does not match fonts/SHA256SUMS:\n  ${problems.join('\n  ')}\n` +
-				'  A missing or substituted font would silently change every frozen PNG; restore the files (git checkout -- visual-harness/fonts).',
+			`shots fonts: the font files the harness would load are not exactly the verified set (${fontsDir} vs fonts/SHA256SUMS${emojiDir ? `, and ${emojiDir} vs the emoji pin` : ''}):\n  ${problems.join('\n  ')}\n` +
+				'  A missing, substituted or unlisted font would silently change every frozen PNG; restore the files (git checkout -- visual-harness/fonts; remove any file that is not in git).',
 		);
 	}
 	const cacheDir = path.join(distDir, 'fontconfig-cache');

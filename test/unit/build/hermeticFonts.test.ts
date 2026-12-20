@@ -161,7 +161,9 @@ describe('#323 — the harness fontconfig', () => {
 		const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-emoji-'));
 		try {
 			const emojiDir = path.join(dist, 'emoji-font');
-			const res = run(`(() => { const r = m.prepareHermeticFonts({ platform: 'linux', distDir: ${JSON.stringify(dist)}, emoji: { available: true, dir: ${JSON.stringify(emojiDir)}, source: 'pinned-cache' } });
+			fs.mkdirSync(emojiDir);
+			fs.writeFileSync(path.join(emojiDir, 'NotoColorEmoji.ttf'), 'x');
+			const res = run(`(() => { const r = m.prepareHermeticFonts({ platform: 'linux', distDir: ${JSON.stringify(dist)}, emoji: { available: true, dir: ${JSON.stringify(emojiDir)}, file: ${JSON.stringify(path.join(emojiDir, 'NotoColorEmoji.ttf'))}, source: 'pinned-cache' } });
 				return { emoji: r.emoji, line: r.line, f: r.env.FONTCONFIG_FILE }; })()`);
 			expect(res.emoji).toBe(true);
 			expect(res.line).toMatch(/\+ emoji pinned-cache, rgba none\)/);
@@ -180,15 +182,60 @@ describe('#323 — the harness fontconfig', () => {
 		const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-bad-'));
 		try {
 			for (const f of fs.readdirSync(fontsDir)) fs.copyFileSync(path.join(fontsDir, f), path.join(tmp, f));
-			const call = `m.prepareHermeticFonts({ platform: 'linux', fontsDir: ${JSON.stringify(tmp)}, distDir: ${JSON.stringify(path.join(tmp, 'd'))} }).fileCount`;
+			const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-bad-dist-'));
+			const call = `m.prepareHermeticFonts({ platform: 'linux', fontsDir: ${JSON.stringify(tmp)}, distDir: ${JSON.stringify(outside)} }).fileCount`;
 			expect(run(call)).toBe(12);
 			fs.appendFileSync(path.join(tmp, 'DejaVuSans.ttf'), 'x'); // altered
 			expect(() => run(call)).toThrow(/sha256 differs: DejaVuSans\.ttf/);
 			fs.copyFileSync(path.join(fontsDir, 'DejaVuSans.ttf'), path.join(tmp, 'DejaVuSans.ttf'));
 			fs.rmSync(path.join(tmp, 'LiberationSans-Bold.ttf')); // missing
 			expect(() => run(call)).toThrow(/missing: LiberationSans-Bold\.ttf/);
+			fs.copyFileSync(path.join(fontsDir, 'LiberationSans-Bold.ttf'), path.join(tmp, 'LiberationSans-Bold.ttf'));
+			expect(run(call)).toBe(12);
+			fs.rmSync(outside, { recursive: true, force: true });
 		} finally {
 			fs.rmSync(tmp, { recursive: true, force: true });
+		}
+	});
+
+	it('an UNLISTED file in fonts/ is a start-up failure whatever its name (fontconfig loads by content, not extension), and so is a subdirectory (r5a L1)', () => {
+		const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-extra-'));
+		const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-extra-dist-'));
+		try {
+			for (const f of fs.readdirSync(fontsDir)) fs.copyFileSync(path.join(fontsDir, f), path.join(tmp, f));
+			const call = `m.prepareHermeticFonts({ platform: 'linux', fontsDir: ${JSON.stringify(tmp)}, distDir: ${JSON.stringify(outside)} }).fileCount`;
+			expect(run(call)).toBe(12);
+			fs.copyFileSync(path.join(fontsDir, 'DejaVuSans.ttf'), path.join(tmp, 'zz-extra.bin'));
+			expect(() => run(call)).toThrow(/not in SHA256SUMS: zz-extra\.bin/);
+			fs.rmSync(path.join(tmp, 'zz-extra.bin'));
+			fs.mkdirSync(path.join(tmp, 'sub'));
+			expect(() => run(call)).toThrow(/directory sub\//);
+			fs.rmdirSync(path.join(tmp, 'sub'));
+			expect(run(call)).toBe(12);
+			// the non-font files (README, licences, template, manifest) are not fonts and never trip it
+			expect(['README.md', 'SHA256SUMS', 'fonts.conf.in', 'LICENSE-DejaVu.txt', 'LICENSE-Liberation.txt'].map((n) => run(`m.isNonFontFile(${JSON.stringify(n)})`))).toEqual([true, true, true, true, true]);
+			expect(run(`m.isNonFontFile('LICENSE-x.bin')`)).toBe(false);
+		} finally {
+			fs.rmSync(tmp, { recursive: true, force: true });
+			fs.rmSync(outside, { recursive: true, force: true });
+		}
+	});
+
+	it('the emoji directory must hold exactly the one verified file: a stray file (a crashed download\'s leftover, a planted font) fails the run (r5a L1)', () => {
+		const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-emoji-extra-'));
+		try {
+			const emojiDir = path.join(dist, 'emoji-font');
+			fs.mkdirSync(emojiDir);
+			fs.writeFileSync(path.join(emojiDir, 'NotoColorEmoji.ttf'), 'x');
+			const call = `m.prepareHermeticFonts({ platform: 'linux', distDir: ${JSON.stringify(dist)}, emoji: { available: true, dir: ${JSON.stringify(emojiDir)}, file: ${JSON.stringify(path.join(emojiDir, 'NotoColorEmoji.ttf'))}, source: 'pinned-cache' } }).emoji`;
+			expect(run(call)).toBe(true);
+			fs.writeFileSync(path.join(emojiDir, 'NotoColorEmoji.ttf.123.tmp'), 'half a download');
+			expect(() => run(call)).toThrow(/unlisted file in the emoji directory .*: NotoColorEmoji\.ttf\.123\.tmp/);
+			fs.rmSync(path.join(emojiDir, 'NotoColorEmoji.ttf.123.tmp'));
+			fs.rmSync(path.join(emojiDir, 'NotoColorEmoji.ttf'));
+			expect(() => run(call)).toThrow(/missing from the emoji directory/);
+		} finally {
+			fs.rmSync(dist, { recursive: true, force: true });
 		}
 	});
 

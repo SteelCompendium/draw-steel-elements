@@ -165,7 +165,9 @@ own** fontconfig, and hands it to the browser as the whole `FONTCONFIG_*` enviro
 - **The vendored set** — 12 files, 5.5 MB, in `fonts/` (DejaVu Sans / Sans Mono / Serif,
   Liberation Sans / Serif; `fonts/README.md` lists each file's version, source, sha256 and
   licence) plus `fonts/fonts.conf.in`, rendered to `dist/fonts.conf` at every start. A
-  missing, altered or unlisted file fails the run.
+  missing, altered or unlisted file fails the run (any file in `fonts/` other than the README,
+  `SHA256SUMS`, the template and `LICENSE-*.txt` counts as a font, whatever its extension, and so
+  does a stray file in `dist/emoji-font/`).
 - **The emoji font, fetched not vendored** — Noto Color Emoji is 10.6 MB, so
   `emoji-font.pin.mjs` pins one upstream release file (URL + sha256) and `emoji-font.mjs`
   fetches it into the gitignored `dist/emoji-font/` on first use (verified cache hit, else
