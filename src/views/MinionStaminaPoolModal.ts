@@ -180,7 +180,7 @@ export class MinionStaminaPoolModal extends DseModal {
 
 		// -- Apply damage row -----------------------------------------------------------
 		const applySection = this.body.createDiv({ cls: 'dse-sedit__apply' });
-		const applyRow = applySection.createDiv({ cls: 'dse-sedit__apply-row' });
+		const applyRow = applySection.createDiv({ cls: 'dse-sedit__apply-row dse-sedit__apply-row--wraps' }); // GH #239: wraps in a narrow window
 		applyRow.createSpan({ text: 'Apply' });
 		const damageInput = applyRow.createEl('input', {
 			type: 'number',

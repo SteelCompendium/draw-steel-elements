@@ -2,8 +2,12 @@
 // (double-click), the detail row's numeric control (keyboard) and its row bar (click); left by Apply, Reset,
 // Cancel (the X, the backdrop) and Escape. Initiative/squad.md: five Goblins of 4 Stamina (pool 20);
 // Initiative/squad-hurt.md: pool 10, Goblins #1 and #2 dead.
-import { expect } from '@wdio/globals';
+import { $, browser, expect } from '@wdio/globals';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { dse } from '../../driver/dse';
+import { E2E } from '../../driver/env';
+import { setWindowSize } from '../../driver/recorders';
 import { expectPoolApply, HURT, INIT, openPoolModal, poolBoxes, SQUAD, TWO_SQUADS } from '../../driver/pool';
 
 const title = (modal: Awaited<ReturnType<typeof dse.modal>>) => modal.control({ css: '.dse-modal__title-text' });
@@ -55,6 +59,161 @@ describe('minion pool: opening', () => {
 		expect(await poolBoxes()).toBe('---');
 		await dse.settle();
 		await dse.expectNoWrite(HURT, () => dse.click(modal.control('modal.close')));
+	});
+
+	it('[POOL-E08] in a 420 px wide window every part of the Apply row, "Apply Damage" too, stays inside the window, with its words unbroken and no two parts overlapping (GH #239)', async () => {
+		const NARROW = 420; // the outer width GH #239 was reported at (the title says it too)
+		// The window's own (outer) size, as Electron's setSize takes it, read before the shrink and restored in the finally.
+		const [width, height] = await dse.page<[number, number]>('[outerWidth, outerHeight]');
+		let modal: Awaited<ReturnType<typeof openPoolModal>>['modal'] | undefined;
+		let cleanupError: Error | undefined; // a failed close or restore, thrown after the block when the checks passed
+		// the pool window, no other, found as dse.modal('minion-pool') finds it (by its Stamina field, not the Apply row a
+		// failed check may be about): the measurement and the cleanup look at the same window
+		const poolSelector = '.modal-container .dse-modal:has([data-dse-control="pool.stamina.input"])';
+		const poolWindow = `document.querySelector('${poolSelector}')`;
+		try {
+			await setWindowSize(NARROW, 1100); // tall, so the pool window has room: only the width is under test (a short screen may clamp it)
+			// setWindowSize waits only for a window to grow, so wait here until the shrink has landed.
+			// `<=`, not `===`: NARROW is the window's outer width, and the page inside it is narrower by any frame. The
+			// checks are made at this one width (a window narrower than the widest single part still overflows, see the
+			// CSS rule).
+			// Where the row breaks depends on the fonts: with some (as on the Linux CI) the amount phrase alone is wider than
+			// the pool window here, so it breaks too. The checks are about what GH #239 is: nothing leaves the window.
+			await browser.waitUntil(async () => (await dse.page<number>('innerWidth')) <= NARROW, {
+				timeout: 5000, interval: 50, timeoutMsg: `the window never shrank to ${NARROW} px wide (a minimum window width above ${NARROW} px?)`,
+			});
+			({ modal } = await openPoolModal(SQUAD, 'cell'));
+			const g = await dse.page<Record<string, number> | string>(`(() => {
+				const d = ${poolWindow};
+				const q = (id) => d && d.querySelector('[data-dse-control="' + id + '"]');
+				const btn = q('pool.apply-damage'), damage = q('pool.damage-amount'), count = q('pool.minion-count');
+				if (!d || !btn || !damage || !count) return 'missing: ' + (!d ? 'the pool window' : !btn ? 'pool.apply-damage' : !damage ? 'pool.damage-amount' : 'pool.minion-count');
+				// the phrase's words: "Apply", "damage to", "minions" (the row's spans)
+				const row = damage.closest('.dse-sedit__apply-row--wraps');
+				if (!row) return 'the Apply row has no dse-sedit__apply-row--wraps class';
+				const spans = Array.from(row.querySelectorAll(':scope > span'));
+				if (spans.length !== 3) return 'expected 3 words (span children) in the Apply row, found ' + spans.length + ' (has the markup of the row changed?)';
+				// one line each: a word broken inside its own span would be a word cut in two. A flex item is a block
+				// with one box however its text wraps, so count the text's own lines (distinct tops of a Range's rects).
+				// (tops within 1 px of a line's first top are that line: fractional layout can put a line's rects a sub-pixel apart)
+				const lines = (el) => {
+					const r = document.createRange();
+					r.selectNodeContents(el);
+					const firsts = [];
+					for (const t of Array.from(r.getClientRects()).map((x) => x.top).sort((a, b) => a - b)) {
+						if (firsts.length === 0 || t - firsts[firsts.length - 1] > 1) firsts.push(t);
+					}
+					return firsts.length;
+				};
+				const split = spans.find((s) => lines(s) !== 1);
+				if (split) return lines(split) === 0 ? 'the word "' + split.textContent + '" has no rendered box'
+					: 'the word "' + split.textContent + '" is on ' + lines(split) + ' lines, not 1';
+				const parts = [['the word "Apply"', spans[0]], ['the words "damage to"', spans[1]], ['the word "minions"', spans[2]],
+					['the damage amount', damage], ['the minion count', count], ['Apply Damage', btn]]
+					.map(([name, el]) => [name, el.getBoundingClientRect()]);
+				// no two parts on top of each other (0.5 px of slack for sub-pixel layout)
+				for (let x = 0; x < parts.length; x++) {
+					for (let y = x + 1; y < parts.length; y++) {
+						const [an, a] = parts[x], [bn, b] = parts[y];
+						const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+						if (w > 0.5 && h > 0.5) return an + ' overlaps ' + bn;
+					}
+				}
+				// the window's outer box (.modal), which clips or scrolls what does not fit; the parts are checked against
+				// where it and the inner .dse-modal box overlap, so a part cut off or scrolled out of view by either fails
+				const modalEl = d.closest('.modal');
+				if (!modalEl) return 'missing: the .modal around the pool window';
+				const inner = d.getBoundingClientRect(), outer = modalEl.getBoundingClientRect();
+				const m = { left: Math.max(inner.left, outer.left), right: Math.min(inner.right, outer.right),
+					top: Math.max(inner.top, outer.top), bottom: Math.min(inner.bottom, outer.bottom) };
+				return { rowLeft: Math.min(...parts.map(([, r]) => r.left)), rowRight: Math.max(...parts.map(([, r]) => r.right)),
+					rowTop: Math.min(...parts.map(([, r]) => r.top)), rowBottom: Math.max(...parts.map(([, r]) => r.bottom)),
+					modalLeft: m.left, modalRight: m.right, modalTop: m.top, modalBottom: m.bottom, viewportW: innerWidth };
+			})()`);
+			if (typeof g === 'string') throw new Error(g);
+			console.log(`POOL-E08: measured at a page ${g.viewportW} px wide`); // in the CI log, should a check below fail
+			// every part of the row, Apply Damage too, stays inside the window: inside both of its boxes and the page (half
+			// a pixel of slack)
+			expect(g.rowRight).toBeLessThanOrEqual(Math.min(g.modalRight, g.viewportW) + 0.5);
+			expect(g.rowLeft).toBeGreaterThanOrEqual(Math.max(g.modalLeft, 0) - 0.5);
+			// and below the phrase, where a wrapped Apply Damage goes, it is still inside the window (not bound by the page
+			// height: a screen shorter than the window would fail that for a reason that is not GH #239)
+			expect(g.rowBottom).toBeLessThanOrEqual(g.modalBottom + 0.5);
+			expect(g.rowTop).toBeGreaterThanOrEqual(g.modalTop - 0.5);
+			await dse.settle(); // the cell click's selection write lands before the no-write check starts (as in E01, E02, E05)
+			const opened = modal; // a const, so the closure below keeps the narrowed (assigned) type
+			await dse.expectNoWrite(SQUAD, () => dse.click(opened.control('modal.close')));
+			await expect(opened.root).not.toBeExisting(); // on this path it is gone before the finally probes, so the probe finds no window
+		} catch (error) {
+			// The driver's failure bundle is written after the cleanup below has closed the window and restored its size, so
+			// keep a picture of the pool window as it failed (best effort, never hiding the failure).
+			const dir = path.join(E2E.runDir, 'POOL-E08');
+			const shoot = async (name: string, take: (file: string) => Promise<unknown>) => {
+				try {
+					fs.mkdirSync(dir, { recursive: true });
+					await take(path.join(dir, name));
+				} catch (shotError) {
+					console.log(`POOL-E08: ${name} could not be taken: ${String(shotError)}`);
+				}
+			};
+			// the pool window first, the more useful picture; each one on its own, so one failing does not skip the other
+			await shoot('pool-window-at-failure.png', async (file) => {
+				const pool = $(poolSelector);
+				if (await pool.isExisting()) await pool.saveScreenshot(file);
+			});
+			await shoot('at-failure.png', (file) => browser.saveScreenshot(file));
+			throw error;
+		} finally {
+			try {
+				// A failed check leaves the pool window open: close it (best effort, never hiding the failure) so the next test starts clean.
+				const poolOpen = `!!${poolWindow}`;
+				if (await dse.page<boolean>(poolOpen)) {
+					let closing = true; // false when nothing was clicked, so there is no close to wait for
+					if (modal) {
+						await dse.click(modal.control('modal.close'));
+					} else {
+						// The open failed after the window appeared, so there is no handle: click the window's X, found in the page.
+						const clicked = await dse.page<boolean>(`(() => { const x = ${poolWindow}?.closest('.modal')?.querySelector('.modal-close-button'); x?.click(); return !!x; })()`);
+						// logged as well as kept: on this path the open already failed, and that error is the one the test reports
+						if (!clicked) {
+							cleanupError ??= new Error('POOL-E08: the open pool window has no X to click');
+							console.log(cleanupError.message);
+						}
+						closing = clicked;
+					}
+					if (closing) {
+						await browser.waitUntil(async () => !(await dse.page<boolean>(poolOpen)), { timeout: 3000, interval: 50, timeoutMsg: 'the pool window did not close' });
+					}
+				}
+			} catch (error) {
+				cleanupError ??= error instanceof Error ? error : new Error(String(error));
+				console.log(`POOL-E08: closing the pool window failed: ${String(error)}`); // the restore below still runs
+			} finally {
+				try {
+					const restore = async () => {
+						await setWindowSize(width, height);
+						// both sides within 2 px (a window manager may round or clamp): the height may be a shrink from 1100,
+						// which setWindowSize does not wait for
+						await browser.waitUntil(async () => {
+							const [w, h] = await dse.page<[number, number]>('[outerWidth, outerHeight]');
+							return Math.abs(w - width) <= 2 && Math.abs(h - height) <= 2;
+						}, { timeout: 5000, interval: 50, timeoutMsg: `the window did not return to ${width} x ${height}` });
+					};
+					// a second try before giving up: a window left at 420 px would carry into every later spec
+					await restore().catch(async (error: unknown) => {
+						console.log(`POOL-E08: restoring the window failed once, trying again: ${String(error)}`);
+						await browser.pause(200); // let the window manager settle first
+						await restore();
+					});
+				} catch (error) {
+					// logged here, so a failed check above stays the error the run reports; thrown below when the
+					// checks passed, so this test fails instead of passing over a window left open or at 420 px
+					cleanupError ??= error instanceof Error ? error : new Error(String(error));
+					console.log(`POOL-E08: restoring the ${width} x ${height} window failed: ${String(error)}`);
+				}
+			}
+		}
+		if (cleanupError) throw cleanupError;
 	});
 });
 
