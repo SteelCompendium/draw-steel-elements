@@ -416,6 +416,11 @@ export class CompendiumMigrationService {
 		await this.stateStore.save(state);
 	}
 
+	/** GH #277: the paths moved since the last real Sync (or claimed for a move by a run that stopped), each recorded in the manifest at the bytes it had then. */
+	public async movedPaths(): Promise<readonly string[]> {
+		return (await this.stateStore.load())?.migrated ?? [];
+	}
+
 	// -- detection -----------------------------------------------------------
 
 	/** Cheap, synchronous, no file reads — safe to call on every sync. */

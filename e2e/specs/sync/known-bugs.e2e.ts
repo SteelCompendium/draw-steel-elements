@@ -11,7 +11,7 @@ import { dse, knownBug } from '../../driver/dse';
 import { ev } from '../../driver/page';
 import { allowPageErrors } from '../../driver/settingsDrive';
 import {
-	COMPLETE, FILES, LEGACY, MANIFEST, PREVIEW, createFolders, createNotes, dismiss, fixtureRelease, hold, noWindows, noticeTexts, palette, seedCompendiumLike, seedLegacy, startSyncTest, waitNotice, waitWindow, windows, windowsWithin, within,
+	COMPLETE, FILES, LEGACY, MANIFEST, OLD_ROOT, PREVIEW, createFolders, createNotes, dismiss, fixtureRelease, hold, noWindows, noticeTexts, palette, seedCompendiumLike, seedLegacy, startSyncTest, waitNotice, waitWindow, windows, windowsWithin, within,
 } from '../../driver/sync';
 import { DC, legacyFixture, planOrder, publishNewTree, reachPreview, reachRunning, reachStopped, reachSummary } from '../../driver/syncMigration';
 
@@ -276,6 +276,9 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 			await dse.click(dse.control('sync.legacy.sync-into'));
 			await waitNotice(/compendium v1 synced — 2 new, 0 updated, 0 removed\./);
 			await waitNotice(/1 file\(s\) skipped to protect your changes/);
+			// GH #277: the old folder still holds the first sync's files, so the old-folder window asks; keeping them changes nothing
+			await waitWindow(OLD_ROOT);
+			await dse.click(dse.control('sync.old-root.keep'));
 			await noWindows();
 			await t.expectChange({
 				created: { 'Notes/rule/combat/turn.md': 'turn A', 'Notes/kit/panther.md': 'panther A' },
@@ -289,13 +292,15 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 		}
 	});
 
-	it('[SYNC-D12] a changed Destination that is an empty folder syncs at once with no window, as a first sync would', async () => {
+	it('[SYNC-D12] a changed Destination that is an empty folder syncs without the existing-folder window, as a first sync would; after it the old-folder window asks about the first folder (GH #277)', async () => {
 		const t = await changedDestination(null);
 		try {
 			await createFolders(['Notes']);
 			await t.rebase();
 			await palette.sync();
 			await waitNotice(/compendium v1 synced — 3 new, 0 updated, 0 removed\./);
+			await waitWindow(OLD_ROOT); // GH #277: about the first sync's files, still in "DS Compendium"
+			await dse.click(dse.control('sync.old-root.keep'));
 			await noWindows();
 			await t.expectChange({
 				created: { 'Notes/class/shadow.md': 'shadow A', 'Notes/rule/combat/turn.md': 'turn A', 'Notes/kit/panther.md': 'panther A' },
@@ -353,12 +358,16 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 			await dse.click(dse.control('migration.preview.move'));
 			await waitWindow(COMPLETE);
 			await clearNotices();
+			// The migration saved a manifest naming "Legacy Compendium", so this Sync stays in that folder
+			// and the old-folder window (GH #277) has nothing to ask about "DS Compendium".
+			const savedRoot = () => (JSON.parse(t.read(MANIFEST)) as { root: string }).root;
+			expect(savedRoot()).toBe('Legacy Compendium');
 			await dse.click(dse.control('migration.summary.sync-now'));
 			await waitNotice(/compendium v4 synced — 0 new, 25 updated, 0 removed\./);
 			expect((await noticeTexts()).join('\n')).not.toMatch(/skipped to protect your changes/);
 			await noWindows();
 			for (const p of pairs) expect(t.read(`Legacy Compendium/${p.newRelative}`)).toBe(`official ${p.newRelative}`);
-			expect(JSON.parse(t.read(MANIFEST)).root).toBe('Legacy Compendium');
+			expect(savedRoot()).toBe('Legacy Compendium');
 		} finally {
 			await setDestination('DS Compendium');
 		}
@@ -393,6 +402,7 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 			expect(manifest.root).toBe('Legacy B');
 			expect(manifest.files[pairs[0].newRelative]).toBeUndefined();
 			await clearNotices();
+			// the manifest names "Legacy B" already, so this Sync stays in it: no old-folder window (GH #277)
 			await dse.click(dse.control('migration.summary.sync-now'));
 			await waitNotice(/compendium v4 synced/);
 			await noWindows();
@@ -402,7 +412,7 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 		}
 	});
 
-	it('[SYNC-D16] after a migration STOPPED part-way in one folder, two Syncs into a changed Destination never overwrite the user\'s own note at a path the stopped run had recorded', async () => {
+	it('[SYNC-D16] after a migration STOPPED part-way in one folder, two Syncs into a changed Destination never overwrite the user\'s own note at a path the stopped run had recorded (and the first one does not offer to trash the files that run moved)', async () => {
 		const MINE = 'MY OWN notes, written by the user, at a compendium path';
 		const idle = (): Promise<unknown> => ev(`new Promise((resolve) => { const t = setInterval(() => { if (!app.plugins.plugins['draw-steel-elements'].syncService.isBusy()) { clearInterval(t); resolve(true); } }, 25); })`);
 		const t = await startSyncTest();
@@ -424,7 +434,9 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 			await dse.click(dse.control('sync.legacy.sync-into'));
 			await waitNotice(/compendium v4 synced/);
 			await idle();
-			await noWindows();
+			// GH #277: the stopped run's moved files are still in "DS Compendium", but none holds this release's text, so
+			// each may have been edited before the migration: no old-folder window offers to trash them
+			expect(await windowsWithin(1, 3000)).toBe(false);
 			expect(t.read(mine)).toBe(MINE);
 			await clearNotices();
 			await palette.sync();
@@ -439,7 +451,7 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 			await setDestination('DS Compendium');
 		}
 	});
-	it('[SYNC-D17] a Destination moved UP to the parent of the compendium folder (Notes/DS Compendium -> Notes): the window has no trash button, "Sync into" leaves the old compendium and every note alone', async () => {
+	it('[SYNC-D17] a Destination moved UP to the parent of the compendium folder (Notes/DS Compendium -> Notes): the window has no trash button, "Sync into" (then "Keep them" in the old-folder window, GH #277) leaves the old compendium and every note alone', async () => {
 		const t = await startSyncTest();
 		try {
 			await setDestination('Notes/DS Compendium');
@@ -458,6 +470,10 @@ describe('sync: after the Destination folder was changed (SC-706)', () => {
 			await t.expectChange({});
 			await dse.click(dse.control('sync.legacy.sync-into'));
 			await waitNotice(/compendium v1 synced — 3 new, 0 updated, 0 removed\./);
+			await waitWindow(OLD_ROOT); // GH #277: about the first sync's files in "Notes/DS Compendium"
+			// the body of the old-folder window itself, found by its title (as waitWindow finds it), not whichever window is first
+			expect(await dse.page<string>(`[...document.querySelectorAll('.modal-container .dse-modal')].find((m) => m.querySelector('.dse-modal__title')?.textContent === ${JSON.stringify(OLD_ROOT)})?.querySelector('.dse-modal__body')?.textContent ?? ''`)).toContain('"Notes/DS Compendium" still holds 3 compendium files');
+			await dse.click(dse.control('sync.old-root.keep'));
 			await noWindows();
 			const after = await t.settled();
 			expect(Object.keys(after.files).some((p) => p.startsWith('.trash/'))).toBe(false);

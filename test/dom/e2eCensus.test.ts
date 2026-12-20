@@ -82,6 +82,8 @@ import legacyWindowManifest, { VIRTUAL_IDS as LEGACY_VIRTUAL, HOST_IDS as LEGACY
 import migrationWindowManifest, { VIRTUAL_IDS as MIGRATION_VIRTUAL, HOST_IDS as MIGRATION_HOST } from '../../e2e/manifest/sync-migration-window';
 import syncCommandsManifest, { SYNC_COMMANDS } from '../../e2e/manifest/sync-commands';
 import { LegacyCompendiumModal } from '../../src/views/LegacyCompendiumModal';
+import { OldCompendiumFolderModal } from '../../src/views/OldCompendiumFolderModal';
+import oldRootWindowManifest, { VIRTUAL_IDS as OLD_ROOT_VIRTUAL, HOST_IDS as OLD_ROOT_HOST } from '../../e2e/manifest/sync-old-root-window';
 import { CompendiumMigrationModal } from '../../src/views/CompendiumMigrationModal';
 import type { MigrationPlan, MigrationReport } from '../../src/data/CompendiumMigration';
 
@@ -1417,6 +1419,17 @@ describe('SC-441 census: the compendium sync windows, scoped by container, windo
 		for (const id of ids) {
 			expect(modal.containerEl.querySelector(`[data-dse-control="${id}"]`)!.tagName).toBe('BUTTON');
 		}
+	});
+
+	// GH #277: the window after a Sync into a new Destination.
+	test('the old-folder window: both buttons are identified real <button>s and in its manifest, and they are its only DOM ids', () => {
+		const ids = new Set(idsOf(oldRootWindowManifest).filter((id) => !OLD_ROOT_VIRTUAL.includes(id) && !OLD_ROOT_HOST.includes(id)));
+		const modal = new OldCompendiumFolderModal(new App() as any, 'DS Compendium', 'Compendium', 3, 1, jest.fn());
+		modal.open();
+		expect(censusProblems(modal.containerEl, ids, INTERACTIVE, false)).toEqual([]);
+		expect(stampedIn(modal.containerEl)).toEqual(['sync.old-root.keep', 'sync.old-root.trash']);
+		expect([...ids].sort()).toEqual(['sync.old-root.keep', 'sync.old-root.trash']);
+		for (const id of ids) expect(modal.containerEl.querySelector(`[data-dse-control="${id}"]`)!.tagName).toBe('BUTTON');
 	});
 
 	test.each(PHASES)('the migration window, %s phase: every interactive node is identified and the ids are exactly that phase\'s buttons', async (phase) => {

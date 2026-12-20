@@ -140,8 +140,29 @@ its new name, expect the question above once. Choose **Sync into** (or **Keep ev
 and the unedited files carry on updating. A file you edited since it was installed is skipped and reported,
 as the notice says.
 
-The compendium files left in the folder you moved away from stay where they are, except
-files the new release no longer has, which go to the trash as before.
+The compendium files left in the folder you moved away from are no longer updated. Files
+the new release no longer has go to the trash as before. After the Sync, an **Old compendium
+folder** window asks what to do with the rest:
+
+- **Keep them** (the default) leaves the old folder as it is.
+- **Move them to trash** moves the old compendium files you have not changed to the trash,
+  following Obsidian's **Files and links → Deleted files** setting (if that is *Permanently
+  delete*, they are deleted for good). Files you changed and your own notes stay. A file the 7.0.0
+  migration moved, with no Sync since, stays too unless it matches the new release: you may have
+  edited it before the migration, and the plugin cannot tell. A link that names a trashed file with its
+  old folder stops working; a link by the file's name alone can find the copy in the new folder.
+
+The window counts only old files that the new folder now has a copy of, and opens only when at
+least one of them can be moved to the trash. A file the Sync skipped in the new folder to protect
+your changes there is not counted and stays in the old folder: it is still the copy the plugin
+last installed.
+
+The window asks once, after the Sync that changed folders, and only about the folder that Sync
+moved away from: change the Destination twice and the first folder is not offered again. If you
+keep the files and change your mind later, delete the old folder's compendium files yourself,
+after checking that the new folder has each one. A file you edited in the old folder holds your
+only copy of those edits: keep what you want from it first. If the new folder is inside the old
+one, leave the new folder and everything in it alone.
 
 ---
 

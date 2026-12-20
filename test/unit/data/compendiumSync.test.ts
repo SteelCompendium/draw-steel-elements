@@ -59,6 +59,16 @@ describe("CompendiumSyncService.applySync (F2 §3.4)", () => {
 		expect(modifySpy).toHaveBeenCalledTimes(1); // b.md skipped — hash-identical
 	});
 
+	test("GH #277: a Sync into the same folder trashes a file the release renamed only in case, as before (two files on Linux)", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/kit/Panther.md", "panther A");
+		const old = await manifestOf("DS Compendium", { "kit/Panther.md": "panther A" });
+		const { report } = await service.applySync(incomingOf({ "kit/panther.md": "panther A" }), old, OPTIONS, "v4.new");
+		expect(report.trashed).toEqual(["kit/Panther.md"]);
+		expect(fileManager.trashed).toEqual(["DS Compendium/kit/Panther.md"]);
+		expect(vault.text("DS Compendium/kit/panther.md")).toBe("panther A");
+	});
+
 	test("user file squatting on a compendium path is skipped, reported, and NOT adopted into the manifest", async () => {
 		const { vault, store, service } = setup();
 		vault.setText("DS Compendium/rule/combat/turn.md", "MY personal notes on turns");
@@ -467,5 +477,347 @@ describe("keptNoteNames (the names in the SC-694 kept Notice)", () => {
 		const names = keptNoteNames(paths);
 		expect(Date.now() - started).toBeLessThan(300);
 		expect(names).toHaveLength(3000);
+	});
+});
+
+// GH #277: after a Destination change, the old folder's compendium files the release still has are reported, so the
+// plugin can offer to trash them; only the untouched ones are trashed, and only when asked.
+describe("GH #277: the previous Destination's compendium files", () => {
+	afterEach(() => jest.restoreAllMocks());
+
+	const RELEASE = { "class/shadow.md": "shadow A", "kit/panther.md": "panther A", "rule/turn.md": "turn A" };
+
+	test("a Sync into a new folder reports the old folder's untouched files (with their hashes) and counts the edited ones; it trashes none", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		vault.setText("DS Compendium/kit/panther.md", "panther A, plus my notes");
+		vault.setText("DS Compendium/Session 1.md", "my session notes");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A", "kit/panther.md": "panther A", "rule/turn.md": "turn A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(report.leftInOldRoot).toEqual({
+			root: "DS Compendium",
+			files: { "class/shadow.md": await sha256Hex(bytes("shadow A")) },
+			maybeEdited: 1, // panther; turn.md was already gone
+		});
+		expect(fileManager.trashed).toEqual([]);
+		expect(vault.text("DS Compendium/class/shadow.md")).toBe("shadow A");
+	});
+
+	// The 7.0 migration records each moved file as it found it, so an edit made before it still matches the recorded hash.
+	test.each([
+		["every file, in a manifest the migration wrote", "migrated:v3.20260403152914", null],
+		["the files on its list, in a manifest that keeps a real release's tag", "v4.old", ["class/shadow.md", "kit/panther.md"]],
+	])("files the 7.0 migration recorded (%s): only one that holds the new release's text is offered", async (_name, releaseTag, moved) => {
+		const { vault, fileManager, service } = setup();
+		const before = { "class/shadow.md": "shadow A, edited before 7.0", "kit/panther.md": "panther A" };
+		for (const [p, c] of Object.entries(before)) vault.setText(`DS Compendium/${p}`, c);
+		const old = { ...await manifestOf("DS Compendium", before), releaseTag };
+		if (moved !== null) service.movedPaths = async () => moved;
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(report.leftInOldRoot).toEqual({
+			root: "DS Compendium", files: { "kit/panther.md": old.files["kit/panther.md"] }, maybeEdited: 1,
+		});
+		await service.trashOldRootFiles(report.leftInOldRoot!);
+		expect(fileManager.trashed).toEqual(["DS Compendium/kit/panther.md"]);
+		expect(vault.text("DS Compendium/class/shadow.md")).toBe("shadow A, edited before 7.0");
+	});
+
+	// GH #366: both copies are where their folders are, whatever the letter case of the release's path.
+	test("folders spelled in another letter case, in the old folder and the new one: the old file is offered and trashed", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/Class/shadow.md", "shadow A");
+		vault.setText("Compendium/CLASS/mine.md", "a note of the user's");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(vault.text("Compendium/CLASS/shadow.md")).toBe("shadow A");
+		expect(report.leftInOldRoot).toEqual({ root: "DS Compendium", files: old.files, maybeEdited: 0 });
+		expect(await service.trashOldRootFiles(report.leftInOldRoot!)).toEqual({ trashed: 1, changed: 0, failed: 0, noCopy: 0 });
+		expect(fileManager.trashed).toEqual(["DS Compendium/Class/shadow.md"]);
+	});
+
+	// GH #366: a release that changes only a folder's letter case still has the file, so Phase 2 must not trash the old copy.
+	test("the release spells a folder in another letter case: the old file is offered, never trashed by the Sync itself", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/Class/shadow.md", "shadow, last release");
+		const old = await manifestOf("DS Compendium", { "Class/shadow.md": "shadow, last release" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(fileManager.trashed).toEqual([]);
+		expect(report.keptModified).toEqual([]);
+		expect(report.leftInOldRoot).toEqual({ root: "DS Compendium", files: old.files, maybeEdited: 0 });
+		expect(await service.trashOldRootFiles(report.leftInOldRoot!)).toEqual({ trashed: 1, changed: 0, failed: 0, noCopy: 0 });
+		expect(fileManager.trashed).toEqual(["DS Compendium/Class/shadow.md"]);
+	});
+
+	test("a file whose own NAME the release spells in another letter case is one it dropped: Phase 2 trashes it, as in one folder", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/kit/Panther.md", "panther A");
+		const old = await manifestOf("DS Compendium", { "kit/Panther.md": "panther A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(fileManager.trashed).toEqual(["DS Compendium/kit/Panther.md"]);
+		expect(report.leftInOldRoot).toBeUndefined();
+	});
+
+	test("the folder's case changed, with the new copy skipped for a note of the user's: the old file stays and is not offered", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/Class/shadow.md", "shadow A");
+		vault.setText("Compendium/class/shadow.md", "MY OWN shadow note");
+		const old = await manifestOf("DS Compendium", { "Class/shadow.md": "shadow A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(report.skippedConflicts).toEqual(["class/shadow.md"]);
+		expect(report.leftInOldRoot).toBeUndefined();
+		expect(fileManager.trashed).toEqual([]);
+	});
+
+	test("the same, for a file the user edited before the 7.0 migration: it stays, counted as maybe edited", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/Class/shadow.md", "shadow A, edited before 7.0");
+		const old = { ...await manifestOf("DS Compendium", { "Class/shadow.md": "shadow A, edited before 7.0" }), releaseTag: "migrated:v3" };
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(report.leftInOldRoot).toEqual({ root: "DS Compendium", files: {}, maybeEdited: 1 });
+		expect(fileManager.trashed).toEqual([]);
+	});
+
+	test("a file a real Sync installed is offered although the new release changed it, also beside migrated ones", async () => {
+		const { vault, service } = setup();
+		const files = { "class/shadow.md": "shadow, last release", "kit/panther.md": "panther, as the migration found it" };
+		for (const [path, text] of Object.entries(files)) vault.setText(`DS Compendium/${path}`, text);
+		const old = await manifestOf("DS Compendium", files);
+		service.movedPaths = async () => ["kit/panther.md"];
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(report.leftInOldRoot).toEqual({ root: "DS Compendium", files: { "class/shadow.md": old.files["class/shadow.md"] }, maybeEdited: 1 });
+	});
+
+	test("the same folder: nothing is reported", async () => {
+		const { vault, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, OPTIONS, "v4.new");
+		expect(report.leftInOldRoot).toBeUndefined();
+	});
+
+	test("a renamed folder (the old one is gone): nothing is reported", async () => {
+		const { vault, service } = setup();
+		vault.setText("Compendium/class/shadow.md", "shadow A");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(report.leftInOldRoot).toBeUndefined();
+	});
+
+	test("a new Destination that CONTAINS the old one (old \"Notes/class\", new \"Notes\"): the old file at the new manifest's \"class/shadow.md\" is not reported", async () => {
+		const { vault, service } = setup();
+		// old root "Notes/class", new root "Notes": the old "shadow.md" is at "Notes/class/shadow.md", which is the new "class/shadow.md"
+		vault.setText("Notes/class/shadow.md", "shadow A");
+		const old = await manifestOf("Notes/class", { "shadow.md": "shadow A" });
+		const { report } = await service.applySync(incomingOf({ "class/shadow.md": "shadow A", "shadow.md": "shadow A" }), old, { ...OPTIONS, root: "Notes" }, "v4.new");
+		expect(report.unchanged).toContain("class/shadow.md");
+		expect(report.leftInOldRoot).toBeUndefined();
+	});
+
+	test("the old manifest's root spelled with a trailing slash (\"DS Compendium/\") is the same folder: nothing is reported", async () => {
+		const { vault, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		const old = await manifestOf("DS Compendium/", { "class/shadow.md": "shadow A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, OPTIONS, "v4.new");
+		expect(report.leftInOldRoot).toBeUndefined();
+	});
+
+	test("a Destination changed only in case (one folder on macOS and Windows): nothing is offered, and trashOldRootFiles skips the tracked files", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A" });
+		// the fake vault is case-sensitive, so seed the "same" file at the new spelling, as a case-insensitive disk would show it
+		vault.setText("ds compendium/class/shadow.md", "shadow A");
+		const { report } = await service.applySync(incomingOf({ "class/shadow.md": "shadow A" }), old, { ...OPTIONS, root: "ds compendium" }, "v4.new");
+		expect(report.leftInOldRoot).toBeUndefined();
+		const hash = await sha256Hex(bytes("shadow A"));
+		expect(await service.trashOldRootFiles({ root: "DS Compendium", files: { "class/shadow.md": hash } })).toEqual({ trashed: 0, changed: 0, failed: 0, noCopy: 0 });
+		expect(fileManager.trashed).toEqual([]);
+	});
+
+	test("a file skipped for a conflict in the new folder is not offered: the old copy is the only installed one", async () => {
+		const { vault, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		vault.setText("DS Compendium/kit/panther.md", "panther A");
+		vault.setText("Compendium/class/shadow.md", "my own shadow note");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A", "kit/panther.md": "panther A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(report.skippedConflicts).toContain("class/shadow.md");
+		expect(Object.keys(report.leftInOldRoot!.files)).toEqual(["kit/panther.md"]);
+	});
+
+	test("one Destination inside the other: a file the release dropped is not trashed when its old path is a file the new manifest adopted", async () => {
+		const { vault, fileManager, service } = setup();
+		// old root "Notes/class" tracked "shadow.md"; the release moved it to "class/shadow.md" (same bytes) and has no "shadow.md"
+		vault.setText("Notes/class/shadow.md", "shadow A");
+		const old = await manifestOf("Notes/class", { "shadow.md": "shadow A" });
+		const { report, manifest } = await service.applySync(incomingOf({ "class/shadow.md": "shadow A" }), old, { ...OPTIONS, root: "Notes" }, "v4.new");
+		expect(report.unchanged).toEqual(["class/shadow.md"]);
+		expect(report.trashed).toEqual([]);
+		expect(fileManager.trashed).toEqual([]);
+		expect(vault.text("Notes/class/shadow.md")).toBe("shadow A");
+		expect(Object.keys(manifest.files)).toEqual(["class/shadow.md"]);
+	});
+
+	test("an unsafe path recorded in the old manifest is never offered, and trashOldRootFiles skips one it is handed", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/../Secret.md", "shadow A"); // where unguarded code would look: normalizePath keeps "..". (The Sync also leaves it out because Phase 1 rejects the path.)
+		const old = await manifestOf("DS Compendium", { "../Secret.md": "shadow A" });
+		const { report } = await service.applySync(incomingOf({ ...RELEASE, "../Secret.md": "shadow A" }), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(report.leftInOldRoot).toBeUndefined();
+		const hash = await sha256Hex(bytes("shadow A"));
+		expect(await service.trashOldRootFiles({ root: "DS Compendium", files: { "../Secret.md": hash } })).toEqual({ trashed: 0, changed: 0, failed: 0, noCopy: 0 });
+		expect(fileManager.trashed).toEqual([]);
+	});
+
+	test("trashOldRootFiles never trashes a file the CURRENT manifest tracks (a Sync took the old folder back while the window was open)", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A" });
+		const first = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		await service.applySync(incomingOf(RELEASE), first.manifest, OPTIONS, "v4.new"); // back into "DS Compendium"
+		expect(await service.trashOldRootFiles(first.report.leftInOldRoot!)).toEqual({ trashed: 0, changed: 0, failed: 0, noCopy: 0 });
+		expect(fileManager.trashed).toEqual([]);
+		expect(vault.text("DS Compendium/class/shadow.md")).toBe("shadow A");
+	});
+
+	test("trashOldRootFiles trashes only files still holding the recorded bytes, through fileManager.trashFile", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		vault.setText("DS Compendium/kit/panther.md", "panther A");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A", "kit/panther.md": "panther A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		vault.setText("DS Compendium/kit/panther.md", "panther A, edited after the Sync");
+		const result = await service.trashOldRootFiles(report.leftInOldRoot!);
+		expect(result).toEqual({ trashed: 1, changed: 1, failed: 0, noCopy: 0 });
+		expect(fileManager.trashed).toEqual(["DS Compendium/class/shadow.md"]);
+		expect(vault.text("DS Compendium/kit/panther.md")).toBe("panther A, edited after the Sync");
+	});
+
+	test("an old manifest root that is not a plain in-vault path (\"Notes/../X\") is never offered or trashed", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("Notes/../X/class/shadow.md", "shadow A"); // as the unguarded code would look it up
+		const old = await manifestOf("Notes/../X", { "class/shadow.md": "shadow A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(report.leftInOldRoot).toBeUndefined();
+		const hash = await sha256Hex(bytes("shadow A"));
+		expect(await service.trashOldRootFiles({ root: "Notes/../X", files: { "class/shadow.md": hash } })).toEqual({ trashed: 0, changed: 0, failed: 0, noCopy: 0 });
+		expect(fileManager.trashed).toEqual([]);
+	});
+
+	test("trashOldRootFiles: a file the trash refuses is counted as failed and the rest still go; the lock is released", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		vault.setText("DS Compendium/kit/panther.md", "panther A");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A", "kit/panther.md": "panther A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		const real = fileManager.trashFile.bind(fileManager);
+		jest.spyOn(fileManager, "trashFile").mockImplementation(async (file) => {
+			if (file.path === "DS Compendium/class/shadow.md") throw new Error("EPERM");
+			return real(file);
+		});
+		jest.spyOn(console, "error").mockImplementation(() => {});
+		expect(await service.trashOldRootFiles(report.leftInOldRoot!)).toEqual({ trashed: 1, changed: 0, failed: 1, noCopy: 0 });
+		expect(fileManager.trashed).toEqual(["DS Compendium/kit/panther.md"]);
+		expect(service.isBusy()).toBe(false);
+	});
+
+	test("trashOldRootFiles: a file renamed while it is read is kept at its new path and counted as changed; the rest still go", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		vault.setText("DS Compendium/kit/panther.md", "panther A");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A", "kit/panther.md": "panther A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		const real = vault.readBinary.bind(vault);
+		jest.spyOn(vault, "readBinary").mockImplementation(async (file) => {
+			const content = await real(file);
+			// Obsidian keeps the TFile and updates its path when the file is renamed or moved
+			if (file.path === "DS Compendium/class/shadow.md") (file as { path: string }).path = "My notes/shadow.md";
+			return content;
+		});
+		expect(await service.trashOldRootFiles(report.leftInOldRoot!)).toEqual({ trashed: 1, changed: 1, failed: 0, noCopy: 0 });
+		expect(fileManager.trashed).toEqual(["DS Compendium/kit/panther.md"]);
+	});
+
+	test("trashOldRootFiles: a file that cannot be read is counted as failed and the rest still go", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		vault.setText("DS Compendium/kit/panther.md", "panther A");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A", "kit/panther.md": "panther A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		const real = vault.readBinary.bind(vault);
+		jest.spyOn(vault, "readBinary").mockImplementation(async (file) => {
+			if (file.path === "DS Compendium/class/shadow.md") throw new Error("EIO");
+			return real(file);
+		});
+		jest.spyOn(console, "error").mockImplementation(() => {});
+		expect(await service.trashOldRootFiles(report.leftInOldRoot!)).toEqual({ trashed: 1, changed: 0, failed: 1, noCopy: 0 });
+		expect(fileManager.trashed).toEqual(["DS Compendium/kit/panther.md"]);
+	});
+
+	test("a file in the old folder that cannot be read: the Sync still saves its manifest, and that file stays, neither offered nor counted", async () => {
+		const { vault, service, store } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		vault.setText("DS Compendium/kit/panther.md", "panther A");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A", "kit/panther.md": "panther A" });
+		const real = vault.readBinary.bind(vault);
+		jest.spyOn(vault, "readBinary").mockImplementation(async (file) => {
+			if (file.path === "DS Compendium/class/shadow.md") throw new Error("EIO");
+			return real(file);
+		});
+		const error = jest.spyOn(console, "error").mockImplementation(() => {});
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(report.leftInOldRoot).toEqual({ root: "DS Compendium", files: { "kit/panther.md": old.files["kit/panther.md"] }, maybeEdited: 0 }); // the unreadable one stays, uncounted
+		expect((await store.load())!.root).toBe("Compendium");
+		expect(error).toHaveBeenCalled();
+	});
+
+	test("an old manifest with a root but no files list: the Sync into a new folder completes and offers nothing", async () => {
+		const { service, store } = setup();
+		const old = { ...(await manifestOf("DS Compendium", {})), files: undefined } as unknown as Parameters<typeof service.applySync>[1];
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		expect(report.leftInOldRoot).toBeUndefined();
+		expect((await store.load())!.root).toBe("Compendium");
+	});
+
+	test("trashOldRootFiles keeps an old file whose new copy is deleted while the old one is read", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		vault.setText("DS Compendium/kit/panther.md", "panther A");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A", "kit/panther.md": "panther A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		const real = vault.readBinary.bind(vault);
+		jest.spyOn(vault, "readBinary").mockImplementation(async (file) => {
+			if (file.path === "DS Compendium/class/shadow.md") vault.files.delete("Compendium/class/shadow.md"); // another device's delete, synced in
+			return real(file);
+		});
+		expect(await service.trashOldRootFiles(report.leftInOldRoot!)).toEqual({ trashed: 1, changed: 0, failed: 0, noCopy: 1 });
+		expect(fileManager.trashed).toEqual(["DS Compendium/kit/panther.md"]);
+	});
+
+	test("trashOldRootFiles keeps an old file whose new copy is gone (deleted elsewhere while the window was open)", async () => {
+		const { vault, fileManager, service } = setup();
+		vault.setText("DS Compendium/class/shadow.md", "shadow A");
+		vault.setText("DS Compendium/kit/panther.md", "panther A");
+		const old = await manifestOf("DS Compendium", { "class/shadow.md": "shadow A", "kit/panther.md": "panther A" });
+		const { report } = await service.applySync(incomingOf(RELEASE), old, { ...OPTIONS, root: "Compendium" }, "v4.new");
+		vault.files.delete("Compendium/class/shadow.md"); // the new copy, gone
+		expect(await service.trashOldRootFiles(report.leftInOldRoot!)).toEqual({ trashed: 1, changed: 0, failed: 0, noCopy: 1 });
+		expect(fileManager.trashed).toEqual(["DS Compendium/kit/panther.md"]);
+		expect(vault.getAbstractFileByPath("DS Compendium/class/shadow.md")).not.toBeNull();
+	});
+
+	test("trashOldRootFiles with nothing to move: no lock held afterwards, nothing trashed", async () => {
+		const { fileManager, service } = setup();
+		expect(await service.trashOldRootFiles({ root: "DS Compendium", files: {} })).toEqual({ trashed: 0, changed: 0, failed: 0, noCopy: 0 });
+		expect(fileManager.trashed).toEqual([]);
+		expect(await service.trashOldRootFiles({ root: "DS Compendium", files: {} })).not.toBeNull();
+	});
+
+	test("trashOldRootFiles refuses while another compendium operation runs", async () => {
+		const { fileManager, service } = setup();
+		const token = service.beginOperation("sync");
+		expect(await service.trashOldRootFiles({ root: "DS Compendium", files: { "class/shadow.md": "x" } })).toBeNull();
+		service.endOperation(token!);
+		expect(fileManager.trashed).toEqual([]);
 	});
 });

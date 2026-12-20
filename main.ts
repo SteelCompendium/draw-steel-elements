@@ -2,9 +2,10 @@ import {App, Notice, Plugin, TFile, TFolder, normalizePath} from 'obsidian';
 import type {Editor, MarkdownFileInfo, MarkdownView} from 'obsidian';
 import {DseSettingTab} from "@views/SettingsTab";
 import {LegacyCompendiumModal} from "@views/LegacyCompendiumModal";
+import {OldCompendiumFolderModal} from "@views/OldCompendiumFolderModal";
 import {DSESettings, migrateSettings} from "@model/Settings";
 import {DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_IN_DOWNLOAD_NOTICE, FOLDER_CHANGED_NOTICE, destinationIsFileNotice, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
-import {CompendiumSyncService, SyncOptions, SYNC_BUSY_NOTICE} from "@/data/CompendiumSyncService";
+import {CompendiumSyncService, SyncOptions, SyncReport, SYNC_BUSY_NOTICE} from "@/data/CompendiumSyncService";
 import {CompendiumMigrationService} from "@/data/CompendiumMigration";
 import type {MigrationPlan, MigrationReport} from "@/data/CompendiumMigration";
 import {MigrationStateStore} from "@/data/migrationState";
@@ -456,6 +457,9 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
             this.app, this.manifestStore, new MigrationStateStore(this.app, this.manifest.id));
         // SC-710: a real Sync ends the migration's claim on the paths it moved (see `beforeManifestSave`).
         this.syncService.beforeManifestSave = () => this.migrationService.forgetMovedPaths();
+        this.syncService.movedPaths = () => this.migrationService.movedPaths();
+        // GH #277: after a Sync into a new Destination, offer to trash the old folder's untouched compendium files.
+        this.syncService.afterSyncLeftOldRoot = (report, newRoot) => this.offerTrashOldRoot(report, newRoot);
 
         // F2 §4.4: the scc resolver's RefProvider, registered onto the framework's
         // ReferenceService (F1 §3.7 seam — see src/refs/SccRefProvider.ts). Later-
@@ -682,6 +686,48 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
             }
         }
         return options;
+    }
+
+    /** GH #277: see `OldCompendiumFolderModal`. Nothing happens unless the user picks "Move them to trash". */
+    private offerTrashOldRoot(report: SyncReport, newRoot: string): void {
+        const left = report.leftInOldRoot;
+        if (left === undefined || Object.keys(left.files).length === 0) return;
+        new OldCompendiumFolderModal(this.app, left.root, newRoot, Object.keys(left.files).length, left.maybeEdited, () => {
+            void (async () => {
+                // The Destination may have been set back to the old folder while the window was open: its files are
+                // then the next Sync's to look at, not the trash's. A Destination that is refused now gets the refusal
+                // Notice, as a Sync would. A Destination moved to yet another folder needs no check here: the service
+                // never trashes a path the current sync record (the manifest, not the setting) tracks.
+                const latest = this.requireSyncOptions();
+                if (latest === null) return;
+                // without case, as the service's tracked-path checks: on macOS and Windows "ds compendium" IS "DS Compendium"
+                if (normalizePath(latest.root).toLowerCase() === normalizePath(left.root).toLowerCase()) {
+                    new Notice(DESTINATION_CHANGED_NOTICE, 8000);
+                    return;
+                }
+                const result = await this.syncService.trashOldRootFiles(left);
+                if (result === null) {
+                    new Notice(SYNC_BUSY_NOTICE);
+                    return;
+                }
+                const n = (count: number, one: string, many: string): string => (count === 1 ? `1 ${one}` : `${count.toLocaleString('en-US')} ${many}`);
+                if (result.trashed + result.changed + result.failed + result.noCopy === 0) {
+                    new Notice(`Draw Steel Elements: nothing in "${left.root}" needed moving to the trash.`, 8000);
+                    return;
+                }
+                new Notice(
+                    (result.trashed > 0
+                        ? `Draw Steel Elements: moved ${n(result.trashed, 'old compendium file', 'old compendium files')} from "${left.root}" to the trash.`
+                        : `Draw Steel Elements: nothing was moved from "${left.root}".`) +
+                    (result.changed > 0 ? ` Kept ${n(result.changed, 'file that changed or moved', 'files that changed or moved')} after the Sync.` : '') +
+                    (result.noCopy > 0 ? ` Kept ${n(result.noCopy, 'file', 'files')} whose new copy in the Destination is missing.` : '') +
+                    (result.failed > 0 ? ` ${n(result.failed, 'file', 'files')} could not be moved; see the developer console.` : ''),
+                    8000);
+            })().catch((error: unknown) => {
+                console.error('Draw Steel Elements: moving the old compendium folder to the trash failed:', error);
+                new Notice('Draw Steel Elements: moving the old compendium files to the trash failed. See the developer console.', 8000);
+            });
+        }).open();
     }
 
     /**
