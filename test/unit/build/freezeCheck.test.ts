@@ -123,6 +123,21 @@ describe('#323 freeze — the CLI', () => {
 		expect(r.stdout).toMatch(/--allow-missing/);
 	});
 
+	it('--allow-missing with NOT ONE baseline file present exits 2 and says nothing was checked (never "freeze OK")', () => {
+		fs.rmSync(path.join(shots, 'a--steel-print.png'));
+		fs.rmSync(path.join(shots, 'b--steel-realprint.png'));
+		fs.writeFileSync(path.join(shots, 'other--steel-print.png'), 'unbaselined'); // a frozen-class file the baseline does not list does not count
+		const r = cli('--allow-missing');
+		expect(r.status).toBe(2);
+		expect(r.stdout).not.toMatch(/freeze OK/);
+		expect(r.stderr).toMatch(/nothing was checked: none of the 2 baseline files is in /);
+		// without the flag the same state is the ordinary missing-file failure
+		expect(cli().status).toBe(1);
+		// one file present again: the narrowed-run case the flag exists for still passes
+		fs.writeFileSync(path.join(shots, 'a--steel-print.png'), 'AAA');
+		expect(cli('--allow-missing').status).toBe(0);
+	});
+
 	it('exits 0 and warns under GitHub Actions for an unbaselined fixture', () => {
 		fs.writeFileSync(path.join(shots, 'new--steel-print.png'), 'N');
 		const r = spawnSync('node', [mod, `--shots-dir=${shots}`, `--baseline=${baseline}`], { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'true' } });

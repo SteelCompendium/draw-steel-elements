@@ -14,6 +14,7 @@
 //   produced frozen-class file, unlisted  -> NOT a failure (a new fixture cannot collide with an existing
 //                                            name), but counted, named, and a ::warning:: under GitHub Actions
 //   no shots dir / unreadable or malformed or duplicated baseline -> exit 2
+//   `--allow-missing` and NOT ONE baseline file present  -> exit 2 (nothing was checked; "OK" would be a lie)
 //
 // The bytes are portable on Linux because shoot.mjs runs Chromium on the vendored fontconfig in
 // visual-harness/fonts/ (see its README). On macOS/Windows they are not; use the Linux CI result.
@@ -69,6 +70,11 @@ export function evaluateFreeze(baseline, produced, opts = {}) {
 	const unbaselined = [...produced.keys()].filter((n) => !baseline.has(n)).sort();
 	const violated = mismatched.length > 0 || (missing.length > 0 && !allowMissing);
 	return { violated, ok, total: baseline.size, mismatched, missing, unbaselined, allowMissing };
+}
+
+/** True when the run compared nothing: no baseline file was produced, so there is no verdict to give (only reachable with `--allow-missing`; without it the missing files already fail the run). */
+export function nothingChecked(r) {
+	return !r.violated && r.ok === 0;
 }
 
 /** The human-readable summary: first line is the verdict (`freeze OK (…)` / `FREEZE VIOLATED (…)`). */
@@ -141,6 +147,13 @@ function main() {
 		if (FROZEN_CLASS.test(name)) produced.set(name, hashFile(path.join(shotsDir, name)));
 	}
 	const r = evaluateFreeze(baseline, produced, { allowMissing: o.allowMissing });
+	if (nothingChecked(r)) {
+		console.error(
+			`freeze: nothing was checked: none of the ${r.total} baseline files is in ${shotsDir} (${produced.size} frozen-class PNGs found there). ` +
+				'`--allow-missing` is for a narrowed run that produced SOME of them; run `npm run shots` (or the element whose print shots are baselined) or point --shots-dir at the right folder.',
+		);
+		return 2;
+	}
 	const out = o.printLines ? console.error : console.log;
 	for (const l of summaryLines(r)) out(l);
 	if (o.printLines) {
