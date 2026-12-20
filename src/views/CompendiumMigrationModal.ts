@@ -86,13 +86,47 @@ export class CompendiumMigrationModal extends DseModal {
 		this.body.empty();
 
 		const { renames, blocked, unmapped } = this.plan;
+		// read when the preview is drawn; the summary uses the value read when Move is clicked (`runMigration`)
+		const automaticWhenDrawn = linksUpdateAutomatically(this.app);
+		const updates = automaticWhenDrawn === true
+			? `update the links in your own notes automatically`
+			: automaticWhenDrawn === false
+				? `offer to update the links in your own notes`
+				: `update or offer to update the links in your own notes`; // unreadable: claims neither
 		this.body.createEl('p', {
 			text:
 				`Version 7.0.0 reorganises the compendium: "Rules/Careers/Disciple.md" is now ` +
 				`"career/disciple.md", and so on for every file. Moving your existing copies ` +
-				`instead of replacing them lets Obsidian update the links in your own notes ` +
-				`automatically — the plugin never edits a note you wrote.`,
+				`instead of replacing them lets Obsidian ${updates} — the plugin never edits a note you wrote.`,
 		});
+		if (automaticWhenDrawn === false && renames.length > 0) { // with nothing to move, nothing will be asked
+			// GH #274: with the setting off, Obsidian asks about each moved file another note links to. The moves
+			// rename files too (not only their folders), so no kind of link is promised to survive "Do not update".
+			this.body.createEl('p', {
+				cls: 'dse-migration__links-off',
+				text:
+					`Obsidian's "Automatically update internal links" setting (Settings → Files and links) ` +
+					`is off. For each moved file that another note links to, Obsidian asks before it updates those ` +
+					`links, and the move waits for your answer. Other compendium pages count as such notes, so that ` +
+					`can be many questions. Choosing "Always update" turns that setting on: Obsidian does not ask ` +
+					`about the files after that one, and your earlier answers still apply. ` +
+					`If you choose "Do not update" for a file, links to it may stop working. ` +
+					`To have every link updated without being asked, turn that setting on before you move.`,
+			});
+		} else if (automaticWhenDrawn === null && renames.length > 0) {
+			// GH #274: the setting could not be read, so the window says what happens either way and claims neither.
+			this.body.createEl('p', {
+				cls: 'dse-migration__links-unknown',
+				text:
+					`Obsidian updates the links in your own notes without asking only when its "Automatically update ` +
+					`internal links" setting (Settings → Files and links) is on. If it is off, Obsidian asks about each ` +
+					`moved file that another note links to, and the move waits for your answer. Other compendium pages ` +
+					`count as such notes, so that can be many questions. Choosing "Always update" turns that setting on: ` +
+					`Obsidian does not ask about the files after that one, and your earlier answers still apply. ` +
+					`If you choose "Do not update" for a file, links to it may stop working. To have every link updated ` +
+					`without being asked, check that setting is on before you move.`,
+			});
+		}
 
 		const list = this.body.createEl('ul', { cls: 'dse-migration__summary' });
 		list.createEl('li', {
@@ -196,6 +230,9 @@ export class CompendiumMigrationModal extends DseModal {
 
 	// -- phase 2 -------------------------------------------------------------
 	private async runMigration(): Promise<void> {
+		// GH #274: the links setting as it was when the run started. The summary reports on that, not on the setting at
+		// the end: answering Obsidian's prompt with "Always update" turns it on mid-run, after some links were declined.
+		const linksAutomaticAtRun = linksUpdateAutomatically(this.app);
 		this.setDseTitle('Moving your compendium…');
 		this.body.empty();
 		const progress = this.body.createEl('p', {
@@ -246,7 +283,7 @@ export class CompendiumMigrationModal extends DseModal {
 			this.callbacks.dismissed(report);
 			return;
 		}
-		this.renderSummary(report);
+		this.renderSummary(report, linksAutomaticAtRun);
 	}
 
 	/** The run threw. Say so, say what is safe, and get out of the user's way. */
@@ -285,11 +322,13 @@ export class CompendiumMigrationModal extends DseModal {
 	}
 
 	// -- phase 3 -------------------------------------------------------------
-	private renderSummary(report: MigrationReport): void {
+	private renderSummary(report: MigrationReport, linksAutomaticAtRun: LinksSetting): void {
 		this.setDseTitle(report.aborted ? 'Migration stopped' : 'Compendium moved');
 		this.body.empty();
 		const list = this.body.createEl('ul', { cls: 'dse-migration__summary' });
-		list.createEl('li', { text: `${report.migrated.length} file(s) moved; links updated by Obsidian.` });
+		list.createEl('li', {
+			text: movedLine(report.migrated.length, linksAutomaticAtRun),
+		});
 		if (report.aborted) {
 			list.createEl('li', {
 				text:
@@ -404,5 +443,40 @@ export class CompendiumMigrationModal extends DseModal {
 		if (items.length > LIST_LIMIT) {
 			list.createEl('li', { text: `…and ${items.length - LIST_LIMIT} more — see the report note.` });
 		}
+	}
+}
+
+/** The summary's first line. GH #274: with the links setting off when the run started, Obsidian updated a link only
+ *  when the user said to; with the setting unreadable, the line covers both values without claiming either (and
+ *  there is nothing to say about links when nothing moved). */
+function movedLine(moved: number, linksAutomatic: LinksSetting): string {
+	if (moved === 0) return '0 file(s) moved.'; // no file moved, so no link to update, whatever the setting
+	if (linksAutomatic === true) return `${moved} file(s) moved; links updated by Obsidian.`;
+	if (linksAutomatic === null) {
+		return `${moved} file(s) moved. Where another note links to a moved file, Obsidian updated those links if ` +
+			`"Automatically update internal links" was on, or if it was off and you told it to; a link it did not ` +
+			`update may no longer work.`;
+	}
+	return `${moved} file(s) moved. "Automatically update internal links" was off when the move started, so where ` +
+		`another note links to a moved file, Obsidian updated those links only if you told it to; a link it did not ` +
+		`update may no longer work.`;
+}
+
+/** GH #274: Obsidian's "Automatically update internal links" setting as read: true or false, or null when it
+ *  cannot be read. */
+type LinksSetting = boolean | null;
+
+/** GH #274: Obsidian's "Automatically update internal links" setting (Files and links), which decides
+ *  whether moving a file rewrites the links to it without asking. A boolean from `getConfig` is the setting
+ *  (false: Obsidian asks). Not in Obsidian's public API, so anything else (no getConfig, one that throws, a
+ *  value that is not a boolean) is null, and the window then states neither value. */
+function linksUpdateAutomatically(app: App): LinksSetting {
+	const vault = app.vault as unknown as { getConfig?: (key: string) => unknown };
+	if (typeof vault.getConfig !== 'function') return null;
+	try {
+		const value = vault.getConfig('alwaysUpdateLinks');
+		return typeof value === 'boolean' ? value : null;
+	} catch {
+		return null;
 	}
 }

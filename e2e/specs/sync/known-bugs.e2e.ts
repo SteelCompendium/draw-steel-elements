@@ -182,15 +182,20 @@ describe('sync: known bugs', () => {
 		}
 	});
 
-	knownBug('SC-702', '[SYNC-K10] with "Automatically update internal links" OFF the migration preview names that setting before the run', async () => {
+	// SC-702 / #274 (fixed): the marker is a plain test now (id kept).
+	it('[SYNC-K10] with "Automatically update internal links" OFF the migration preview names that setting before the run', async () => {
 		const t = await startSyncTest({ updateLinks: false });
 		await legacyFixture(t);
 		expect(await ev<unknown>(`app.vault.getConfig('alwaysUpdateLinks')`)).toBe(false);
 		await reachPreview();
 		const body = await dse.page<string>(`document.querySelector('.modal-container .dse-modal__body').textContent`);
-		// the preview promises that Obsidian updates the links "automatically"; with the setting OFF it must name the setting Obsidian reads
-		if (!/Automatically update internal links/i.test(body)) throw new Error('the preview does not name the "Automatically update internal links" setting although it is off');
-	}, { failsWith: /the preview does not name the "Automatically update internal links" setting although it is off/ });
+		// with the setting OFF the preview names the setting and does not promise that Obsidian updates the links "automatically"
+		expect(body).toMatch(/Automatically update internal links" setting \(Settings → Files and links\) is off/);
+		expect(body).toMatch(/lets Obsidian offer to update the links in your own notes/);
+		expect(body).not.toMatch(/in your own notes automatically/);
+		await dismiss('preview', 'x');
+		await noWindows();
+	});
 
 	knownBug('SC-703', '[SYNC-K11] after a phase change the keyboard focus is inside the window (the complete summary)', async () => {
 		const t = await startSyncTest();
