@@ -49,10 +49,12 @@ const VALUE_FLAGS = ['--only', '--part', '--obsidian'];
 /** Parses obsidian-lifecycle.mjs's arguments (argv without node and the script). Returns
  *  `{ only, part, obsidian, checkParts, errors }`; a non-empty `errors` is a usage error (exit 2).
  *  A value flag needs `=` (`--only=A,B`, `--part=3/7`, `--obsidian=installed|pinned`): `--part 3/7` used to be
- *  ignored without a word and run EVERYTHING, so a bare flag, an empty value and an unknown flag are errors. */
+ *  ignored without a word and run EVERYTHING, so a bare flag, an empty value and an unknown flag are errors; so is a
+ *  value flag given twice (the last one used to win silently: `--part=3/7 --part=4/7` ran part 4 and said nothing). */
 export function parseLifecycleArgs(argv, partCount) {
 	const out = { only: null, part: null, obsidian: null, checkParts: false, errors: [] };
 	const err = (m) => out.errors.push(m);
+	const seen = new Set();
 	let bare = false; // a value flag given without `=`: the next word is probably its value, already explained by that error
 	for (const a of argv) {
 		const name = a.split('=')[0];
@@ -67,6 +69,11 @@ export function parseLifecycleArgs(argv, partCount) {
 			err(`${a} needs a value with an equals sign, e.g. ${a}=${{ '--only': 'G-S7a,G-S6a', '--part': `3/${partCount}`, '--obsidian': 'installed' }[a]} (a space makes the next word a separate argument)`);
 		} else if (VALUE_FLAGS.includes(name)) {
 			const v = a.slice(name.length + 1);
+			if (seen.has(name)) {
+				err(`${name} is given twice (${a}); give it once, the last one would otherwise win without a word`);
+				continue;
+			}
+			seen.add(name);
 			if (!v) err(`${name}= has no value`);
 			else if (name === '--only') {
 				out.only = v.split(',').filter(Boolean);

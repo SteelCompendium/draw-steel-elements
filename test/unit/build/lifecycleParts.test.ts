@@ -77,6 +77,16 @@ describe('GitHub #323: parseLifecycleArgs', () => {
 		expect(parse(['--part=x']).errors[0]).toMatch(/N\/7/);
 	});
 
+	it('refuses a value flag given twice (the last one used to win silently), once per flag', () => {
+		for (const argv of [['--part=3/7', '--part=4/7'], ['--only=G-S1', '--only=G-S2'], ['--obsidian=pinned', '--obsidian=installed'], ['--part=3/7', '--part=3/7']]) {
+			const r = parse(argv);
+			expect(r.errors).toHaveLength(1);
+			expect(r.errors[0]).toMatch(/--(part|only|obsidian) is given twice/);
+		}
+		// different flags once each are still fine
+		expect(parse(['--only=G-S1', '--obsidian=installed']).errors).toEqual([]);
+	});
+
 	it('refuses --part with --only, an empty value, an unknown flag and a bad --obsidian', () => {
 		expect(parse(['--part=1/7', '--only=G-S7a']).errors).toEqual(['--part and --only cannot be combined']);
 		expect(parse(['--only=']).errors[0]).toMatch(/no value/);
