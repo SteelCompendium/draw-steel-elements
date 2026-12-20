@@ -9472,7 +9472,7 @@ function pinnedFiles() {
 const pinnedPresent = (f) => fs.existsSync(f.bin) && fs.existsSync(f.asar);
 
 /** Decides which Obsidian to launch, fetching the pinned one when it is not cached. Returns
- *  `{ bin, asarPath, asarName, expectVersion, expectedBy, label, asarNote, noSandbox, env }`. Environment problems are envFail (exit 2). */
+ *  `{ bin, asarPath, asarName, expectVersion, expectedBy, label, asarNote, startHint, noSandbox, env }`. Environment problems are envFail (exit 2). */
 async function resolveObsidian() {
 	const bin = process.env.DSE_LIFECYCLE_BIN;
 	const asarEnv = process.env.DSE_LIFECYCLE_ASAR;
@@ -9501,6 +9501,7 @@ async function resolveObsidian() {
 			expectedBy: `DSE_LIFECYCLE_ASAR=${asarEnv}`,
 			label: `installed ${BIN}`,
 			asarNote: `${asarEnv === undefined ? 'newest' : 'pinned by DSE_LIFECYCLE_ASAR'} of ${asars.map((a) => a.v).join(', ')}`,
+			startHint: ` (the binary was ${BIN})`,
 			noSandbox: false,
 			env: {},
 		};
@@ -9535,6 +9536,8 @@ async function resolveObsidian() {
 		expectedBy: `the pin (visual-harness/obsidian-lifecycle.pin.mjs: app ${app} + installer ${installer})`,
 		label: `pinned app ${app} + installer ${installer}, ${from}`,
 		asarNote: `pinned by visual-harness/obsidian-lifecycle.pin.mjs: app ${app} + installer ${installer}; ${from} in ${f.cache}`,
+		// Appended to "Obsidian exited during start-up": a damaged cached download (a truncated binary) is otherwise a bare message with no path and no fix (r5b LOW 3).
+		startHint: ` (the binary was ${f.bin}; if that cached download is damaged, delete ${path.dirname(f.bin)} and ${f.asar} (the cache directory is ${f.cache}) and re-run: the pinned Obsidian is then downloaded again)`,
 		// The launcher's chrome-sandbox is not setuid root, and Ubuntu 24.04 (the CI runner) blocks the unprivileged-user-namespace sandbox
 		// for an unconfined binary, so Electron would abort at start-up. e2e gets the same flag from wdio-obsidian-service. Not a test setting:
 		// the page under test is our own vault.
@@ -9619,13 +9622,13 @@ async function main() {
 		try {
 			({ port: PORT, guid: BROWSER_ID } = await proveCdpOwned({ child, userDataDir: udd, expectedPort: REQUESTED_PORT }));
 		} catch (e) {
-			if (e instanceof CdpOwnershipError) envFail(e.message);
+			if (e instanceof CdpOwnershipError) envFail(e.reason === 'exited' ? `${e.message}${ob.startHint}` : e.message);
 			throw e;
 		}
 		let target;
 		const t0 = Date.now();
 		while (!target) {
-			if (!alive) envFail('Obsidian exited during start-up');
+			if (!alive) envFail(`Obsidian exited during start-up${ob.startHint}`);
 			if (Date.now() - t0 > 45000) envFail('no CDP page target after 45 s');
 			try {
 				target = (await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json()).find((p) => p.type === 'page' && p.url.startsWith('app://obsidian.md'));
