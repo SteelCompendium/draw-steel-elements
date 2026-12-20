@@ -7627,6 +7627,11 @@ if (emojiFont && !emojiFont.available) {
 }
 const hermeticFonts = prepareHermeticFonts({ emoji: emojiFont ?? undefined });
 console.log(hermeticFonts.line);
+if (STRICT && !hermeticFonts.portable) {
+	// r5a L6: strict means "the bytes are the frozen ones". Off Linux Chromium has no fontconfig, so they cannot be.
+	console.error(`\nshots strict: FAIL (the PNG bytes are not portable on ${process.platform}: Chromium draws text with the OS font stack there, so a strict run cannot prove anything about the frozen bytes; use the Linux CI result or a Linux machine)`);
+	process.exit(1);
+}
 
 // The locale is fixed too (env LANG/LC_ALL/LANGUAGE in hermeticFonts.env + --lang): `text-transform: uppercase` follows it (r5a M1).
 const browser = await chromium.launch({ ...(hermeticFonts.env ? { env: hermeticFonts.env } : {}), args: HERMETIC_BROWSER_ARGS });
@@ -8727,7 +8732,12 @@ assertNestedCornerRadius();
 assertNoClippedCapture();
 console.log(`\nall shots written to ${shotsDir}`);
 if (STRICT) {
-	const hostCopy = strictSeen.hostCopyOk ? 'host-copy pin OK' : 'host-copy pin not run (narrowed run)';
+	// What actually happened to the pin: the sweep runs it only when it is not narrowed with --element (r5a L6).
+	const hostCopy = strictSeen.hostCopyOk
+		? 'host-copy pin OK'
+		: args.element
+			? `host-copy pin not run (narrowed run: --element=${args.element})`
+			: 'host-copy pin not run (no OK line was printed by an unnarrowed run)';
 	if (strictSeen.skipped.length) {
 		console.error(
 			`\nshots strict: FAIL (${strictSeen.skipped.length} skipped gates: ${strictSeen.skipped.join(' | ')}; app.css ${appCss.mode}; ${hostCopy})`,
