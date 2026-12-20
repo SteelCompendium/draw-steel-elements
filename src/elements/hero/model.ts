@@ -13,7 +13,8 @@
 //   serialize(model) = defnRaw + "\nstate:\n" + indent(stringifyYaml(model.state))
 //
 // (the source's dominant EOL replaces the two literal "\n"s above when it's CRLF — fix
-// round 1, see `detectEol`.) Finding `defnRaw`'s exact boundary is a REAL structural
+// round 1, see `detectEol` — and the `state:` block is written at the indent of the source's
+// other top-level keys, GH #255, see `topLevelIndent`.) Finding `defnRaw`'s exact boundary is a REAL structural
 // line-scan over `raw` (`findStateSpan`/`splitDefnRaw`, below) — not a regex assuming
 // `state:` is the last top-level key written in block style; see those functions' docs
 // (task-7-review.md MUST-FIX 1-3) for why that assumption used to be corruption-prone.
@@ -327,8 +328,19 @@ function splitRawLines(raw: string): RawLine[] {
 	return lines;
 }
 
+/**
+ * GH #255 — the indent every top-level key of `raw` sits at: the leading spaces of the first line that is not blank, a comment,
+ * a `%` directive or a `---` marker. YAML allows a block whose lines are all indented, as long as the top-level keys line up, so the scan below
+ * reads each line relative to this, and `serializeStateSplice` writes `state:` at it. `''` for an ordinary block.
+ */
+function topLevelIndent(lines: RawLine[]): string {
+	const first = lines.find(({ text }) => !/^\s*(#|$)|^%|^---(\s|$)/.test(text));
+	return first ? (/^ */.exec(first.text)?.[0] ?? '') : '';
+}
+
 /** A plain top-level YAML key line: an identifier at column 0 immediately followed by
- *  `:`. Leading whitespace fails the `^` anchor, so this never matches an indented
+ *  `:`. `findStateSpan` takes the block's `topLevelIndent` off a line before matching it
+ *  (GH #255). Any whitespace left fails the `^` anchor, so this never matches an indented
  *  block-style continuation line or a block-scalar body line (YAML requires both to be
  *  indented relative to their owning key) — only a REAL top-level key line matches. */
 const TOP_LEVEL_KEY_RE = /^([A-Za-z_][\w.-]*):(.*)$/;
@@ -411,9 +423,11 @@ function findStateSpan(lines: RawLine[]): { startLine: number; endLine: number }
 	let currentKeyIsState = false;
 	let flowDepth = 0;
 	let inFlow = false;
+	// Up to the whole top-level indent: a comment may sit further left than the keys, and must not look like indented content.
+	const baseRe = new RegExp(`^ {0,${topLevelIndent(lines).length}}`);
 
 	for (let i = 0; i < lines.length; i++) {
-		const text = lines[i].text;
+		const text = lines[i].text.replace(baseRe, '');
 		if (!inFlow) {
 			const keyMatch = TOP_LEVEL_KEY_RE.exec(text);
 			if (keyMatch) {
@@ -494,13 +508,13 @@ function detectEol(raw: string): '\r\n' | '\n' {
 	return crlfNewlines === totalNewlines ? '\r\n' : '\n';
 }
 
-/** Indents every non-blank line of `text` by two spaces — yaml's own default nesting
- *  indent, matching the authored `state:` block's own indentation (spec §3.1 example).
+/** Puts `by` in front of every non-blank line of `text`. The default is yaml's own nesting
+ *  indent of two spaces, matching the authored `state:` block's own indentation (spec §3.1 example).
  *  Blank lines stay blank (never padded with trailing whitespace). */
-function indent(text: string): string {
+function indent(text: string, by = '  '): string {
 	return text
 		.split('\n')
-		.map((line) => (line.length === 0 ? line : `  ${line}`))
+		.map((line) => (line.length === 0 ? line : `${by}${line}`))
 		.join('\n');
 }
 
@@ -512,31 +526,36 @@ function indent(text: string): string {
  * consumer can't accidentally treat it as swappable/derivable state. `eol` (fix round 1,
  * MUST-FIX #2) is the source's dominant line-ending style, applied only to the FRESH
  * `state:` block this class re-emits — `defnRaw`'s own bytes (and their EOLs) are never
- * touched. Defaults to `'\n'` for any caller that constructs a `HeroModel` directly
- * without going through `parse` (matching this file's pre-fix hardcoded behavior).
+ * touched. `base` (GH #255) is the indent of the source's top-level keys, which the fresh
+ * `state:` block is written at. `eol` defaults to `'\n'` and `base` to `''` for any caller that
+ * constructs a `HeroModel` directly without going through `parse`.
  */
 export class HeroModel {
 	defn: HeroDefn;
 	state: HeroState;
 	private readonly defnRaw: string;
 	private readonly eol: '\r\n' | '\n';
+	private readonly base: string;
 
-	constructor(defn: HeroDefn, state: HeroState, defnRaw: string, eol: '\r\n' | '\n' = '\n') {
+	constructor(defn: HeroDefn, state: HeroState, defnRaw: string, eol: '\r\n' | '\n' = '\n', base = '') {
 		this.defn = defn;
 		this.state = state;
 		this.defnRaw = defnRaw;
 		this.eol = eol;
+		this.base = base;
 	}
 
 	/** OD-2 — the state-scoped splice: re-emit ONLY `state:`, splice the untouched
 	 *  authored definition back verbatim. `serialize(model) = defnRaw + "\nstate:\n" +
 	 *  indent(stringifyYaml(model.state))`, verbatim from spec §3.4 — with the source's
 	 *  dominant EOL (fix round 1, MUST-FIX #2) applied to the joiner and the fresh
-	 *  `state:` block itself; `defnRaw` keeps whatever EOLs its own bytes already had. */
+	 *  `state:` block itself; `defnRaw` keeps whatever EOLs its own bytes already had.
+	 *  GH #255: every line of the `state:` block also gets `base` in front, so it lines up with
+	 *  the definition's keys. */
 	serializeStateSplice(): string {
-		const stateYamlLf = indent(stringifyYaml(this.state).replace(/\n+$/u, ''));
-		const stateYaml = this.eol === '\r\n' ? stateYamlLf.replace(/\n/g, '\r\n') : stateYamlLf;
-		return `${this.defnRaw}${this.eol}state:${this.eol}${stateYaml}`;
+		const stateLf = indent(`state:\n${indent(stringifyYaml(this.state).replace(/\n+$/u, ''))}`, this.base);
+		const state = this.eol === '\r\n' ? stateLf.replace(/\n/g, '\r\n') : stateLf;
+		return `${this.defnRaw}${this.eol}${state}`;
 	}
 
 	static parse(input: unknown, raw: string): HeroModel {
@@ -545,7 +564,7 @@ export class HeroModel {
 		const state = parseState(data.state, defn);
 		const defnRaw = splitDefnRaw(raw);
 		const eol = detectEol(raw);
-		return new HeroModel(defn, state, defnRaw, eol);
+		return new HeroModel(defn, state, defnRaw, eol, topLevelIndent(splitRawLines(raw)));
 	}
 }
 
