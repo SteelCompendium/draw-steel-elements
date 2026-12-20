@@ -487,6 +487,14 @@ export function defaultAmount(creature: Creature): number {
  *  group is. Runs BEFORE the creature loop in both, exactly as the legacy block did, so
  *  the `creature.name` interpolations still match legacy byte-for-byte.
  *
+ *  GH #129 / #297: the checks that read the minions' names (`validateSquadCaptains`) are
+ *  skipped here while a squad minion's name is still to come from its statblock
+ *  (`squadMinionNamesPending`); both paths run them again once the names are merged. For
+ *  that shape only (legacy rejected a captain_of that only a statblock name could match),
+ *  a captain_of error comes after the merge: a missing-name or bad-ref error elsewhere in the block may be reported first, and
+ *  the oracle, which merges group by group, may report a different first error than the
+ *  live path, which merges every group before it validates.
+ *
  *  WHAT #67 RELAXED, and why each cap went:
  *   - "at most two creatures": the whole point of #67 — a group holds several squads
  *     (Delian Tomb W1 group 3 is two "flows of the river" squads) plus captains and
@@ -515,9 +523,41 @@ export function validateSquad(group: EnemyGroup): void {
     if (minionCount === 0) {
         throw new Error(`Squad '${group.name}' must have at least one minion creature.`);
     }
+    // GH #129 / #297: a minion entry with only a `statblock:` has no name until the
+    // statblock is merged, so a captain's `captain_of` cannot be checked yet. Both parse
+    // paths call validateSquadCaptains again once the names are known. The check that
+    // reads no name (two captains with no `captain_of`) still runs now.
+    if (squadMinionNamesPending(group)) validateUnattachedCaptains(group);
+    else validateSquadCaptains(group);
+}
+
+/** One captain with no `captain_of` at most: it leads the first squad, and two would share it. */
+function validateUnattachedCaptains(group: EnemyGroup): void {
+    const unattachedCaptains = group.creatures.filter(
+        (c) => c.squad_role === "captain" && c.captain_of == null
+    );
+    if (unattachedCaptains.length > 1) {
+        throw new Error(`Squad '${group.name}' can have at most one captain creature.`);
+    }
+}
+
+/** GH #129 / #297: true while a squad minion entry has a `statblock:` but no `name:` yet. Also read by
+ *  `elements/initiative/model.ts` parse, to wait for the name before building a one-squad pool. */
+export function squadMinionNamesPending(group: EnemyGroup): boolean {
+    return group.creatures.some(
+        (c) => c.squad_role === "minion" && !c.name && typeof c.statblock === "string"
+    );
+}
+
+/** The `captain_of` half of `validateSquad`: every captain names a squad that exists, and no
+ *  squad has two captains. Needs the minions' names, so after a statblock merge it runs
+ *  again (GH #129 / #297). Only for a squad group: callers check `is_squad` first. */
+export function validateSquadCaptains(group: EnemyGroup): void {
     // A captain naming a squad must name one that exists, or the attachment is silently
-    // inert — the exact failure mode `captain_of` was added to make impossible.
-    const minions = minionCreatures(group);
+    // inert — the exact failure mode `captain_of` was added to make impossible. Every
+    // minion entry counts, refused or not (a raw filter, not `minionCreatures`, on purpose),
+    // so the result is the same before and after resolveRefs marks refusals.
+    const minions = group.creatures.filter((c) => c.squad_role === "minion");
     const minionNames = new Set(minions.map((m) => m.name));
     for (const captain of group.creatures.filter((c) => c.squad_role === "captain")) {
         if (captain.captain_of != null && !minionNames.has(captain.captain_of)) {
@@ -528,12 +568,7 @@ export function validateSquad(group: EnemyGroup): void {
     }
     // One captain per squad (the rules' own cap). For a single-squad group this is the
     // pre-#67 "at most one captain creature" check, message included.
-    const unattachedCaptains = group.creatures.filter(
-        (c) => c.squad_role === "captain" && c.captain_of == null
-    );
-    if (unattachedCaptains.length > 1) {
-        throw new Error(`Squad '${group.name}' can have at most one captain creature.`);
-    }
+    validateUnattachedCaptains(group);
     for (const minion of minions) {
         const named = group.creatures.filter(
             (c) => c.squad_role === "captain" && c.captain_of === minion.name
@@ -969,6 +1004,10 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
                 }
             }
         }
+        // GH #129 / #297: validateSquad left the captain checks for after the statblock merge above
+        // when a minion's name was pending. Like resolveRefs phase 2, run them for every squad group:
+        // a written name is never replaced by the merge, so for a group already checked this agrees.
+        if (group.is_squad) validateSquadCaptains(group);
     }
 
     data.malice = data.malice ?? {value: 0};

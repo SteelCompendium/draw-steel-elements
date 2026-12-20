@@ -8,13 +8,15 @@
 //      resolution errors re-throw the legacy "Failed to resolve … multiple instances …" hint.
 //   2. VALIDATE ALL entries (ref-bearing or not) with the exact legacy messages —
 //      hero name (:130), hero max_stamina (:133), creature name (:230), creature
-//      max_stamina (:240).
+//      max_stamina (:240); then, for every squad group, the captain checks
+//      (validateSquadCaptains, GH #129 / #297).
 //   3. Idempotently RE-APPLY the max_stamina-dependent fills parse skipped when max was
 //      statblock-sourced: hero current/temp stamina, per-instance current/temp stamina
 //      (regular + captain only), squad minion_stamina_pool (= max × amount).
 //
-// ORACLE: the UNCHANGED legacy parseEncounterData is run against the SAME fake vault as an
-// independent oracle — resolveInitiativeRefs(parse(src)) must deep-equal the legacy
+// ORACLE: the legacy parseEncounterData runs against the SAME fake vault. GH #129 / #297
+// shares its captain checks (validateSquadCaptains) with the live path, so those are
+// pinned by literal messages and bindings instead. Otherwise resolveInitiativeRefs(parse(src)) must deep-equal the legacy
 // materialization for ref-bearing input, and error messages must byte-equal legacy's
 // wherever legacy behavior is preserved. (Deep-equality, not byte-equality: the merged
 // name/max_stamina/image keys are APPENDED to ref-bearing entries where legacy inserted
@@ -38,7 +40,7 @@ import type { EncounterData } from '@drawSteelAdmonition/EncounterData';
 import { DEFAULT_SETTINGS } from '@model/Settings';
 import { createReferenceService } from '../../../src/framework/seams/refs';
 import type { ReferenceService } from '../../../src/framework/seams/refs';
-import { parse, serialize, minionPoolOf } from '../../../src/elements/initiative/model';
+import { parse, serialize, minionPoolOf, captainOfSquad } from '../../../src/elements/initiative/model';
 import { resolveInitiativeRefs } from '../../../src/elements/initiative/resolveRefs';
 import { SccResolver } from '../../../src/refs/SccResolver';
 import { SccRefProvider } from '../../../src/refs/SccRefProvider';
@@ -69,7 +71,8 @@ const parseLikePipeline = (source: string): EncounterData => parse(parseYaml(sou
 const resolveLikePipeline = (source: string, refs: ReferenceService): Promise<EncounterData> =>
 	resolveInitiativeRefs(parseLikePipeline(source), refs);
 
-/** The UNCHANGED legacy materialization on the same vault, as an independent oracle. */
+/** The legacy materialization on the same vault, as an oracle. (GH #129 / #297 shares validateSquadCaptains with the live path, so
+ *  for the captain checks the explicit messages and bindings asserted below are what pin the behaviour.) */
 const legacyMaterialize = (source: string, app: App): Promise<EncounterData> =>
 	parseEncounterData(source, app as any, DEFAULT_SETTINGS);
 
@@ -711,6 +714,90 @@ describe('T-2 / SC-195: with_captain merges only-if-unset, hero and creature ali
 		expect(minion.minion_stamina_pool_max).toBe(54);
 		expect(minion.captain_bonus_active).toBe(false);
 		expect(minion.captain_bonus_n).toBeUndefined();
+	});
+});
+
+// GH #129 / #297: a minion entry with only `statblock:` gets its name from the statblock, so a captain's `captain_of` can only be
+// checked (and bound) after the merge. Before the fix, parse checked it against the still-missing name and threw
+// "Captain 'Captain' in squad 'G' names a 'captain_of' minion ('Hobgoblin Recruit') that is not in this group."
+describe('GH #129 / #297: captain_of may name a minion whose name comes from its statblock', () => {
+	const recruitNote = dsNote(['name: Hobgoblin Recruit', 'stamina: "9"', 'with_captain: "+4 bonus to Stamina"']);
+	const squadSource = (minions: string[], captains: string[]): string =>
+		['heroes: []', 'enemy_groups:', '  - name: G', '    is_squad: true', '    creatures:', ...minions, ...captains, 'malice:', '  value: 0'].join('\n');
+	const recruit = ['      - statblock: "Hobgoblin Recruit"', '        amount: 6', '        squad_role: minion'];
+	const captainOf = (target: string, name = 'Captain'): string[] => [
+		`      - name: ${name}`,
+		'        max_stamina: 30',
+		'        amount: 1',
+		'        squad_role: captain',
+		`        captain_of: ${target}`,
+	];
+
+	test('one squad: the captain binds and the pool gets its "With Captain" bonus', async () => {
+		const { app, refs } = makeEnv();
+		app.vault.setFile('Hobgoblin Recruit.md', recruitNote);
+		const src = squadSource(recruit, captainOf('Hobgoblin Recruit'));
+		const model = await resolveLikePipeline(src, refs);
+		const group = model.enemy_groups[0];
+		const [minion, captain] = group.creatures;
+		expect(minion.name).toBe('Hobgoblin Recruit');
+		expect(captainOfSquad(group, minion)).toBe(captain);
+		expect(minionPoolOf(group, minion)).toBe(78); // (9 + 4) x 6
+		expect(minion.captain_bonus_active).toBe(true);
+		// The legacy oracle never adds the bonus to a pool, so it is compared on the binding only: it accepts the block too.
+		const legacy = await legacyMaterialize(src, app);
+		expect(captainOfSquad(legacy.enemy_groups[0], legacy.enemy_groups[0].creatures[0])).toBe(legacy.enemy_groups[0].creatures[1]);
+	});
+
+	test('one squad with its own max_stamina: parse waits for the name before it builds the pool, so the bonus is not lost', async () => {
+		const { app, refs } = makeEnv();
+		app.vault.setFile('Hobgoblin Recruit.md', recruitNote);
+		const src = squadSource([...recruit, '        max_stamina: 9'], captainOf('Hobgoblin Recruit'));
+		// Parse alone (the Edit form's preview) leaves the pool for resolveRefs rather than building it without the bonus.
+		const parsed = parseLikePipeline(src).enemy_groups[0];
+		expect(minionPoolOf(parsed, parsed.creatures[0])).toBeUndefined();
+		const model = await resolveLikePipeline(src, refs);
+		const group = model.enemy_groups[0];
+		expect(minionPoolOf(group, group.creatures[0])).toBe(78);
+		expect(group.creatures[0].captain_bonus_active).toBe(true);
+		const legacy = (await legacyMaterialize(src, app)).enemy_groups[0];
+		expect(captainOfSquad(legacy, legacy.creatures[0])).toBe(legacy.creatures[1]);
+	});
+
+	test('two captains with no captain_of are still refused at parse while a name is pending', () => {
+		const unnamed = ['      - name: A', '        max_stamina: 30', '        amount: 1', '        squad_role: captain'];
+		const src = squadSource(recruit, [...unnamed, ...unnamed.map((l) => l.replace('name: A', 'name: B'))]);
+		expect(() => parseLikePipeline(src)).toThrow("Squad 'G' can have at most one captain creature.");
+	});
+
+	test('two squads: the captain leads the squad its statblock name matches, not the first one', async () => {
+		const { app, refs } = makeEnv();
+		app.vault.setFile('Hobgoblin Recruit.md', recruitNote);
+		const goblins = ['      - name: Goblin', '        max_stamina: 4', '        amount: 4', '        squad_role: minion'];
+		const model = await resolveLikePipeline(squadSource([...goblins, ...recruit], captainOf('Hobgoblin Recruit')), refs);
+		const group = model.enemy_groups[0];
+		const [goblin, hobgoblin, captain] = group.creatures;
+		expect(captainOfSquad(group, goblin)).toBeUndefined();
+		expect(captainOfSquad(group, hobgoblin)).toBe(captain);
+		expect(minionPoolOf(group, hobgoblin)).toBe(78);
+	});
+
+	test('a captain_of that matches no minion is still refused once the names are known, with the same message', async () => {
+		const { app, refs } = makeEnv();
+		app.vault.setFile('Hobgoblin Recruit.md', recruitNote);
+		const src = squadSource(recruit, captainOf('Nobody'));
+		const expected = "Captain 'Captain' in squad 'G' names a 'captain_of' minion ('Nobody') that is not in this group.";
+		expect(await errorMessageOf(resolveLikePipeline(src, refs))).toBe(expected);
+		expect(await errorMessageOf(legacyMaterialize(src, app))).toBe(expected);
+	});
+
+	test('two captains naming the same statblock-named squad are still refused once the names are known', async () => {
+		const { app, refs } = makeEnv();
+		app.vault.setFile('Hobgoblin Recruit.md', recruitNote);
+		const src = squadSource(recruit, [...captainOf('Hobgoblin Recruit'), ...captainOf('Hobgoblin Recruit', 'Second')]);
+		const expected = "Squad 'G' can have at most one captain per minion squad ('Hobgoblin Recruit' has 2).";
+		expect(await errorMessageOf(resolveLikePipeline(src, refs))).toBe(expected);
+		expect(await errorMessageOf(legacyMaterialize(src, app))).toBe(expected);
 	});
 });
 

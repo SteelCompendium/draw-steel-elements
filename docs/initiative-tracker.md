@@ -568,8 +568,8 @@ for example for a homebrew squad with no statblock. It wins over the statblock's
 each one is its own squad with its own pool. Published encounters do this when one group
 fields, say, two squads of the same minion (Delian Tomb, Encounter W1). If the group has
 more than one squad, give each captain `captain_of:` with the `name` of the minion creature
-they lead. With only one squad, leave it out: a captain without `captain_of` leads the
-group's first squad.
+they lead. For a minion with only a `statblock:`, use the name its statblock gives it. With
+only one squad, leave it out: a captain without `captain_of` leads the group's first squad.
 
 ### 5. Malice
 
