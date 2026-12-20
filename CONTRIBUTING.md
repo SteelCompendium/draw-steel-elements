@@ -51,6 +51,11 @@ Run all eight from the repo root. Each one must pass. The first four take a few 
 `npm run e2e` takes about 6 to 12 minutes, `npm run shots` about 12, `npm run obsidian-lifecycle` about 35,
 `npm run freeze` a few seconds.
 
+CI runs seven of the eight on every pull request (`test` runs the first four, `e2e`, and `shots-freeze` runs
+`shots` and `freeze`). **`npm run obsidian-lifecycle` is not a CI job yet**, so nobody else runs it for you
+(issue #333 tracks adding it): run it yourself and say in the PR that you ran it and its result, or that
+you could not (macOS and Windows).
+
 | Command | Passing looks like |
 |---|---|
 | `npm run tsc` | no errors, exit code 0 |
@@ -58,7 +63,7 @@ Run all eight from the repo root. Each one must pass. The first four take a few 
 | `npm run lint:review` | `0 errors`, exit code 0; warnings are allowed (see below) |
 | `npx jest` (or `npm test`) | every suite passes: no `failed` in the `Test Suites:` or `Tests:` summary lines, exit code 0 |
 | `npm run e2e` | `OBSIDIAN-E2E done: ... 0 failed ...` and `coverage: Y/Y pairs`, exit code 0 |
-| `npm run obsidian-lifecycle` | `OBSIDIAN-LIFECYCLE done: 64/64 ok, 0 failed`, exit code 0. It is 64 scenarios and about 35 minutes. `npm run obsidian-lifecycle -- --part=N/7` runs one of the seven parts CI runs (N is 1 to 7); each prints `done: n/n ok, 0 failed` |
+| `npm run obsidian-lifecycle` | `OBSIDIAN-LIFECYCLE done: 64/64 ok, 0 failed`, exit code 0. It is 64 scenarios and about 35 minutes. `npm run obsidian-lifecycle -- --part=N/7` runs one of its seven parts (N is 1 to 7; CI will run them as a matrix, #333); each prints `done: n/n ok, 0 failed` |
 | `npm run shots` | exit code 0 and no `FAIL` line. It writes about 650 PNGs to `visual-harness/shots/` (gitignored) |
 | `npm run freeze` | `freeze OK (N/N ...)`, exit code 0. Run it right after a full `npm run shots` |
 
@@ -70,6 +75,11 @@ Do not judge a gate by piping it into `tail` or by echoing `$?` inside a wrapper
 report success for a failing run. [`.repo-docs/troubleshooting.md`](.repo-docs/troubleshooting.md)
 explains this, the stale `main.js` that makes jest fail, and jest timeouts on a loaded
 machine.
+
+Four lifecycle scenarios have failed on GitHub's runners without a product cause, which is why it is not
+a CI job yet. If exactly one of them fails for you and your change does not touch that area, run that
+part once more and report both results in the PR. See
+[`.repo-docs/troubleshooting.md`](.repo-docs/troubleshooting.md).
 
 ### What `e2e`, `obsidian-lifecycle`, `shots` and `freeze` need (Linux)
 
@@ -85,11 +95,11 @@ machine.
   - `npm run e2e` drives a real Obsidian and is written for Linux. It downloads Obsidian 1.14.4 (about 1 GB on disk) under `~/.cache/dse-e2e-obsidian`.
   - `npm run obsidian-lifecycle`: Obsidian 1.15.1, app and installer (365 MB), under the same
     `~/.cache/dse-e2e-obsidian`, fetched for you with `obsidian-launcher`. 1.15.1 is the newest
-    public Obsidian release. It is pinned in `visual-harness/obsidian-lifecycle.pin.mjs`, so you,
-    the maintainer and CI all run the same Obsidian whatever is installed on your machine. It does not read or
+    public Obsidian release. It is pinned in `visual-harness/obsidian-lifecycle.pin.mjs`, so you
+    and the maintainer (and CI, once #333 adds the lifecycle jobs) run the same Obsidian whatever is installed on your machine. It does not read or
     change your installed Obsidian. `npm run obsidian-lifecycle -- --obsidian=installed` uses the
     Obsidian installed on your machine instead (`/usr/bin/obsidian` and the newest
-    `~/.config/obsidian/obsidian-<x.y.z>.asar`); CI never does, so use it to investigate, not as
+    `~/.config/obsidian/obsidian-<x.y.z>.asar`); CI will never do that, so use it to investigate, not as
     your result.
   - `npm run shots`: Obsidian's `app.css` (8.8 MB) and the Noto Color Emoji font (10.6 MB), each
     checked against a pinned sha256, into `visual-harness/dist/` (gitignored).
@@ -105,7 +115,8 @@ machine.
 ### macOS and Windows
 
 Run `npm run tsc`, `npm run lint`, `npm run lint:review` and `npx jest`, and say in the PR
-which of the other four you could not run. CI runs all eight on every PR, so nothing goes unchecked.
+which of the other four you could not run. CI runs seven of the eight on every PR; the one it does not
+run is `npm run obsidian-lifecycle`, so say in the PR that you could not run it.
 
 - `npm run e2e` and `npm run obsidian-lifecycle` are written for Linux (Xvfb and a Linux Obsidian build).
   On macOS and Windows `npm run obsidian-lifecycle` stops with exit code 2 ("the pinned Obsidian

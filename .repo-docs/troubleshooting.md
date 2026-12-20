@@ -91,9 +91,26 @@ Always pass `-i`: without it the launcher picks the earliest installer. `-- --ob
 
 **Cause:** the part table (`visual-harness/lifecycle-parts.mjs`) does not match the scenario list: a scenario in no part or in two parts,
 an id that is not a scenario, or an empty part. In CI the first sign is a red `test` job at the jest step
-(`test/unit/build/lifecycleParts.test.ts`), and all seven `lifecycle-part` cells exit 2 within a minute.
+(`test/unit/build/lifecycleParts.test.ts`), or at its `--check-parts` step.
 
 **Fix:** put the id in exactly one part, or remove the stale id. `npm run obsidian-lifecycle -- --check-parts` checks it without launching anything.
+
+### `npm run obsidian-lifecycle` fails one scenario that your change does not touch
+
+**Cause:** four scenarios have failed on GitHub's runners without a product cause (CI had the lifecycle jobs on a branch
+for a while; they were red in 6 of 28 runs, which is why lifecycle is not a CI job yet, #333):
+
+| Scenario | Part | Failure | Issue |
+|---|---|---|---|
+| `G-S7a` | 1 | `no Increase button on counter #1`, a few seconds after start | #331 |
+| `G-S61` | 4 | the recorder's disk read was torn several frames in a row | #254 |
+| `G-S115` cell (g) | 7 | a `+` in a hover preview is refused | #237 |
+| `G-S83` `form lp` | 5 | the pointer never hits the hover Edit button | #332 |
+
+**Fix:** if exactly one of these fails and your change does not touch that area, run that part once more with
+`npm run obsidian-lifecycle -- --part=N/7` (N from the table) and report both results in the PR, with the issue
+number. Any other failing scenario, or two failing in one run, is a result: read its log. Do not edit the scenario
+to make it pass.
 
 ### `npm run shots` warns `emoji UNAVAILABLE`, or fails with `shots strict: FAIL (the pinned emoji font is unavailable ...)`
 

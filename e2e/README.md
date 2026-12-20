@@ -61,11 +61,10 @@ that PR's run in progress; pushes to `main` / `develop` are never cancelled. `np
 (preinstalled on the image), so the job has no build, apt or `DISPLAY` step; `wdio-obsidian-service` launches Obsidian
 with `--no-sandbox` on Linux, so Ubuntu 24.04's restriction on unprivileged user namespaces does not matter.
 
-Three more jobs run in the same workflow, in parallel with `e2e`: `shots-freeze` (`npm run shots` in strict mode, then
-`npm run freeze`), `lifecycle-part` (seven cells, one `npm run obsidian-lifecycle -- --part=N/7` each) and `lifecycle` (passes
-only when all seven cells did). They have their own caches, timeouts and failure artifacts; see
-[`.repo-docs/ci-cd.md`](../.repo-docs/ci-cd.md) and `visual-harness/README.md`. Their Obsidian pin is separate from this one:
-lifecycle runs 1.15.1, e2e stays on 1.14.4.
+One more job runs in the same workflow, in parallel with `e2e`: `shots-freeze` (`npm run shots` in strict mode, then
+`npm run freeze`). It has its own cache, timeout and failure artifact; see
+[`.repo-docs/ci-cd.md`](../.repo-docs/ci-cd.md) and `visual-harness/README.md`. `npm run obsidian-lifecycle` is not a CI job yet
+(#333): you run it locally. Its Obsidian pin is separate from this one: lifecycle runs 1.15.1, e2e stays on 1.14.4.
 
 - **No retries.** No retry wrapper, no `continue-on-error`, `specFileRetries: 0`. A known flake (INIT-W10, SC-654)
   turns the job red like any other failure.
