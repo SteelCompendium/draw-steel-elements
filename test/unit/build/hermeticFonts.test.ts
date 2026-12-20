@@ -81,6 +81,15 @@ describe('#323 — the harness fontconfig', () => {
 		expect(tpl).toMatch(/name="rgba"[^>]*><const>none</);
 	});
 
+	it('the template defines the sentinel family (strongly bound to a vendored face) and the self-check expects exactly that answer', () => {
+		const tpl = fs.readFileSync(path.join(fontsDir, 'fonts.conf.in'), 'utf8');
+		const conf: string = run(`m.renderFontsConf(${JSON.stringify(tpl)}, "/some/fonts", "/some/cache")`);
+		expect(conf).toMatch(/<test name="family"><string>dse-hermetic-sentinel<\/string><\/test>\s*<edit name="family" mode="assign" binding="strong"><string>DejaVu Serif<\/string><\/edit>/);
+		expect(run(`m.EXPECTED_PLATFORM_FONTS['dse-hermetic-sentinel']`)).toBe('DejaVu Serif');
+		// the answer is a vendored face that no host config maps the sentinel to
+		expect(fs.readdirSync(fontsDir)).toContain('DejaVuSerif.ttf');
+	});
+
 	it('the committed template and the config rendered from it are well-formed XML (Chromium silently falls back to the HOST fontconfig on a parse error)', () => {
 		// Regression: a `--` inside a comment ("--font-print") made fontconfig refuse the whole file.
 		const tpl = fs.readFileSync(path.join(fontsDir, 'fonts.conf.in'), 'utf8');
@@ -98,19 +107,24 @@ describe('#323 — the harness fontconfig', () => {
 	});
 
 	it('fontSelfCheckProblems: silent when the browser resolved every family to the vendored font with grayscale text, names every deviation otherwise', () => {
-		const good = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "Liberation Serif", "Arial": "Liberation Sans", "Times New Roman": "Liberation Serif" }`;
+		const good = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "Liberation Serif", "Arial": "Liberation Sans", "Times New Roman": "Liberation Serif", "dse-hermetic-sentinel": "DejaVu Serif" }`;
 		expect(run(`m.fontSelfCheckProblems(${good}, 0)`)).toEqual([]);
 		// what a host-config fallback looks like on the maintainer's machine: Arial -> Arimo, plus subpixel text
-		const hostFallback = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "Liberation Serif", "Arial": "Arimo", "Times New Roman": "Liberation Serif" }`;
+		const hostFallback = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "Liberation Serif", "Arial": "Arimo", "Times New Roman": "Liberation Serif", "dse-hermetic-sentinel": "DejaVu Serif" }`;
 		const p = run(`m.fontSelfCheckProblems(${hostFallback}, 312)`);
 		expect(p).toHaveLength(2);
 		expect(p[0]).toMatch(/Arial drew with "Arimo", expected "Liberation Sans"/);
 		expect(p[1]).toMatch(/subpixel-antialiased \(312 coloured pixels\)/);
-		expect(run(`m.fontSelfCheckProblems({}, 0)`)).toHaveLength(6);
+		expect(run(`m.fontSelfCheckProblems({}, 0)`)).toHaveLength(7);
+		// r5a M2: a host whose own config answers the six real families like the harness's (the GitHub runner) is told apart by the sentinel alone
+		const runnerLike = good.replace('"dse-hermetic-sentinel": "DejaVu Serif"', '"dse-hermetic-sentinel": "Liberation Serif"');
+		const q = run(`m.fontSelfCheckProblems(${runnerLike}, 0)`);
+		expect(q).toHaveLength(1);
+		expect(q[0]).toMatch(/font-family dse-hermetic-sentinel drew with "Liberation Serif", expected "DejaVu Serif"/);
 	});
 
 	it('fontSelfCheckProblems: with the emoji font configured, an emoji that drew with anything else (or nothing) fails the check', () => {
-		const good = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "Liberation Serif", "Arial": "Liberation Sans", "Times New Roman": "Liberation Serif" }`;
+		const good = `{ "sans-serif": "Liberation Sans", "system-ui": "DejaVu Sans", "monospace": "DejaVu Sans Mono", "serif": "Liberation Serif", "Arial": "Liberation Sans", "Times New Roman": "Liberation Serif", "dse-hermetic-sentinel": "DejaVu Serif" }`;
 		expect(run(`m.fontSelfCheckProblems(${good}, 0, { "star": "Noto Color Emoji" })`)).toEqual([]);
 		const p = run(`m.fontSelfCheckProblems(${good}, 0, { "star": "Noto Color Emoji", "sparkle": "DejaVu Sans", "x": null })`);
 		expect(p).toHaveLength(2);

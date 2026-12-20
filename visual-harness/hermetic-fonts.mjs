@@ -163,6 +163,10 @@ export const EXPECTED_PLATFORM_FONTS = {
 	serif: 'Liberation Serif', // Chromium's own default for the generic serif is "Times New Roman"
 	Arial: 'Liberation Sans',
 	'Times New Roman': 'Liberation Serif',
+	// The sentinel (r5a M2): defined ONLY by fonts/fonts.conf.in (a strong match onto a vendored face no host maps this name to),
+	// so a browser that fell back to the host's fontconfig answers anything else. The six rows above cannot prove that on a
+	// host (the GitHub runner) whose own config gives the same answers.
+	'dse-hermetic-sentinel': 'DejaVu Serif',
 };
 
 /** The family the pinned emoji file registers under, and the samples the self-check draws (U+2B50 is not in the vendored text fonts; U+2747 + VS16 is, in DejaVu, as a text glyph). */
@@ -203,7 +207,7 @@ export async function selfCheckBrowserFonts(browser, opts = {}) {
 		const families = Object.keys(EXPECTED_PLATFORM_FONTS);
 		await page.setContent(
 			`<body style="margin:0;background:#fff;color:#000;font-size:20px">${families
-				.map((f, i) => `<p id="f${i}" style="margin:4px;font-family:${f.includes(' ') ? JSON.stringify(f) : f}">Hamburgefonstiv 0123</p>`)
+				.map((f, i) => `<p id="f${i}" style="margin:4px;font-family:${f.includes(' ') ? `'${f}'` : f}">Hamburgefonstiv 0123</p>`)
 				.join('')}</body>`,
 		);
 		const cdp = await context.newCDPSession(page);

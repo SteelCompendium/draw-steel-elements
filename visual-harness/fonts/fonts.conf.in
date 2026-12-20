@@ -63,6 +63,16 @@
   <alias binding="same"><family>Times New Roman</family><prefer><family>Liberation Serif</family></prefer></alias>
   <alias binding="same"><family>Times</family><prefer><family>Liberation Serif</family></prefer></alias>
 
+  <!-- A SENTINEL: a family name no page uses and no host config knows, bound strongly to a vendored
+       face no host maps it to. hermetic-fonts.mjs asks the browser what it draws this name with at
+       start-up: DejaVu Serif means THIS file is loaded; anything else means Chromium rejected it and
+       fell back to the host's configuration (the six real families above can answer the same on a
+       host such as the GitHub runner, so they alone cannot tell the two apart). -->
+  <match target="pattern">
+    <test name="family"><string>dse-hermetic-sentinel</string></test>
+    <edit name="family" mode="assign" binding="strong"><string>DejaVu Serif</string></edit>
+  </match>
+
   <!-- @EMOJI:BEGIN@ -->
   <dir>@EMOJI_DIR@</dir>
   <!-- What the distro's emoji rules do: the generic `emoji` family and a trailing fallback on the
