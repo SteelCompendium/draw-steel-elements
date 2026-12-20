@@ -687,7 +687,7 @@ export function parse(input: unknown, _raw: string): EncounterData {
  *  re-derived and the bonus would read 0. They are therefore written all-or-nothing: if ANY of the pool on
  *  its live home (creature field first, else group, as `minionPoolOf`) and the three trio keys would be
  *  written, every one of them is. A key holding `undefined` counts as untouched. */
-function poolUnitWritten(group: EnemyGroup, minion: Creature): boolean {
+export function poolUnitWritten(group: EnemyGroup, minion: Creature): boolean {
 	const home: object = minion.minion_stamina_pool != null ? minion : group;
 	return (
 		!isUntouchedDefault(home, 'minion_stamina_pool') || POOL_UNIT_KEYS.some((key) => !isUntouchedDefault(minion, key))
