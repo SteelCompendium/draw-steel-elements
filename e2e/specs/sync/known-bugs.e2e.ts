@@ -10,7 +10,7 @@ import { dse, knownBug } from '../../driver/dse';
 import { ev } from '../../driver/page';
 import { allowPageErrors } from '../../driver/settingsDrive';
 import {
-	COMPLETE, FILES, LEGACY, MANIFEST, PREVIEW, createFolders, createNotes, diffTrees, dismiss, fixtureRelease, hold, noWindows, noticeTexts, palette, seedCompendiumLike, seedLegacy, startSyncTest, waitNotice, waitWindow, windows, windowsWithin, within,
+	COMPLETE, FILES, LEGACY, MANIFEST, PREVIEW, createFolders, createNotes, dismiss, fixtureRelease, hold, noWindows, noticeTexts, palette, seedCompendiumLike, seedLegacy, startSyncTest, waitNotice, waitWindow, windows, windowsWithin, within,
 } from '../../driver/sync';
 import { DC, legacyFixture, planOrder, publishNewTree, reachPreview, reachRunning, reachStopped, reachSummary } from '../../driver/syncMigration';
 
@@ -84,7 +84,8 @@ describe('sync: known bugs', () => {
 		if (!Object.values(everyText(t.base)).includes(edit)) throw new Error('the user\'s edit is gone from the vault: no file holds it after the Sync');
 	});
 
-	knownBug('SC-695', '[SYNC-K04] when the Sync cannot start (the release lookup fails), "Move old compendium to trash" has trashed nothing', async () => {
+	// SC-695 / #268 (fixed): a plain test now (id kept).
+	it('[SYNC-K04] when the Sync cannot start (the release lookup fails), "Move old compendium to trash" has trashed nothing', async () => {
 		const t = await startSyncTest();
 		allowPageErrors(/compendium sync failed/);
 		await seedCompendiumLike(20, DC); // a folder that looks like a compendium: the only kind the window offers to trash (SC-653)
@@ -97,11 +98,8 @@ describe('sync: known bugs', () => {
 		await dse.click(dse.control(TRASH_ID));
 		await waitNotice(/compendium sync failed/);
 		await noWindows();
-		const after = await t.settled();
-		if (!(`${DC}/old-download.md` in after.files) || !(`${DC}/My homebrew.md` in after.files)) {
-			throw new Error(`the sync failed and the old folder is already in the trash: ${JSON.stringify(diffTrees(t.before, after).created)}`);
-		}
-	}, { failsWith: /the old folder is already in the trash/ });
+		await t.expectChange({});
+	});
 
 	knownBug('SC-357', '[SYNC-K05] while a migration run is still going, a second Migrate command opens no second window', async () => {
 		const t = await startSyncTest();

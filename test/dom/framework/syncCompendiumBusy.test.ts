@@ -168,7 +168,7 @@ describe('SC-243 fix round 1 (review L1) — legacy-flow callbacks are lock-firs
 	// assertions close that hole: the token genuinely reaches `sync()` (not just "some
 	// second argument"), the lock reads `'sync'` WHILE the trash is happening (not just
 	// "eventually true"), and no busy Notice ever fires on this idle path.
-	test('LegacyCompendiumModal onChoice(true): idle — trashes the root with vault.trash(folder, false) THEN syncs, under its own lock, with the real token reaching sync() and no busy Notice', async () => {
+	test('LegacyCompendiumModal onChoice(true): idle — syncs under its own lock with the real token reaching sync(), which trashes the root with vault.trash(folder, false) before it writes (#268), and no busy Notice', async () => {
 		const plugin = await makeLoadedPlugin();
 		const folder = await seedLegacyModalTrigger(plugin);
 		await plugin.syncCompendium();
@@ -184,17 +184,22 @@ describe('SC-243 fix round 1 (review L1) — legacy-flow callbacks are lock-firs
 			callOrder.push('trash');
 			busyDuringTrash = plugin.syncService.currentBusy();
 		});
-		syncSpy.mockImplementation(async () => { callOrder.push('sync'); return null; });
+		// #268: the trash is handed to sync(), which runs it once the release is downloaded and read.
+		syncSpy.mockImplementation(async (_options, _token, beforeApply) => {
+			callOrder.push('sync');
+			await beforeApply?.();
+			return null;
+		});
 
 		onChoice(true);
 		await flushAsync(2);
 
-		expect(callOrder).toEqual(['trash', 'sync']);
+		expect(callOrder).toEqual(['sync', 'trash']);
 		// SC-653 (D2): the vault's own .trash folder (system = false), never fileManager.trashFile, which deletes for good under "Permanently delete"
 		expect(trash).toHaveBeenCalledWith(folder, false);
 		expect(trashFile).not.toHaveBeenCalled();
 		expect(Notice.notices).toContain('Draw Steel Elements: moved "DS Compendium" to the ".trash" folder at the top of your vault.');
-		expect(syncSpy).toHaveBeenCalledWith(expect.anything(), expect.any(Symbol));
+		expect(syncSpy).toHaveBeenCalledWith(expect.anything(), expect.any(Symbol), expect.any(Function));
 		expect(busyDuringTrash).toBe('sync'); // the lock was genuinely held while trashing
 		expect(Notice.notices).not.toContain(SYNC_BUSY_NOTICE);
 		expect(plugin.syncService.isBusy()).toBe(false); // released after its own run
@@ -264,7 +269,7 @@ describe('SC-243 fix round 1 (review L1) — legacy-flow callbacks are lock-firs
 // unhandled promise rejection when it fails, and no failure that used to be visible goes silent.
 // `CompendiumSyncService.sync` reports a failure itself (the "compendium sync failed" Notice +
 // console.error) and rethrows by design, so the callers' catch is empty. A failure BEFORE `sync`
-// (the `syncCompendium` prelude, trashing the root, settling migration state) has no other
+// (the `syncCompendium` prelude, the check at the trash click, settling migration state) has no other
 // reporter and is logged exactly once. Jest fails a test on an unhandled rejection, so each test
 // gives Node a few real macrotasks to report one (`settle`) and the test goes red if one slips out.
 describe('SC-646 — fire-and-forget sync and migration starts leave no unhandled rejection', () => {
@@ -383,7 +388,7 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		expect(plugin.syncService.isBusy()).toBe(false);
 	});
 
-	test('LegacyCompendiumModal onChoice: a failed sync is not left unhandled and adds no log line; a failed trash is logged once and no sync runs', async () => {
+	test('LegacyCompendiumModal onChoice: a failed sync is not left unhandled and adds no log line; a failure before the sync (the check at the trash click) is logged once and no sync runs', async () => {
 		const plugin = await makeLoadedPlugin();
 		await seedLegacyModalTrigger(plugin);
 		await plugin.syncCompendium();
@@ -395,7 +400,8 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		expect(syncSpy).toHaveBeenCalledTimes(1);
 		expect(errorSpy).not.toHaveBeenCalled();
 
-		jest.spyOn(plugin.app.vault, 'trash').mockRejectedValue(new Error('cannot trash'));
+		// #268: the trash itself runs inside sync(), which reports its failure (syncCompendiumBugs.test.ts); what is left before it is the folder check.
+		jest.spyOn(plugin.migrationService, 'assessFolder').mockImplementation(() => { throw new Error('cannot read the folder'); });
 		onChoice(true);
 		await settle();
 		expect(syncSpy).toHaveBeenCalledTimes(1); // never reached
