@@ -119,6 +119,10 @@ describe('D8 Task 10: encounter "Open in sidebar" wired through the REAL onload(
 // block (sendToSidebar binds `fences[0]`) — so the panel went stale the moment the note
 // grew a second tracker.
 describe('SC-153: "Open in sidebar" is idempotent', () => {
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
 	async function mountEncounter(
 		plugin: DrawSteelAdmonitionPlugin,
 		notePath: string,
@@ -225,11 +229,12 @@ describe('SC-153: "Open in sidebar" is idempotent', () => {
 			'[aria-label="Create initiative tracker block"]',
 		)!;
 
+		jest.useFakeTimers();
 		createButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-		await flushAsync();
+		await jest.advanceTimersByTimeAsync(0);
 		Notice.notices.length = 0;
 		createButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-		await flushAsync();
+		await jest.advanceTimersByTimeAsync(0);
 
 		// Nothing was opened, so nothing may say it was — and the Notice names the manual
 		// regenerate instead, which is the one thing the user can actually do from here.
@@ -239,13 +244,8 @@ describe('SC-153: "Open in sidebar" is idempotent', () => {
 		// Still idempotent on the note itself.
 		expect(fenceCount(app.vault.getContent('Session.md')!)).toBe(1);
 
-		// The first press minted this encounter's `_dse_anchor` and scheduled its 400ms
-		// write-behind (ElementView.persist, PERSIST_DEBOUNCE_MS). `flushAsync` only pumps
-		// setTimeout(0) macrotasks, so that timer would still be armed when the test ends —
-		// and unlike every other case in this file, this one never opens a sidebar leaf, so
-		// `plugin.onunload()` has no panel to tear down and nothing flushes it. Left as-is it
-		// makes jest's worker teardown report "Active timers can also cause this". Drain it.
-		await new Promise((resolve) => setTimeout(resolve, PERSIST_DEBOUNCE_MS + 50));
+		// No sidebar panel is opened, so drain the first press's anchor write before unload.
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 		plugin.onunload();
 	});
 
@@ -492,16 +492,9 @@ describe('SC-153: "Open in sidebar" is idempotent', () => {
 			'[aria-label="Open initiative tracker in sidebar"]',
 		)!;
 
+		jest.useFakeTimers();
 		button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-		await flushAsync();
-		// persist() is debounced (a real PERSIST_DEBOUNCE_MS timer). Wait for the write to LAND rather
-		// than racing a hand-counted wait against that same constant (a dead heat a loaded machine
-		// loses - SC-377 R1F, review INFO-1).
-		const t0 = Date.now();
-		while (!writes.some((w) => /_dse_anchor:/.test(w))) {
-			if (Date.now() - t0 > 25000) throw new Error('timed out waiting for the minted anchor to be persisted'); // SC-568: 25 s, below jest's 30 s limit
-			await new Promise((resolve) => setTimeout(resolve, 10));
-		}
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 
 		const from = /_dse_from:\s*["']?([A-Za-z0-9_-]+)/.exec(app.vault.getContent('Session.md')!)?.[1];
 		expect(from).toBeDefined();
@@ -532,10 +525,11 @@ describe('SC-153: "Open in sidebar" is idempotent', () => {
 				'[aria-label="Create initiative tracker block"]',
 			)!;
 
+			jest.useFakeTimers();
 			const random = jest.spyOn(Math, 'random').mockReturnValue(pinned);
 			try {
 				button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-				await flushAsync();
+				await jest.advanceTimersByTimeAsync(0);
 			} finally {
 				random.mockRestore();
 			}
@@ -546,7 +540,7 @@ describe('SC-153: "Open in sidebar" is idempotent', () => {
 			// What the initiative does on its first write: parse the block, write the model back.
 			expect(readGeneratedFrom(stringifyYaml(parseYaml(trackerBody)))).toBe(from);
 
-			await new Promise((resolve) => setTimeout(resolve, PERSIST_DEBOUNCE_MS + 50)); // drain the id's write-behind
+			await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 			plugin.onunload();
 		},
 	);
@@ -576,8 +570,9 @@ describe('SC-153: "Open in sidebar" is idempotent', () => {
 				.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 		};
 
+		jest.useFakeTimers();
 		press();
-		await flushAsync();
+		await jest.advanceTimersByTimeAsync(0);
 		expect(fenceCount(app.vault.getContent('Session.md')!)).toBe(1);
 
 		// The initiative's first save: parse the block, write the model back.
@@ -588,10 +583,10 @@ describe('SC-153: "Open in sidebar" is idempotent', () => {
 		);
 
 		press();
-		await flushAsync();
+		await jest.advanceTimersByTimeAsync(0);
 		expect(fenceCount(app.vault.getContent('Session.md')!)).toBe(1);
 
-		await new Promise((resolve) => setTimeout(resolve, PERSIST_DEBOUNCE_MS + 50)); // drain any write-behind
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 		plugin.onunload();
 	});
 
