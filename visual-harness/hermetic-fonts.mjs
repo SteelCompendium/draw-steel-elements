@@ -11,7 +11,9 @@
 // template. `prepareHermeticFonts()` verifies the files, writes the effective config into
 // `dist/` (gitignored; the template has no machine path, the real one needs an absolute
 // <dir>) and returns the env that shoot.mjs hands to `chromium.launch({ env })`. That env
-// OVERRIDES whatever FONTCONFIG_* the calling shell exported.
+// OVERRIDES whatever FONTCONFIG_* the calling shell exported. It also pins the browser's
+// LOCALE (see HERMETIC_LOCALE_ENV): Blink follows `LANG`, and under a Turkish locale the 18
+// `text-transform: uppercase` rules draw `İ`, which moves PNG bytes the same way a font does.
 //
 // A missing or altered font file is an ERROR, never a fallback: a silently substituted font
 // is exactly the failure this removes. The one exception is the emoji font: it is not vendored
@@ -76,6 +78,17 @@ export function renderFontsConf(template, fontDir, cacheDir, emojiDir) {
 	return body.replaceAll('@FONT_DIR@', xmlEscape(fontDir)).replaceAll('@CACHE_DIR@', xmlEscape(cacheDir)).replaceAll('@EMOJI_DIR@', emojiDir ? xmlEscape(emojiDir) : '');
 }
 
+/**
+ * The browser's locale, fixed (r5a M1). Chromium's default locale follows `LANG` / `LC_ALL` /
+ * `LANGUAGE` of the process that launches it, and `text-transform: uppercase` is locale-aware:
+ * under `tr_TR` / `az_AZ` an `i` upper-cases to `İ` (`PREREQUISITE` -> `PREREQUİSİTE`), so a
+ * Turkish contributor's frozen PNGs would move although nothing they changed touched them.
+ * C.UTF-8 needs no installed locale (an unknown one falls back to C); HERMETIC_BROWSER_ARGS
+ * sets Blink's own UI/content locale to en-US on top of it.
+ */
+export const HERMETIC_LOCALE_ENV = { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', LANGUAGE: '' };
+export const HERMETIC_BROWSER_ARGS = ['--lang=en-US'];
+
 const FONT_EXT = /\.(ttf|otf|ttc|woff2?|pfb)$/i;
 
 function hashFile(file) {
@@ -124,8 +137,8 @@ export function prepareHermeticFonts(opts = {}) {
 	fs.writeFileSync(confPath, renderFontsConf(fs.readFileSync(templatePath, 'utf8'), fontsDir, cacheDir, emojiDir));
 	return {
 		portable: true,
-		// This object is the browser's WHOLE env: every FONTCONFIG_* the caller exported is dropped first.
-		env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('FONTCONFIG_'))), FONTCONFIG_FILE: confPath, FONTCONFIG_PATH: distDir },
+		// This object is the browser's WHOLE env: every FONTCONFIG_* the caller exported is dropped first, and the locale is fixed.
+		env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('FONTCONFIG_'))), ...HERMETIC_LOCALE_ENV, FONTCONFIG_FILE: confPath, FONTCONFIG_PATH: distDir },
 		fileCount: manifest.size,
 		emoji: Boolean(emojiDir),
 		line:

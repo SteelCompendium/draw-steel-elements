@@ -206,4 +206,24 @@ describe('#323 — the harness fontconfig', () => {
 			fs.rmSync(dist, { recursive: true, force: true });
 		}
 	});
+
+	it('the browser locale is fixed, whatever LANG the caller has (a tr_TR host would draw PREREQU\u0130S\u0130TE and move frozen bytes)', () => {
+		const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-hermetic-fonts-locale-'));
+		try {
+			const stdout = execFileSync(
+				'node',
+				[
+					'--input-type=module',
+					'-e',
+					`import { prepareHermeticFonts, HERMETIC_BROWSER_ARGS } from ${JSON.stringify(mod)};
+					 const e = prepareHermeticFonts({ platform: 'linux', distDir: ${JSON.stringify(dist)} }).env;
+					 console.log(JSON.stringify({ lang: e.LANG, all: e.LC_ALL, language: e.LANGUAGE, args: HERMETIC_BROWSER_ARGS }));`,
+				],
+				{ cwd: repoRoot, encoding: 'utf8', env: { ...process.env, LANG: 'tr_TR.UTF-8', LC_ALL: 'tr_TR.UTF-8', LANGUAGE: 'tr' } },
+			);
+			expect(JSON.parse(stdout.trim().split('\n').pop() as string)).toEqual({ lang: 'C.UTF-8', all: 'C.UTF-8', language: '', args: ['--lang=en-US'] });
+		} finally {
+			fs.rmSync(dist, { recursive: true, force: true });
+		}
+	});
 });
