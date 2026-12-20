@@ -1,4 +1,4 @@
-// SC-441 e2e driver: the compendium sync, the first-sync windows ("Existing compendium folder found" / "This folder already has files in it") and the pre-7.0.0 migration window, in real Obsidian.
+// SC-441 e2e driver: the compendium sync, the first-sync windows ("Existing compendium folder found" / "This folder already has files in it"), the pre-7.0.0 migration window and the "Old compendium folder" window (GH #277), in real Obsidian.
 //
 // New file on purpose (SC-682 shares driver/*): it builds on dse.ts / state.ts / cleanup.ts / page.ts / settingsDrive.ts without editing them.
 // This surface MOVES and TRASHES vault files, so the first thing every scenario does (`startSyncTest`) is prove where it runs:
@@ -472,6 +472,8 @@ export const windows = (): Promise<WindowState[]> =>
 		buttons: Array.from(m.querySelectorAll('.dse-modal__footer button')).map((b) => ({ id: b.getAttribute('data-dse-control') ?? '', label: b.getAttribute('aria-label') ?? '', disabled: b.disabled })),
 	}))`);
 export const LEGACY = 'Existing compendium folder found';
+/** GH #277: the window after a Sync into a new Destination, about the previous folder's compendium files. */
+export const OLD_ROOT = 'Old compendium folder';
 /** SC-653: the other window of the same class: a folder with files that does NOT look like a compendium (no trash button). */
 export const FILES = 'This folder already has files in it';
 export const PREVIEW = 'Move your compendium to the 7.0.0 layout';
@@ -502,11 +504,16 @@ export const palette = {
 	migrate: (): Promise<void> => runCommand('migrate-compendium-layout', 'Migrate compendium from the pre-7.0.0 layout'),
 };
 
-export type DismissWindow = 'legacy' | 'preview' | 'running' | 'summary' | 'stopped' | 'error';
+/** Each window's control-id prefix: the dismissal credits `<prefix>.escape` / `.x` / `.backdrop`. */
+const DISMISS_IDS = {
+	legacy: 'sync.legacy', 'old-root': 'sync.old-root',
+	preview: 'migration.preview', running: 'migration.running', summary: 'migration.summary', stopped: 'migration.stopped', error: 'migration.error',
+} as const;
+export type DismissWindow = keyof typeof DISMISS_IDS;
 export type Way = 'escape' | 'x' | 'backdrop';
 /** Leave a window by Escape, its X or a click outside, with real input, and credit the window's own pair (and the shared host pair). */
 export async function dismiss(win: DismissWindow, way: Way): Promise<void> {
-	const id = win === 'legacy' ? 'sync.legacy' : `migration.${win}`;
+	const id = DISMISS_IDS[win];
 	if (way === 'escape') {
 		await dse.press('Escape', dse.aimedAt('modal.close'));
 		recordDrive(`${id}.escape`, 'press:Escape');

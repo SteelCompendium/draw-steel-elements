@@ -48,6 +48,13 @@ export interface MigrationState {
 	 * claim back: there `reconcile` looks at every old path of the page instead.
 	 */
 	pending?: Record<string, string>;
+	/**
+	 * GH #277: paths moved since the last real Sync in a folder this record no longer describes (the Destination
+	 * changed). Only `CompendiumMigrationService.movedPaths` reads them, so that a file edited before its move is not
+	 * taken for an untouched one and offered for the trash. `reconcile` never adopts from here. The next real Sync
+	 * removes the field.
+	 */
+	movedElsewhere?: string[];
 	/** The user answered "Not now" (or dismissed the dialog) — re-offer next time. */
 	declined: boolean;
 	/** A run stopped with renames still owed — re-offer next time. */
@@ -65,6 +72,12 @@ export function emptyMigrationState(root: string): MigrationState {
 		incomplete: false,
 		updatedAt: new Date().toISOString(),
 	};
+}
+
+/** GH #277: an empty record for `root` that still knows which paths `previous` had moved, in its own folder or an earlier one. */
+export function stateForOtherFolder(previous: MigrationState, root: string): MigrationState {
+	const movedElsewhere = [...new Set([...(previous.movedElsewhere ?? []), ...previous.migrated])];
+	return { ...emptyMigrationState(root), ...(movedElsewhere.length > 0 ? { movedElsewhere } : {}) };
 }
 
 /** Set where `relative` landed (`undefined`: at its own path). True when the record changed. */
@@ -119,6 +132,7 @@ export class MigrationStateStore {
 			else state.landed = landed;
 			// kept when empty (see `pending`); anything but a map of texts counts as absent, the stricter reading
 			if (!isPathMap(state.pending)) delete state.pending;
+			if (!Array.isArray(state.movedElsewhere)) delete state.movedElsewhere;
 			return state;
 		} catch (error) {
 			console.warn(
