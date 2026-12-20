@@ -210,6 +210,15 @@ rebaseline: it needs the maintainer's explicit approval, and the commit that cha
 that approval. Adding a line for a new fixture is a widening and needs none (the unbaselined list
 names the files). A contributor's PR that moves print bytes says so and why; the maintainer decides.
 
+**A Playwright / Chromium bump is a rebaseline event.** The frozen bytes are a function of the
+browser build as well as the fonts, so bumping `playwright` (a `npm update`, a Dependabot PR, an edit
+of the `^` range in `package.json`) can move frozen PNGs with no change to the plugin: `shots-freeze`
+goes red with `FREEZE VIOLATED` on files nobody touched. Treat that like any other change to an
+existing baseline line: the maintainer's explicit approval, and the commit cites it. Which Chromium
+you and CI get is decided by `npm ci` (the committed `package-lock.json`, currently Playwright
+1.61.1 / chromium-1228), **not** by the `^1.61.1` range in `package.json`, so a plain
+`npm ci` never moves it; only a lockfile change does.
+
 **Why the bytes are the same on every Linux machine:** see "Fonts" above. On macOS and Windows they are not, so the freeze check
 means nothing there; use the CI result (`shots-freeze`).
 

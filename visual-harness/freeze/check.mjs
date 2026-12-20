@@ -19,6 +19,11 @@
 // The bytes are portable on Linux because shoot.mjs runs Chromium on the vendored fontconfig in
 // visual-harness/fonts/ (see its README). On macOS/Windows they are not; use the Linux CI result.
 //
+// A Playwright / Chromium bump is a REBASELINE event: the bytes depend on the browser build as well as on the
+// fonts, so a bump can move frozen PNGs although no plugin file changed, and that needs the maintainer's
+// explicit approval like any other change to an existing baseline line. `npm ci` (the lockfile, currently
+// Playwright 1.61.1 / chromium-1228), not the `^` range in package.json, decides the browser you and CI run.
+//
 // NEVER edit baseline.sha256 to make a mismatch go away — that defeats the whole gate. A line that has
 // to change (a sanctioned rebaseline) needs the maintainer's explicit approval, and a line may be
 // ADDED for a new fixture (a widening) without it. This script never writes the baseline;
