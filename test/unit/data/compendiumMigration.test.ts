@@ -1043,6 +1043,24 @@ describe("a transitional release: two old paths, one destination", () => {
 		expect(vault.text(`${ROOT}/career/disciple.md`)).toBe("older layout copy");
 		expect(vault.text(`${ROOT}/Rules/Careers/Disciple.md`)).toBe("disciple text");
 	});
+
+	// GH #271: Sync carries on past a plan with no rename, and its Notice says each blocked file's 7.0.0 path is already taken. This pins
+	// that a plan with no rename, including two old paths that share one destination, reports exactly the files whose destination is taken.
+	test("GH #271: with no rename planned, every blocked file's 7.0.0 path is already in the vault", async () => {
+		const map = await testMap();
+		map.paths["Careers/Disciple.md"] = ["career/disciple.md"];
+		const { vault, service } = await setup(map);
+		vault.setText(`${ROOT}/Careers/Disciple.md`, "older layout copy");
+		seedLegacyVault(vault);
+		vault.setText(`${ROOT}/career/disciple.md`, "already here");
+		vault.setText(`${ROOT}/career/sage.md`, "already here");
+
+		const plan = await service.plan(ROOT);
+		expect(plan.renames).toEqual([]);
+		expect(plan.blocked.map((b) => b.fromPath).sort()).toEqual(
+			[`${ROOT}/Careers/Disciple.md`, `${ROOT}/Rules/Careers/Disciple.md`, `${ROOT}/Rules/Careers/Sage.md`].sort());
+		for (const b of plan.blocked) expect(vault.text(b.toPath)).toBe("already here");
+	});
 });
 
 

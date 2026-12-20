@@ -1,7 +1,8 @@
 // SC-441: the defects the survey found on the compendium Sync / migration surface, as real-Obsidian scenarios. Each `knownBug` encodes the CORRECT
 // behaviour: it passes while the bug exists and FAILS the moment it is fixed (then the marker comes off). `failsWith` pins WHAT fails, so a marker cannot
 // go green for another reason. Every side effect stays inside the disposable vault (startSyncTest: guard, trash setting read back, canary, pristine tree).
-//   K the markers · D08..D10 a `.trash` / `.obsidian` / file Destination is refused in real Obsidian (SC-700 / #273, fixed)
+//   K the markers (a fixed one becomes a plain test, id kept)
+//   D08..D10 a `.trash` / `.obsidian` / file Destination is refused in real Obsidian (SC-700 / #273, fixed)
 import { expect } from '@wdio/globals';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -139,18 +140,23 @@ describe('sync: known bugs', () => {
 		}
 	}, { failsWith: /says the compendium was left as it is although files moved/ });
 
-	knownBug('SC-698', '[SYNC-K07] a Sync of a folder whose every legacy file is blocked does something visible: it syncs or opens a window', async () => {
+	// SC-698 / #271 (fixed): the marker is a plain test now (id kept). The blocked files stay put with a Notice that says why, and Sync carries on
+	// to the existing-folder window instead of stopping silently.
+	it('[SYNC-K07] a Sync of a folder whose every legacy file is blocked says why they stay put and opens the existing-folder window', async () => {
 		const t = await startSyncTest();
 		const pairs = await seedLegacy(25);
 		await createNotes(Object.fromEntries(pairs.map((p) => [`${DC}/${p.newRelative}`, `already here: ${p.newRelative}`])));
 		await t.rebase();
 		await fixtureRelease.publish('v1', RELEASE_A);
 		await palette.sync();
-		await within(5000, async () => (await windows()).length > 0 || (await fixtureRelease.calls()).length > 0);
-		const asked = (await fixtureRelease.calls()).length;
-		const titles = (await windows()).map((w) => w.title);
-		if (asked === 0 && titles.length === 0) throw new Error(`the Sync made no request and opened no window: ${(await noticeTexts()).join(' | ').slice(0, 200)}`);
-	}, { failsWith: /the Sync made no request and opened no window/ });
+		await waitNotice(/nothing to migrate — 25 pre-7\.0\.0 compendium files stay where they are, because their 7\.0\.0 paths are already taken\./);
+		await waitWindow(LEGACY);
+		expect((await windows()).map((w) => w.title)).toEqual([LEGACY]);
+		await dismiss('legacy', 'escape');
+		await noWindows();
+		await t.expectChange({}); // every path and its contents as before
+		expect(await fixtureRelease.calls()).toEqual([]); // read after the vault has settled
+	});
 
 	// SC-701 (fixed, with SC-653): a folder with no FILE in it is empty for the first-sync check. The marker is a plain test now (id kept).
 	it('[SYNC-K08] a Destination folder that holds only empty folders syncs without asking about "existing" files', async () => {

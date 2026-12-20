@@ -3,7 +3,7 @@
 // defect, and a later fix breaks it loudly), and a `test.failing` that encodes the CORRECT behaviour and asserts only what any fix must satisfy,
 // never a specific design. When a ticket is fixed: delete the plain test, drop `.failing`.
 // Each defect's describe title carries its ticket (SC-441 ledger O13); a fixer flips the pair when the ticket lands.
-// SC-653, SC-695 and SC-701 are fixed: their pairs became plain tests (below).
+// SC-653, SC-694, SC-695, SC-698, SC-700, SC-701 and SC-706 are fixed: their pairs became plain tests (below).
 import { Notice } from '../../mocks/obsidian';
 import { DESTINATION_REFUSED_NOTICE } from '@model/CompendiumDestination';
 import {
@@ -305,33 +305,112 @@ describe('SC-697 the windows outlive the plugin', () => {
 	});
 });
 
-// ---------- SC-698 (Medium)
+// ---------- SC-698 / #271 (Medium) — fixed
 // With 20+ files at pre-7.0.0 paths whose 7.0.0 paths are ALL already taken (a new-layout copy dropped into the folder by hand, a restored
-// backup), the migration plan is empty. Sync then says "nothing to migrate — no pre-7.0.0 compendium files found." and returns WITHOUT syncing.
-// The next Sync does the same: the plugin can never sync that folder.
-describe('SC-698 Sync is a dead end when every legacy file is blocked', () => {
+// backup), the migration plan is empty. Sync used to say "nothing to migrate — no pre-7.0.0 compendium files found." and return WITHOUT
+// syncing, every time. Now the Notice says the old files stay because their new paths are taken, and the Sync carries on: into the window
+// any first sync into a folder that already holds a compendium gets, or straight into the sync when this folder has a manifest.
+describe('SC-698 / #271 Sync carries on when every legacy file is blocked', () => {
+	const COUNT = 25;
+	const BLOCKED = `nothing to migrate — ${COUNT} pre-7.0.0 compendium files stay where they are, because their 7.0.0 paths are already taken.`;
+	const legacyAndNew = (count = COUNT) => Object.entries(migrationMap().paths).slice(0, count).map(([oldPath, entry]) => [oldPath, entry[0]] as const);
+	function seedBlocked(h: Awaited<ReturnType<typeof makeSyncHarness>>, count = COUNT): void {
+		for (const [oldPath, newPath] of legacyAndNew(count)) {
+			h.vault.setText(`${ROOT}/${oldPath}`, `legacy ${oldPath}`);
+			h.vault.setText(`${ROOT}/${newPath}`, `already here ${newPath}`);
+		}
+	}
+	function expectNothingMoved(h: Awaited<ReturnType<typeof makeSyncHarness>>, count = COUNT): void {
+		for (const [oldPath, newPath] of legacyAndNew(count)) {
+			expect(h.vault.text(`${ROOT}/${oldPath}`)).toBe(`legacy ${oldPath}`);
+			expect(h.vault.text(`${ROOT}/${newPath}`)).toBe(`already here ${newPath}`);
+		}
+	}
 	async function arrange() {
 		const h = await makeSyncHarness();
-		for (const [oldPath, entry] of Object.entries(migrationMap().paths).slice(0, 25)) {
-			h.vault.setText(`${ROOT}/${oldPath}`, `legacy ${oldPath}`);
-			h.vault.setText(`${ROOT}/${entry[0]}`, `already here ${entry[0]}`);
-		}
+		seedBlocked(h);
 		h.server.publish('v1', { 'class/a.md': 'A1' });
-		await h.plugin.syncCompendium();
 		await h.plugin.syncCompendium();
 		await settle();
 		return h;
 	}
-	test('current behaviour: twice in a row, "nothing to migrate — no pre-7.0.0 compendium files found." and no request, no window, no manifest', async () => {
-		const h = await arrange();
-		expect(Notice.notices.filter((n) => n.includes('nothing to migrate — no pre-7.0.0 compendium files found'))).toHaveLength(2);
-		expect(h.server.calls).toEqual([]);
-		expect(windowTitles()).toEqual([]);
-		expect(h.vault.adapter.store.has(MANIFEST_PATH)).toBe(false);
+	test('the Notice names what is in the way, not "no pre-7.0.0 compendium files found"', async () => {
+		await arrange();
+		expect(notices()).not.toContain('no pre-7.0.0 compendium files found');
+		expect(notices()).toContain(BLOCKED);
 	});
-	test.failing('correct behaviour: the Sync does something the user can see: it syncs, or a window explains the choice', async () => {
+	test('the Sync does something the user can see: the existing-folder window opens, and no file has moved', async () => {
 		const h = await arrange();
-		expect(h.server.calls.length > 0 || windowTitles().length > 0).toBe(true);
+		expect(windowTitles()).toEqual([LEGACY_WINDOW]);
+		expect(h.server.calls).toEqual([]);
+		expectNothingMoved(h);
+	});
+	test('"Keep everything" in that window syncs, and the next Sync installs the next release without stopping at the migration', async () => {
+		const h = await arrange();
+		control('sync.legacy.keep').click();
+		await until(() => notices().includes('compendium v1 synced'), 'the sync');
+		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A1');
+		Notice.notices.length = 0;
+		h.server.publish('v2', { 'class/a.md': 'A2' });
+		await h.plugin.syncCompendium();
+		await settle();
+		expect(notices()).not.toContain('nothing to migrate');
+		expect(notices()).toContain('compendium v2 synced');
+		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A2');
+		expect(windowTitles()).toEqual([]);
+		expectNothingMoved(h);
+	});
+	async function declinedWithManifest() {
+		const h = await makeSyncHarness();
+		h.server.publish('v1', { 'class/a.md': 'A1' });
+		await h.plugin.syncCompendium(); // the manifest for ROOT
+		seedBlocked(h);
+		await h.plugin.migrationService.markDeclined(ROOT);
+		Notice.notices.length = 0;
+		h.server.publish('v2', { 'class/a.md': 'A2' });
+		await h.plugin.syncCompendium();
+		await settle();
+		return h;
+	}
+	test('a declined migration in a folder that has a manifest: the Notice, then the sync, with no window and no file moved', async () => {
+		const h = await declinedWithManifest();
+		const blockedAt = Notice.notices.findIndex((n) => n.includes(BLOCKED));
+		const syncedAt = Notice.notices.findIndex((n) => n.includes('compendium v2 synced'));
+		expect(blockedAt).toBeGreaterThanOrEqual(0);
+		expect(syncedAt).toBeGreaterThan(blockedAt);
+		expect(windowTitles()).toEqual([]);
+		expectNothingMoved(h);
+	});
+	test('the declined migration stays owed: once a blocking file is gone, the next Sync offers the move and does not sync', async () => {
+		const h = await declinedWithManifest();
+		expect(await h.plugin.migrationService.isPending()).toBe(true);
+		await h.vault.delete({ path: `${ROOT}/${legacyAndNew()[0][1]}` });
+		h.server.calls.length = 0;
+		await h.plugin.syncCompendium();
+		await settle();
+		expect(windowTitles()).toEqual([MIGRATION_PREVIEW]);
+		expect(h.server.calls).toEqual([]);
+	});
+	test('one file can move and the rest are blocked: the migration window opens and nothing syncs, as before', async () => {
+		const h = await makeSyncHarness();
+		seedBlocked(h);
+		await h.vault.delete({ path: `${ROOT}/${legacyAndNew()[0][1]}` });
+		h.server.publish('v1', { 'class/a.md': 'A1' });
+		await h.plugin.syncCompendium();
+		await settle();
+		expect(windowTitles()).toEqual([MIGRATION_PREVIEW]);
+		expect(h.server.calls).toEqual([]);
+		expect(notices()).not.toContain('nothing to migrate');
+	});
+	test('the Migrate command with one blocked file says so in the singular, and stops there', async () => {
+		const h = await makeSyncHarness();
+		seedBlocked(h, 1);
+		h.server.publish('v1', { 'class/a.md': 'A1' });
+		await h.plugin.migrateCompendium();
+		await settle();
+		expect(notices()).toContain('nothing to migrate — one pre-7.0.0 compendium file stays where it is, because its 7.0.0 path is already taken.');
+		expect(windowTitles()).toEqual([]);
+		expect(h.server.calls).toEqual([]);
 	});
 });
 
