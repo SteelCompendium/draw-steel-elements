@@ -57,7 +57,15 @@ function emptyReport(overrides: Partial<MigrationReport> = {}): MigrationReport 
 	};
 }
 
-function makeModal(plan = makePlan(), report = emptyReport()) {
+/** GH #274: a mock app whose vault.getConfig returns `on` for "Automatically update internal links" (a boolean, or
+ *  anything else: unreadable). The plain mock has no getConfig, so the setting reads as unreadable there. */
+function appWithLinks(on: unknown) {
+	const app: any = new App();
+	app.vault.getConfig = jest.fn((key: string) => (key === 'alwaysUpdateLinks' ? on : undefined));
+	return app;
+}
+
+function makeModal(plan = makePlan(), report = emptyReport(), app: any = new App()) {
 	let resolveRun!: (report: MigrationReport) => void;
 	let rejectRun!: (error: unknown) => void;
 	const runCalls: Array<{
@@ -82,7 +90,7 @@ function makeModal(plan = makePlan(), report = emptyReport()) {
 		dismissed: jest.fn(),
 		failed: jest.fn(),
 	};
-	const modal = new CompendiumMigrationModal(new App() as any, plan, callbacks);
+	const modal = new CompendiumMigrationModal(app, plan, callbacks);
 	modal.open();
 	const container = (modal as any).containerEl as HTMLElement;
 	return {
@@ -96,6 +104,12 @@ function makeModal(plan = makePlan(), report = emptyReport()) {
 const SYNC_ANYWAY_LABEL =
 	'Sync without moving: Downloads the new compendium and leaves your old files where they are. ' +
 	'Links to compendium notes will stop working, and the move can no longer be done.';
+
+/** Lets a finished run's promise chain reach whatever it renders next (a macrotask turn, not a count of
+ *  microtask hops, so an extra await in the run does not leave a test reading the old window). */
+function settle(): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 function footerBtn(container: HTMLElement, label: string): HTMLButtonElement {
 	const el = container.querySelector<HTMLButtonElement>(
@@ -240,11 +254,9 @@ describe('CompendiumMigrationModal — running', () => {
 });
 
 describe('CompendiumMigrationModal — summary', () => {
-	async function settle(finishRun: () => void) {
+	async function finishAndSettle(finishRun: () => void) {
 		finishRun();
-		await Promise.resolve();
-		await Promise.resolve();
-		await Promise.resolve();
+		await settle();
 	}
 
 	test('reports what moved and hands control back with syncAfter()', async () => {
@@ -255,9 +267,9 @@ describe('CompendiumMigrationModal — summary', () => {
 			unmapped: ['c'],
 			reportNotePath: 'Draw Steel Elements migration report 2026-08-10 1200.md',
 		});
-		const { container, callbacks, finishRun } = makeModal(makePlan(), report);
+		const { container, callbacks, finishRun } = makeModal(makePlan(), report, appWithLinks(true));
 		footerBtn(container, 'Move 2 file(s)').click();
-		await settle(finishRun);
+		await finishAndSettle(finishRun);
 
 		expect((container.querySelector('.dse-modal__title') as HTMLElement).textContent)
 			.toBe('Compendium moved');
@@ -282,7 +294,7 @@ describe('CompendiumMigrationModal — summary', () => {
 		});
 		const { container, finishRun } = makeModal(makePlan(), report);
 		footerBtn(container, 'Move 2 file(s)').click();
-		await settle(finishRun);
+		await finishAndSettle(finishRun);
 		const text = bodyText(container);
 		expect(text).toContain('1 file(s) were copied to "DS Compendium backup (pre-7.0.0)"');
 		expect(text).toContain('Delete that folder yourself');
@@ -293,7 +305,7 @@ describe('CompendiumMigrationModal — summary', () => {
 		const report = emptyReport({ migrated: [rename('a.md', 'b.md')] });
 		const { container, finishRun } = makeModal(makePlan(), report);
 		footerBtn(container, 'Move 2 file(s)').click();
-		await settle(finishRun);
+		await finishAndSettle(finishRun);
 		expect(bodyText(container)).toContain('No backup was needed');
 	});
 
@@ -307,7 +319,7 @@ describe('CompendiumMigrationModal — summary', () => {
 		});
 		const { container, finishRun } = makeModal(makePlan(), report);
 		footerBtn(container, 'Move 2 file(s)').click();
-		await settle(finishRun);
+		await finishAndSettle(finishRun);
 
 		const text = bodyText(container);
 		expect(text).toContain('DS Compendium/career/sage.md');
@@ -323,7 +335,7 @@ describe('CompendiumMigrationModal — summary', () => {
 		const report = emptyReport({ migrated: [rename('a.md', 'b.md')], unmapped });
 		const { container, finishRun } = makeModal(makePlan(), report);
 		footerBtn(container, 'Move 2 file(s)').click();
-		await settle(finishRun);
+		await finishAndSettle(finishRun);
 		expect(bodyText(container)).toContain('…and 20 more — see the report note.');
 	});
 
@@ -335,7 +347,7 @@ describe('CompendiumMigrationModal — summary', () => {
 		});
 		const { container, callbacks, finishRun } = makeModal(makePlan(), report);
 		footerBtn(container, 'Move 2 file(s)').click();
-		await settle(finishRun);
+		await finishAndSettle(finishRun);
 
 		expect((container.querySelector('.dse-modal__title') as HTMLElement).textContent)
 			.toBe('Migration stopped');
@@ -355,7 +367,7 @@ describe('CompendiumMigrationModal — summary', () => {
 		footerBtn(container, 'Move 2 file(s)').click();
 		modal.close(); // Escape mid-run
 		expect(runCalls[0].shouldAbort()).toBe(true); // the engine is told to stop
-		await settle(finishRun);
+		await finishAndSettle(finishRun);
 		expect(callbacks.dismissed).toHaveBeenLastCalledWith(report);
 		expect(callbacks.syncAfter).not.toHaveBeenCalled();
 	});
@@ -364,7 +376,7 @@ describe('CompendiumMigrationModal — summary', () => {
 		const report = emptyReport({ migrated: [rename('a.md', 'b.md')] });
 		const { container, callbacks, finishRun } = makeModal(makePlan(), report);
 		footerBtn(container, 'Move 2 file(s)').click();
-		await settle(finishRun);
+		await finishAndSettle(finishRun);
 		footerBtn(container, 'Close').click();
 		expect(callbacks.dismissed).toHaveBeenCalledWith(report);
 		expect(callbacks.syncAfter).not.toHaveBeenCalled();
@@ -372,10 +384,6 @@ describe('CompendiumMigrationModal — summary', () => {
 });
 
 describe('CompendiumMigrationModal — the run throws', () => {
-	async function settle() {
-		for (let i = 0; i < 4; i++) await Promise.resolve();
-	}
-
 	test('an infrastructure error ends in an error state, not a dialog stuck on "Moving…"', async () => {
 		const { container, callbacks, failRun } = makeModal();
 		footerBtn(container, 'Move 2 file(s)').click();
@@ -421,5 +429,148 @@ describe('CompendiumMigrationModal — source hygiene', () => {
 		);
 		expect(src).toMatch(/from '@\/framework\/kit'/);
 		expect(styleGuardFindings(src)).toEqual([]);
+	});
+});
+
+// GH #274: Obsidian's "Automatically update internal links" setting, read through vault.getConfig.
+describe('CompendiumMigrationModal — "Automatically update internal links"', () => {
+	const moved = () => emptyReport({ migrated: [rename('Rules/Careers/Disciple.md', 'career/disciple.md')] });
+	/** Runs the move to the summary on `app`. `report` is what the run returns; `beforeMove` runs on the drawn preview;
+	 *  `during` runs after the run started and before it ends (the user answering Obsidian's prompt). The modal reads
+	 *  the setting in the Move click itself, before its first await, and calls getConfig afresh on each read, so a
+	 *  test can replace getConfig in either hook. */
+	async function toSummaryWith(
+		app: any,
+		{ report = moved(), beforeMove, during }: { report?: MigrationReport; beforeMove?: (container: HTMLElement) => void; during?: (app: any) => void } = {},
+	) {
+		const made = makeModal(makePlan(), report, app);
+		beforeMove?.(made.container);
+		footerBtn(made.container, 'Move 2 file(s)').click();
+		during?.(app);
+		made.finishRun();
+		await settle();
+		return { text: bodyText(made.container), container: made.container };
+	}
+	/** As toSummaryWith, on a mock app whose getConfig returns `setting` for the key (a boolean, or anything else:
+	 *  unreadable). */
+	const toSummary = (setting: unknown, options: Parameters<typeof toSummaryWith>[1] = {}) => toSummaryWith(appWithLinks(setting), options);
+
+	test('off: the preview names the setting and what "Do not update" does, and does not promise "automatically"', () => {
+		const { container } = makeModal(makePlan(), emptyReport(), appWithLinks(false));
+		const text = bodyText(container);
+		expect(text).toContain('"Automatically update internal links" setting (Settings → Files and links) is off');
+		expect(text).toContain('is off. For each moved file that another note links to, Obsidian asks before it updates those links, and the move waits for your answer. Other compendium pages count as such notes, so that can be many questions.');
+		expect(text).toContain('Choosing "Always update" turns that setting on: Obsidian does not ask about the files after that one, and your earlier answers still apply.');
+		expect(text).toContain('If you choose "Do not update" for a file, links to it may stop working.');
+		expect(text).toContain('lets Obsidian offer to update the links in your own notes — the plugin never edits');
+		expect(text).not.toContain('automatically —');
+	});
+
+	test('on when the preview was drawn, turned off before Move: the summary warns', async () => {
+		const app = appWithLinks(true);
+		const { text } = await toSummaryWith(app, { beforeMove: (container) => {
+			expect(container.querySelector('.dse-migration__links-off')).toBeNull();
+			app.vault.getConfig = jest.fn((key: string) => (key === 'alwaysUpdateLinks' ? false : undefined));
+		} });
+		expect(text).toContain('"Automatically update internal links" was off when the move started');
+		expect(text).not.toContain('links updated by Obsidian');
+	});
+	test('off when the preview was drawn, turned on before Move: the summary reports the setting at Move', async () => {
+		const app = appWithLinks(false);
+		const { text } = await toSummaryWith(app, { beforeMove: (container) => {
+			expect(container.querySelector('.dse-migration__links-off')).not.toBeNull();
+			app.vault.getConfig = jest.fn((key: string) => key === 'alwaysUpdateLinks');
+		} });
+		expect(text).toContain('1 file(s) moved; links updated by Obsidian.');
+	});
+
+	test('off, but nothing to move: no note about the setting', () => {
+		const { container } = makeModal(makePlan({ renames: [] }), emptyReport(), appWithLinks(false));
+		expect(container.querySelector('.dse-migration__links-off')).toBeNull();
+	});
+
+	test('on: the preview is as before, with no note about the setting', () => {
+		const { container } = makeModal(makePlan(), emptyReport(), appWithLinks(true));
+		const text = bodyText(container);
+		expect(text).toContain('update the links in your own notes automatically — the plugin never edits');
+		expect(container.querySelector('.dse-migration__links-off')).toBeNull();
+	});
+
+	test('off: the summary does not claim Obsidian updated the links', async () => {
+		const { text } = await toSummary(false);
+		expect(text).not.toContain('links updated by Obsidian');
+		expect(text).toContain('1 file(s) moved. "Automatically update internal links" was off when the move started, so where another note links to a moved file, Obsidian updated those links only if you told it to; a link it did not update may no longer work.');
+	});
+
+	test('off when the run started, turned on during it ("Always update" in Obsidian\'s prompt): the summary still warns', async () => {
+		const { text } = await toSummary(false, { during: (app) => {
+			app.vault.getConfig = jest.fn((key: string) => key === 'alwaysUpdateLinks');
+		} });
+		expect(text).not.toContain('links updated by Obsidian');
+		expect(text).toContain('was off when the move started, so where another note links to a moved file, Obsidian updated those links only if you told it to');
+	});
+
+	test('on when the run started, turned off during it: the summary reports the setting as it was when the move started', async () => {
+		const { text } = await toSummary(true, { during: (app) => {
+			app.vault.getConfig = jest.fn(() => false);
+		} });
+		expect(text).toContain('1 file(s) moved; links updated by Obsidian.');
+		expect(text).not.toContain('was off when the move started');
+	});
+
+	test.each([[false], [true]])('nothing moved (the setting is %p): the summary says so without a line about links', async (setting) => {
+		const { container } = await toSummary(setting, { report: emptyReport() });
+		expect(container.querySelector('.dse-migration__summary li')!.textContent).toBe('0 file(s) moved.');
+	});
+
+	const UNKNOWN_PREVIEW = 'Obsidian updates the links in your own notes without asking only when its "Automatically update internal links" setting (Settings → Files and links) is on. If it is off, Obsidian asks about each moved file that another note links to, and the move waits for your answer. Other compendium pages count as such notes, so that can be many questions. Choosing "Always update" turns that setting on: Obsidian does not ask about the files after that one, and your earlier answers still apply. If you choose "Do not update" for a file, links to it may stop working. To have every link updated without being asked, check that setting is on before you move.';
+	const UNKNOWN_SUMMARY = '1 file(s) moved. Where another note links to a moved file, Obsidian updated those links if "Automatically update internal links" was on, or if it was off and you told it to; a link it did not update may no longer work.';
+	/** What the window says when the setting cannot be read: neither "automatically" nor "is off". */
+	async function expectUnknownWording(app: any) {
+		const { modal, container } = makeModal(makePlan(), emptyReport(), app); // the preview only: no run
+		const text = bodyText(container);
+		expect(text).toContain('lets Obsidian update or offer to update the links in your own notes — the plugin never edits');
+		expect(text).not.toContain('automatically —');
+		expect(text).not.toContain('is off.');
+		expect(container.querySelector('.dse-migration__links-off')).toBeNull();
+		expect(container.querySelector('.dse-migration__links-unknown')!.textContent).toBe(UNKNOWN_PREVIEW);
+		modal.close();
+		const summary = await toSummaryWith(app);
+		expect(summary.text).toContain(UNKNOWN_SUMMARY);
+		expect(summary.text).not.toContain('links updated by Obsidian');
+		expect(summary.text).not.toContain('was off when the move started');
+	}
+
+	test.each([[undefined], [null], ['yes']])('a setting that does not read as a boolean (%p) is unreadable: the window states neither value', async (value) => {
+		await expectUnknownWording(appWithLinks(value));
+	});
+
+	test('a setting that cannot be read (getConfig missing or throwing): the window states neither value', async () => {
+		const missing: any = new App();
+		missing.vault.getConfig = undefined; // an own property, whatever the mock's prototype has
+		expect(typeof missing.vault.getConfig).toBe('undefined');
+		await expectUnknownWording(missing);
+		const throwing: any = new App();
+		throwing.vault.getConfig = () => {
+			throw new Error('private API changed');
+		};
+		await expectUnknownWording(throwing);
+	});
+
+	test('unreadable, but nothing to move: no note about the setting, and the summary says only that nothing moved', async () => {
+		const { container } = makeModal(makePlan({ renames: [] }), emptyReport(), appWithLinks(undefined));
+		expect(container.querySelector('.dse-migration__links-unknown')).toBeNull();
+		const summary = await toSummary(undefined, { report: emptyReport() });
+		expect(summary.container.querySelector('.dse-migration__summary li')!.textContent).toBe('0 file(s) moved.');
+	});
+
+	test('on and off: no note about an unreadable setting', () => {
+		for (const on of [true, false]) {
+			expect(makeModal(makePlan(), emptyReport(), appWithLinks(on)).container.querySelector('.dse-migration__links-unknown')).toBeNull();
+		}
+	});
+
+	test('on: the summary says the links were updated, as before', async () => {
+		expect((await toSummary(true)).text).toContain('1 file(s) moved; links updated by Obsidian.');
 	});
 });

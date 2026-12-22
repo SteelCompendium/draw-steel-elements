@@ -156,15 +156,17 @@ describe('migration window: what happens to the user\'s links', () => {
 		return { t, f };
 	}
 
-	it('[SYNC-L02] with "Automatically update internal links" OFF Obsidian asks before moving the linked file and the run waits on its prompt; answering "Do not update" leaves the note as it was (a link by name still resolves), and the summary says "links updated by Obsidian"', async () => {
+	it('[SYNC-L02] with "Automatically update internal links" OFF Obsidian asks before moving the linked file and the run waits on its prompt; answering "Do not update" leaves the note as it was (in this Obsidian build a link by name still resolves), and the summary says the setting was off instead of "links updated by Obsidian" (GH #274)', async () => {
 		const { t, f } = await runWithPrompt('Do not update');
 		const body = await dse.page<string>(`document.querySelector('.modal-container .dse-modal__body').textContent`);
 		await t.expectChange(completeRun(t, f, { links: false }));
 		const resolved = await ev<string[]>(`Object.keys(app.metadataCache.resolvedLinks[${JSON.stringify(USER_OUT)}] ?? {})`);
 		const unresolved = await ev<string[]>(`Object.keys(app.metadataCache.unresolvedLinks[${JSON.stringify(USER_OUT)}] ?? {})`);
-		console.log(`SYNC-OBSERVED links OFF, "Do not update": note ${JSON.stringify(t.read(USER_OUT))}; resolved ${JSON.stringify(resolved)}; unresolved ${JSON.stringify(unresolved)}; summary says "links updated by Obsidian": ${/links updated by Obsidian/.test(body)}`);
+		console.log(`SYNC-OBSERVED links OFF, "Do not update": note ${JSON.stringify(t.read(USER_OUT))}; resolved ${JSON.stringify(resolved)}; unresolved ${JSON.stringify(unresolved)}; summary contains "links updated by Obsidian": ${/links updated by Obsidian/.test(body)}`);
 		expect(t.read(USER_OUT)).toBe(f.journal);
 		expect(resolved).toEqual([`${DC}/${f.linked.newRelative}`]); // a link BY NAME ([[Abyssal]]) still finds the moved file: only the folder changed
+		expect(body).not.toMatch(/links updated by Obsidian/);
+		expect(body).toMatch(/"Automatically update internal links" was off when the move started/);
 		await dismiss('summary', 'x');
 		await noWindows();
 	});
@@ -183,7 +185,7 @@ describe('migration window: what happens to the user\'s links', () => {
 });
 
 describe('migration window: path-qualified links with the setting OFF', () => {
-	it('[SYNC-L04] with the setting OFF, a link written WITH the folder path breaks when the user answers "Do not update", and the summary still says "links updated by Obsidian"', async () => {
+	it('[SYNC-L04] with the setting OFF, a link written WITH the folder path breaks when the user answers "Do not update", and the summary says such a link may no longer work (GH #274)', async () => {
 		const t = await startSyncTest({ updateLinks: false });
 		let pathy = '';
 		const f = await legacyFixture(t, N, (pairs) => {
@@ -204,11 +206,12 @@ describe('migration window: path-qualified links with the setting OFF', () => {
 		const body = await dse.page<string>(`document.querySelector('.modal-container .dse-modal__body').textContent`);
 		const unresolved = await ev<string[]>(`Object.keys(app.metadataCache.unresolvedLinks['Pathy.md'] ?? {})`);
 		const resolved = await ev<string[]>(`Object.keys(app.metadataCache.resolvedLinks['Pathy.md'] ?? {})`);
-		console.log(`SYNC-OBSERVED links OFF, path-qualified, "Do not update": note ${JSON.stringify(t.read('Pathy.md'))}; resolved ${JSON.stringify(resolved)}; unresolved ${JSON.stringify(unresolved)}; summary says "links updated by Obsidian": ${/links updated by Obsidian/.test(body)}`);
+		console.log(`SYNC-OBSERVED links OFF, path-qualified, "Do not update": note ${JSON.stringify(t.read('Pathy.md'))}; resolved ${JSON.stringify(resolved)}; unresolved ${JSON.stringify(unresolved)}; summary contains "links updated by Obsidian": ${/links updated by Obsidian/.test(body)}`);
 		expect(t.read('Pathy.md')).toBe(`Linked with its path: [[${pathy}]] and that is all.`);
 		expect(resolved).toEqual([]);
 		expect(unresolved).toEqual([pathy]);
-		expect(body).toMatch(/links updated by Obsidian/);
+		expect(body).not.toMatch(/links updated by Obsidian/);
+		expect(body).toMatch(/a link it did not update may no longer work/);
 		void f;
 		await dismiss('summary', 'x');
 		await noWindows();

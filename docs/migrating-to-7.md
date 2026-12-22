@@ -57,6 +57,19 @@ with Obsidian's own move operation, *Obsidian* updates the links in your
 notes, the same way it does when you drag a note into a different folder.
 The plugin never opens, parses, or edits a note you wrote.
 
+Obsidian does this without asking only when **Settings → Files and links →
+Automatically update internal links** is on. When it is off, Obsidian asks
+before it updates the links to each moved file that another note links to,
+and the move waits for your answer. Other compendium pages count as such
+notes, so that can be many questions. Choosing "Always update" turns that
+setting on: Obsidian does not ask about the files after that one, and your
+earlier answers still apply. If you choose "Do not update" for a file, links to it may
+stop working. The dialog tells you when the setting is off,
+so you can turn it on before you move. If any files moved, its summary (after
+the move, or after you stop it) says the same about them. If the plugin cannot
+read the setting, the dialog and its summary tell you what happens when it is
+on and when it is off, so check it yourself before you move.
+
 **What the prompt looks like.** If you have a pre-7.0.0 compendium, the first
 **Sync compendium** shows a dialog titled *"Move your compendium to the 7.0.0
 layout"*. Before anything happens it tells you:
