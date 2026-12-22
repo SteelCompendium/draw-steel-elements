@@ -8,7 +8,7 @@ import { counterElement } from '../../../src/elements/counter/definition';
 import { initiativeElement } from '../../../src/elements/initiative/definition';
 import { ViewRegistry, CLAIM_WINDOW_MS } from '../../../src/framework/host/viewRegistry';
 import { ReadingModeBlockHost } from '../../../src/framework/host/ReadingModeBlockHost';
-import { captureFocus, restoreFocusWhenConnected } from '../../../src/framework/host/adoptView';
+import { captureFocus, CHROME_HOLD_ATTR, CHROME_HOLD_BACKSTOP_MS, restoreFocusWhenConnected } from '../../../src/framework/host/adoptView';
 import { PERSIST_DEBOUNCE_MS } from '../../../src/framework/view';
 import * as FormModal from '../../../src/authoring/FormModal';
 import { makeFakeContext } from '../../mocks/obsidian';
@@ -526,5 +526,123 @@ describe('SC-340 §6.6: the hidden viewAdoption key', () => {
 		expect(migrateSettings({}).viewAdoption !== false).toBe(true);
 		expect(migrateSettings({ viewAdoption: false }).viewAdoption !== false).toBe(false);
 		expect('viewAdoption' in migrateSettings({})).toBe(false);
+	});
+});
+
+// GitHub #332: a moved root loses `:hover`, and its chrome panel (outside the card's box, click-through until the card is
+// hovered) went with it, from under a pointer resting on the pencil. jsdom has no pointer: `matches(':hover')` and the
+// `(hover: hover)` media query say what the browser would. The real pointer is lifecycle G-S83.
+describe('GitHub #332: the chrome panel is held revealed across an adoption', () => {
+	const realMatchMedia = window.matchMedia;
+	let canHover = true;
+	beforeEach(() => {
+		jest.useFakeTimers();
+		canHover = true;
+		window.matchMedia = ((media: string) => ({
+			matches: media === '(hover: hover)' && canHover,
+			media,
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		})) as unknown as typeof window.matchMedia;
+	});
+	afterEach(() => {
+		window.matchMedia = realMatchMedia;
+		document.body.empty();
+		jest.useRealTimers();
+	});
+
+	const move = () => document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+
+	/** A counter in the document. `adopt()` presses +, lets the write land and draws the new section, still detached. */
+	async function mounted(hovered: boolean) {
+		const { render } = await setup(COUNTER_NOTE);
+		let ctx = await render('ds-counter');
+		document.body.appendChild(ctx.el);
+		const root = ctx.el.firstElementChild as HTMLElement;
+		const pointer = { hovered };
+		const realMatches = root.matches.bind(root);
+		root.matches = (sel: string) => (sel === ':hover' ? pointer.hovered : realMatches(sel));
+		const adopt = async (): Promise<HTMLElement> => {
+			(root.querySelector('button[aria-label^="Increase"]') as HTMLElement).click();
+			await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+			const old = ctx;
+			ctx = await render('ds-counter');
+			old.addedChildren[0].unload();
+			old.el.remove();
+			expect(ctx.el.firstElementChild).toBe(root); // adopted, not rebuilt
+			return ctx.el;
+		};
+		return { root, pointer, adopt, held: () => root.hasAttribute(CHROME_HOLD_ATTR) };
+	}
+
+	test('a hovered root is held; the first move once it is back in the document ends the hold, a move before that does not', async () => {
+		const { adopt, held } = await mounted(true);
+		const el = await adopt();
+		expect(held()).toBe(true);
+		move();
+		expect(held()).toBe(true); // still detached: the move says nothing about this card
+		document.body.appendChild(el);
+		expect(held()).toBe(true);
+		move();
+		expect(held()).toBe(false);
+	});
+
+	test('a root the pointer is not on gets no hold', async () => {
+		const { adopt, held } = await mounted(false);
+		await adopt();
+		expect(held()).toBe(false);
+	});
+
+	test('no hold where the device does not hover (a tap leaves :hover on the card)', async () => {
+		canHover = false;
+		const { adopt, held } = await mounted(true);
+		await adopt();
+		expect(held()).toBe(false);
+	});
+
+	test('the pointer leaving the window ends the hold', async () => {
+		const { adopt, held } = await mounted(true);
+		document.body.appendChild(await adopt());
+		expect(held()).toBe(true);
+		document.documentElement.dispatchEvent(new MouseEvent('mouseleave'));
+		expect(held()).toBe(false);
+	});
+
+	test('the backstop ends a hold no pointer event ended', async () => {
+		const { adopt, held } = await mounted(true);
+		document.body.appendChild(await adopt());
+		await jest.advanceTimersByTimeAsync(CHROME_HOLD_BACKSTOP_MS - 1);
+		expect(held()).toBe(true);
+		await jest.advanceTimersByTimeAsync(1);
+		expect(held()).toBe(false);
+	});
+
+	test('a second adoption renews the hold: the first one neither ends it early nor leaves a listener behind', async () => {
+		const listeners = new Set<unknown>();
+		const { adopt, held, pointer } = await mounted(true);
+		const add = jest.spyOn(document, 'addEventListener').mockImplementation(function (this: Document, type: string, fn: any, opts?: any) {
+			if (type === 'mousemove') listeners.add(fn);
+			EventTarget.prototype.addEventListener.call(document, type, fn, opts);
+		} as any);
+		const remove = jest.spyOn(document, 'removeEventListener').mockImplementation(function (this: Document, type: string, fn: any, opts?: any) {
+			if (type === 'mousemove') listeners.delete(fn);
+			EventTarget.prototype.removeEventListener.call(document, type, fn, opts);
+		} as any);
+		try {
+			document.body.appendChild(await adopt());
+			pointer.hovered = false; // the move took :hover away; the resting pointer has not brought it back
+			await jest.advanceTimersByTimeAsync(CHROME_HOLD_BACKSTOP_MS - 1000);
+			document.body.appendChild(await adopt());
+			expect(held()).toBe(true);
+			expect(listeners.size).toBe(1);
+			await jest.advanceTimersByTimeAsync(CHROME_HOLD_BACKSTOP_MS - 1); // well past the first hold's backstop
+			expect(held()).toBe(true);
+			move();
+			expect(held()).toBe(false);
+			expect(listeners.size).toBe(0);
+		} finally {
+			add.mockRestore();
+			remove.mockRestore();
+		}
 	});
 });

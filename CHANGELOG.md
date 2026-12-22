@@ -60,6 +60,10 @@ Most of the fixes below come from community contributors LegendaryGatz and hunky
   Before: on Obsidian 1.16, when a note had a heading line with a Windows (CRLF) line ending and, under it, an empty line with a Unix (LF) line ending, pressing + or - on a counter in the hover preview of that heading (or saving its edit form) did nothing and showed "changed on disk first", although nothing had changed.
   Now: the change is saved into the counter you are hovering. Notes with only Windows or only Unix line endings were not affected, and nothing else about the note changes: every line outside the counter keeps its own line ending. Also, a Windows-ending note that is converted to Unix endings while its heading preview is open now saves too, where before it showed the same notice until you reopened the preview.
 
+- [FIX] **The menu panel above a card stays under the pointer after + or -, in a hover preview and in Reading view** (#332).
+  Before: if you pressed + or - and moved straight up onto the panel, it disappeared from under the pointer about half a second after the press, when the change was saved. A click on the Edit pencil then went through to the text behind, and in a hover preview that turned the preview into a source editor.
+  Now: the panel stays until you move the pointer off it, and a click on its pencil opens the form. In a Live Preview pane the panel still disappears; this fix does not change that.
+
 ## 7.0.3
 
 The fixes below come from community contributors LegendaryGatz and hunkyukang. Thank you.

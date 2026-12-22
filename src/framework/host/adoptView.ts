@@ -91,6 +91,53 @@ export function restoreFocusWhenConnected(el: HTMLElement, state: FocusState, ti
  *  find it — see stepper.ts's blur handler. */
 export const MOVING_ATTR = 'data-dse-moving';
 
+/** Keeps the chrome panel of an adopted root revealed until the pointer next moves (the reveal rule in styles-source.css). */
+export const CHROME_HOLD_ATTR = 'data-dse-chrome-hold';
+
+/** Ends a hold that no pointer event ended: a pointer that stays still, or a root that never comes back into the document. */
+export const CHROME_HOLD_BACKSTOP_MS = 10_000;
+
+/** The running holds, each with the function that ends it. */
+const chromeHolds = new WeakMap<HTMLElement, () => void>();
+
+/** Is a hovering pointer on `root`? A running hold says yes too: the pointer has not moved since that hold began. */
+function isUnderPointer(root: HTMLElement): boolean {
+	const win = root.ownerDocument.defaultView;
+	// Touch: `:hover` stays on whatever was tapped last, so a tap on + must not hold the panel up.
+	if (!win || typeof win.matchMedia !== 'function' || !win.matchMedia('(hover: hover)').matches) return false;
+	return chromeHolds.has(root) || root.matches(':hover');
+}
+
+/**
+ * GitHub #332 / #334: keep `root`'s chrome panel revealed across the move. A moved element loses `:hover` until the pointer
+ * comes back onto it, and the panel is drawn OUTSIDE the card's box and is click-through until the card is hovered: a pointer
+ * resting on the pencil could never bring it back, and a click there went to the text behind. The first `mousemove` after the
+ * root is back in the document hands over to the real `:hover`. Reading view and hover previews only: a Live Preview pane
+ * rebuilds the card instead of moving it and is not covered (#334).
+ *
+ * `doc` is the document the root was in BEFORE the move (a popout's, perhaps), as in FocusState.
+ */
+function holdChromeReveal(root: HTMLElement, doc: Document): void {
+	chromeHolds.get(root)?.();
+	const win = doc.defaultView;
+	if (!win) return;
+	const end = (): void => {
+		doc.removeEventListener('mousemove', onMove, true);
+		doc.documentElement.removeEventListener('mouseleave', end);
+		win.clearTimeout(timer);
+		chromeHolds.delete(root);
+		root.removeAttribute(CHROME_HOLD_ATTR);
+	};
+	const onMove = (): void => {
+		if (root.isConnected) end();
+	};
+	doc.addEventListener('mousemove', onMove, true);
+	doc.documentElement.addEventListener('mouseleave', end); // the pointer left the window
+	const timer = win.setTimeout(end, CHROME_HOLD_BACKSTOP_MS);
+	chromeHolds.set(root, end);
+	root.setAttribute(CHROME_HOLD_ATTR, '');
+}
+
 /**
  * Adopt `entry`'s live view into the new section `el`. Always ends the claim.
  *
@@ -113,12 +160,15 @@ export function adoptView(
 	try {
 		entry.host.rebind(el, ctx);
 		const focus = captureFocus(entry.root);
+		const doc = entry.root.ownerDocument;
+		const underPointer = isUnderPointer(entry.root);
 		entry.root.setAttribute(MOVING_ATTR, '');
 		try {
 			el.appendChild(entry.root);
 		} finally {
 			entry.root.removeAttribute(MOVING_ATTR);
 		}
+		if (underPointer) holdChromeReveal(entry.root, doc);
 		if (focus) restoreFocusWhenConnected(el, focus);
 	} finally {
 		registry.finishClaim(entry);

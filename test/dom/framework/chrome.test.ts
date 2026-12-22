@@ -405,6 +405,15 @@ describe('SC-169 §6 — the chrome is COMPLETELY absent from the print scheme',
 		expect(offenders).toEqual([]);
 	});
 
+	it('the hover-reveal rule also accepts the hold adoptView puts on a card that moved under the pointer (GitHub #332)', () => {
+		const reveal = chromeRules.find((r) => /\[data-dse-chrome-hold\]/.test(r.selector));
+		expect(reveal).toBeDefined();
+		const arms = reveal!.selector.split(',').map((s) => s.trim());
+		const ROOT = "[data-dse-theme='steel']:not([data-dse-print=\"on\"])[data-dse-chrome]";
+		expect(arms).toEqual([`${ROOT}:hover .dse-chrome`, `${ROOT}[data-dse-chrome-hold] .dse-chrome`, `${ROOT}:focus-within .dse-chrome`]);
+		expect(reveal!.body.replace(/\s/g, '')).toBe('opacity:1;pointer-events:auto;');
+	});
+
 	it('the mobile mode is print-excluded too — it is the one mode that reserves layout space', () => {
 		const mobile = chromeRules.filter((r) => /data-dse-chrome-mobile/.test(r.selector));
 		expect(mobile.length).toBeGreaterThan(0);
