@@ -9832,6 +9832,12 @@ async function main() {
 			await t.ev(`(async () => { await app.plugins.setEnable(true); await app.plugins.enablePluginAndSave('draw-steel-elements'); })()`);
 		}
 		await t.waitFor("!!app.plugins.plugins['draw-steel-elements']", 'plugin loaded', 20000);
+		// #331: on a cold machine the page is scriptable seconds before Chromium's GPU process lets the window paint (up to 7.7 s after
+		// the plugin had loaded, measured on GitHub runners). Obsidian's Reading view draws in requestAnimationFrame, so a scenario that
+		// starts earlier acts on a note that was never drawn (G-S7a, first of part 1: "no Increase button on counter #1"). Not a retry,
+		// not a sleep.
+		await t.ev('window.__lcFirstFrame = false; requestAnimationFrame(() => { window.__lcFirstFrame = true; }); true');
+		await t.waitFor('window.__lcFirstFrame === true', "the window's first animation frame", 30000);
 		await sleep(800);
 		await t.ev(PAGE_HELPERS);
 		const version = await t.ev('require("electron").ipcRenderer.sendSync("version")');
