@@ -30,14 +30,20 @@
 //    bail: it resolved `key` against the flat top-level map too, so an indented `style:` could name-match a top-level property that is not
 //    in scope there.
 //
-// SC-707 replaced that blanket bail with a scope walk (./schemaPath, `resolveKeyScope`). An indented line, or a `- ` list item, is
+// SC-707 replaced that blanket bail with a scope walk (./schemaPath, `keyScopeAt`). An indented line, or a `- ` list item, is
 // resolved against the schema by the block structure above the cursor: each `key:` with an empty value above it, at a smaller indentation,
 // opens that key's `properties[key]`; a `- ` steps into the parent's `items`; the first key on a `- key:` line and the keys aligned under
 // it are siblings in that entry. The keys (and enum values after `key:`) offered are those of the object the walk ends in, never the top
 // level's. It offers NOTHING unless every step resolves to a schema node: flow style (`{` `[`), block scalars (`|` `>`), a multi-line
 // quote, tabs, odd indentation, an unknown key, a list whose entries are not one described object, or a callout line (`> ` in front) all
-// leave the list empty. The top-level lines (no indentation, no `- `) are answered exactly as before. The walk reuses schemaShape's one
-// allOf/$ref resolver (`shapeOfNode`, `itemsOfNode`); there is no second one.
+// leave the list empty. The top-level lines (no indentation, no `- `) are answered as before, apart from #281's written keys (below).
+// The walk reuses schemaShape's one allOf/$ref resolver (`shapeOfNode`, `itemsOfNode`); there is no second one.
+//
+// #281: the key list, top level included (`topLevelWritten`), leaves out the fields the cursor's object already has above the cursor and
+// below it: the scope walk's `written`. Picking one used to write a duplicate key. When the block above does not resolve, nothing is left
+// out. The lines below are read down to the block's closing fence (`fenceCloseLine`), stopping when the cursor's object closes; with no
+// closing fence yet, nothing below is read (see `linesBelow`). A line the walk cannot read stops the scan, and only the keys found before it
+// are left out.
 //
 // SC-707 also lets an element with no `schema` of its own (the initiative tracker, whose parse is its validator) complete through
 // `authoring.suggestSchema` — read here and nowhere else (see AuthoringHint).
@@ -47,8 +53,8 @@ import { stampControl } from '@/framework/kit/controlId';
 import { isDefinitionDeferredOff } from '@/framework/registry';
 import type { ElementDefinition, ElementRegistry } from '@/framework/registry';
 import { nodeFromSchemaYaml, shapeFromSchemaYaml, shapeOfNode, type RawSchemaNode, type SchemaShape } from './schemaShape';
-import { FENCE_LINE, scanOpenFence } from './fenceScan';
-import { resolveKeyScope } from './schemaPath';
+import { FENCE_LINE, fenceCloseLine, scanOpenFence } from './fenceScan';
+import { keyScopeAt } from './schemaPath';
 import { decideStalePick, markPicked, pickLeftover } from './stalePick';
 
 /** SC-707: the schema text the autocomplete reads — the element's own `schema`, else its suggestions-only `authoring.suggestSchema`
@@ -61,13 +67,27 @@ type Props = Record<string, RawSchemaNode | undefined>;
 
 /** #261: one character of a key, as the key list's trigger reads it (`keyCtx`); an accept mid-word replaces through the last of them. */
 const KEY_CHAR = /[A-Za-z0-9_-]/;
-/** `props`: the properties of the NESTED object the list was resolved in (SC-707); absent for a top-level list, which reads the element's root shape. */
-type Mode = { kind: 'key'; id: string; props?: Props } | { kind: 'enum'; id: string; key: string; props?: Props };
+/** `props`: the properties of the NESTED object the list was resolved in (SC-707); absent for a top-level list, which reads the element's root shape.
+ *  `written`: the keys that object already has (#281), left out of the key list. */
+type Mode = { kind: 'key'; id: string; props?: Props; written: string[] } | { kind: 'enum'; id: string; key: string; props?: Props };
 
 // SC-707: a line that is not at the top level. Spaces only (a tab in the indentation resolves nothing); an optional `- ` (the first key of a list
 // entry); then the key being typed, or `key:` and the value typed so far. Not `-foo`: a word that starts with a dash is not a key being typed here.
 const NESTED_KEY = /^( *)(-[ ]+)?((?:[A-Za-z0-9_][A-Za-z0-9_-]*)?)$/;
 const NESTED_ENUM = /^( *)(-[ ]+)?([A-Za-z0-9_-]+):[ ]*(\S*)$/;
+
+/** #281: the block body under `line`, one line at a time, down to the line that closes the fence opened on `openLine` (`fenceCloseLine`: the
+ *  same marker, at least as long, no info string; another block's opener is not it). Nothing when the block has no close yet (it is still
+ *  being typed): the lines after it are the note's own text, and a `key:` line there must not hide a field. Nothing either when a fence line
+ *  with an info string comes first: by CommonMark it is text inside this block, but in a note it is almost always the opener of the next block,
+ *  so this block is still being typed above it and the close found is that block's. Finding the close reads ahead to it; the scope walk then
+ *  pulls lines only until the cursor's object closes. */
+function* linesBelow(editor: Editor, line: number, openLine: number): Generator<string> {
+	const close = fenceCloseLine(editor, openLine);
+	if (close === null) return;
+	for (let i = line + 1; i < close; i++) if (FENCE_LINE.exec(editor.getLine(i))?.[2].trim()) return;
+	for (let i = line + 1; i < close; i++) yield editor.getLine(i);
+}
 
 /** SC-693: which list a mode is (kind, element, enum key, and for a nested list the names of the keys it offers), to tell that a pick is still for the list it was drawn for. */
 const listKind = (mode: Mode | null): string => (mode ? [mode.kind, mode.id, mode.kind === 'enum' ? mode.key : '', Object.keys(mode.props ?? {}).join(',')].join('|') : '');
@@ -107,16 +127,30 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 		return this.rootCache.get(id) ?? null;
 	}
 
-	/** SC-707: the properties of the object the cursor's key belongs to, resolved from the block structure above the cursor line; null = offer nothing. */
-	private scopeProps(editor: Editor, line: number, openLine: number, id: string, indent: number, dash: boolean): Props | null {
-		const root = this.rootFor(id);
+	/** SC-707: the properties of the object the cursor's key belongs to, resolved from the block structure around the cursor line; null = offer nothing.
+	 *  `dashWidth` is the width of the cursor line's `- ` (0 when it has none). #281: for a key list (`withWritten`), also the keys that object
+	 *  already has above and below the cursor line (`written`); a value list does not read the lines below. */
+	private scopeProps(
+		editor: Editor,
+		where: { line: number; openLine: number; id: string; indent: number },
+		opts: { dashWidth: number; withWritten: boolean },
+	): { props: Props; written: string[] } | null {
+		const root = this.rootFor(where.id);
 		if (!root) return null;
 		const above: string[] = [];
-		for (let i = openLine + 1; i < line; i++) above.push(editor.getLine(i));
-		const node = resolveKeyScope(above, indent, dash, root);
-		if (!node) return null;
-		const props = shapeOfNode(node).properties;
-		return Object.keys(props).length > 0 ? props : null;
+		for (let i = where.openLine + 1; i < where.line; i++) above.push(editor.getLine(i));
+		const below = opts.withWritten ? linesBelow(editor, where.line, where.openLine) : [];
+		const scope = keyScopeAt(above, editor.getLine(where.line), below, where.indent, opts.dashWidth, root);
+		if (!scope?.node) return null;
+		const props = shapeOfNode(scope.node).properties;
+		if (Object.keys(props).length === 0) return null;
+		return { props, written: scope.written };
+	}
+
+	/** #281: the keys a TOP-LEVEL key list leaves out, the block's own top-level keys above and below the cursor line (none when the block
+	 *  above does not resolve, or the schema root has no properties). */
+	private topLevelWritten(editor: Editor, line: number, openLine: number, id: string): string[] {
+		return this.scopeProps(editor, { line, openLine, id, indent: 0 }, { dashWidth: 0, withWritten: true })?.written ?? [];
 	}
 
 	onTrigger(cursor: EditorPosition, editor: Editor, _file: TFile | null): EditorSuggestTriggerInfo | null {
@@ -145,24 +179,30 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 		const keyCtx = enumCtx ? null : /^([A-Za-z0-9_-]*)$/.exec(before);
 		if (keyCtx) {
 			if (leftover === 'early' && keyCtx[1] === '') return null;
-			this.mode = { kind: 'key', id: def.id };
+			this.mode = { kind: 'key', id: def.id, written: this.topLevelWritten(editor, cursor.line, open.openLine, def.id) };
 			return { start: { line: cursor.line, ch: cursor.ch - keyCtx[1].length }, end: cursor, query: keyCtx[1] };
 		}
-		// SC-707: an indented line, or a `- ` list entry (the top-level cases above are as they always were). Resolved against the schema by the
-		// block structure above the cursor; anything that does not resolve to an object with properties offers nothing.
+		// SC-707: an indented line, or a `- ` list entry (the top-level cases above are as they were, with #281's written keys). Resolved against
+		// the schema by the block structure above the cursor (a key list also reads the lines below, #281); anything that does not resolve to an
+		// object with properties offers nothing.
 		const nestedEnum = NESTED_ENUM.exec(before);
 		const nestedKey = nestedEnum ? null : NESTED_KEY.exec(before);
 		const m = nestedEnum ?? nestedKey;
 		if (!m || (m[1].length === 0 && !m[2])) return null;
-		const props = this.scopeProps(editor, cursor.line, open.openLine, def.id, m[1].length, !!m[2]);
-		if (!props) return null;
+		if (nestedKey && leftover === 'early' && nestedKey[3] === '') return null; // SC-693: the same leftover as on a top-level key list
+		const scope = this.scopeProps(
+			editor,
+			{ line: cursor.line, openLine: open.openLine, id: def.id, indent: m[1].length },
+			{ dashWidth: m[2]?.length ?? 0, withWritten: !nestedEnum },
+		);
+		if (!scope) return null;
+		const { props } = scope;
 		if (nestedEnum) {
 			this.mode = { kind: 'enum', id: def.id, key: nestedEnum[3], props };
 			return { start: { line: cursor.line, ch: cursor.ch - nestedEnum[4].length }, end: cursor, query: nestedEnum[4] };
 		}
 		const query = nestedKey![3];
-		if (leftover === 'early' && query === '') return null; // SC-693: the same leftover as on a top-level key list
-		this.mode = { kind: 'key', id: def.id, props };
+		this.mode = { kind: 'key', id: def.id, props, written: scope.written };
 		return { start: { line: cursor.line, ch: cursor.ch - query.length }, end: cursor, query };
 	}
 
@@ -171,7 +211,8 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 		const props = this.mode.props ?? this.schemaFor(this.mode.id)?.properties ?? {};
 		const q = context.query.toLowerCase();
 		if (this.mode.kind === 'key') {
-			return Object.keys(props).filter((k) => k.toLowerCase().startsWith(q));
+			const written = new Set(this.mode.written);
+			return Object.keys(props).filter((k) => !written.has(k) && k.toLowerCase().startsWith(q));
 		}
 		const prop = props[this.mode.key];
 		const values = Array.isArray(prop?.enum) ? prop.enum.map(String) : [];
