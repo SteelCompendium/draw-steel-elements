@@ -97,21 +97,14 @@ an id that is not a scenario, or an empty part. In CI the first sign is a red `t
 
 ### `npm run obsidian-lifecycle` fails one scenario that your change does not touch
 
-**Cause:** one scenario has failed on GitHub's runners without a product cause and is not fixed yet (CI had the lifecycle
-jobs on a branch for a while; they were red in 6 of 28 runs, on this one and on `G-S61` (#254), `G-S115` (#237) and
-`G-S83` (#332), all three fixed since, which is why lifecycle is not a CI job yet, #333):
+**Cause:** no flaky scenario is known to be open. Four used to fail on GitHub's runners whatever the change under test (CI had the
+lifecycle jobs on a branch for a while; they were red in 6 of 28 runs, which is why lifecycle is not a CI job yet, #333), and
+all four are fixed: `G-S7a` (#331, which also failed other scenarios when they ran first after launch), `G-S61` (#254),
+`G-S115` (#237) and `G-S83` (#332). One known exception: a single write of the note that stalls for more than 1000 ms fails
+`G-S61` (part 4) by its catch-up cap.
 
-| Scenario | Part | Failure | Issue |
-|---|---|---|---|
-| `G-S7a` | 1 | `no Increase button on counter #1`, a few seconds after start | #331 |
-
-`G-S61` (part 4, #254) is fixed: do not re-run a red away, it is a result. The one known exception is a single write of the
-note that stalls for more than 1000 ms, which fails it by its catch-up cap.
-
-**Fix:** if exactly one of these fails and your change does not touch that area, run that part once more with
-`npm run obsidian-lifecycle -- --part=N/7` (N from the table) and report both results in the PR, with the issue
-number. Any other failing scenario, or two failing in one run, is a result: read its log. Do not edit the scenario
-to make it pass.
+**Fix:** a red is a result: read its log, do not re-run it away. Report it in the PR with the scenario id and the message. Do
+not edit the scenario to make it pass.
 
 ### `npm run shots` warns `emoji UNAVAILABLE`, or fails with `shots strict: FAIL (the pinned emoji font is unavailable ...)`
 

@@ -53,14 +53,14 @@ still reads its Obsidian pin.
 
 Why: while the jobs were on the PR branch (`lifecycle-part` matrix, `lifecycle` aggregate), `lifecycle` was red in 6 of
 28 unplanted runs on GitHub's `ubuntu-24.04` runners (about 202 cell-runs), each time on one of four scenarios and not
-because of the change under test: `G-S7a` twice (#331), `G-S61` twice (#254), `G-S115` cell (g) once (#237), `G-S83`
+because of the change under test: `G-S7a` twice (#331, since fixed: the harness now waits for the window's first animation frame), `G-S61` twice (#254), `G-S115` cell (g) once (#237, since fixed), `G-S83`
 `form lp` once (#332). The runners were not slower in the red runs. Over the same runs `shots-freeze` was red 0 of 29
 and `test` 0 of 17. CI has no retries, so a check that is red about one run in five for reasons unrelated to the
 change was left out.
 
-Since then `G-S115` (#237), `G-S83` (#332) and `G-S61` (#254) are fixed; `G-S7a` (#331) remains.
+Since then all four are fixed: `G-S115` (#237), `G-S83` (#332), `G-S61` (#254) and `G-S7a` (#331).
 
-To add the jobs back (#333, once the four scenarios are fixed and a sample of 40 to 60 runs of each part is clean),
+To add the jobs back (#333, once a sample of 40 to 60 runs of each part is clean),
 revert the one commit titled `ci: hold the lifecycle jobs until the flaky scenarios are fixed (#323)`. It touches only
 `.github/workflows/plugin-ci.yml`. Then make the aggregate `lifecycle` a required check, never the cells.
 
