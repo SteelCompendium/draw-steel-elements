@@ -372,6 +372,6 @@ jobs:
   # ── Lifecycle is NOT a CI job yet (GitHub #323, #333) ───────────────────────────────
   # `npm run obsidian-lifecycle` is run locally. Its two CI jobs (the `lifecycle-part` matrix and the
   # `lifecycle` aggregate) were held back: on GitHub's runners they were red in 6 of 28 runs on four flaky
-  # scenarios (G-S7a #331, G-S61 #254, G-S115 #237, G-S83 #332), and this workflow has no retries.
+  # scenarios (G-S7a #331, G-S61 #254 (fixed since), G-S115 #237, G-S83 #332), and this workflow has no retries.
   # #333 adds them back by reverting the commit that removed them. The `test` job still runs the
   # `--check-parts` drift guard, and `shots-freeze` still reads the lifecycle pin.

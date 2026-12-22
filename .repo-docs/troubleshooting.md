@@ -97,14 +97,16 @@ an id that is not a scenario, or an empty part. In CI the first sign is a red `t
 
 ### `npm run obsidian-lifecycle` fails one scenario that your change does not touch
 
-**Cause:** two scenarios have failed on GitHub's runners without a product cause and are not fixed yet (CI had the lifecycle
-jobs on a branch for a while; they were red in 6 of 28 runs, on these two and on `G-S115` (#237) and `G-S83` (#332), both
-fixed since, which is why lifecycle is not a CI job yet, #333):
+**Cause:** one scenario has failed on GitHub's runners without a product cause and is not fixed yet (CI had the lifecycle
+jobs on a branch for a while; they were red in 6 of 28 runs, on this one and on `G-S61` (#254), `G-S115` (#237) and
+`G-S83` (#332), all three fixed since, which is why lifecycle is not a CI job yet, #333):
 
 | Scenario | Part | Failure | Issue |
 |---|---|---|---|
 | `G-S7a` | 1 | `no Increase button on counter #1`, a few seconds after start | #331 |
-| `G-S61` | 4 | the recorder's disk read was torn several frames in a row | #254 |
+
+`G-S61` (part 4, #254) is fixed: do not re-run a red away, it is a result. The one known exception is a single write of the
+note that stalls for more than 1000 ms, which fails it by its catch-up cap.
 
 **Fix:** if exactly one of these fails and your change does not touch that area, run that part once more with
 `npm run obsidian-lifecycle -- --part=N/7` (N from the table) and report both results in the PR, with the issue
