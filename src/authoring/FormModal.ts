@@ -34,7 +34,7 @@ import type { DsePrefs } from '@/framework/seams/prefs';
 import type { ValidationService } from '@/framework/validation';
 import { DseModal } from '@/framework/kit/managedModal';
 import { readBlockBody } from '@/framework/blockBody';
-import { renderErrorCard } from '@/framework/errorCard';
+import { ElementStageError, renderErrorCard } from '@/framework/errorCard';
 import { emptyPrefPassthrough, extractPrefOverrides } from '@/framework/prefOverrides';
 import type { PrefPassthrough } from '@/framework/prefOverrides';
 import { claimsLegacyCollapseKeys, extractCollapseKeys, withReservedKeys } from '@/framework/chrome/collapsedKey';
@@ -59,8 +59,9 @@ function scalarToString(value: unknown): string {
 }
 
 /** SC-489: a copy of `v` with every array and plain object duplicated and every other value kept by
- *  reference. Validation's `transform`s (trim, toLowerCase) assign into their parent container, so
- *  the copy must be deep over containers -- a shallow spread would still mutate `skills[]` items and
+ *  reference. Validation's `transform`s (trim, toLowerCase) assign into their parent container, and so
+ *  does a reference lookup (GH #296: the initiative tracker's `resolveRefs` fills names and Stamina in),
+ *  so the copy must be deep over containers -- a shallow spread would still mutate `skills[]` items and
  *  `custom_skills[]` objects. Not `structuredClone` (undefined in the jest dom environment). */
 function cloneContainers<T>(v: T): T {
 	if (Array.isArray(v)) return v.map((item: unknown) => cloneContainers(item)) as T;
@@ -88,7 +89,8 @@ class FormModal extends DseModal {
 	/** What Save writes: the source plus only what the user changed. Never handed to validation. */
 	private working: Record<string, unknown> = {};
 	/** SC-489: a validated COPY of `working` (the schema's transforms applied -- `Chips` -> `chips`).
-	 *  The preview and the "Default (…)" labels parse this, as the render pipeline does; Save does not. */
+	 *  The preview and the "Default (…)" labels parse this, as the render pipeline does (the preview parses
+	 *  a copy when the element has a reference lookup, GH #296); Save does not. */
 	private checked: Record<string, unknown> = {};
 	private prefOverrides: Partial<DsePrefs> | undefined;
 	/** SC-652: the author's whole `prefs:` value (unknown keys, a non-map value), re-emitted on Save. Undefined when the block had no `prefs:` key. */
@@ -110,8 +112,12 @@ class FormModal extends DseModal {
 	private errorEl: HTMLElement | null = null;
 	private previewEl: HTMLElement | null = null;
 	private previewView: { unload(): void } | null = null;
-	/** The slot of the preview render that is on show right now (null while the preview is empty). */
+	/** The slot of the latest preview render whose view was created and registered, its lookup still running or not
+	 *  (null otherwise). */
 	private previewSlot: HTMLElement | null = null;
+	/** The last Error slip written to the console (its name and message), so one that repeats on every keystroke is
+	 *  logged once; cleared when a render creates its view. A thrown non-Error is logged every time. */
+	private lastPreviewSlip = '';
 	private saveHandle: { setDisabled(disabled: boolean): void } | null = null;
 
 	/** SC-552: where the block was when the form opened (null: the host cannot pin, e.g. the sidebar panel). */
@@ -384,8 +390,8 @@ class FormModal extends DseModal {
 	 *  Save stays off, while one that accepts an empty body (montage, project) stays saveable.
 	 *  Not mirrored: popping `prefs:` / the reserved collapse keys (they stay in the data; they can
 	 *  not turn a null into an object; the field form DOES pop them at open, and the raw box is
-	 *  written back verbatim, so the lines stay either way), schema validation and reference
-	 *  resolution. */
+	 *  written back verbatim, so the lines stay either way) and schema validation. Reference
+	 *  resolution is not part of the Save check either; the preview runs it on this model (GH #296). */
 	private parseRaw(): unknown {
 		const { rawData, bodySource } = readBlockBody(this.def, this.rawText);
 		let model: unknown;
@@ -463,29 +469,30 @@ class FormModal extends DseModal {
 			this.lifecycle.removeChild(this.previewView as never);
 			this.previewView = null;
 		}
-		// Drops the previous keystroke's slot from the page (SC-510). A mount of it that is still running
-		// (a reference lookup reads a file) keeps writing, but only into that slot, which nobody can see.
+		// Drops the previous keystroke's slot from the page (SC-510). A mount still running for it keeps writing, but only
+		// into that slot, which nobody can see; a lookup still running for it finishes its reads, and its result is dropped.
 		this.previewEl.empty();
 		this.previewSlot = null;
-		// The mount path below sets it again. Left on an emptied preview, the "Read-only" badge (absolutely
-		// positioned top-right of a 0-height box) would sit over the end of the error line under it (SC-493 r2).
+		// The mount sets it again. Left on an emptied preview, the "Read-only" badge (absolutely positioned top-right of
+		// a 0-height box) would sit over the end of the error line under it (SC-493 r2).
 		this.previewEl.removeAttribute('data-dse-readonly');
 		if (this.saveDisabled) return;
+		const resolveRefs = this.def.resolveRefs;
 		try {
-			const model = this.rawMode ? this.parseRaw() : this.def.parse(this.checked, this.currentBody());
+			// GH #296: a reference lookup fills the model in place (the initiative tracker writes statblock names and
+			// Stamina into it), so on the field form it gets a model parsed from a copy, and the lookup leaves `checked`
+			// as it was. The raw box needs no copy: parseRaw reads its text afresh each time.
+			const model = this.rawMode
+				? this.parseRaw()
+				: this.def.parse(resolveRefs ? cloneContainers(this.checked) : this.checked, this.currentBody());
 			// Critical 2: the preview must NEVER become a second write path. Mount with a
 			// PREVIEW host — canPersist: false (most elements, e.g. stamina-bar, already
 			// gate their own click-to-edit affordance on this and simply won't attach a
 			// listener) AND replaceSource stubbed to resolve false (belt and braces, for
-			// any element that doesn't gate). The pipeline's own data-dse-readonly badge
-			// (styles-source.css) is stamped by hand because the preview bypasses
-			// ElementPipeline.run entirely — this IS the correct, honest affordance per
-			// the explicit-read-only-indication rule.
-			this.previewEl.setAttribute('data-dse-readonly', 'true');
+			// any element that doesn't gate).
 			// SC-510: every render mounts into its OWN slot inside the preview box, and the host's containerEl is
-			// that slot too. The box keeps the badge attribute; the slot is what the next keystroke throws away.
+			// that slot too. The box carries the badge attribute; the slot is what the next keystroke throws away.
 			const slot = this.previewEl.createDiv({ cls: 'dse-form__preview-slot' });
-			this.previewSlot = slot;
 			const previewHost: BlockHost = {
 				mode: this.cx.host.mode,
 				sourcePath: this.cx.host.sourcePath,
@@ -498,20 +505,71 @@ class FormModal extends DseModal {
 			};
 			const previewCx: RenderContext = { ...this.cx, host: previewHost, mode: previewHost.mode };
 			const view = this.def.createView(previewCx);
-			this.lifecycle.addChild(view); // torn down with the modal / next revalidate (F1 §4.5)
+			// set first: addChild registers the view, then loads it, so one whose load slips is still removed next render
 			this.previewView = view;
-			// A mount that rejects (an element that cannot read what a reference points at) must not escape as an
-			// unhandled promise rejection. It is drawn as the same error card the real card shows for that body, but
-			// only if this slot is still the one on show: a superseded render's late failure touches nothing. The
-			// card replaces the "Read-only" badge for as long as it is up (the badge would sit over the card's text,
-			// the SC-493 r2 lesson); the next render sets the badge again.
-			view.mount(slot, model).catch((error: unknown) => {
-				if (this.previewSlot !== slot) return;
-				renderErrorCard(slot, this.def, error);
-				this.previewEl?.removeAttribute('data-dse-readonly');
-			});
-		} catch {
-			// A parse/mount slip in the preview must never break the form.
+			this.lifecycle.addChild(view); // torn down with the modal / next revalidate (F1 §4.5)
+			this.previewSlot = slot; // only once the view exists: a createView slip leaves no slot that looks live
+			this.lastPreviewSlip = '';
+			// A late result (a lookup or a mount that settles after a newer keystroke's render, or after the form
+			// closed) touches nothing.
+			const isShown = (): boolean => !this.closed && this.previewSlot === slot;
+			// The pipeline's own data-dse-readonly badge (styles-source.css) is stamped by hand because the
+			// preview bypasses ElementPipeline.run entirely — this IS the correct, honest affordance per the
+			// explicit-read-only-indication rule. It is stamped as the mount starts, so it never sits on an
+			// empty box while a lookup runs.
+			const mount = (data: unknown): Promise<void> => {
+				this.previewEl?.setAttribute('data-dse-readonly', 'true');
+				return view.mount(slot, data);
+			};
+			// A failed lookup or a mount that rejects (an element that cannot read a file it renders) must not escape as
+			// an unhandled promise rejection. It is drawn as the same error card the real card shows for that body. The
+			// card replaces the "Read-only" badge for as long as it is up (the badge would sit over the card's text, the
+			// SC-493 r2 lesson); the next render sets the badge again.
+			const failed = (error: unknown): void => {
+				if (!isShown()) return;
+				try {
+					this.previewEl?.removeAttribute('data-dse-readonly');
+					slot.empty(); // whatever a mount drew before it failed
+					renderErrorCard(slot, this.def, error); // an unstaged error is drawn as a render error, as on the live card
+				} catch (drawError) {
+					// the card itself could not be drawn: say so in the console, with the failure it was for
+					console.error('Draw Steel Elements: the form preview could not show its error card:', drawError, error);
+				}
+			};
+			if (resolveRefs) {
+				// GH #296: the live card runs the element's reference lookup between parse and mount and mounts what it
+				// returns (pipeline.ts `prepareModel`), so the preview does too, or a linked creature previews as
+				// "undefined #1" with 0 Stamina. It runs on every keystroke, as a live re-render's does (a superseded
+				// lookup still finishes its reads; only its result is dropped), and the preview stays empty until it
+				// settles. A lookup that fails, thrown or rejected, is staged "reference" like the pipeline's; the wrap
+				// sits on the lookup alone, so a mount error keeps its own stage. A mount that throws inside the `.then`
+				// rejects the chain, so it reaches `failed` as in the other branch. `call` keeps a method's `this`.
+				Promise.resolve()
+					.then((): Promise<unknown> => resolveRefs.call(this.def, model, this.cx.refs))
+					.catch((cause: unknown) => {
+						throw cause instanceof ElementStageError ? cause : new ElementStageError('reference', cause);
+					})
+					.then((resolved) => (isShown() ? mount(resolved) : undefined))
+					.catch(failed);
+			} else {
+				try {
+					// The mount starts in this call; Promise.resolve wraps what it returns, so a mount that returns no promise is not a failure.
+					Promise.resolve(mount(model)).catch(failed);
+				} catch (error) {
+					failed(error); // a mount that throws before it returns its promise
+				}
+			}
+		} catch (error) {
+			// A parse, createView or addChild slip must never break the form (mount and lookup failures are drawn by
+			// `failed`). It empties the preview, leaving no orphan slot, and is logged once while it repeats.
+			this.previewEl.empty();
+			// an Error by name and message; anything else is always logged (its String() may not tell two apart) and
+			// leaves the last key as it was
+			const slip = error instanceof Error ? `${error.name}: ${error.message}` : null;
+			if (slip === null || slip !== this.lastPreviewSlip) {
+				if (slip !== null) this.lastPreviewSlip = slip;
+				console.error('Draw Steel Elements: the form preview could not render:', error);
+			}
 		}
 	}
 
