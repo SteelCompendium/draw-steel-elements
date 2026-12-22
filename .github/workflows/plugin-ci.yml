@@ -369,9 +369,138 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # ── Lifecycle is NOT a CI job yet (GitHub #323, #333) ───────────────────────────────
-  # `npm run obsidian-lifecycle` is run locally. Its two CI jobs (the `lifecycle-part` matrix and the
-  # `lifecycle` aggregate) were held back: on GitHub's runners they were red in 6 of 28 runs on four flaky
-  # scenarios (G-S7a #331, G-S61 #254 (fixed since), G-S115 #237, G-S83 #332), and this workflow has no retries.
-  # #333 adds them back by reverting the commit that removed them. The `test` job still runs the
-  # `--check-parts` drift guard, and `shots-freeze` still reads the lifecycle pin.
+  # ── Real-Obsidian lifecycle gate (GitHub #323) ───────────────────────────────────
+  # `npm run obsidian-lifecycle` drives a real Obsidian through the 64 block-write-lifecycle scenarios jest
+  # cannot reproduce (about 35 min serial, so seven parallel jobs: one per part of the table in
+  # visual-harness/lifecycle-parts.mjs). The matrix holds part NUMBERS only, never scenario ids: the harness
+  # checks on every run that each scenario is in exactly one part, and `--part=N/7` exits 2 when 7 is not the
+  # table's length, so adding a part makes every cell red until the YAML is updated instead of skipping anything.
+  #
+  # The Obsidian under test is the one pinned in visual-harness/obsidian-lifecycle.pin.mjs (the newest PUBLIC
+  # release; a contributor's local run gets the same one). The harness downloads it through obsidian-launcher
+  # into $OBSIDIAN_CACHE and starts it with --no-sandbox (the launcher's chrome-sandbox is not setuid and this
+  # image restricts unprivileged user namespaces), so there is no sandbox workaround in this file.
+  #
+  # NO RETRIES, as for e2e: a red cell stays red until its log is read. A `FAIL:` line in it is a failed scenario
+  # (exit 1). An `OBSIDIAN-LIFECYCLE environment:` line with no `done:` line is exit 2, the run could not be set up
+  # (the download, Xvfb or Obsidian, or no first animation frame within 30 s of the plugin loading, #331): also red.
+  lifecycle-part:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7]
+    # Same group rule as e2e, plus the part: without it the seven cells of one run would cancel each other.
+    concurrency:
+      group: lifecycle-${{ matrix.part }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    # The longest part is about 6.5 min locally. 15 on the step leaves room for a cold Obsidian download and a slow
+    # runner, and keeps a hung Obsidian from skipping the upload step below (a job timeout would cancel it).
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The pin is read from the file the harness reads, and the obsidian-launcher version from the installed
+      # package (a launcher upgrade that changes the cache layout must not restore the old tree), both into the
+      # cache key. A directory of its own, not e2e's: e2e's key is immutable and holds 1.14.4 and a chromedriver.
+      - name: Resolve pinned Obsidian version and cache dir
+        id: pin
+        run: |
+          node --input-type=module -e "import { LIFECYCLE_OBSIDIAN as p } from './visual-harness/obsidian-lifecycle.pin.mjs'; console.log('app=' + p.app); console.log('installer=' + p.installer);" >> "$GITHUB_OUTPUT"
+          launcher="$(node -p "JSON.parse(require('fs').readFileSync('node_modules/obsidian-launcher/package.json','utf8')).version")"
+          if [ -z "$launcher" ]; then
+            echo "::error::could not read the obsidian-launcher version"
+            exit 1
+          fi
+          echo "launcher=$launcher" >> "$GITHUB_OUTPUT"
+          echo "OBSIDIAN_CACHE=$HOME/.cache/dse-lifecycle-obsidian" >> "$GITHUB_ENV"
+
+      # ~365 MB (installer + asar). Restore and save are separate steps so a red run still saves it.
+      - name: Restore Obsidian download cache
+        id: obsidian-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.OBSIDIAN_CACHE }}
+          key: dse-lifecycle-obsidian-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.app }}-${{ steps.pin.outputs.installer }}-launcher-${{ steps.pin.outputs.launcher }}
+
+      # `npm run obsidian-lifecycle` builds main.js itself and starts its own private Xvfb (preinstalled).
+      # TMPDIR: the harness keeps its scratch dir (vault + FAIL screenshots) when a scenario fails; under the
+      # runner temp dir it can be found and uploaded. `shell: bash` so that `tee` does not hide the exit code.
+      - name: Lifecycle scenarios (real Obsidian), part ${{ matrix.part }} of 7
+        id: lifecycle
+        timeout-minutes: 15
+        shell: bash
+        env:
+          TMPDIR: ${{ runner.temp }}/lifecycle
+        run: |
+          mkdir -p "$TMPDIR"
+          npm run obsidian-lifecycle -- --part=${{ matrix.part }}/7 2>&1 | tee "$RUNNER_TEMP/lifecycle-part${{ matrix.part }}.log"
+
+      # Save only a COMPLETE download (a red run can stop mid-download and the key is immutable), and only from
+      # part 1: on a cold key all seven cells download, and seven saves of one immutable key leave six "Cache save
+      # failed." warning annotations. Every cell still restores.
+      - name: Check the Obsidian download is complete
+        id: obsidian-complete
+        if: ${{ !cancelled() && matrix.part == 1 && steps.obsidian-cache.outputs.cache-hit != 'true' }}
+        env:
+          APP: ${{ steps.pin.outputs.app }}
+          INSTALLER: ${{ steps.pin.outputs.installer }}
+        run: |
+          c="$OBSIDIAN_CACHE"
+          if [ ! -d "$c" ]; then
+            # The harness exited before it downloaded anything (the part-table guard, a failed build, a usage error):
+            # there is nothing to save and nothing incomplete, so no annotation (the step that failed says why).
+            echo "nothing was downloaded; not saving the cache"
+          elif [ -x "$c/obsidian-installer/linux-x64/Obsidian-$INSTALLER/obsidian" ] \
+             && [ -f "$c/obsidian-app/obsidian-$APP.asar" ]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Obsidian download cache is incomplete; not saving it"
+          fi
+
+      - name: Save Obsidian download cache
+        if: ${{ !cancelled() && steps.obsidian-complete.outputs.complete == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.OBSIDIAN_CACHE }}
+          key: dse-lifecycle-obsidian-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.app }}-${{ steps.pin.outputs.installer }}-launcher-${{ steps.pin.outputs.launcher }}
+
+      # A failing scenario leaves its FAIL screenshot in <scratch>/shots/ (the harness prints `temp dir kept`);
+      # the log carries the FAIL lines. The name carries the run attempt (artifacts are immutable per name).
+      - name: Upload failure evidence
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifecycle-out-part${{ matrix.part }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/lifecycle-part${{ matrix.part }}.log
+            ${{ runner.temp }}/lifecycle/dse-obsidian-lifecycle-*/shots/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # THE check to make required for the lifecycle gate: the matrix cells are named after the part numbers
+  # (`lifecycle-part (3)`), which change with the number of parts, so a required check on a cell would be
+  # orphaned by adding a part. This job fails unless every cell succeeded (`always()`: a skipped or cancelled
+  # cell must fail it, not skip it, and a skipped required check counts as passing).
+  lifecycle:
+    needs: lifecycle-part
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Every lifecycle part succeeded
+        env:
+          RESULT: ${{ needs.lifecycle-part.result }}
+        run: |
+          echo "lifecycle-part: $RESULT"
+          [ "$RESULT" = "success" ]
