@@ -18,7 +18,7 @@ describe('conditions-modal: opening it from the tracker', () => {
 		const root = dse.block(INIT);
 		await dse.expectNoWrite(CONDITIONS, async () => {
 			const modal = await openFrom(root, 'hero');
-			expect(await modal.root.$('.dse-modal__title-text').getProperty('textContent')).toBe('Conditions'); // the Steel theme upper-cases it on screen
+			expect(await modal.root.$('.dse-modal__title-text').getProperty('textContent')).toBe('Alice Alpha - Conditions'); // #240: names the hero; the Steel theme upper-cases it on screen
 			expect(await modalRows()).toEqual([
 				{ name: 'Bleeding', custom: false, badges: [], editorOpen: false },
 				{ name: 'Dazed', custom: false, badges: ['EoT', 'glow'], editorOpen: false },
@@ -36,6 +36,7 @@ describe('conditions-modal: opening it from the tracker', () => {
 		const root = dse.block(INIT);
 		await dse.expectNoWrite(CONDITIONS, async () => {
 			const modal = await openFrom(root, 'creature');
+			expect(await modal.root.$('.dse-modal__title-text').getProperty('textContent')).toBe('Ogre #1 - Conditions'); // #240: the instance, as its row names it
 			expect(await modalRows()).toEqual([
 				{ name: 'Grabbed', custom: false, badges: [], editorOpen: false },
 				{ name: 'Prone', custom: false, badges: ['Save Ends'], editorOpen: false },

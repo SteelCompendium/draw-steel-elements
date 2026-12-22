@@ -206,6 +206,19 @@ describe('D7 Task 2/SC-186: "+ add condition" opens ConditionsModal with a plain
 		document.querySelectorAll('.dse-modal').forEach((el) => el.remove());
 	});
 
+	test('#240: the panel\'s window names no owner and keeps the plain "Conditions" title', async () => {
+		const { root } = await renderConditions();
+		addBtn(root)!.click();
+		const modalEl = document.body.lastElementChild as HTMLElement;
+		try {
+			expect(modalEl.classList.contains('dse-modal')).toBe(true);
+			expect(modalEl.querySelector('.dse-modal__title')?.textContent).toBe('Conditions');
+		} finally {
+			modalEl?.querySelector<HTMLElement>('[data-dse-control="cond.done"]')?.click();
+		}
+		expect(document.querySelectorAll('.dse-modal')).toHaveLength(0);
+	});
+
 	test('source hygiene: panel.ts never references Hero/CreatureInstance/isHero as a TYPE (only the ConditionHolder superset)', () => {
 		const src = fs.readFileSync(path.join(__dirname, '../../../src/elements/conditions/panel.ts'), 'utf8');
 		expect(src).not.toMatch(/[:<]\s*(Hero|CreatureInstance)\b/);

@@ -150,6 +150,13 @@ function isQuickAddDraft(s: unknown): s is QuickAddDraft {
 	return !!c && (c.field === 'amount' || c.field === 'label') && typeof c.start === 'number' && typeof c.end === 'number';
 }
 
+/** How the tracker names one creature instance ("Ogre #2"). Its roster cell, its detail row and (#240) the
+ *  titles of its Stamina and Conditions windows all use it, so a window names the creature the way the row
+ *  that opened it does. */
+function instanceName(creature: Creature, instance: CreatureInstance): string {
+	return `${creature.name} #${instance.id}`;
+}
+
 const QUICKADD_AMOUNT = 'init.malice.quickadd.amount';
 const QUICKADD_LABEL = 'init.malice.quickadd.label';
 
@@ -2015,8 +2022,8 @@ export class InitiativeView extends ElementView<EncounterData> {
 				// the hover tooltip at all (round 3's separate setTooltip() call was
 				// silently overwritten by the very next aria-label write and shipped a
 				// no-op). aria-pressed still carries the state to AT independently.
-				const label = `Select ${creature.name} #${instance.id}`;
-				const selectedLabel = `Selected — ${creature.name} #${instance.id}`;
+				const label = `Select ${instanceName(creature, instance)}`;
+				const selectedLabel = `Selected — ${instanceName(creature, instance)}`;
 
 				let cellEl: HTMLElement;
 				if (this.canWrite) {
@@ -2243,7 +2250,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 		this.renderPortrait(imageEl, 'enemy', creature.image ?? null, creature.name);
 
 		// Middle: Creature Info
-		const name = `${creature.name} #${instance.id}`;
+		const name = instanceName(creature, instance);
 		const infoEl = container.createDiv({ cls: 'dse-init__info' });
 		const nameEl = infoEl.createDiv({ cls: 'dse-init__name', text: name });
 		// SC-183 r3 — THE change-captain affordance. On the opened creature's name line:
@@ -2397,7 +2404,8 @@ export class InitiativeView extends ElementView<EncounterData> {
 				this.cx.app,
 				staminaBar,
 				false,
-				creature.name,
+				// #240: the instance number too, so two Ogres' windows can be told apart.
+				instanceName(creature, instance),
 				() => {
 					staminaBar.updateCreature(instance);
 					this.updateStaminaDisplay(staminaEl, instance, creature);
@@ -2535,8 +2543,12 @@ export class InitiativeView extends ElementView<EncounterData> {
 	): void {
 		conditionsEl.empty();
 		conditionsEl.createSpan({ cls: 'dse-init__state', attr: { 'data-state': 'none' } });
-		this.buildConditionIcons(conditionsEl, character, owner, () =>
-			this.buildConditionRow(conditionsEl, rowEl, character, owner, creature, group),
+		this.buildConditionIcons(
+			conditionsEl,
+			character,
+			owner,
+			() => this.buildConditionRow(conditionsEl, rowEl, character, owner, creature, group),
+			this.conditionOwnerName(character, creature),
 		);
 		this.refreshRowState(rowEl, character, creature, group);
 	}
@@ -2549,13 +2561,15 @@ export class InitiativeView extends ElementView<EncounterData> {
 		 *  to the pre-r2 behaviour (empty + rebuild the icons alone); the tracker rows
 		 *  pass the whole conditions row, so the state chip survives an add/remove. */
 		rebuild?: () => void,
+		/** #240: who the conditions belong to, as the row names them (the hero's name, or "Ogre #2"), for the Conditions window's title. */
+		ownerName?: string,
 	): void {
 		const conditions = character.conditions || [];
 		const rerender =
 			rebuild ??
 			((): void => {
 				container.empty();
-				this.buildConditionIcons(container, character, owner);
+				this.buildConditionIcons(container, character, owner, undefined, ownerName);
 			});
 
 		// D7 Task 1 (spec §2.1/§2.3): the per-entry icon rendering (interactive
@@ -2613,16 +2627,31 @@ export class InitiativeView extends ElementView<EncounterData> {
 				control: 'init.cond.add',
 				onClick: () => {
 					this.openModal(
-						new ConditionsModal(this.cx.app, character, this.conditionManager, (updated) => {
-							character.conditions = updated;
-							rerender();
-							void this.persist();
-						}),
+						new ConditionsModal(
+							this.cx.app,
+							character,
+							this.conditionManager,
+							(updated) => {
+								character.conditions = updated;
+								rerender();
+								void this.persist();
+							},
+							ownerName,
+						),
 					);
 				},
 			},
 			owner,
 		).buttonEl.addClass('dse-cond--add');
+	}
+
+	/** #240: the name a row's Conditions window is titled with: the hero's name, or the creature instance's ("Ogre #2").
+	 *  Creature rows always pass their creature; with none, the window keeps the plain "Conditions" title. */
+	private conditionOwnerName(character: Hero | CreatureInstance, creature?: Creature): string | undefined {
+		// `String()`: a YAML `name: 300` is a number at runtime, whatever the type says (as in MinionStaminaPoolModal's squadNameKey).
+		// The tracker refuses a hero with no name, so this is never "undefined".
+		if (this.isHero(character)) return String(character.name);
+		return creature ? instanceName(creature, character) : undefined;
 	}
 
 	/** SC-393: the "Stamina not set" record of the entry `character` belongs to (the hero itself, or its creature). */

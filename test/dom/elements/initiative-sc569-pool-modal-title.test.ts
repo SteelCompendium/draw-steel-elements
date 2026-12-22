@@ -89,7 +89,7 @@ describe('SC-569 the pool modal title, through the real tracker', () => {
 		expect(cellKeys(root)).toEqual(['0-1', '0-2', '1-1', '2-1', '2-2']);
 		expect(titleFromCell(root, '0-1')).toBe('River - Flow (squad 1) - Minion Stamina Pool');
 		expect(titleFromCell(root, '0-2')).toBe('River - Flow (squad 1) - Minion Stamina Pool');
-		expect(titleFromCell(root, '1-1')).toBe('Boss Stamina'); // the captain opens the creature stamina modal, not a pool
+		expect(titleFromCell(root, '1-1')).toBe('Boss #1 Stamina'); // the captain opens the creature stamina modal, not a pool; #240 names the instance
 		expect(titleFromCell(root, '2-1')).toBe('River - Flow (squad 2) - Minion Stamina Pool');
 		expect(titleFromCell(root, '2-2')).toBe('River - Flow (squad 2) - Minion Stamina Pool');
 	});

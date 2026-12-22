@@ -16,12 +16,14 @@
 //     list after every mutation. There is no staged tray and no Cancel; the footer is a
 //     single Done. The list IS the state.
 //
-// Constructor: (app, holder, conditionManager, onChange) — `holder` mirrors the legacy
+// Constructor: (app, holder, conditionManager, onChange, ownerName?) — `holder` mirrors the legacy
 // ConditionHolder contract (recon delta 7, EncounterData.ts) so both existing entry
-// points keep working unmodified: ds-conditions' standalone panel hands a minimal
+// points keep working: ds-conditions' standalone panel hands a minimal
 // `{conditions}` holder (elements/conditions/panel.ts), and the initiative tracker hands
 // a real `Hero | CreatureInstance` (elements/initiative/view.ts) — both structurally
 // satisfy `ConditionHolder`.
+// #240: the tracker also passes `ownerName` (the row's name, "Ogre #2"), and the title
+// becomes "<owner> - Conditions"; the panel passes none and keeps "Conditions".
 //
 // THE CLOBBERING FIX (by construction): the old CustomizeConditionModal wrote BOTH the
 // color input and the effect <select> back unconditionally on Save, so an EoT/Save-Ends/
@@ -109,6 +111,8 @@ export class ConditionsModal extends DseModal {
 	private holder: ConditionHolder;
 	private mgr: ConditionManager;
 	private onChangeCb: (conditions: Condition[]) => void;
+	/** #240: "<owner> - Conditions" for a non-blank owner name ("Ogre #2 - Conditions"), else "Conditions". */
+	private readonly windowTitle: string;
 	private conditions: Condition[];
 	private openEditorIndex: number | null = null;
 	private addOpen = false;
@@ -127,18 +131,22 @@ export class ConditionsModal extends DseModal {
 		holder: ConditionHolder,
 		conditionManager: ConditionManager,
 		onChange: (conditions: Condition[]) => void,
+		ownerName?: string,
 	) {
 		super(app);
 		this.holder = holder;
 		this.mgr = conditionManager;
 		this.onChangeCb = onChange;
+		// A blank name (a hero written as `name: " "`) names no one: the plain title.
+		const owner = ownerName?.trim();
+		this.windowTitle = owner ? `${owner} - Conditions` : 'Conditions';
 		this.conditions = (holder.conditions ?? []).map((entry) =>
 			typeof entry === 'string' ? { key: entry } : { ...entry },
 		);
 	}
 
 	onOpen(): void {
-		this.setDseTitle('Conditions');
+		this.setDseTitle(this.windowTitle);
 		(this.modalEl ?? this.containerEl).addClass('dse-condal-modal');
 
 		this.listEl = this.body.createDiv({ cls: 'dse-condal__list' });

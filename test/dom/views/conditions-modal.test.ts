@@ -86,6 +86,22 @@ describe('SC-186: ConditionsModal — DOM shape', () => {
 		expect(container.querySelector('.dse-modal__body .dse-condal__addwrap')).not.toBeNull();
 	});
 
+	test('#240: an owner name puts who the conditions belong to in the title; a blank one is no name', () => {
+		const app = new App() as any;
+		const titleFor = (ownerName?: string): string | null => {
+			const modal = new ConditionsModal(app, { conditions: [] }, new ConditionManager(), jest.fn(), ownerName);
+			modal.open();
+			try {
+				return ((modal as any).containerEl.querySelector('.dse-modal__title') as HTMLElement).textContent;
+			} finally {
+				modal.close();
+			}
+		};
+		expect(titleFor('Ogre #2')).toBe('Ogre #2 - Conditions');
+		expect(titleFor('  ')).toBe('Conditions');
+		expect(titleFor()).toBe('Conditions');
+	});
+
 	test('the list is role="list" with an accessible label; each row is role="listitem"', () => {
 		const { container } = makeModal(['bleeding', 'slowed']);
 		const list = container.querySelector('.dse-condal__list') as HTMLElement;
