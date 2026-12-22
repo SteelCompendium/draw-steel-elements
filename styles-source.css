@@ -1952,6 +1952,17 @@ code.dsa {
 .dse-sedit__apply-input {
 	width: 60px;
 }
+/* GH #239: in a narrow window (420 px, with some fonts) the minion pool window's Apply row (two amount fields
+   and Apply Damage) is wider than the window's content box, so it wraps between its parts instead of cutting
+   the button off. Each word stays whole ("damage to" is one part: the row's words are its direct <span>
+   children), so a window narrower than the widest single part still overflows. The stamina editor's row does
+   not take this modifier. */
+.dse-sedit__apply-row--wraps {
+	flex-wrap: wrap;
+}
+.dse-sedit__apply-row--wraps > span {
+	white-space: nowrap;
+}
 /* Stacked full-width panel buttons (Damage/Healing/Kill/Full Heal/Spend Recovery);
    the pool modal's inline Apply-Damage button (in the apply ROW) is not stacked. */
 .dse-sedit__btn {
