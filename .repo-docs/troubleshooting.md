@@ -97,15 +97,14 @@ an id that is not a scenario, or an empty part. In CI the first sign is a red `t
 
 ### `npm run obsidian-lifecycle` fails one scenario that your change does not touch
 
-**Cause:** four scenarios have failed on GitHub's runners without a product cause (CI had the lifecycle jobs on a branch
-for a while; they were red in 6 of 28 runs, which is why lifecycle is not a CI job yet, #333):
+**Cause:** two scenarios have failed on GitHub's runners without a product cause and are not fixed yet (CI had the lifecycle
+jobs on a branch for a while; they were red in 6 of 28 runs, on these two and on `G-S115` (#237) and `G-S83` (#332), both
+fixed since, which is why lifecycle is not a CI job yet, #333):
 
 | Scenario | Part | Failure | Issue |
 |---|---|---|---|
 | `G-S7a` | 1 | `no Increase button on counter #1`, a few seconds after start | #331 |
 | `G-S61` | 4 | the recorder's disk read was torn several frames in a row | #254 |
-| `G-S115` cell (g) | 7 | a `+` in a hover preview is refused | #237 |
-| `G-S83` `form lp` | 5 | the pointer never hits the hover Edit button | #332 |
 
 **Fix:** if exactly one of these fails and your change does not touch that area, run that part once more with
 `npm run obsidian-lifecycle -- --part=N/7` (N from the table) and report both results in the PR, with the issue

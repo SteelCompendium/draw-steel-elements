@@ -58,6 +58,8 @@ because of the change under test: `G-S7a` twice (#331), `G-S61` twice (#254), `G
 and `test` 0 of 17. CI has no retries, so a check that is red about one run in five for reasons unrelated to the
 change was left out.
 
+Since then `G-S115` (#237) and `G-S83` (#332) are fixed; `G-S7a` (#331) and `G-S61` (#254) remain.
+
 To add the jobs back (#333, once the four scenarios are fixed and a sample of 40 to 60 runs of each part is clean),
 revert the one commit titled `ci: hold the lifecycle jobs until the flaky scenarios are fixed (#323)`. It touches only
 `.github/workflows/plugin-ci.yml`. Then make the aggregate `lifecycle` a required check, never the cells.
