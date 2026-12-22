@@ -30,6 +30,9 @@
 // `--print-lines` only prints ready-to-paste `<sha256>  <name>` lines for the maintainer to review.
 // See the dse-verify skill, "Freeze semantics".
 //
+// #330: FROZEN_CLASS lives in frozen-class.mjs, next to the helpers a full `npm run shots` uses to clear the
+// frozen-class PNGs earlier runs left in shots/. This gate only reads those PNGs and never deletes anything.
+//
 // Usage: node visual-harness/freeze/check.mjs [--shots-dir=<dir>] [--baseline=<file>]
 //          [--allow-missing] [--print-lines] [--collect=<dir>]
 //   --print-lines  summary goes to stderr; stdout carries only the lines for mismatched + unbaselined files
@@ -38,8 +41,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { FROZEN_CLASS } from './frozen-class.mjs';
 
-export const FROZEN_CLASS = /--steel-(print|realprint)\.png$/;
+export { FROZEN_CLASS };
 
 /** Baseline text -> Map(name -> lowercase sha256). Throws on a malformed line or a duplicated name. */
 export function parseBaseline(text) {
