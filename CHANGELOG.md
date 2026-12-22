@@ -1,6 +1,60 @@
 # Changelog
 
-## Unreleased
+## 7.0.4
+
+Most of the fixes below come from community contributors LegendaryGatz and hunkyukang. Thank you.
+
+- [FIX] **Compendium sync: "Move old compendium to trash" waits for the download** (#268).
+  Before: the old folder went to `.trash` before the new release was downloaded, so if the download failed you were left with no compendium in place.
+  Now: the folder moves only once the new release has been downloaded and read. If that fails, your folder stays where it is. If the folder changes during the download, nothing is moved or synced and a notice asks you to run Sync again.
+
+- [FIX] **Sync: a compendium folder whose old-layout files are all blocked syncs again** (#271).
+  Before: if every pre-7.0.0 file already had a file at its 7.0.0 path, Sync said "nothing to migrate" and stopped, every time.
+  Now: the Notice says how many old files stay where they are and why, and Sync carries on. The move is offered again once one of those files can move.
+
+- [FIX] **Migration window: no longer promises automatic link updates when Obsidian's "Automatically update internal links" is off** (#274).
+  Before: the window said Obsidian would update links automatically, and the summary said links were updated, even when they were not.
+  Now: it names the setting, warns that "Do not update" breaks links written with a folder path, and its summary reports only the links you agreed to update.
+
+- [FIX] **Stamina bars and projects keep the extra keys you add to the block** (#264).
+  Before: a key of your own, such as `note_to_self: …`, was deleted from the note the next time the bar or the project saved.
+  Now: it is kept, with its value. Your own keys are written after the block's keys, in the order you wrote them.
+
+- [FIX] **Montage: a logged action typed with the wrong kind of value is no longer deleted from the note** (#244).
+  Before: an action you typed by hand with `round: "2"`, `hero: 5` or `result: 5` was deleted the next time the montage saved, and so was a `skill:` or `note:` that was a number. If `entries:` wasn't a list, every action was deleted.
+  Now: a round in quotes counts as that number and a number as a skill or note is shown as text. An action the board can't read is left off the board but stays in the note as you typed it, until you use Reset progress or Clear all.
+
+- [FIX] **Clicking into a counter's number box and away no longer changes the number** (#257).
+  Before: if the saved number was outside the counter's limits, such as 25 with a maximum of 20, clicking into the box and away, or pressing Enter, saved 20. Typing `-0` saved `-0`.
+  Now: a number you didn't change stays as it is. A number you type is still kept inside the limits, and `-0` is saved as 0.
+
+- [FIX] **A hero block whose lines are all indented no longer breaks when it saves** (#255).
+  Before: if every line of a `ds-hero` block was indented, the first change that saved turned it into an error card until you fixed the note by hand.
+  Now: the change is saved at the same indent as the rest of the block.
+
+- [FIX] **Initiative tracker: a minion squad made by the encounter builder gets its "With Captain" Stamina bonus** (#298).
+  Before: a squad written as a minion with a `statblock:` and a captain never got the statblock's "With Captain" bonus, so its Stamina pool was too low (28 where it should be 36).
+  Now: the bonus is added when the tracker loads the squad, and again after Reset encounter. A pool you have already saved or damaged is left as it is.
+
+- [FIX] **Initiative tracker: a captain can name a minion squad that has only a `statblock:`** (#129, #297).
+  Before: a `captain_of` naming a minion whose name came from its statblock was refused with "names a 'captain_of' minion ... that is not in this group".
+  Now: the name the statblock gives is used, and the captain's "With Captain" Stamina bonus is added to the pool.
+
+- [FIX] **Initiative tracker: the Edit form's preview looks up statblocks like the live card** (#296).
+  Before: linked creatures showed wrong Stamina (`0/28 … Dying`, a captain at `0/0`) and statblock-named creatures showed as "undefined #1".
+  Now: the preview shows the same names and numbers as the card in your note.
+
+- [FIX] **Minion pool window: the Apply Damage button is no longer cut off in a narrow window** (#239).
+  Before: at about 420 px wide, the Apply row ran past the window's edge and hid the Apply Damage button.
+  Now: the row wraps and the button moves to a second line.
+
+- [FIX] **"Edit Recoveries with a popover" reaches blocks that are already open** (#241).
+  Before: after you changed the setting, a stamina bar or hero sheet already on screen kept the old behavior until you reopened the note.
+  Now: the change applies straight away. Turning the setting off also closes an open popover.
+
+- [FIX] **A block sent to the sidebar reads `style:` the same way as before it was sent** (#201).
+  Before: after "Send block to sidebar", a `style:` typed with capitals, such as `style: Chips` on a skills block, was ignored and the default style was drawn.
+  Now: capitals make no difference, in the sidebar or in the note.
 
 - [FIX] **On Obsidian 1.16, + / - and the edit form's Save work in the hover preview of a heading of a note that mixes Windows and Unix line endings** (#287).
   Before: on Obsidian 1.16, when a note had a heading line with a Windows (CRLF) line ending and, under it, an empty line with a Unix (LF) line ending, pressing + or - on a counter in the hover preview of that heading (or saving its edit form) did nothing and showed "changed on disk first", although nothing had changed.
