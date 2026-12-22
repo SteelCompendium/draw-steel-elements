@@ -1575,6 +1575,10 @@ async function gs77Trial(t, { SRC, HOST, mode, plus, from = 'Twin', to = 'Edited
  * A card taller than the preview (the tracker) is aimed at its visible top. Obsidian's own "Update Available" Notice is not in the way
  * here (no sidebar clicks). `authoringControls` must be on or there is no pencil. The popover instance is at `view.previewMode.hoverPopover`
  * (Reading view) or `view.hoverPopover` (Live Preview), so cleanup looks in both.
+ * A card's own + is written 400 ms after the press, and Obsidian then redraws the section: in a preview and in a Reading pane the SAME card root is moved
+ * into it (a Live Preview pane rebuilds the card). A moved element loses `:hover`, and a panel above the card cannot get it back from a pointer resting on
+ * it: before #332 the panel vanished there for good. How late the redraw came decided the outcome (85 to 250 ms late was red), so `restThroughRedraw` fixes
+ * the order: rest on the pencil, then the redraw, then the press. A held write must be released within the registry's 3 s claim window.
  */
 function gs83Kit(t) {
 	const J = JSON.stringify;
@@ -1593,11 +1597,21 @@ function gs83Kit(t) {
 		await mouse('mouseReleased', p.x, p.y, { buttons: 0, ...base });
 	};
 	const click = async (expr) => press(await moveTo(expr));
-	/** a chrome control (the pencil) is revealed by the pointer hovering the card: onto the card's top edge, then straight up to the control, wait until the point hits it, then press and release */
-	const clickRevealed = async (expr) => {
+	const HITS = (expr, p) => `(() => { const el = ${expr}; const h = document.elementFromPoint(${p.x}, ${p.y}); return !!(el && h && (el === h || el.contains(h))); })()`;
+	/** what a pointer that lost its control sees, for the failure message: the card against the one the walk started on, the hit at `p`, the control, the panel; and a screenshot, now (the scenario's own is taken much later) */
+	const lost = async (expr, p, label) => {
+		const state = await t
+			.ev(`(() => { const el = ${expr}; const card = el?.closest('[data-dse-element]'); const h = document.elementFromPoint(${p.x}, ${p.y}); const r = el?.getBoundingClientRect(); const panel = el?.closest('.dse-chrome'); const cs = panel && getComputedStyle(panel); const walk = card?.__gs83walk; return { cardHover: card ? card.matches(':hover') : null, root: !card ? 'gone' : walk?.label === ${J(label)} ? 'same' : 'rebuilt', parent: walk?.label === ${J(label)} ? (walk.parent === card.parentElement ? 'same' : 'other') : null, at: h ? h.nodeName.toLowerCase() + Array.from(h.classList).slice(0, 4).map((c) => '.' + c).join('') : null, control: r ? [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10) : null, panel: cs ? 'pointer-events:' + cs.pointerEvents + ' opacity:' + cs.opacity : null }; })()`)
+			.catch((e) => ({ unread: e.message }));
+		const shot = await t.shot(`pointer-FAIL-${label.replace(/[^A-Za-z0-9]+/g, '-')}`).catch(() => 'none');
+		return `[${label}] ${J(state)} [shot ${shot}]`;
+	};
+	/** a chrome control (the pencil) is revealed by the pointer hovering the card: onto the card's top edge, then straight up to the control, wait until the point hits it. Returns that point; the pointer rests there */
+	const reveal = async (expr, label) => {
 		const p = await center(expr);
 		const from = await t.ev(`(() => { const r = (${expr}).closest('[data-dse-element]').getBoundingClientRect(); return { x: ${p ? p.x : 0}, y: Math.round(r.top + 10) }; })()`);
-		t.expect(from && p, `clickRevealed: nothing at ${expr}`);
+		t.expect(from && p, `reveal [${label}]: nothing at ${expr}`);
+		await t.ev(`(() => { const card = (${expr}).closest('[data-dse-element]'); card.__gs83walk = { label: ${J(label)}, parent: card.parentElement }; return true; })()`);
 		await mouse('mouseMoved', from.x, from.y);
 		await t.sleep(120);
 		for (let i = 1; i <= 8; i++) {
@@ -1606,12 +1620,44 @@ function gs83Kit(t) {
 		}
 		const t0 = Date.now();
 		for (;;) {
-			if (await t.ev(`(() => { const el = ${expr}; const h = document.elementFromPoint(${p.x}, ${p.y}); return !!(el && h && (el === h || el.contains(h))); })()`)) break;
-			if (Date.now() - t0 > 4000) throw new Error(`the pointer never hits ${expr} at ${J(p)}`);
+			if (await t.ev(HITS(expr, p))) break;
+			if (Date.now() - t0 > 4000) throw new Error(`the pointer never hits ${expr} at ${J(p)} ${await lost(expr, p, label)}`);
 			await mouse('mouseMoved', p.x + ((Date.now() / 100) % 2), p.y);
 			await t.sleep(100);
 		}
-		await press(p);
+		return p;
+	};
+	const clickRevealed = async (expr, label) => press(await reveal(expr, label));
+	/** let go of a write `restThroughRedraw` holds and put `vault.process` back; harmless when there is none */
+	const releaseWrite = () => t.ev(`(() => { const h = window.__gs83hold; if (!h) return false; delete window.__gs83hold; h.restore(); h.open(); return true; })()`);
+	/**
+	 * + on a counter card, then its pencil, in the worst order: the + write is held until the pointer rests on the pencil, so the redraw it causes comes under a resting pointer. The pencil must
+	 * still be there with no mouse event at all; then the press. Returns the outcome line's words for it. `entries`: page expression for the live registry entries of the card's note where the card is shown.
+	 */
+	const restThroughRedraw = async (entries, src, label) => {
+		const REG = `app.plugins.plugins['draw-steel-elements'].viewRegistry`;
+		const ROOT = `(${entries})[0]?.root`;
+		const pencil = `(${ROOT}?.querySelector('.dse-chrome button[data-dse-chrome-item="edit"], button[aria-label^="Edit "]'))`;
+		await t.waitFor(`!!${pencil}`, `${label}: the card has an Edit pencil`, 8000);
+		try {
+			await t.ev(`(() => { const v = app.vault; const own = Object.hasOwn(v, 'process'); const orig = v.process; const h = { restore: () => { if (own) v.process = orig; else delete v.process; } }; const gate = new Promise((r) => { h.open = r; }); v.process = function (file, ...rest) { return file?.path === ${J(src)} ? gate.then(() => orig.call(this, file, ...rest)) : orig.call(this, file, ...rest); }; window.__gs83hold = h; return true; })()`);
+			const claims = await t.ev(`${REG}.stats.claims`);
+			await click(`${ROOT}.querySelector('button[aria-label^="Increase"]')`);
+			const p = await reveal(pencil, `${label} after +`);
+			t.expect((await t.ev(`${REG}.stats.claims`)) === claims, `${label}: the card was redrawn before the pointer rested on the pencil: the held + write got through, so this trial did not test the order it is for`);
+			await releaseWrite();
+			await t.waitFor(`(() => { const reg = ${REG}; const e = (${entries})[0]; return reg.stats.claims > ${claims} && !reg.pendingWrites().some((x) => x.host.sourcePath === ${J(src)}) && !!e && !e.claiming && e.root.isConnected; })()`, `${label}: the + was written and the card moved into its redrawn section`, 8000);
+			await t.ev(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`); // the redraw is on screen
+			const t0 = Date.now();
+			while (!(await t.ev(HITS(pencil, p)))) {
+				if (Date.now() - t0 > 500) throw new Error(`the pencil vanished under the resting pointer when the card's own + redrew it, at ${J(p)} ${await lost(pencil, p, `${label} after +`)}`);
+				await t.sleep(50);
+			}
+			await press(p);
+			return "the pencil stayed under the resting pointer when the card's own + redrew it";
+		} finally {
+			await releaseWrite();
+		}
 	};
 	const E = (src) => `app.plugins.plugins['draw-steel-elements'].viewRegistry.liveEntries().filter((e) => e.host.sourcePath === ${J(src)} && e.root.isConnected && e.root.closest('.hover-popover'))`;
 	const ENTRY = (src) => `(${E(src)})[0]`;
@@ -1653,12 +1699,12 @@ function gs83Kit(t) {
 		await t.ev(`(() => { const v = app.workspace.getMostRecentLeaf().view; for (const o of [v, v.previewMode, v.editMode]) { try { o?.hoverPopover?.hide(); } catch (e) {} } document.querySelectorAll('.popover.hover-popover').forEach((p) => p.remove()); return true; })()`);
 		await t.sleep(300);
 	};
-	return { J, mouse, moveTo, press, click, clickRevealed, E, ENTRY, POPOVER, FORM, RAW, SAVE, CANCEL, state, openHost, hover, cleanup };
+	return { J, mouse, moveTo, press, click, clickRevealed, restThroughRedraw, E, ENTRY, POPOVER, FORM, RAW, SAVE, CANCEL, state, openHost, hover, cleanup };
 }
 
 /**
  * SC-595 (G-S83): the block edit form opened from a hover preview with the real mouse. Returns the record; the scenario judges it.
- * + then the pencil; a press and release in the raw box; typed text; a real click on Save; a new form closed by Escape; a real click outside.
+ * + then the pencil, with the card's own redraw coming under the resting pointer; a press and release in the raw box; typed text; a real click on Save; a new form closed by Escape; a real click outside.
  */
 async function gs83FormTrial(t, mode) {
 	const K = gs83Kit(t);
@@ -1672,11 +1718,7 @@ async function gs83FormTrial(t, mode) {
 		rec.hover = await K.hover(link, SRC);
 		await K.moveTo(`${K.ENTRY(SRC)}.root`);
 		await t.sleep(250);
-		const pencil = `(${K.ENTRY(SRC)}.root.querySelector('.dse-chrome button[data-dse-chrome-item="edit"], button[aria-label^="Edit "]'))`;
-		await t.waitFor(`!!${pencil}`, `${mode}: the preview card has an Edit pencil`, 8000);
-		await K.click(`${K.ENTRY(SRC)}.root.querySelector('button[aria-label^="Increase"]')`);
-		await t.sleep(250);
-		await K.clickRevealed(pencil);
+		rec.redraw = await K.restThroughRedraw(K.E(SRC), SRC, `form ${mode}`);
 		await t.waitFor(`!!${K.FORM}`, `${mode}: the edit form opened`, 10000);
 		await t.sleep(300);
 		rec.opened = await K.state();
@@ -1692,6 +1734,7 @@ async function gs83FormTrial(t, mode) {
 		await t.sleep(300);
 		rec.typedKept = await t.ev(`!!${K.FORM} && ${K.RAW}.value.includes('note: sc595')`);
 		const mp = await t.mark();
+		await t.ev(`(() => { ${K.ENTRY(SRC)}.root.__gs83beforeSave = true; return true; })()`);
 		await K.click(K.SAVE);
 		const t0 = Date.now();
 		while (Date.now() - t0 < 4000 && !t.read(SRC).includes('note: sc595')) await t.sleep(50);
@@ -1699,9 +1742,9 @@ async function gs83FormTrial(t, mode) {
 		rec.saved = t.read(SRC).includes('note: sc595');
 		rec.notices = await t.noticesSince(mp);
 		rec.afterSave = await K.state();
-		// a new form on the same preview: Escape closes the form, the preview stays
-		await t.waitFor(`!!(${K.ENTRY(SRC)})?.root.querySelector('.dse-chrome button[data-dse-chrome-item="edit"], button[aria-label^="Edit "]')`, `${mode}: the preview card was redrawn with its pencil`, 8000);
-		await K.clickRevealed(`(${K.ENTRY(SRC)}.root.querySelector('.dse-chrome button[data-dse-chrome-item="edit"], button[aria-label^="Edit "]'))`);
+		// a new form on the same preview: Escape closes the form, the preview stays. Save rebuilds the card (a new root): walk onto THAT card, not onto the old one about to go
+		await t.waitFor(`(() => { const root = (${K.ENTRY(SRC)})?.root; return !!root && !root.__gs83beforeSave && !!root.querySelector('.dse-chrome button[data-dse-chrome-item="edit"], button[aria-label^="Edit "]'); })()`, `${mode}: the preview card was rebuilt after Save, with its pencil`, 8000);
+		await K.clickRevealed(`(${K.ENTRY(SRC)}.root.querySelector('.dse-chrome button[data-dse-chrome-item="edit"], button[aria-label^="Edit "]'))`, `form ${mode} after Save`);
 		await t.waitFor(`!!${K.FORM}`, `${mode}: the second edit form opened`, 10000);
 		await t.sleep(400);
 		await t.key('Escape', 'Escape', 27);
@@ -1710,7 +1753,7 @@ async function gs83FormTrial(t, mode) {
 		// a third form: a real click on Cancel (the click that CLOSES a modal) closes only the form, the preview stays
 		const PENCIL = `(${K.ENTRY(SRC)}.root.querySelector('.dse-chrome button[data-dse-chrome-item="edit"], button[aria-label^="Edit "]'))`;
 		await t.waitFor(`!!${PENCIL}`, `${mode}: the preview card still has its pencil`, 8000);
-		await K.clickRevealed(PENCIL);
+		await K.clickRevealed(PENCIL, `form ${mode} after Escape`);
 		await t.waitFor(`!!${K.FORM}`, `${mode}: the third edit form opened`, 10000);
 		await t.sleep(400);
 		await K.click(K.CANCEL);
@@ -1721,6 +1764,33 @@ async function gs83FormTrial(t, mode) {
 		const t1 = Date.now();
 		while (Date.now() - t1 < 3000 && (await K.state()).popover) await t.sleep(100);
 		rec.afterOutside = await K.state();
+	} catch (e) {
+		rec.error = e.message;
+	} finally {
+		await K.cleanup();
+	}
+	return rec;
+}
+
+/** GitHub #332 (G-S83): + then the pencil on the card in a plain Reading pane, no preview: the same move of the card, the same resting pointer. Not a Live Preview pane: it rebuilds the card (#334). */
+async function gs83PaneTrial(t) {
+	const K = gs83Kit(t);
+	const SRC = 'Lifecycle/gs83-src.md';
+	const ENTRIES = `app.plugins.plugins['draw-steel-elements'].viewRegistry.liveEntries().filter((e) => e.host.sourcePath === ${K.J(SRC)} && e.root.isConnected && !e.root.closest('.hover-popover') && e.root.getClientRects().length > 0)`;
+	const rec = {};
+	try {
+		await t.reset(SRC);
+		await t.open(SRC);
+		await t.waitFor(`(${ENTRIES}).length > 0`, 'pane rv: the card is drawn', 10000);
+		await K.moveTo(`(${ENTRIES})[0].root`);
+		await t.sleep(250);
+		rec.redraw = await K.restThroughRedraw(ENTRIES, SRC, 'form pane rv');
+		await t.waitFor(`!!${K.FORM}`, 'pane rv: the edit form opened', 10000);
+		await t.sleep(300);
+		rec.opened = await K.state();
+		await t.key('Escape', 'Escape', 27);
+		await t.sleep(500);
+		rec.afterEscape = await K.state();
 	} catch (e) {
 		rec.error = e.message;
 	} finally {
@@ -1762,7 +1832,7 @@ async function gs83ModalTrial(t, mode, kind) {
 			rec.afterEscape = await K.state();
 			return rec;
 		}
-		await K.clickRevealed(opener);
+		await K.clickRevealed(opener, `${kind} modal ${mode}`);
 		await t.waitFor(`!!${MODAL}`, `${mode} ${kind}: the modal opened`, 8000);
 		await t.sleep(300);
 		rec.opened = await K.state();
@@ -8466,6 +8536,7 @@ const SCENARIOS = [
 		// tracker's Conditions modal opened from a preview stay open under a real click on their title and close on Escape. Obsidian's page-preview popover hides itself on any click that
 		// reaches its window and is not inside it; a DseModal opened from a preview now stops its own clicks at its document (and puts its keymap scope back on top). It sits before G-S56,
 		// which runs last. The form, the stamina modal and the Conditions modal are each tried in Reading view and Live Preview; the stamina modal is also opened by a press on the bar's number text (Obsidian then waits 150 ms before it pushes its keymap scope) and closed by Escape 450 ms later.
+		// GitHub #332: the first opening of each form, and a cell on a plain Reading pane (form pane rv), hold the + write until the pointer rests on the pencil: the redraw it causes must leave the pencil under the pointer with no mouse event, and the press must open the form.
 		id: 'G-S83',
 		async run(t) {
 			const m = await t.mark();
@@ -8496,8 +8567,12 @@ const SCENARIOS = [
 						}
 					}
 					if (bad.length) problems.push(`${label}: ${bad.join('; ')}`);
-					else outcomes.push(`${label} (${r.hover}): press+release in the raw box left preview and form open, typed text kept, Save landed (no Notice, preview shown), Escape closed a new form and Cancel another (preview shown both times), a click outside closed the preview`);
+					else outcomes.push(`${label} (${r.hover}): ${r.redraw}, press+release in the raw box left preview and form open, typed text kept, Save landed (no Notice, preview shown), Escape closed a new form and Cancel another (preview shown both times), a click outside closed the preview`);
 				}
+				const pane = await gs83PaneTrial(t);
+				if (pane.error) problems.push(`form pane rv: error: ${pane.error}`);
+				else if (!pane.opened.modal || pane.afterEscape.modal) problems.push(`form pane rv: the press must open the form and Escape close it ${J(pane)}`);
+				else outcomes.push(`form pane rv: ${pane.redraw}, the press opened the form, Escape closed it`);
 				for (const [mode, kind] of [['rv', 'stamina'], ['lp', 'stamina'], ['rv', 'stamtext'], ['rv', 'conditions'], ['lp', 'conditions']]) {
 					const r = await gs83ModalTrial(t, mode, kind);
 					const label = `${kind} modal ${mode}`;
@@ -9143,7 +9218,7 @@ const SCENARIOS = [
 							await t.sleep(1500);
 						} else {
 							await t.waitFor(`!!${PENCIL}`, `${label}: the pencil is drawn`, 8000);
-							await K.clickRevealed(PENCIL);
+							await K.clickRevealed(PENCIL, `G-S112 ${label}`);
 							await t.waitFor(`!!${K.FORM}`, `${label}: the edit form opened`, 10000);
 							await t.sleep(300);
 							t.expect(await t.ev(`(() => { const ta = ${K.RAW}; if (!ta) return false; ta.value = ta.value.replace('name: Twin', 'name: Edited'); ta.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`), `${label}: no raw box in the form`);
