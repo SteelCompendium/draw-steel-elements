@@ -134,6 +134,22 @@ describe('stamina-edit-modal: a write adds no default keys the block never decla
 	});
 });
 
+describe('stamina-edit-modal: a write keeps the keys the bar does not read (#264)', () => {
+	it('[STAM-W12] a Damage keeps a scalar, a nested map and a list, after the bar\'s own keys, in their order', async () => {
+		const note = 'Stamina/own-keys.md';
+		const modal = await openBarModal(note);
+		const outside = (text: string): string[] => text.split(/```ds-stamina-bar\n[\s\S]*?\n```/);
+		const around = outside(await dse.noteText(note));
+		expect(around).toHaveLength(2);
+		await applyAmount(modal, '3', 'sedit.damage');
+		expect(await applyAndWrite(modal, note)).toBe(1);
+		expect(outside(await dse.noteText(note))).toEqual(around);
+		const written = (await dse.expectNoteBlock(note, BAR).value()) as Record<string, unknown>;
+		expect(written).toEqual({ max_stamina: 20, current_stamina: 12, note_to_self: 'keep me', extra: { a: 1, deep: ['x', 'y'] }, tags: ['a', 'b'] });
+		expect(Object.keys(written)).toEqual(['max_stamina', 'current_stamina', 'note_to_self', 'extra', 'tags']);
+	});
+});
+
 describe('stamina-edit-modal from ds-stamina-bar: quick actions and temporary Stamina', () => {
 	it('[STAM-Q01] Kill drops a hero to the death floor and clears temp', async () => {
 		const modal = await openBarModal(NOTE);

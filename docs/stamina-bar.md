@@ -281,6 +281,7 @@ recoveries_max: 10
   two lines: the numbers and gauge on one, the Recovery markers and **Catch Breath** on the
   next.
 - Keyboard use: the bar, the marker row and the Stamina window all work without a mouse.
+- Extra lines you add to the block (a note to yourself, say). The bar keeps them when it saves.
 - Field suggestions while you type. See
   [Autocomplete inside a block](writing-blocks.md#autocomplete-inside-a-block).
 

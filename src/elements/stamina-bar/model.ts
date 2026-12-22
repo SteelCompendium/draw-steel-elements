@@ -39,14 +39,27 @@
 // it. Every writer (StaminaEditModal Apply, Catch Breath, the Recoveries strip and popover, the
 // undo toast) mutates the SAME parsed instance in place, so the entry survives them all; an
 // instance that was never parsed here simply has no entry and serializes whole.
-import { StaminaBar } from '@model/StaminaBar';
-import { recordingDefaults, stringifyOmittingUntouched } from '../shared/undeclaredDefaults';
+//
+// #264: the keys of the source the bar does not read are written back after all of these (shared/unknownKeys.ts).
+import { StaminaBar, type RawStaminaBarData } from '@model/StaminaBar';
+import { recordingDefaults } from '../shared/undeclaredDefaults';
+import { recordingUnknownKeys, stringifyWithUnknownKeys } from '../shared/unknownKeys';
 
 /** The keys StaminaBar.parse fills a default into when the source did not declare them (SC-466). */
 const PARSER_DEFAULT_KEYS = ['collapsible', 'collapse_default', 'current_stamina', 'temp_stamina', 'height', 'style'] as const;
 
-export const parse = recordingDefaults((data: unknown, _raw: string): StaminaBar => StaminaBar.parse(data), PARSER_DEFAULT_KEYS);
+/** #264: the keys StaminaBar.parse reads. Any other key the user wrote is kept through a write (shared/unknownKeys.ts). `satisfies`
+ *  ties the list to what `parse` reads: a key added to `RawStaminaBarData` and not here does not compile. */
+const KNOWN_KEYS: ReadonlySet<string> = new Set(Object.keys({
+	collapsible: true, collapse_default: true, max_stamina: true, current_stamina: true, temp_stamina: true, recoveries: true, recoveries_max: true,
+	height: true, style: true, _dse_anchor: true,
+} satisfies Record<keyof RawStaminaBarData, true>));
+
+export const parse = recordingDefaults(
+	recordingUnknownKeys((data: unknown, _raw: string): StaminaBar => StaminaBar.parse(data), KNOWN_KEYS),
+	PARSER_DEFAULT_KEYS,
+);
 
 export function serialize(model: StaminaBar): string {
-	return stringifyOmittingUntouched(model);
+	return stringifyWithUnknownKeys(model);
 }
