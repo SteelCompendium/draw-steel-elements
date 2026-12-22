@@ -35,7 +35,7 @@ issues are on the orphan `issue-assets` branch.
 - `npm run build` -- production build (type check + minified)
 - `npm test` -- run tests (Jest: `unit` node project + `dom` jsdom project; `npx jest --selectProjects unit|dom` to run one)
 - `npm run e2e` -- functional tests in a real Obsidian (headless, own Xvfb); **a required gate before landing any change** (Scott, SC-408); see `e2e/README.md`
-- `npm run obsidian-lifecycle` -- 64 write-lifecycle scenarios in a real Obsidian (pinned 1.15.1, fetched on first run); `-- --part=N/7` runs one of seven parts; not a CI job yet (#333); see `visual-harness/README.md`
+- `npm run obsidian-lifecycle` -- 64 write-lifecycle scenarios in a real Obsidian (pinned 1.15.1, fetched on first run); `-- --part=N/7` runs one of seven parts; CI runs it as the `lifecycle` check (seven `lifecycle-part` cells); see `visual-harness/README.md`
 - `npm run shots` -- the screenshot sweep (about 12 min, 656 PNGs); `DSE_SHOTS_STRICT=1` is what CI runs
 - `npm run freeze` -- byte check of the print PNGs against `visual-harness/freeze/baseline.sha256`; run it right after a full `npm run shots`. CI runs both in the `shots-freeze` job
 

@@ -95,16 +95,23 @@ an id that is not a scenario, or an empty part. In CI the first sign is a red `t
 
 **Fix:** put the id in exactly one part, or remove the stale id. `npm run obsidian-lifecycle -- --check-parts` checks it without launching anything.
 
-### `npm run obsidian-lifecycle` fails one scenario that your change does not touch
+### `npm run obsidian-lifecycle` fails a scenario that your change does not touch
 
-**Cause:** no flaky scenario is known to be open. Four used to fail on GitHub's runners whatever the change under test (CI had the
-lifecycle jobs on a branch for a while; they were red in 6 of 28 runs, which is why lifecycle is not a CI job yet, #333), and
-all four are fixed: `G-S7a` (#331, which also failed other scenarios when they ran first after launch), `G-S61` (#254),
-`G-S115` (#237) and `G-S83` (#332). One known exception: a single write of the note that stalls for more than 1000 ms fails
-`G-S61` (part 4) by its catch-up cap.
+**Cause:** one flaky scenario is known and open: `G-S11` (part 2, #347). It fails with
+`G-S11 FAIL: page eval failed: TypeError: Cannot read properties of undefined (reading 'view')`, and `G-S12`, `G-S33` and
+`G-S40` then fail after it in the same run, because `G-S11` left its sidebar open. The likely cause (read from the code and
+the FAIL screenshot, not reproduced on demand) is a race in the harness, not a plugin bug: it reads the sidebar as soon as the
+anchor is on disk, and the plugin opens the sidebar after that write. In 40 runs of each part on GitHub (#333) this was the
+one red cell of 280.
 
-**Fix:** a red is a result: read its log, do not re-run it away. Report it in the PR with the scenario id and the message. Do
-not edit the scenario to make it pass.
+One other case has no product cause: a single write of the note that stalls for more than 1000 ms fails `G-S61` (part 4) by
+its catch-up cap.
+
+Four scenarios that used to fail on GitHub's runners whatever the change under test are fixed: `G-S7a` (#331, which also failed
+other scenarios when they ran first after launch), `G-S61` (#254), `G-S115` (#237) and `G-S83` (#332).
+
+**Fix:** a red is a result: read its log, do not re-run it away. Report it in the PR with the scenario id and the message (for
+the `G-S11` failure above, name #347). Do not edit the scenario to make it pass.
 
 ### `npm run shots` warns `emoji UNAVAILABLE`, or fails with `shots strict: FAIL (the pinned emoji font is unavailable ...)`
 

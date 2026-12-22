@@ -4,8 +4,8 @@
 
 | Trigger | What it does | Config file |
 |---------|-------------|-------------|
-| Push to `main` or `master` | Builds and deploys MkDocs documentation to gh-pages | `.github/workflows/ci.yml` |
-| Push to `main` or `develop`, and every pull request | **Plugin CI**: the `test`, `e2e` and `shots-freeze` jobs below. The lifecycle jobs (`lifecycle-part`, `lifecycle`) are held, #333 | `.github/workflows/plugin-ci.yml` |
+| Push to `main` or `develop` | Builds and deploys MkDocs documentation to gh-pages | `.github/workflows/ci.yml` |
+| Push to `main` or `develop`, and every pull request | **Plugin CI**: four gates, the `test`, `e2e`, `shots-freeze` and `lifecycle` jobs below (`lifecycle` sums up the `lifecycle-part` matrix) | `.github/workflows/plugin-ci.yml` |
 
 Plugin builds and releases are done locally via the justfile; CI does not publish them.
 
@@ -45,45 +45,49 @@ host-copy pin has nothing to compare against. Cache: `visual-harness/dist/obsidi
 (both are sha256-verified whatever the cache holds). On failure it uploads `shots-freeze-out-<run attempt>` (14 days):
 `shots.log`, any `--ERROR.png`, and the PNGs that changed with `freeze-lines.txt`.
 
-### Plugin CI: lifecycle is not a CI job yet (held, #333)
+### Plugin CI: lifecycle jobs (`lifecycle-part`, `lifecycle`)
 
-`npm run obsidian-lifecycle` is run locally ([development.md](development.md#checks-before-a-pull-request)); no job in
-`plugin-ci.yml` runs it. The `test` job still runs its `--check-parts` drift guard (step 7 above), and `shots-freeze`
-still reads its Obsidian pin.
+`lifecycle-part` is a matrix of seven cells. Each runs `npm run obsidian-lifecycle -- --part=N/7` (N = 1 to 7) on its own
+`ubuntu-24.04` runner; the parts are the table in `visual-harness/lifecycle-parts.mjs`. The matrix lists part numbers only,
+so a table of another length turns every cell red (exit 2) instead of skipping scenarios. `fail-fast` is off, so every cell
+reports.
 
-Why: while the jobs were on the PR branch (`lifecycle-part` matrix, `lifecycle` aggregate), `lifecycle` was red in 6 of
-28 unplanted runs on GitHub's `ubuntu-24.04` runners (about 202 cell-runs), each time on one of four scenarios and not
-because of the change under test: `G-S7a` twice (#331, since fixed: the harness now waits for the window's first animation frame), `G-S61` twice (#254), `G-S115` cell (g) once (#237, since fixed), `G-S83`
-`form lp` once (#332). The runners were not slower in the red runs. Over the same runs `shots-freeze` was red 0 of 29
-and `test` 0 of 17. CI has no retries, so a check that is red about one run in five for reasons unrelated to the
-change was left out.
+- **Obsidian:** the version pinned in `visual-harness/obsidian-lifecycle.pin.mjs` (app and installer 1.15.1), the one a
+  local run downloads.
+- **Cache:** `~/.cache/dse-lifecycle-obsidian` (about 365 MB) under
+  `dse-lifecycle-obsidian-<os>-<arch>-<app>-<installer>-launcher-<launcher version>`. Every cell restores it; only cell 1
+  saves it, on a miss and when the download is complete.
+- **Timeouts and concurrency:** 15 minutes on the scenario step inside a 20-minute job. A new push to a pull request cancels
+  that PR's cells in progress; pushes to `main` / `develop` are never cancelled.
+- **A red cell:** read its log. A `FAIL:` line is a failed scenario (exit 1). An `OBSIDIAN-LIFECYCLE environment:` line
+  with no `done:` line is exit 2: the run could not be set up (the download, Xvfb or Obsidian, or no first animation frame
+  within 30 s of the plugin loading). Both are red.
+- **Artifact:** on failure or cancellation a cell uploads `lifecycle-out-part<N>-<run attempt>` (14 days): its log, and the
+  FAIL screenshots when a scenario failed.
+- **Times on GitHub:** 3.8 to 7.9 minutes per cell (40 runs of each part). The matrix takes as long as its longest cell, about
+  7.5 to 8 minutes when all seven start at once, and a run uses about 42 runner-minutes.
 
-Since then all four are fixed: `G-S115` (#237), `G-S83` (#332), `G-S61` (#254) and `G-S7a` (#331).
+The `lifecycle` aggregate fails unless every cell succeeded (a skipped or cancelled cell fails it too), and its name does not
+change when the number of parts does. Measured on GitHub with a deliberately failing scenario (run 50555779604): only that
+cell went red, the other six ran to the end, `lifecycle` went red, and the failing cell's artifact held its log and the FAIL
+screenshot.
 
-To add the jobs back (#333, once a sample of 40 to 60 runs of each part is clean),
-revert the one commit titled `ci: hold the lifecycle jobs until the flaky scenarios are fixed (#323)`. It touches only
-`.github/workflows/plugin-ci.yml`. Then make the aggregate `lifecycle` a required check, never the cells.
+The jobs were held back for a while because four scenarios were flaky on GitHub's runners (`G-S7a` #331, `G-S61` #254,
+`G-S115` #237, `G-S83` #332). All four are fixed, and before the jobs came back (#333) each part ran 40 times on GitHub
+(runs 51166776363 and 51180180602): 279 of 280 cells were green and none of the four recurred.
 
-What the held jobs did, as measured while they were on the branch: `lifecycle-part` ran `npm run obsidian-lifecycle -- --part=N/7` for N = 1 to 7, one runner each, in a real Obsidian
-that the harness downloads: the version pinned in `visual-harness/obsidian-lifecycle.pin.mjs` (1.15.1). Measured job
-times: 3.8 to 7.7 minutes per cell, about 7.7 minutes for the whole matrix (the longest cell). Cache:
-`~/.cache/dse-lifecycle-obsidian` (365 MB) under
-`dse-lifecycle-obsidian-<os>-<arch>-<app>-<installer>-launcher-<launcher version>`, saved by cell 1 only. `fail-fast` is off, so
-every cell reports. On failure a cell uploads `lifecycle-out-part<N>-<run attempt>` (14 days): its log and the FAIL screenshots.
-
-The `lifecycle` aggregate was the one check to require for this gate: it fails unless every cell succeeded (skipped and cancelled
-cells fail it too), and its name does not change when the number of parts does. Measured on GitHub with a deliberately
-failing scenario (run 50555779604): only that cell went red, the other six ran to the end, `lifecycle` went red, and the
-failing cell's artifact held its log and the FAIL screenshot. The cache is saved by cell 1 on a miss only (no "Cache save
-failed" annotations from the other six), and the `shots-freeze` job's asar download worked on the first PR run
-(24.7 MB, `host-copy pin OK`).
+**One flaky scenario is open: `G-S11` (part 2, #347).** It was the red cell, and it takes `G-S12`, `G-S33` and `G-S40` down
+with it, so about 1 lifecycle run in 40 can go red whatever the change under test
+([troubleshooting.md](troubleshooting.md) shows the message). The sample does not rule out rarer flakes: 0 reds in 40 runs of
+a part still allows a true rate of up to 7.2% (95%, one-sided).
 
 None of the jobs retries anything. A red job stays red until its log is read.
 
 ### Check names to require
 
-The names of the checks, for branch protection (a repository setting, changed by the maintainer, not by a PR): `test`, `e2e`, `shots-freeze`.
-When #333 adds the lifecycle jobs, also require `lifecycle` (the aggregate), never the `lifecycle-part (N)` cells.
+For branch protection: `test`, `e2e` and `shots-freeze`; `lifecycle` (the aggregate, never the `lifecycle-part (N)` cells) is
+recommended once #347 is fixed. Requiring a check is a repository setting that the maintainer changes; no PR or workflow file
+sets it, and adding the lifecycle jobs did not make `lifecycle` required.
 
 Run the same checks locally before opening a PR; the list and what passing looks like are in [development.md](development.md#checks-before-a-pull-request).
 
