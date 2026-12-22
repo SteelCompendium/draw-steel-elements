@@ -2551,7 +2551,6 @@ async function gs115Cell(t, { id, kind, mode, how, edit }) {
 	const rec = { id, kind, mode, how, edit };
 	const valuesOf = () => (t.read(SRC).match(/^[> ]*current_value: (\d+)$/gm) ?? []).map((x) => Number(x.replace(/^[> ]*current_value: /, '')));
 	const namesOf = () => (t.read(SRC).match(/^[> ]*name: (\w+)$/gm) ?? []).map((x) => x.replace(/^[> ]*name: /, ''));
-	const SIG = `(() => { const f = app.vault.getAbstractFileByPath(${J(SRC)}); const m = app.metadataCache.getFileCache(f) ?? {}; return (m.headings ?? []).map((h) => h.heading + '@' + h.position.start.line).join(',') + '|' + Object.entries(m.blocks ?? {}).map(([k, v]) => k + '@' + v.position.start.line).join(',') + '|' + (m.sections ?? []).length; })()`;
 	const inPart = kind === 'hover' ? `e.root.closest('.hover-popover')` : `e.root.closest('.internal-embed, .markdown-embed')`;
 	const ES = `app.plugins.plugins['draw-steel-elements'].viewRegistry.liveEntries().filter((e) => e.host.sourcePath === ${J(SRC)} && e.root.isConnected && ${inPart})`;
 	const BTN = `(${ES})[0].root.querySelector('button[aria-label^="Increase"]')`;
@@ -2586,18 +2585,29 @@ async function gs115Cell(t, { id, kind, mode, how, edit }) {
 			else await t.ev(`(${PENCIL}).click()`);
 			rec.run = { clicked: true, real: how === 'card' };
 		} else {
+			// Click once the metadata cache has PARSED the written text: its 'changed' event carries that text and the file has an entry again. While
+			// Obsidian re-indexes, getFileCache is null -- not "caught up", and the product refuses a click there (#237). No event in 5 s: no click.
 			rec.run = await t.ev(`(async () => {
-  const sig = () => ${SIG};
-  const b = ${target}; const before = sig(); const t0 = performance.now();
-  ${OUTSIDE}
-  let tCache = null, clicked = false;
-  while (performance.now() - t0 < 1500 && !clicked) {
-    if (tCache === null && sig() !== before) tCache = performance.now() - t0;
-    if ((tCache !== null || performance.now() - t0 > 250) && b.isConnected) { b.click(); clicked = true; }
-    if (!b.isConnected) break;
-    await new Promise((r) => setTimeout(r, 0));
+  const f = app.vault.getAbstractFileByPath(${J(SRC)});
+  const b = ${target}; const events = []; let wake = () => {};
+  const ref = app.metadataCache.on('changed', (file, data) => { if (file === f) { events.push({ data, at: performance.now() }); wake(); } });
+  try {
+    const t0 = performance.now();
+    const written = ${OUTSIDE}
+    const parsed = () => events.find((e) => e.data === written);
+    const caughtUp = () => !!parsed() && app.metadataCache.getFileCache(f) !== null;
+    await new Promise((done) => {
+      const timer = setTimeout(done, 5000);
+      wake = () => { if (caughtUp()) { clearTimeout(timer); done(); } };
+      wake();
+    });
+    const tCache = parsed() ? Math.round(parsed().at - t0) : null;
+    let clicked = false;
+    if (caughtUp() && b.isConnected) { b.click(); clicked = true; }
+    return { tCache, clicked, oldCardGone: !b.isConnected };
+  } finally {
+    app.metadataCache.offref(ref);
   }
-  return { tCache: tCache === null ? null : Math.round(tCache), clicked, oldCardGone: !b.isConnected };
 })()`);
 		}
 		rec.edited = edit === 'none' ? rec.before : t.read(SRC);
@@ -9195,7 +9205,8 @@ const SCENARIOS = [
 	{
 		// G-S115 (SC-621): a counter drawn in a hover preview / an embed of PART of a note (`#Tracker`, `#^p`); one outside write deletes the counter the
 		// card was drawn from AND edits a line on one side of the pair (the part's text is unchanged: no redraw), then a scripted + (or the pencil + Save)
-		// on the OLD card once the metadata cache caught up. (a)-(f): nothing written, exactly one "changed on disk first" Notice (df92a3f6 wrote the
+		// on the OLD card once the metadata cache has parsed the written text (its 'changed' event; an empty entry mid-index does not count, #237).
+		// (a)-(f): nothing written, exactly one "changed on disk first" Notice (df92a3f6 wrote the
 		// OTHER counter in every one); (g)-(h) controls saved into the hovered counter; (i) the same deletion with TOP edited instead (refused on both).
 		// One note per cell. It sits before G-S56, which runs last.
 		id: 'G-S115',
@@ -9224,6 +9235,8 @@ const SCENARIOS = [
 						if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
 					}
 					if (r.modalsLeft) bad.push(`${r.modalsLeft} modal(s) left open`);
+					// every failing cell names its click time (the "not clicked" line above already carries the record)
+					if (bad.length && r.run && (r.error || r.run.clicked === true)) bad.push(`run ${J(r.run)}`);
 					if (bad.length) problems.push(`${label}: ${bad.join('; ')}`);
 					else outcomes.push(`${label}: ${want === 'refused' ? 'nothing written, one Notice' : `values ${J(r.values)}, no Notice`}`);
 				}
