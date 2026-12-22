@@ -17216,7 +17216,7 @@ body.theme-light [data-dse-theme='steel']:not([data-dse-print="on"]) .dse-chrome
    of the container, so :hover covers it even though it is painted outside the box).
    :focus-within is the keyboard twin — without it the panel is unreachable by Tab.
    data-dse-chrome-hold stands in for :hover after the card's own write moved it into a redrawn
-   section, until the pointer next moves (host/adoptView.ts, GitHub #332). */
+   section, until the next mousemove or mouseover (host/adoptView.ts, GitHub #332). */
 [data-dse-theme='steel']:not([data-dse-print="on"])[data-dse-chrome]:hover .dse-chrome,
 [data-dse-theme='steel']:not([data-dse-print="on"])[data-dse-chrome][data-dse-chrome-hold] .dse-chrome,
 [data-dse-theme='steel']:not([data-dse-print="on"])[data-dse-chrome]:focus-within .dse-chrome {

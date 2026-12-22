@@ -91,16 +91,16 @@ export function restoreFocusWhenConnected(el: HTMLElement, state: FocusState, ti
  *  find it — see stepper.ts's blur handler. */
 export const MOVING_ATTR = 'data-dse-moving';
 
-/** Keeps the chrome panel of an adopted root revealed until the pointer next moves (the reveal rule in styles-source.css). */
+/** Keeps the chrome panel of an adopted root revealed until the next `mousemove` or `mouseover` (the reveal rule in styles-source.css). */
 export const CHROME_HOLD_ATTR = 'data-dse-chrome-hold';
 
-/** Ends a hold that no pointer event ended: a pointer that stays still, or a root that never comes back into the document. */
+/** Ends a hold that no pointer event ended (a root that never comes back into the document, say). */
 export const CHROME_HOLD_BACKSTOP_MS = 10_000;
 
 /** The running holds, each with the function that ends it. */
 const chromeHolds = new WeakMap<HTMLElement, () => void>();
 
-/** Is a hovering pointer on `root`? A running hold says yes too: the pointer has not moved since that hold began. */
+/** Is a hovering pointer on `root`? A running hold says yes too: no mouse event has ended it, so the pointer is taken not to have left. */
 function isUnderPointer(root: HTMLElement): boolean {
 	const win = root.ownerDocument.defaultView;
 	// Touch: `:hover` stays on whatever was tapped last, so a tap on + must not hold the panel up.
@@ -111,9 +111,11 @@ function isUnderPointer(root: HTMLElement): boolean {
 /**
  * GitHub #332 / #334: keep `root`'s chrome panel revealed across the move. A moved element loses `:hover` until the pointer
  * comes back onto it, and the panel is drawn OUTSIDE the card's box and is click-through until the card is hovered: a pointer
- * resting on the pencil could never bring it back, and a click there went to the text behind. The first `mousemove` after the
- * root is back in the document hands over to the real `:hover`. Reading view and hover previews only: a Live Preview pane
- * rebuilds the card instead of moving it and is not covered (#334).
+ * resting on the pencil could never bring it back, and a click there went to the text behind. The first `mousemove` or
+ * `mouseover` after the root is back in the document hands over to the real `:hover`. `mouseover` as well, because scrolling
+ * moves the card from under a still pointer and fires no `mousemove`, while the browser's own re-hover after the redraw does
+ * fire `mouseover`. Reading view and hover previews only: a Live Preview pane rebuilds the card instead of moving it and is
+ * not covered (#334).
  *
  * `doc` is the document the root was in BEFORE the move (a popout's, perhaps), as in FocusState.
  */
@@ -123,6 +125,7 @@ function holdChromeReveal(root: HTMLElement, doc: Document): void {
 	if (!win) return;
 	const end = (): void => {
 		doc.removeEventListener('mousemove', onMove, true);
+		doc.removeEventListener('mouseover', onMove, true);
 		doc.documentElement.removeEventListener('mouseleave', end);
 		win.clearTimeout(timer);
 		chromeHolds.delete(root);
@@ -132,6 +135,7 @@ function holdChromeReveal(root: HTMLElement, doc: Document): void {
 		if (root.isConnected) end();
 	};
 	doc.addEventListener('mousemove', onMove, true);
+	doc.addEventListener('mouseover', onMove, true);
 	doc.documentElement.addEventListener('mouseleave', end); // the pointer left the window
 	const timer = win.setTimeout(end, CHROME_HOLD_BACKSTOP_MS);
 	chromeHolds.set(root, end);

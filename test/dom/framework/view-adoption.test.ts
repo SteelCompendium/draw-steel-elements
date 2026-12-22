@@ -587,6 +587,18 @@ describe('GitHub #332: the chrome panel is held revealed across an adoption', ()
 		expect(held()).toBe(false);
 	});
 
+	test('a mouseover once the root is back in the document ends the hold (a wheel scroll fires no mousemove), one before that does not', async () => {
+		const over = () => document.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+		const { adopt, held } = await mounted(true);
+		const el = await adopt();
+		over();
+		expect(held()).toBe(true); // still detached
+		document.body.appendChild(el);
+		expect(held()).toBe(true);
+		over();
+		expect(held()).toBe(false);
+	});
+
 	test('a root the pointer is not on gets no hold', async () => {
 		const { adopt, held } = await mounted(false);
 		await adopt();
@@ -618,14 +630,14 @@ describe('GitHub #332: the chrome panel is held revealed across an adoption', ()
 	});
 
 	test('a second adoption renews the hold: the first one neither ends it early nor leaves a listener behind', async () => {
-		const listeners = new Set<unknown>();
+		const listeners: Record<string, Set<unknown>> = { mousemove: new Set(), mouseover: new Set() };
 		const { adopt, held, pointer } = await mounted(true);
 		const add = jest.spyOn(document, 'addEventListener').mockImplementation(function (this: Document, type: string, fn: any, opts?: any) {
-			if (type === 'mousemove') listeners.add(fn);
+			listeners[type]?.add(fn);
 			EventTarget.prototype.addEventListener.call(document, type, fn, opts);
 		} as any);
 		const remove = jest.spyOn(document, 'removeEventListener').mockImplementation(function (this: Document, type: string, fn: any, opts?: any) {
-			if (type === 'mousemove') listeners.delete(fn);
+			listeners[type]?.delete(fn);
 			EventTarget.prototype.removeEventListener.call(document, type, fn, opts);
 		} as any);
 		try {
@@ -634,12 +646,12 @@ describe('GitHub #332: the chrome panel is held revealed across an adoption', ()
 			await jest.advanceTimersByTimeAsync(CHROME_HOLD_BACKSTOP_MS - 1000);
 			document.body.appendChild(await adopt());
 			expect(held()).toBe(true);
-			expect(listeners.size).toBe(1);
+			expect([listeners.mousemove.size, listeners.mouseover.size]).toEqual([1, 1]);
 			await jest.advanceTimersByTimeAsync(CHROME_HOLD_BACKSTOP_MS - 1); // well past the first hold's backstop
 			expect(held()).toBe(true);
 			move();
 			expect(held()).toBe(false);
-			expect(listeners.size).toBe(0);
+			expect([listeners.mousemove.size, listeners.mouseover.size]).toEqual([0, 0]);
 		} finally {
 			add.mockRestore();
 			remove.mockRestore();
