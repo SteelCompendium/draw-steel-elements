@@ -7452,8 +7452,8 @@ const SCENARIOS = [
 			const outsideBlocks = (text) => text.split('\n').map((l) => l.replace(/^(?:> ?)+/, '')).join('\n').replace(/^```ds-[\w-]+\n[\s\S]*?\n```$/gm, '');
 			// SC-557: the longest wall time a card may be AHEAD of the editor's document (the card shows the disk value, the document has not taken it yet). Measured on the
 			// green build (12 cores, 12-16 busy loops): 10 runs before the rebase onto SC-552 at a loadavg of 7-26: at most 6 frames / 117 ms (the document up to 117 ms behind
-			// the disk); 10 runs after it at 0.8-13.9: at most 4 frames / 83 ms (71 ms behind); 6 more at 0.5-18.2: 4 frames / 67 ms; quiet machine: 1 frame / 17 ms. 1000 ms
-			// is about eight times the worst of them, and still far below what an editor that never catches up would show.
+			// the disk); 10 runs after it at 0.8-13.9: at most 4 frames / 83 ms (71 ms behind); 6 more at 0.5-18.2: 4 frames / 67 ms; quiet machine: 1 frame / 17 ms. The worst
+			// seen on a GitHub runner is 300 ms (#254), about 3.3 times under the 1000 ms cap, which is still far below what an editor that never catches up would show.
 			const CATCH_UP_CAP_MS = 1000;
 			const staleStats = (rec) => ` [catching up: longest ${rec.catchUp.frames} frame(s) / ${rec.catchUp.ms} ms, document behind the disk up to ${rec.cuSinceMax} ms after the write; stale cards: catching up ${rec.k.cu}, on a torn disk read ${rec.k.u}, document had the disk value ${rec.k.dd}, neither ${rec.k.x}; disk reads: torn in ${rec.torn} frame(s) (${rec.tornExpl} explained by a write in flight; longest run of the others ${rec.tornLongest}; longest run of torn frames of any kind, what the old rule judged: ${rec.tornAnyLongest}), failed in ${rec.readErr}; writes of the note seen ${rec.writes} (longest ${rec.wMaxMs} ms), missed ${rec.missed}${rec.odd.length ? '; counted: ' + rec.odd.join(', ') : ''}]`;
 			/** The problem the recorder found, or null. */
@@ -7534,8 +7534,10 @@ const SCENARIOS = [
 				 *  - STALE (counted): the document already holds the disk value and the card differs, or the card matches neither the document nor the disk. A run of 3 such
 				 *    frames fails; a catching-up frame inside the run neither adds to it nor ends it, only a frame with no wrong card does.
 				 * A disk read can land inside Obsidian's write. Obsidian writes a note with a non-atomic fsPromises.writeFile: open(O_TRUNC) empties the file, then the text is written.
-				 * That open waits in the filesystem for the write-back that the close of the note's previous write started, so the note stays empty from the truncate on; a busy main
-				 * thread only adds frames on top. A read can therefore hold fewer values than the document for a frame or more, and reading it again in the same frame does not help.
+				 * The note stays empty for as long as the write is in flight. On a local ext4 disk that was mostly the second of two back-to-back writes, whose open waits for the first
+				 * one's write-back; on GitHub runners the first write also stalled (60 to 170 ms), cause not established. Proven: the write itself was in flight for the whole tear (53 to
+				 * 301 ms on runners, for tears of 3 frames or more). Not established: why the runner's writes stall. A read can therefore hold fewer values than the document for a frame or more, and reading it again
+				 * in the same frame does not help.
 				 * #254: while it records, the recorder wraps app.vault.adapter.fsPromises.writeFile (a pass-through: it returns the original promise, and recStop puts
 				 * the original back) and keeps, for the recorded note only, the writes issued and not settled (inFlight) and the values of the most recently issued write's data (last),
 				 * taken at the call, so they can not be torn.
@@ -7545,8 +7547,8 @@ const SCENARIOS = [
 				 *    torn frames below.
 				 *  - Any other TORN read (no write in flight, or one whose count does not fit the document) can not be judged against the disk: it adds to a counted run that is already
 				 *    going (so a torn frame can not lower the count of a wrong card) and is otherwise judged catching up (bounded by the cap like any other). Judging it against the
-				 *    last whole read instead counted a card that is merely ahead of the document (measured: 2 such frames in a row under load). 3 such frames in a row (green: at most
-				 *    2) fail the phase: every frame would be judged catching up and the check would be off.
+				 *    last whole read instead counted a card that is merely ahead of the document (measured: 2 such frames in a row under load). 3 such frames in a row (green: 0, in
+				 *    540 runner cell-runs) fail the phase: every frame would be judged catching up and the check would be off.
 				 *  - The new reference must not go quietly wrong: a whole read with no write in flight that differs from last is a MISSED WRITE (a write that did not pass through the
 				 *    wrapper), and so is the final read at recStop; a note whose values changed between the first and the final read while no write was seen at all fails too. So does a
 				 *    write still in flight at recStop (the final read can not run), and an error in the wrapper's own bookkeeping.
