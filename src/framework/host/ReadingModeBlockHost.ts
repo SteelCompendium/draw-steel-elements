@@ -521,11 +521,13 @@ export class ReadingModeBlockHost implements BlockHost {
 	private lastWrite: { body: string; text: string; lineStart: number; seq: number } | null = null;
 	/**
 	 * SC-607: the note as this card was DRAWN, read when it was mounted (`setMountedBody`) or re-bound (`rebind`), with the metadata cache of that
-	 * moment; `text: null` when the card's section was the whole note (nothing to keep: a pin of it is already a pin of the note). Null when the
+	 * moment; `text: null` when the card's section was the whole note (no copy of the note is needed: `part` is it). Null when the
 	 * read was not consistent with its cache (an outside edit landed then), when there is no note, or after the section unloads. `seq` orders it
 	 * against `lastWrite` (the newer one places a pin first).
+	 * `part` (GitHub #340) is the section text the card was given at that same moment and the line of its own fence in it: a save by another
+	 * block of the part keeps this card and gives it a new part text, which no longer lines up with `text`. Null when the fence could not be read.
 	 */
-	private drawn: { text: string | null; meta: CachedMetadata | null; seq: number; rebound: boolean } | null = null;
+	private drawn: { text: string | null; meta: CachedMetadata | null; part: { text: string; line: number } | null; seq: number; rebound: boolean } | null = null;
 	private drawnRead: Promise<void> | null = null;
 	private drawnToken: object | null = null;
 	private drawnSeq = 0;
@@ -656,22 +658,25 @@ export class ReadingModeBlockHost implements BlockHost {
 		if (this.ctx.sourcePath === '') return;
 		const file = this.plugin.app.vault.getAbstractFileByPath(this.ctx.sourcePath);
 		if (!(file instanceof TFile)) return;
-		let partText: string | null = null;
+		let section: MarkdownSectionInformation | null = null;
 		try {
-			partText = this.ctx.getSectionInfo(this.containerEl)?.text ?? null;
+			section = this.ctx.getSectionInfo(this.containerEl);
 		} catch {
-			partText = null;
+			section = null;
 		}
+		const partText = section?.text ?? null;
+		const fence = section ? this.findOwnFence(section.text, section) : null;
+		const part = section && fence ? { text: section.text, line: fence.lineStart } : null;
 		const meta = this.plugin.app.metadataCache.getFileCache(file);
 		this.drawnRead = this.plugin.app.vault.cachedRead(file).then(
 			(text) => {
 				if (this.drawnToken !== token) return;
 				if (partText !== null && text === partText) {
-					this.drawn = { text: null, meta: null, seq, rebound };
+					this.drawn = { text: null, meta: null, part, seq, rebound };
 					return;
 				}
 				if (!metaMatchesText(meta, text)) return;
-				this.drawn = { text, meta, seq, rebound };
+				this.drawn = { text, meta, part, seq, rebound };
 			},
 			() => undefined,
 		);
@@ -1017,10 +1022,12 @@ export class ReadingModeBlockHost implements BlockHost {
 				return;
 			}
 			const linkLine = this.cardLinkLine(file, whole, sectionText, pin.lineStart, known, this.plugin.app.metadataCache.getFileCache(file));
+			// GitHub #340: what is laid over the note as drawn is the part and card line of the MOUNT, not of now (`drawn.part`; of now when unread)
+			const mounted = drawn?.part ?? { text: sectionText, line: pin.lineStart };
 			const drawnFrom = (): { text: string; line: number } | null => {
 				if (drawn === null) return null;
-				if (drawn.text === null) return { text: sectionText, line: pin.lineStart }; // the part was the whole note as drawn
-				const line = this.cardLinkLine(file, drawn.text, sectionText, pin.lineStart, known, drawn.meta);
+				if (drawn.text === null) return mounted; // the part was the whole note as drawn
+				const line = this.cardLinkLine(file, drawn.text, mounted.text, mounted.line, known, drawn.meta);
 				return line === null ? null : { text: drawn.text, line };
 			};
 			const ownFrom = (): { text: string; line: number } | null => (own === null ? null : { text: own.text, line: own.lineStart });
@@ -1035,10 +1042,11 @@ export class ReadingModeBlockHost implements BlockHost {
 				// never showed. Only a card's MOUNT snapshot is checked (a position taken from this host's own write has no such window, an embed has no
 				// popover, and a re-bind follows this host's own redraw). Measured (G-S92 (e), Obsidian 1.15.1): the record is NOT refreshed when the preview
 				// is redrawn from a changed part (after a + it still holds the note as first drawn), so it is compared only while it still contains the part
-				// this card was given: a part that is not in it was drawn from a newer note, which the card's own read (taken at that redraw) is.
+				// this card was mounted with (the part of now drops out of it as soon as a sibling saves): a part that is not in it was drawn from a newer
+				// note, which the card's own read (taken at that redraw) is.
 				if (fromDrawn !== null && drawn?.text != null && !drawn.rebound && this.embedSrc() === null) {
 					const shown = hoverDrawnText(this.plugin.app, this.containerEl);
-					const part = sectionText.trim();
+					const part = mounted.text.trim();
 					if (shown !== null && shown !== drawn.text && part !== '' && shown.includes(part)) return;
 				}
 				const at = mapLineStrict(from.text, whole, from.line);
@@ -1132,11 +1140,10 @@ export class ReadingModeBlockHost implements BlockHost {
 		// that lines up as it is IS the note's text from there, while the drop needs a reason, and 1.16.1 gives none). The two
 		// readings cannot both line up for a part that holds a fence: they would need every compared line to equal its neighbour (the same start) or
 		// its neighbour's neighbour (starts one apart), and a fence's opening line (with its language) differs from its closing line and from its
-		// `key: value` body. A CRLF note converted to LF from outside while its hover is open: the card's CRLF snapshot only confirms which block it was drawn
-		// from (read as it is, it lines up with the LF part Obsidian redraws, and is mapped line for line onto the note as it is now). The write itself is
-		// spliced into the note as `Vault.process` reads it, so the conversion and any outside edit are kept. It is saved, not refused (before SC-719 it was
-		// refused until the preview was reopened). An LF note converted to CRLF while open is unchanged: saved on 1.16, refused on 1.15 (its snapshot does not
-		// line up with the stray-LF part).
+		// `key: value` body. A note converted between CRLF and LF from outside while its hover is open: the card's snapshot only confirms which block it was
+		// drawn from (read with the part the card was mounted with, GitHub #340, it is mapped line for line onto the note as it is now). The write itself is
+		// spliced into the note as `Vault.process` reads it, so the conversion and any outside edit are kept. It is saved, not refused (before SC-719 a CRLF
+		// note converted to LF was refused until the preview was reopened, and before GitHub #340 an LF note converted to CRLF was on 1.15).
 		const crlfHover = hovered !== null && blockId === null && sectionText.startsWith('\n') && splitWithEols(whole).eols[start] === '\r\n';
 		const readPart = (text: string, at: number) => {
 			const part = splitLines(text);

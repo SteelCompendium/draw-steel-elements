@@ -292,12 +292,17 @@ describe('GitHub #340: a sibling\'s save does not stop a kept card from saving',
 			expect(Notice.notices).toEqual([]);
 		});
 
-		test('Alpha saved, the section renamed and an identical one added under its name from outside: refused', async () => {
-			const { s, alpha, beta } = await two();
+		test.each([
+			['upper', 0],
+			['lower', 1],
+		])('identical twins beside Alpha, Alpha saved, one twin deleted and a section added above from outside, + on the %s twin\'s card: refused', async (_name, nth) => {
+			const s = setup(['## Tracker', '', ...CTR('Alpha', 1), '', ...CTR('Twin', 5), '', ...CTR('Twin', 5), ''], 'embed', 'Note#Tracker');
+			const alpha = await s.card('Alpha');
+			const twin = await s.card('Twin', 5, nth);
 			await s.plus(alpha, 2);
-			const now = `${s.text().replace('## Tracker', '## Old')}\n${s.text()}`;
+			const now = `## Intro\n\nadded from outside\n\n${s.text().replace(`${CTR('Twin', 5).join('\n')}\n\n`, '')}`;
 			s.outside(now);
-			await s.plus(beta, 2);
+			await s.plus(twin, 6);
 
 			expect(s.text()).toBe(now);
 			expect(Notice.notices).toEqual(dropped);
