@@ -2723,6 +2723,95 @@ async function gs115Cell(t, { id, kind, mode, how, edit }) {
 	return rec;
 }
 
+// ---- G-S340 (GitHub #340) fixtures and cell ----
+const GS340_NOTE = (id) => `# gs340 ${id}\n\nTOP\n\n## Tracker\n\n${COUNTER(1, 'Alpha')}\n\n${COUNTER(1, 'Beta')}\n\n## After\n\nEND\n`;
+// [id, kind, mode, steps, want [Alpha, Beta]]: a step is a + on that counter's card (a real mouse click), or 'outside' (Alpha set to 7 from outside)
+const GS340_CELLS = [
+	['a', 'embed', 'rv', ['Alpha', 'Beta', 'Beta'], [2, 3]],
+	['b', 'hover', 'rv', ['Alpha', 'Beta', 'Beta'], [2, 3]],
+	['c', 'embed', 'lp', ['Alpha', 'Beta', 'Beta'], [2, 3]],
+	['d', 'hover', 'lp', ['Alpha', 'Beta', 'Beta'], [2, 3]],
+	['e', 'embed', 'rv', ['Beta', 'Alpha', 'Alpha'], [3, 2]],
+	['f', 'embed', 'rv', ['outside', 'Beta'], [7, 2]],
+];
+for (const [id, kind] of GS340_CELLS) {
+	FIXTURES[`Lifecycle/gs340-${id}-src.md`] = GS340_NOTE(id);
+	FIXTURES[`Lifecycle/gs340-${id}-host.md`] = kind === 'embed' ? `# gs340 ${id} host\n\n![[gs340-${id}-src#Tracker]]\n\nafter\n` : `# gs340 ${id} host\n\nsee [[gs340-${id}-src#Tracker]] here\n\nfiller\n`;
+}
+
+async function gs340Cell(t, { id, kind, mode, steps }) {
+	const K = gs83Kit(t);
+	const J = JSON.stringify;
+	const SRC = `Lifecycle/gs340-${id}-src.md`;
+	const HOST = `Lifecycle/gs340-${id}-host.md`;
+	const rec = { clicks: 0 };
+	const inPart = kind === 'hover' ? `e.root.closest('.hover-popover')` : `e.root.closest('.internal-embed, .markdown-embed')`;
+	const ES = `app.plugins.plugins['draw-steel-elements'].viewRegistry.liveEntries().filter((e) => e.host.sourcePath === ${J(SRC)} && e.root.isConnected && ${inPart})`;
+	const CARD = (name) => `(${ES}).find((e) => e.root.querySelector('.dse-counter__name')?.textContent === ${J(name)})`;
+	const valueIn = (name) => Number(/^current_value: (\d+)$/m.exec(t.read(SRC).split('```ds-counter').find((b) => b.includes(`name: ${name}\n`)) ?? '')?.[1]);
+	// the card that is NOT written by the first step: the one the bug stops
+	const keptName = steps[0] === 'outside' ? 'Beta' : steps[1];
+	try {
+		await t.reset(SRC);
+		await t.reset(HOST);
+		if (kind === 'hover') {
+			const link = await K.openHost(HOST, mode);
+			rec.hover = await K.hover(link, SRC);
+			await t.sleep(400);
+			await K.moveTo(`(${ES})[0].root`);
+			await t.sleep(300);
+		} else {
+			const st = mode === 'rv' ? { mode: 'preview' } : { mode: 'source', source: false };
+			await t.ev(`(async () => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); const leaf = app.workspace.getLeavesOfType('markdown')[0] ?? app.workspace.getMostRecentLeaf(); await leaf.setViewState({ type: 'markdown', state: { file: 'Lifecycle/other.md', mode: 'preview' }, active: true }); await leaf.setViewState({ type: 'markdown', state: { file: ${J(HOST)}, ...${J(st)} }, active: true }); return true; })()`);
+			if (mode === 'lp') await t.ev(`(() => { app.workspace.getMostRecentLeaf().view.editor.setCursor({ line: 0, ch: 0 }); return true; })()`);
+		}
+		await t.waitFor(`(${ES}).length === 2`, `${id}: both cards are drawn`, 15000);
+		await t.sleep(600);
+		await t.ev(`(() => { window.__gs340el = (${CARD(keptName)}).host.containerEl; return true; })()`);
+		const mk = await t.mark();
+		for (let i = 0; i < steps.length; i++) {
+			const name = steps[i];
+			const before = t.read(SRC);
+			if (name === 'outside') {
+				// the metadata cache has PARSED the written text (its 'changed' event carries it and the file has an entry again), as G-S115
+				rec.outside = await t.ev(`(async () => {
+  const f = app.vault.getAbstractFileByPath(${J(SRC)});
+  const events = []; let wake = () => {};
+  const ref = app.metadataCache.on('changed', (file, data) => { if (file === f) { events.push(data); wake(); } });
+  try {
+    const written = await app.vault.process(f, (c) => c.replace('name: Alpha\\ncurrent_value: 1', 'name: Alpha\\ncurrent_value: 7'));
+    const caughtUp = () => events.includes(written) && app.metadataCache.getFileCache(f) !== null;
+    await new Promise((done) => {
+      const timer = setTimeout(done, 5000);
+      wake = () => { if (caughtUp()) { clearTimeout(timer); done(); } };
+      wake();
+    });
+    return caughtUp();
+  } finally {
+    app.metadataCache.offref(ref);
+  }
+})()`);
+			} else {
+				await K.click(`(${CARD(name)}).root.querySelector('button[aria-label^="Increase"]')`);
+				rec.clicks++;
+				const t0 = Date.now();
+				while (Date.now() - t0 < 3000 && t.read(SRC) === before) await t.sleep(50);
+			}
+			await t.sleep(1500);
+			if (i === 0) rec.kept = await t.ev(`(() => { const e = ${CARD(keptName)}; return !!e && e.host.containerEl === window.__gs340el && window.__gs340el.isConnected; })()`);
+		}
+		rec.values = [valueIn('Alpha'), valueIn('Beta')];
+		rec.shown = await t.ev(`['Alpha', 'Beta'].map((n) => { const e = (${ES}).find((x) => x.root.querySelector('.dse-counter__name')?.textContent === n); return Number(e?.root.querySelector('.dse-counter__value')?.value); })`);
+		rec.notices = (await t.noticesSince(mk)).filter((x) => /Draw Steel Elements/.test(x));
+	} catch (e) {
+		rec.error = e.message;
+	} finally {
+		await K.cleanup();
+		await t.ev(`(() => { delete window.__gs340el; app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
+	}
+	return rec;
+}
+
 const SCENARIOS = [
 	{
 		// SC-343: identical twins, 4 lines inserted above — the SECTION path writes the right twin.
@@ -9419,6 +9508,47 @@ const SCENARIOS = [
 				for (const [id] of GS115_CELLS) {
 					await t.reset(`Lifecycle/gs115-${id}-src.md`);
 					await t.reset(`Lifecycle/gs115-${id}-host.md`);
+				}
+				await t.open('Lifecycle/other.md');
+			}
+			t.expect(problems.length === 0, `${problems.join(' | ')} -- passed: ${outcomes.join('; ')}`);
+			t.expect((await t.errorsSince(m)).length === 0, `page errors ${J(await t.errorsSince(m))}`);
+			return outcomes.join('; ');
+		},
+	},
+	{
+		// G-S340 (GitHub #340): two counters in one embed / hover preview of a heading (`#Tracker`). A + on one is saved; Obsidian keeps the other's card
+		// and only gives it the new part text; + on it, twice, with the real mouse, must be saved too (they were refused until the note was reopened).
+		// (a)-(d) embed / hover, Reading view / Live Preview; (e) the order reversed; (f) the sibling edited from outside instead. Note, shown values, no
+		// Notice, and the same card element before and after the first write (Obsidian keeps it in all four shapes, measured 1.15.1). One note per cell. Before G-S56, which runs last.
+		id: 'G-S340',
+		async run(t) {
+			const m = await t.mark();
+			const J = JSON.stringify;
+			const problems = [];
+			const outcomes = [];
+			await t.ev(`(() => { if (!document.getElementById('lc-gs340-notice')) { const st = document.createElement('style'); st.id = 'lc-gs340-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
+			try {
+				for (const [id, kind, mode, steps, want] of GS340_CELLS) {
+					const r = await gs340Cell(t, { id, kind, mode, steps });
+					const label = `(${id}) ${kind} ${mode} ${steps.join(',')}`;
+					const bad = [];
+					if (r.error) bad.push(`error: ${r.error}`);
+					else {
+						if (steps[0] === 'outside' && r.outside !== true) bad.push('the outside edit was never parsed (the shape was not reached)');
+						if (r.kept !== true) bad.push('the other card was redrawn (the shape was not reached)');
+						if (J(r.values) !== J(want)) bad.push(`note values ${J(r.values)}, want ${J(want)}`);
+						if (J(r.shown) !== J(r.values)) bad.push(`the cards show ${J(r.shown)}, the note ${J(r.values)}`);
+						if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+					}
+					if (bad.length) problems.push(`${label}: ${bad.join('; ')} [card kept: ${r.kept}]`);
+					else outcomes.push(`${label}: values ${J(r.values)}, cards show the same, no Notice, card kept: ${r.kept}`);
+				}
+			} finally {
+				await t.ev(`document.getElementById('lc-gs340-notice')?.remove()`);
+				for (const [id] of GS340_CELLS) {
+					await t.reset(`Lifecycle/gs340-${id}-src.md`);
+					await t.reset(`Lifecycle/gs340-${id}-host.md`);
 				}
 				await t.open('Lifecycle/other.md');
 			}

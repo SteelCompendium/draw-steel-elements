@@ -18,7 +18,7 @@ export const LIFECYCLE_PARTS = [
 	['G-S57', 'G-S62', 'G-S61', 'G-S56'],
 	['G-S59', 'G-S49', 'G-S73', 'G-S77', 'G-S83', 'G-S87', 'G-S91'],
 	['G-S92', 'G-S96', 'G-S97', 'G-S99'],
-	['G-S108', 'G-S112', 'G-S115'],
+	['G-S108', 'G-S112', 'G-S115', 'G-S340'],
 ];
 
 /** The problems in a part table against the scenario ids (an empty array = the table is sound): a scenario in
