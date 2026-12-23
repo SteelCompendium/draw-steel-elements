@@ -230,6 +230,18 @@ describe('GitHub #340: a sibling\'s save does not stop a kept card from saving',
 			expect(Notice.notices).toEqual([]);
 		});
 
+		test('Alpha saved by another view between Obsidian\'s read of the preview and the card\'s own note read: Beta\'s + is saved', async () => {
+			const s = setup(TRACKER, shape, 'Note#Tracker');
+			const saved = valued(TRACKER, 7, 1);
+			jest.spyOn(s.app.vault, 'cachedRead').mockImplementationOnce(() => Promise.resolve(saved)); // the card's read is newer than the part it was given
+			const beta = await s.card('Beta');
+			s.outside(saved);
+			await s.plus(beta, 2);
+
+			expect(s.text()).toBe(valued(TRACKER, 7, 2));
+			expect(Notice.notices).toEqual([]);
+		});
+
 		test('a block edit form on Beta after Alpha\'s save: Save is written', async () => {
 			const { s, alpha, beta } = await two();
 			await s.plus(alpha, 2);

@@ -1023,11 +1023,17 @@ export class ReadingModeBlockHost implements BlockHost {
 			}
 			const linkLine = this.cardLinkLine(file, whole, sectionText, pin.lineStart, known, this.plugin.app.metadataCache.getFileCache(file));
 			// GitHub #340: what is laid over the note as drawn is the part and card line of the MOUNT, not of now (`drawn.part`; of now when unread)
-			const mounted = drawn?.part ?? { text: sectionText, line: pin.lineStart };
+			// When the note read at mount was already newer than the part the card was given (a save landed between Obsidian's read and the card's), the
+			// mounted part does not line up with it: the part of now is laid instead, as before #340.
+			let laid = drawn?.part ?? { text: sectionText, line: pin.lineStart };
 			const drawnFrom = (): { text: string; line: number } | null => {
 				if (drawn === null) return null;
-				if (drawn.text === null) return mounted; // the part was the whole note as drawn
-				const line = this.cardLinkLine(file, drawn.text, mounted.text, mounted.line, known, drawn.meta);
+				if (drawn.text === null) return laid; // the part was the whole note as drawn
+				let line = this.cardLinkLine(file, drawn.text, laid.text, laid.line, known, drawn.meta);
+				if (line === null && laid.text !== sectionText) {
+					laid = { text: sectionText, line: pin.lineStart };
+					line = this.cardLinkLine(file, drawn.text, laid.text, laid.line, known, drawn.meta);
+				}
 				return line === null ? null : { text: drawn.text, line };
 			};
 			const ownFrom = (): { text: string; line: number } | null => (own === null ? null : { text: own.text, line: own.lineStart });
@@ -1042,11 +1048,11 @@ export class ReadingModeBlockHost implements BlockHost {
 				// never showed. Only a card's MOUNT snapshot is checked (a position taken from this host's own write has no such window, an embed has no
 				// popover, and a re-bind follows this host's own redraw). Measured (G-S92 (e), Obsidian 1.15.1): the record is NOT refreshed when the preview
 				// is redrawn from a changed part (after a + it still holds the note as first drawn), so it is compared only while it still contains the part
-				// this card was mounted with (the part of now drops out of it as soon as a sibling saves): a part that is not in it was drawn from a newer
+				// that lined up with the card's read (the part of now drops out of it as soon as a sibling saves): a part that is not in it was drawn from a newer
 				// note, which the card's own read (taken at that redraw) is.
 				if (fromDrawn !== null && drawn?.text != null && !drawn.rebound && this.embedSrc() === null) {
 					const shown = hoverDrawnText(this.plugin.app, this.containerEl);
-					const part = mounted.text.trim();
+					const part = laid.text.trim();
 					if (shown !== null && shown !== drawn.text && part !== '' && shown.includes(part)) return;
 				}
 				const at = mapLineStrict(from.text, whole, from.line);
