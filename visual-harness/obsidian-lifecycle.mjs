@@ -1062,6 +1062,10 @@ function makeHarness(cdp) {
 				await sleep(80);
 			}
 		},
+		// #347: "Send block to sidebar" stamps the note BEFORE the sidebar leaf and its panel exist. Wait here, right after the stamp,
+		// before reading `getLeavesOfType('dse-sidebar')[0].view`. Only a loaded DSE sidebar view has `panels` (a deferred leaf's
+		// getState() can name panels that are not mounted).
+		sidebarPanel: (label) => t.waitFor(`(app.workspace.getLeavesOfType('dse-sidebar')[0]?.view?.panels?.length ?? 0) > 0`, `${label}: a panel in the sidebar`),
 		async open(rel, leafExpr = 'app.workspace.getMostRecentLeaf()') {
 			await t.ev(`(async () => { const leaf = ${leafExpr}; await leaf.setViewState({ type: 'markdown', state: { file: ${JSON.stringify(rel)}, mode: 'preview' }, active: true }); })()`);
 			await t.waitFor(`(${leafExpr})?.view?.file?.path === ${JSON.stringify(rel)}`, `open ${rel}`);
@@ -3618,6 +3622,7 @@ const SCENARIOS = [
 			try {
 				t.expect(await t.ev(`app.commands.executeCommandById('draw-steel-elements:send-block-to-sidebar')`), 'the send-block-to-sidebar command did not run');
 				await waitDisk((s) => s.includes('_dse_anchor:'), 'the anchor stamp');
+				await t.sidebarPanel(rel);
 			} finally {
 				await t.ev(`(() => { if (window.__lcRandom) Math.random = window.__lcRandom; delete window.__lcRandom; return true; })()`);
 			}
@@ -3700,6 +3705,7 @@ const SCENARIOS = [
 				try {
 					t.expect(await t.ev(`app.commands.executeCommandById('draw-steel-elements:send-block-to-sidebar')`), `${rel}: the send-block-to-sidebar command did not run (not available inside the callout?)`);
 					await waitDisk((s) => s.includes('_dse_anchor:'), 'the anchor stamp');
+					await t.sidebarPanel(rel);
 				} finally {
 					await t.ev(`(() => { if (window.__lcRandom) Math.random = window.__lcRandom; delete window.__lcRandom; return true; })()`);
 				}
@@ -3809,6 +3815,7 @@ const SCENARIOS = [
 			try {
 				t.expect(await t.ev(`app.commands.executeCommandById('draw-steel-elements:send-block-to-sidebar')`), 'the send-block-to-sidebar command did not run');
 				await waitDisk(rel, (s) => s.includes('_dse_anchor:'), 'the anchor stamp');
+				await t.sidebarPanel(rel);
 			} finally {
 				await t.ev(`(() => { if (window.__lcRandom) Math.random = window.__lcRandom; delete window.__lcRandom; return true; })()`);
 			}
@@ -3839,6 +3846,7 @@ const SCENARIOS = [
 				try {
 					t.expect(await t.ev(`app.commands.executeCommandById('draw-steel-elements:send-block-to-sidebar')`), 'the send-block-to-sidebar command did not run');
 					await waitDisk(rel, (s) => s.includes('_dse_anchor:'), 'the anchor stamp');
+					await t.sidebarPanel(rel);
 				} finally {
 					await t.ev(`(() => { if (window.__lcRandom) Math.random = window.__lcRandom; delete window.__lcRandom; return true; })()`);
 				}
@@ -9865,6 +9873,14 @@ async function main() {
 					/* best effort */
 				}
 				console.log(`OBSIDIAN-LIFECYCLE ${s.id} FAIL: ${e instanceof Error ? e.message : String(e)}${shotPath}`);
+				// #347: a scenario that failed before its own cleanup leaves the sidebar open, and the next sidebar scenario then reads its
+				// panel. Close it, after the screenshot. Best effort: a dead CDP socket must not hide the FAIL or stop the run.
+				// A pin slower than the scenario's wait can still open the sidebar after this.
+				try {
+					await t.ev(`(() => { for (const l of app.workspace.getLeavesOfType('dse-sidebar')) l.detach(); return true; })()`);
+				} catch {
+					/* best effort */
+				}
 			}
 		}
 	} finally {
