@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 7.0.5
 
 - [FIX] **The menu panel above a card stays under the pointer after + or -, in a hover preview and in Reading view** (#332).
   Before: if you pressed + or - and moved straight up onto the panel, it disappeared from under the pointer about half a second after the press, when the change was saved. A click on the Edit pencil then went through to the text behind, and in a hover preview that turned the preview into a source editor.
