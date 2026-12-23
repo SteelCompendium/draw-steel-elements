@@ -309,6 +309,21 @@ describe('GitHub #340: a sibling\'s save does not stop a kept card from saving',
 		});
 	});
 
+	// D4: with no section to read at mount there is no mounted part: the part of now is used, as before.
+	test('no section when the card is mounted: a + with nothing else changed is still saved', async () => {
+		const s = setup(TRACKER, 'embed', 'Note#Tracker');
+		const beta = await s.card('Beta');
+		const late = beta.section.current;
+		beta.section.current = null as never;
+		beta.host.setMountedBody(bodyOf('Beta', 1)); // mounted again, unreadable this time
+		await settle();
+		beta.section.current = late;
+		await s.plus(beta, 2);
+
+		expect(s.text()).toBe(valued(TRACKER, 1, 2));
+		expect(Notice.notices).toEqual([]);
+	});
+
 	test('a hover of a CRLF note: + on Alpha, then + on Beta twice: all saved', async () => {
 		const s = setup(TRACKER, 'hover', 'Note#Tracker', '\r\n');
 		const alpha = await s.card('Alpha');
