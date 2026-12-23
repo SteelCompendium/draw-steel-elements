@@ -11,11 +11,12 @@ import path from 'path';
 
 const repoRoot = path.resolve(__dirname, '../../..');
 const mod = path.join(repoRoot, 'visual-harness/freeze/check.mjs');
+const frozenMod = path.join(repoRoot, 'visual-harness/freeze/frozen-class.mjs'); // #330
 
-function run(expr: string): any {
+function run(expr: string, from = mod): any {
 	const stdout = execFileSync(
 		'node',
-		['--input-type=module', '-e', `import * as m from ${JSON.stringify(mod)}; console.log(JSON.stringify(${expr}));`],
+		['--input-type=module', '-e', `import * as m from ${JSON.stringify(from)}; console.log(JSON.stringify(${expr}));`],
 		{ cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
 	);
 	return JSON.parse(stdout.trim().split('\n').pop() as string);
@@ -153,5 +154,68 @@ describe('#323 freeze — the CLI', () => {
 		const r = cli();
 		expect(r.status).toBe(2);
 		expect(r.stderr).toMatch(/duplicate name in the baseline: a--steel-print\.png/);
+	});
+});
+
+// #330: a full `npm run shots` deletes the last run's frozen-class PNGs before it shoots, so a capture that no longer exists cannot
+// leave a stale PNG that still matches its baseline line. shoot.mjs itself cannot be imported here (it launches Chromium at load),
+// so the two helpers it calls (freeze/frozen-class.mjs) are pinned, plus the fact that it calls them before the sweep.
+describe('#330 freeze — a full shots run starts without the last run\'s frozen PNGs', () => {
+	it('the gate checks the same frozen class the clear removes, and exports nothing that deletes', () => {
+		expect(run('m.FROZEN_CLASS.source')).toBe(run('m.FROZEN_CLASS.source', frozenMod));
+		expect(run('typeof m.clearFrozenClass')).toBe('undefined');
+	});
+
+	it('only a run with no argument at all is a full run (an argument added later cannot make a narrowed run count as full)', () => {
+		expect(run('m.isFullShotsRun([])', frozenMod)).toBe(true);
+		for (const arg of ['--element=perk', '--bg=dark', '--fixture=two', '--readonly', '--someday', 'stray']) expect(run(`m.isFullShotsRun([${JSON.stringify(arg)}])`, frozenMod)).toBe(false);
+	});
+
+	it('clearFrozenClass deletes the frozen-class PNGs and nothing else, and says how many', () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'freeze-330-'));
+		try {
+			const keep = ['a--steel-dark.png', 'a--steel-light.png', 'a--obsidian-steel-dark.png', 'gallery.html', 'a--steel-print--readonly.png'];
+			const gone = ['a--steel-print.png', 'b-two--steel-realprint.png'];
+			for (const n of [...keep, ...gone]) fs.writeFileSync(path.join(dir, n), n);
+			fs.mkdirSync(path.join(dir, 'odd--steel-print.png')); // a real folder with a frozen-class name: left alone
+			const outside = path.join(dir, '..', `${path.basename(dir)}-target.png`);
+			fs.writeFileSync(outside, 'old bytes');
+			// links with frozen-class names, to a file, to a folder and to nothing: each link is removed, never its target
+			const links = ['linked--steel-print.png', 'to-folder--steel-print.png', 'broken--steel-realprint.png'];
+			fs.symlinkSync(outside, path.join(dir, links[0]));
+			fs.symlinkSync(path.join(dir, 'odd--steel-print.png'), path.join(dir, links[1]));
+			fs.symlinkSync(path.join(dir, 'nowhere'), path.join(dir, links[2]));
+			try {
+				expect(run(`m.clearFrozenClass(${JSON.stringify(dir)})`, frozenMod)).toBe(gone.length + links.length);
+				expect(fs.readdirSync(dir).sort()).toEqual([...keep, 'odd--steel-print.png'].sort());
+				expect(fs.readFileSync(outside, 'utf8')).toBe('old bytes');
+			} finally {
+				fs.rmSync(outside, { force: true });
+			}
+			fs.rmdirSync(path.join(dir, 'odd--steel-print.png')); // the gate's own scan reads every frozen-class name (unchanged by #330)
+			// the stale-PNG case of the issue: freeze now reports the baseline line whose capture this run did not produce as missing
+			const base = path.join(dir, 'baseline.sha256');
+			fs.writeFileSync(base, `${crypto.createHash('sha256').update('a--steel-print.png').digest('hex')}  a--steel-print.png\n`);
+			const r = spawnSync('node', [mod, `--shots-dir=${dir}`, `--baseline=${base}`], { cwd: repoRoot, encoding: 'utf8' });
+			expect(r.status).toBe(1);
+			expect(r.stdout).toMatch(/missing: a--steel-print\.png/);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it('`npm run shots`, which CI runs, calls shoot.mjs with no arguments, so it is a full run and clears', () => {
+		const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+		expect(pkg.scripts.shots).toMatch(/node visual-harness\/shoot\.mjs$/);
+	});
+
+	it('shoot.mjs clears them only on a full run, after the start-up checks and the browser launch, before the first capture', () => {
+		const src = fs.readFileSync(path.join(repoRoot, 'visual-harness/shoot.mjs'), 'utf8');
+		const calls = [...src.matchAll(/^\s*if \(isFullShotsRun\(process\.argv\.slice\(2\)\)\) \{\n\s*const removed = clearFrozenClass\(shotsDir\);/gm)];
+		expect(calls).toHaveLength(1); // one call, as code (a line of its own, not a comment)
+		const clear = calls[0].index!;
+		expect(clear).toBeGreaterThan(src.indexOf('await chromium.launch('));
+		expect(clear).toBeGreaterThan(src.indexOf('const manifest = await page.evaluate('));
+		expect(clear).toBeLessThan(src.indexOf('await snap(page,'));
 	});
 });

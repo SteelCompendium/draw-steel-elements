@@ -201,6 +201,10 @@ own** fontconfig, and hands it to the browser as the whole `FONTCONFIG_*` enviro
 with the fixtures, so a branch that moves the bytes carries the baseline change in the same diff.
 
 **Running it.** After a full `npm run shots`, run `npm run freeze`. Passing: `freeze OK (N/N frozen print PNGs byte-identical ...)`, exit code 0.
+A full `npm run shots` (no arguments) deletes the `*--steel-print.png` and `*--steel-realprint.png` files the last run left in
+`shots/` just before its first capture (#330), so a capture that no longer exists shows up as `missing` instead of passing on
+its old PNG. A run with any argument (`--element=`, `--bg=`, ...) leaves them in place; the other files in `shots/` are never deleted.
+A full run stopped partway leaves the set incomplete, and `npm run freeze` then lists the rest as `missing`: run it again in full.
 
 | Case | Result |
 |---|---|
