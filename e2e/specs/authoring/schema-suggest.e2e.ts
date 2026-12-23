@@ -5,7 +5,8 @@
 // the deferred elements while the gate is OFF. SC-707: the keys of the initiative tracker (it has no schema; a suggestions-only one), and the keys inside
 // a nested object or a list entry (a hero's `max_stamina`, a creature two lists deep, a ds-skills `custom_skills` entry).
 // (The enum value list exists only with the gate ON: AUTH-G10.) #261: a key accepted with the cursor in the middle of a word replaces the whole
-// key, not just the part before the cursor (AUTH-K27).
+// key, not just the part before the cursor (AUTH-K27). #281: a key the object already has, on a line above the cursor or below it, is not offered
+// again (AUTH-K28).
 import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import { clickRow, closeList, drawn, editorState, expectNoList, leaveBlock, listRows, openEditor, pressList, savedText, setCursor, spliced, toReading, typeKeys, typeThenEnter, waitList, waitNoList, waitSelectedRow } from '../../driver/authoring';
@@ -379,5 +380,27 @@ describe('in-fence key autocomplete', () => {
 		await closeList();
 		expect(await savedText(rel)).toBe('```ds-stam\nmax_stamina: 30\n```\nafter\n');
 		expect((await editorState()).cursor).toEqual({ line: 1, ch: 11 });
+	});
+
+	it('[AUTH-K28] #281: a key the block already has is not offered: `max` offers nothing (max_stamina is above), the empty line lists neither written key, `re` offers only recoveries_max (recoveries is below); Enter writes it', async () => {
+		const rel = 'Authoring/key-written.md';
+		// The empty line 2 is where the keys are typed: max_stamina is the line above it, recoveries the line below.
+		const note = '```ds-stam\nmax_stamina: 20\n\nrecoveries: 3\n```\nafter\n';
+		const at = { line: 2, ch: 0 };
+		await openEditor(rel, note, 'source', at);
+		await typeKeys('max', TRIGGER);
+		await expectNoList(2000);
+		await browser.keys(['Backspace', 'Backspace', 'Backspace']);
+		await typeKeys('c', TRIGGER);
+		await waitList();
+		await browser.keys('Backspace');
+		// With nothing typed the list stays open (as in AUTH-K09): every ds-stam key but the two the block has.
+		expect((await waitList(7)).map((r) => r.text)).toEqual(['collapsible', 'collapse_default', 'current_stamina', 'temp_stamina', 'recoveries_max', 'height', 'style']);
+		await typeKeys('re', TRIGGER);
+		expect((await waitList(1)).map((r) => r.text)).toEqual(['recoveries_max']);
+		await pressList('Enter');
+		await closeList();
+		expect(await savedText(rel)).toBe(spliced(note, at, undefined, 'recoveries_max'));
+		expect((await editorState()).cursor).toEqual({ line: 2, ch: 14 });
 	});
 });

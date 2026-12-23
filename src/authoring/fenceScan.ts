@@ -87,6 +87,24 @@ function openFenceOf(marker: string, rest: string): FenceRun | null {
 	return { char: marker[0], len: marker.length, lang: fenceLanguage(rest, marker[0]) };
 }
 
+/**
+ * #281: the line that closes the fence opened on `openLine`, by `scanOpenFence`'s rules (`FENCE_LINE`, `openFenceOf`, `closesFence`), or
+ * null when nothing below closes it yet (or `openLine` opens none). `FENCE_LINE` allows up to 3 leading spaces and knows nothing of lists:
+ * a fence line indented 4+ spaces is not matched, even where a list item would make it a closer (`placeOfLine` reads list indentation; this
+ * does not). A `> ` prefix is read but its depth is not checked, as in `scanOpenFence`: a quoted closer under an unquoted opener still ends
+ * the block here, so the key list reads fewer lines below.
+ */
+export function fenceCloseLine(editor: Editor, openLine: number): number | null {
+	const m = FENCE_LINE.exec(editor.getLine(openLine));
+	const open = m ? openFenceOf(m[1], m[2]) : null;
+	if (!open) return null;
+	for (let i = openLine + 1; i < editor.lineCount(); i++) {
+		const c = FENCE_LINE.exec(editor.getLine(i));
+		if (c && closesFence(open, c[1], c[2])) return i;
+	}
+	return null;
+}
+
 /** A real closer matches the opener's marker character, is at least as long and carries no info string (mirrors CommonMark). */
 function closesFence(open: FenceRun, marker: string, rest: string): boolean {
 	return marker[0] === open.char && marker.length >= open.len && rest.trim() === '';

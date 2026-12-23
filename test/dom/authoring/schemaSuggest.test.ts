@@ -7,7 +7,7 @@
 // so their own properties + the shared collapsible/collapse_default only surface if allOf
 // and $ref are both walked), and key-context suggestions bail on indented lines (Finding 2).
 import { DsSchemaSuggest } from '../../../src/authoring/schemaSuggest';
-import { scanFenceState } from '../../../src/authoring/fenceScan';
+import { fenceCloseLine, scanFenceState } from '../../../src/authoring/fenceScan';
 import { createElementRegistry, type ElementDefinition } from '../../../src/framework/registry';
 import { skillsElement } from '../../../src/elements/skills/definition';
 import { staminaBarElement } from '../../../src/elements/stamina-bar/definition';
@@ -454,5 +454,23 @@ properties:
 		const def = defOf({ authoring: { suggestSchema: SUGGEST_ONLY } });
 		expect(fieldsFromSchema(def)).toEqual([]);
 		expect(buildScaffold(def).text).toBe('```ds-y\n# fill in fields\n```');
+	});
+});
+
+describe('#281 — fenceCloseLine: the line that closes a block, by the same rules as scanOpenFence', () => {
+	const close = (doc: string) => fenceCloseLine(new Editor(doc) as never, 0);
+	test('a bare fence of the same marker, at least as long, closes it', () => {
+		expect(close('```ds-x\na: 1\n```')).toBe(2);
+		expect(close('```ds-x\na: 1\n`````')).toBe(2);
+		expect(close('~~~ds-x\na: 1\n```\n~~~')).toBe(3);
+	});
+	test('a line with an info string, or a shorter fence, does not: it is text of the block', () => {
+		expect(close('```ds-x\na: 1\n```ds-y\nb: 2\n```')).toBe(4);
+		expect(close('````ds-x\n```\na: 1\n````')).toBe(3);
+		expect(close('```ds-x\n    ```\na: 1\n```')).toBe(3); // indented 4 columns: code text, not a closer
+	});
+	test('null when nothing closes it yet, or when the line opens no fence', () => {
+		expect(close('```ds-x\na: 1\n```ds-y')).toBeNull();
+		expect(close('prose\n```')).toBeNull();
 	});
 });
