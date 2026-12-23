@@ -76,18 +76,22 @@ The jobs were held back for a while because four scenarios were flaky on GitHub'
 `G-S115` #237, `G-S83` #332). All four are fixed, and before the jobs came back (#333) each part ran 40 times on GitHub
 (runs 51166776363 and 51180180602): 279 of 280 cells were green and none of the four recurred.
 
-**One flaky scenario is open: `G-S11` (part 2, #347).** It was the red cell, and it takes `G-S12`, `G-S33` and `G-S40` down
-with it, so about 1 lifecycle run in 40 can go red whatever the change under test
-([troubleshooting.md](troubleshooting.md) shows the message). The sample does not rule out rarer flakes: 0 reds in 40 runs of
-a part still allows a true rate of up to 7.2% (95%, one-sided).
+`G-S11` (part 2, #347), the red cell of that sample, is fixed too (harness only; no plugin change). The plugin writes the
+anchor into the note first and opens the sidebar after it (on GitHub runners the panel is there 4 to 12 ms later, 280 pins);
+the harness read the sidebar at once. It now waits until the sidebar holds a panel (`t.sidebarPanel()`), and after any failed
+scenario the runner closes the sidebar, so one failure no longer fails later sidebar scenarios (unless the sidebar opens
+only after that clean-up).
+
+No lifecycle scenario is known to be flaky. The samples do not rule out rarer flakes: 0 reds in 40 runs of a part still allows
+a true rate of up to 7.2% (95%, one-sided).
 
 None of the jobs retries anything. A red job stays red until its log is read.
 
 ### Check names to require
 
-For branch protection: `test`, `e2e` and `shots-freeze`; `lifecycle` (the aggregate, never the `lifecycle-part (N)` cells) is
-recommended once #347 is fixed. Requiring a check is a repository setting that the maintainer changes; no PR or workflow file
-sets it, and adding the lifecycle jobs did not make `lifecycle` required.
+For branch protection: `test`, `e2e` and `shots-freeze`; `lifecycle` (the aggregate, never the `lifecycle-part (N)` cells) may
+now be made a required check too. Requiring a check is a repository setting that the maintainer changes; no PR or workflow
+file sets it. `lifecycle` has not been made required.
 
 Run the same checks locally before opening a PR; the list and what passing looks like are in [development.md](development.md#checks-before-a-pull-request).
 

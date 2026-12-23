@@ -97,21 +97,18 @@ an id that is not a scenario, or an empty part. In CI the first sign is a red `t
 
 ### `npm run obsidian-lifecycle` fails a scenario that your change does not touch
 
-**Cause:** one flaky scenario is known and open: `G-S11` (part 2, #347). It fails with
-`G-S11 FAIL: page eval failed: TypeError: Cannot read properties of undefined (reading 'view')`, and `G-S12`, `G-S33` and
-`G-S40` then fail after it in the same run, because `G-S11` left its sidebar open. The likely cause (read from the code and
-the FAIL screenshot, not reproduced on demand) is a race in the harness, not a plugin bug: it reads the sidebar as soon as the
-anchor is on disk, and the plugin opens the sidebar after that write. In 40 runs of each part on GitHub (#333) this was the
-one red cell of 280.
+**Cause:** no lifecycle scenario is known to be flaky, so read the failure as real unless its log shows otherwise.
 
-One other case has no product cause: a single write of the note that stalls for more than 1000 ms fails `G-S61` (part 4) by
-its catch-up cap.
+One case has no product cause: a single write of the note that stalls for more than 1000 ms fails `G-S61` (part 4) by its
+catch-up cap.
 
-Four scenarios that used to fail on GitHub's runners whatever the change under test are fixed: `G-S7a` (#331, which also failed
-other scenarios when they ran first after launch), `G-S61` (#254), `G-S115` (#237) and `G-S83` (#332).
+Five scenarios that used to fail on GitHub's runners whatever the change under test are fixed: `G-S7a` (#331, which also failed
+other scenarios when they ran first after launch), `G-S61` (#254), `G-S115` (#237), `G-S83` (#332) and `G-S11` (#347).
+`G-S11` failed with `page eval failed: TypeError: Cannot read properties of undefined (reading 'view')`, and `G-S12`, `G-S33`
+and `G-S40` failed after it: the harness read the sidebar before the plugin had opened it.
 
-**Fix:** a red is a result: read its log, do not re-run it away. Report it in the PR with the scenario id and the message (for
-the `G-S11` failure above, name #347). Do not edit the scenario to make it pass.
+**Fix:** a red is a result: read its log, do not re-run it away. Report it in the PR with the scenario id and the message. Do
+not edit the scenario to make it pass.
 
 ### `npm run shots` warns `emoji UNAVAILABLE`, or fails with `shots strict: FAIL (the pinned emoji font is unavailable ...)`
 
