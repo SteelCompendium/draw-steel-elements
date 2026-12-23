@@ -16,7 +16,7 @@
 // pins are separate on purpose until someone measures e2e on this one.
 //
 // ON A BUMP: change the two numbers (the CI cache key follows them), run all seven parts
-// (`npm run obsidian-lifecycle -- --part=N/7`, N = 1..7) and confirm 64/64, and update the numbers in
+// (`npm run obsidian-lifecycle -- --part=N/7`, N = 1..7) and confirm 65/65, and update the numbers in
 // the dse-verify skill. `--obsidian=installed` still runs whatever Obsidian is installed on the machine.
 // Two more things read this pin:
 //  - the `shots-freeze` job (.github/workflows/plugin-ci.yml, step "Fetch the pinned Obsidian app asar")

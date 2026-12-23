@@ -79,7 +79,7 @@ Skips `tsc` and just runs esbuild in production mode. Used by the release recipe
   `npx jest --selectProjects unit` (or `dom`), or one file with `npx jest <path>`.
 - **Real-Obsidian functional tests:** `npm run e2e` drives a real Obsidian headlessly with real
   input and asserts the note file; per-control coverage manifests are gated. See `e2e/README.md`.
-- **Real-Obsidian write-lifecycle gate:** `npm run obsidian-lifecycle` (64 scenarios, about 35 minutes;
+- **Real-Obsidian write-lifecycle gate:** `npm run obsidian-lifecycle` (65 scenarios, about 35 minutes;
   `-- --part=N/7` runs one of its seven parts). CI runs it as the `lifecycle` check. It downloads and launches the Obsidian pinned in
   `visual-harness/obsidian-lifecycle.pin.mjs` (1.15.1), not the one installed on your machine;
   `-- --obsidian=installed` uses the installed one. See `visual-harness/README.md`.
@@ -98,7 +98,7 @@ every PR (see [ci-cd.md](ci-cd.md)). `npm run e2e`, `npm run obsidian-lifecycle`
 | Obsidian review mirror | `npm run lint:review` | The summary reads `N problems (0 errors, M warnings)` and the exit code is 0. Warnings are allowed (there are some today) and do not fail the check; any error does. Please do not add new warnings in `src/` or `main.ts`: the maintainer has to clear them before a release. It mirrors the scan Obsidian runs on community plugins, which rejects a release on errors such as disabling a restricted lint rule or assigning unsafe HTML to `innerHTML`. |
 | Unit and DOM tests | `npx jest` | Every suite passes: neither the `Test Suites:` line nor the `Tests:` line of the summary contains `failed`, and the exit code is 0. (A suite that cannot load, for example on a broken import, appears only on the `Test Suites:` line.) A few `skipped` tests and one skipped suite are normal. |
 | Real-Obsidian e2e | `npm run e2e` | The summary line reads `OBSIDIAN-E2E done: N/M ok, 0 failed, K known-bug, coverage: Y/Y pairs` (near the end of the output; a line or two may follow it). The two things that matter are `0 failed` and `Y/Y` (every manifest control and interaction pair is driven). Known-bug tests are expected failures and count as ok. |
-| Real-Obsidian lifecycle | `npm run obsidian-lifecycle` | `OBSIDIAN-LIFECYCLE done: 64/64 ok, 0 failed`, exit code 0. About 35 minutes; `-- --part=N/7` (N = 1 to 7) runs one part and prints `done: n/n ok, 0 failed`. |
+| Real-Obsidian lifecycle | `npm run obsidian-lifecycle` | `OBSIDIAN-LIFECYCLE done: 65/65 ok, 0 failed`, exit code 0. About 35 minutes; `-- --part=N/7` (N = 1 to 7) runs one part and prints `done: n/n ok, 0 failed`. |
 | Screenshot sweep | `npm run shots` | Exit code 0 and no `FAIL` line (about 12 minutes; 656 PNGs in `visual-harness/shots/`). |
 | Freeze (byte check) | `npm run freeze` | `freeze OK (N/N frozen print PNGs byte-identical ...)`, exit code 0. Run it right after a full `npm run shots`; after a narrowed shots run add `--allow-missing`. |
 

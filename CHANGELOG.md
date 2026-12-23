@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- [FIX] **Two cards in one embed or hover preview both keep saving** (#340).
+  Before: in an embed or hover preview of a heading or block with two cards that save, such as two counters or a counter and a stamina bar, a change on one stopped the other from saving until you reopened the note. Those changes were lost, with a "not saved" notice.
+  Now: both save. This also covers a preview that stays open while you edit other text in that section somewhere else.
+
 ## 7.0.6
 
 The fixes below come from community contributor LegendaryGatz. Thank you.

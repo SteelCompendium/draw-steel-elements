@@ -1,6 +1,6 @@
 // visual-harness/lifecycle-parts.mjs — GitHub #323.
 //
-// The seven parts the 64 lifecycle scenarios are run in (one CI job each, or `--part=N/7` locally), the
+// The seven parts the 65 lifecycle scenarios are run in (one CI job each, or `--part=N/7` locally), the
 // drift guard over them, and the command-line parser of obsidian-lifecycle.mjs. Pure: importing this
 // file launches nothing and touches nothing (obsidian-lifecycle.mjs itself runs main() at import, which
 // is why jest could not import it; test/unit/build/lifecycleParts.test.ts runs this module in a node

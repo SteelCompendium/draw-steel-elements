@@ -235,6 +235,11 @@
 // by a blank line, `^p` under the lower one, the lower one deleted with its `^p` line left under the upper one, TOP edited (hover card, embed Reading view form); (g) control: TOP edited only, a real + saved into the hovered counter;
 // (h) control: no edit, a real + saved into the lower counter; (i) the deletion with TOP edited instead of END: refused on both bundles. One note per cell (a card Notice is rate limited per note).
 //
+// GitHub #340 appends G-S340 (65 scenarios in all; it sits after G-S115 and before G-S56, which stays last, and runs in the seventh `--only` part): two counters in one embed / hover preview of `#Tracker`. A + on one is saved; Obsidian
+// keeps the other's card and only gives it the new part text, and two real-mouse + on it must be saved too (before the fix both were refused until the note was reopened: the drawn-from check laid the part of NOW over the note as it
+// was at mount). (a)-(d): embed / hover, Reading view / Live Preview; (e) the order reversed; (f) the sibling counter edited from outside instead, then one +. Each cell: the note's values, each card shows the note's value, no Notice,
+// and the other card's element is the same one before and after the first write. One note per cell (a card Notice is rate limited per note).
+//
 // SC-480 appends G-S73 (53 scenarios before G-S77; it sits after G-S49 and before G-S56, which stays last, and runs in the fifth `--only` part with G-S59 and G-S49): a card write whose pin
 // cannot be placed because its block was DELETED from outside is never written into an identical twin. Click + on one of two identical counters (Reading view and Live Preview),
 // delete that block from outside at once, then leave the note (the unload flush) or wait out the 400 ms debounce: nothing is written, the note stays as the outside edit left it, and
@@ -243,7 +248,7 @@
 // SC-480 r6: swap-solo (a twin-free block swapped with a different block by the outside edit): the click lands in it, no Notice.
 // Controls: the same deletion with no twin (one Notice, as before), and the race (the outside edit only MOVES the clicked block, the twin above or below it): the + lands in the clicked block.
 //
-// Usage: npm run obsidian-lifecycle   (builds the plugin first; all 64 scenarios, about 35 min)
+// Usage: npm run obsidian-lifecycle   (builds the plugin first; all 65 scenarios, about 35 min)
 //        npm run obsidian-lifecycle -- --part=3/7        (one of the seven parts in visual-harness/lifecycle-parts.mjs; CI runs one per job)
 //        npm run obsidian-lifecycle -- --only=G-S7a,G-S6a   (named scenarios; every argument needs its `=`, a bare `--only` is a usage error)
 //        npm run obsidian-lifecycle -- --check-parts     (prints the part table and checks it against SCENARIOS; launches nothing)
