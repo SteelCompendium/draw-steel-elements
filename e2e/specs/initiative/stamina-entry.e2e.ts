@@ -64,7 +64,7 @@ describe('initiative: creatures', () => {
 	it('[INIT-STAM-E09] the detail-row numeric control (keyboard) opens a creature modal; Apply writes that instance and repaints detail and cell', async () => {
 		const root = await openTracker();
 		const modal = await enterNumeric(root, 'init.detail.stamina');
-		await expect(modalTitle(modal)).toHaveText('Ogre Stamina', { ignoreCase: true });
+		await expect(modalTitle(modal)).toHaveText('Ogre #1 Stamina', { ignoreCase: true });
 		await applyAmount(modal, '10', 'sedit.damage');
 		await expectApplyLabel(modal, 'Lose 10 Stamina'); // a creature has no temp here and no dying floor
 		expect(await applyAndWrite(modal, NOTE)).toBe(1);
@@ -119,7 +119,7 @@ describe('initiative: creatures', () => {
 		const root = await openTracker();
 		await dse.dblclick(root.control('init.cell.stamina', { nth: 1 }));
 		const modal = await dse.modal('stamina-edit');
-		await expect(modalTitle(modal)).toHaveText('Ogre Stamina', { ignoreCase: true });
+		await expect(modalTitle(modal)).toHaveText('Ogre #2 Stamina', { ignoreCase: true });
 		await dse.settle(); // the selection write (and any rebuild) lands now, with the modal open
 		await expect(modal.root).toBeExisting();
 		await dse.expectNoteBlock(NOTE, INIT).toMatchObject({ enemy_groups: [{ selectedInstanceKey: '0-2' }] });

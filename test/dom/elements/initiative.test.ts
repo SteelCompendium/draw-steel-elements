@@ -361,6 +361,38 @@ describe('T-9: kit DOM through the REAL ElementPipeline (quick-start fixture)', 
 		expect(add.getAttribute('aria-label')).toBe('Add Condition');
 	});
 
+	/** #240: opens the Conditions window from `button` in `root`, reads its title, and closes it with its own Done button (also when the read
+	 *  fails); then checks that exactly that one window opened and closed. */
+	const conditionsTitleAfter = (root: HTMLElement, button: string): string | null | undefined => {
+		const before = document.querySelectorAll('.dse-modal').length;
+		(root.querySelector(button) as HTMLElement).click();
+		const opened = document.querySelectorAll('.dse-modal').length === before + 1;
+		const modal = opened ? lastModal() : null; // with no new window, an earlier one is left alone
+		let title: string | null | undefined;
+		try {
+			expect(opened).toBe(true);
+			title = modal!.querySelector('.dse-modal__title')?.textContent;
+		} finally {
+			modal?.querySelector<HTMLElement>('[data-dse-control="cond.done"]')?.click();
+		}
+		expect(document.querySelectorAll('.dse-modal')).toHaveLength(before);
+		return title;
+	};
+
+	test('#240: the Conditions window names whose conditions it shows, as the row names them, for the instance selected', async () => {
+		const { root } = await renderInit(quickStart);
+		expect(conditionsTitleAfter(root, '.dse-init__group--heroes .dse-cond--add')).toBe('Frodo Baggins - Conditions');
+		expect(conditionsTitleAfter(root, '.dse-init__detail .dse-cond--add')).toBe('Orc #1 - Conditions');
+		(root.querySelector('.dse-init__cell[data-instance-key="0-2"]') as HTMLElement).click(); // select Orc #2
+		expect(root.querySelector('.dse-init__detail .dse-init__name')!.textContent).toBe('Orc #2');
+		expect(conditionsTitleAfter(root, '.dse-init__detail .dse-cond--add')).toBe('Orc #2 - Conditions');
+	});
+
+	test('#240: a hero named with a bare YAML number (`name: 300`) still opens its Conditions window, titled with the number', async () => {
+		const { root } = await renderInit('heroes:\n  - name: 300\n    max_stamina: 20\nenemy_groups: []\n');
+		expect(conditionsTitleAfter(root, '.dse-init__group--heroes .dse-cond--add')).toBe('300 - Conditions');
+	});
+
 	test('squad fixture: condition icons are real buttons riding applyConditionColor (validated custom property, NEVER el.style.color)', async () => {
 		const { root } = await renderInit(squad);
 
@@ -723,7 +755,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, byte-co
 		cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 
 		const modalEl = lastModal();
-		expect(modalEl.querySelector('.dse-modal__title')!.textContent).toBe('Orc Stamina');
+		expect(modalEl.querySelector('.dse-modal__title')!.textContent).toBe('Orc #2 Stamina');
 		commitStepperValue(modalEl, 25);
 		modalApplyBtn(modalEl).click();
 
