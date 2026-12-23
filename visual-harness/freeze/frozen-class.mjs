@@ -32,7 +32,7 @@ export function clearFrozenClass(shotsDir) {
 	let removed = 0;
 	for (const entry of fs.readdirSync(shotsDir, { withFileTypes: true })) {
 		if (entry.isDirectory() || !FROZEN_CLASS.test(entry.name)) continue;
-		fs.rmSync(path.join(shotsDir, entry.name));
+		fs.unlinkSync(path.join(shotsDir, entry.name));
 		removed++;
 	}
 	return removed;
