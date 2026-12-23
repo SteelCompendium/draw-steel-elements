@@ -1,5 +1,21 @@
 # Changelog
 
+## 7.0.6
+
+The fixes below come from community contributor LegendaryGatz. Thank you.
+
+- [FIX] **Initiative Tracker: the Stamina and Conditions windows name the creature they are for** (#240).
+  Before: every Ogre's Stamina window read "Ogre Stamina", and the Conditions window only read "Conditions".
+  Now: they read "Ogre #2 Stamina" and "Ogre #2 - Conditions" (a hero's: "Alice - Conditions").
+
+- [FIX] **Field suggestions leave out the fields the block already has** (#281).
+  Before: the list inside a `ds-*` block offered fields already written there, and picking one wrote a duplicate.
+  Now: it offers only the fields that object does not have yet, whether they are written above or below the cursor.
+
+- [INTERNAL] **`npm run shots`: a full run deletes the last run's print PNGs before it captures** (#330).
+  Before: a print PNG whose capture had been removed stayed in `shots/`, and `npm run freeze` could pass on it.
+  Now: a full run clears them first, so a baseline line with no capture fails the freeze check.
+
 ## 7.0.5
 
 - [FIX] **The menu panel above a card stays under the pointer after + or -, in a hover preview and in Reading view** (#332).

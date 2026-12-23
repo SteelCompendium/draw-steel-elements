@@ -76,7 +76,8 @@ or below the existing one. With several cursors, one of them inside a block or t
 ## Autocomplete inside a block
 
 With your cursor inside a block, start typing a field name and Obsidian suggests the fields
-that element accepts. After a field that only allows certain values (for example `style:`
+that element accepts. Fields already written there are left out, so picking one never writes a
+duplicate. After a field that only allows certain values (for example `style:`
 in a [skills block](skills-element.md#layouts-style)), the suggestions become that field's
 allowed values.
 
