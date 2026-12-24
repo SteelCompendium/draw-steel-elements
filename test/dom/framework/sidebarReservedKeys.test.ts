@@ -139,6 +139,48 @@ const STATBLOCK = [
 const STATBLOCK_NOTE = note('ds-statblock', ...STATBLOCK);
 const COUNTER_NOTE = note('ds-counter', 'name: Health', 'current_value: 1', 'max_value: 3', 'min_value: 0');
 const STAMINA_NOTE = note('ds-stamina-bar', 'max_stamina: 20', 'current_stamina: 15', 'temp_stamina: 5');
+const MONTAGE_NOTE = note('ds-montage', 'title: Cross', 'rounds: 2', 'success_limit: 5', 'failure_limit: 3', 'participants:', '  - name: Kira', 'current_round: 1');
+const INITIATIVE_NOTE = note(
+	'ds-initiative', 'heroes:', '  - name: "Alice"', '    max_stamina: 30', 'enemy_groups:', '  - name: "Goblin Squad"', '    is_squad: true', '    creatures:',
+	'      - { name: Goblin, max_stamina: 4, amount: 5, squad_role: minion }', 'malice:', '  value: 3',
+);
+
+/** The two views that keep their own window open over a refresh and then do not rebuild the card (SC-608 / SC-650): how to open that window, how to
+ *  make it write, and what the write leaves in the block. */
+const OWN_WINDOW = {
+	montage: {
+		alias: 'ds-montage',
+		text: MONTAGE_NOTE,
+		first: 'title: Cross',
+		open: (panel: HTMLElement): void => control(panel, 'montage.bar.log').click(),
+		save: (): void => control(document, 'montage.log.submit').click(),
+		saved: { entries: [{ hero: 'Kira' }] },
+	},
+	initiative: {
+		alias: 'ds-initiative',
+		text: INITIATIVE_NOTE,
+		first: 'heroes:',
+		open: (panel: HTMLElement): void => control(panel, 'init.cond.add').click(),
+		save: (): void => {
+			control(document, 'cond.add').click();
+			const input = control<HTMLInputElement>(document, 'cond.input');
+			input.value = 'daz';
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+		},
+		saved: { heroes: [{ name: 'Alice', conditions: [expect.anything()] }] },
+	},
+} as const;
+
+/** How many chrome panels are put on the card from now on. */
+function countChromeBuilds(panel: HTMLElement): () => number {
+	let built = 0;
+	const observer = new MutationObserver((records) => {
+		for (const record of records) for (const node of Array.from(record.addedNodes)) if ((node as HTMLElement).classList?.contains('dse-chrome')) built++;
+	});
+	observer.observe(card(panel), { childList: true, subtree: true });
+	return () => built;
+}
 
 /** Put `lines` at the top of the block that starts with `first`. */
 const addAbove = (first: string, ...lines: string[]) => (c: string): string => c.replace(`${first}\n`, `${lines.join('\n')}\n${first}\n`);
@@ -406,5 +448,102 @@ describe('GH #251: the refreshed card is the same card, saves keep the new lines
 		expect(dataAttrs(card(second))).toEqual(otherBefore);
 		expect(panels(first)).toEqual({ chrome: 1, summary: 1 });
 		expect(panels(second)).toEqual({ chrome: 1, summary: 1 });
+	});
+});
+
+describe('GH #251: a view that keeps its window open over the refresh, and so does not rebuild the card', () => {
+	test.each([
+		['RK15', 'montage', 'collapsed: true'],
+		['RK16', 'montage', 'collapsible: false'],
+		['RK17', 'initiative', 'collapsed: true'],
+		['RK18', 'initiative', 'collapsible: false'],
+	] as const)('[%s] %s window open, `%s` added: the card changes at once, the window stays open and still saves, the line is kept once', async (_id, kind, line) => {
+		const { alias, text, first, open, save, saved } = OWN_WINDOW[kind];
+		const env = setup();
+		const panel = await pin(env, 'Session.md', line === 'collapsible: false' ? addAbove(first, 'collapsed: true')(text) : text, alias);
+		open(panel);
+		await later(20);
+		const built = countChromeBuilds(panel);
+
+		await outsideEdit(env, 'Session.md', addAbove(first, line));
+
+		expect(document.querySelector('.dse-modal')).not.toBeNull();
+		expect(Notice.notices).toEqual([]);
+		expect(collapsed(panel)).toBe(line === 'collapsed: true');
+		expect(panels(panel)).toEqual({ chrome: 1, summary: line === 'collapsed: true' ? 1 : 0 });
+		expect(card(panel).querySelector('[data-dse-control="chrome.collapse"]') === null).toBe(line === 'collapsible: false');
+		expect(built()).toBe(1);
+
+		save();
+		await later(600);
+		expect(blockBody(env, 'Session.md', alias)).toMatchObject(saved);
+		expect(content(env, 'Session.md').match(new RegExp(line, 'g'))).toHaveLength(1);
+		expect(collapsed(panel)).toBe(line === 'collapsed: true');
+	});
+
+	test('[RK19] the chrome is built once per changed key when the view rebuilds itself, and not at all for a `prefs:` edit while a window keeps the card', async () => {
+		const env = setup();
+		const counter = await pin(env, 'Session.md', COUNTER_NOTE, 'ds-counter');
+		const rebuilt = countChromeBuilds(counter);
+		await outsideEdit(env, 'Session.md', addAbove('name: Health', 'collapsed: true'));
+		expect(rebuilt()).toBe(1);
+
+		const env2 = setup();
+		const montage = await pin(env2, 'Session.md', MONTAGE_NOTE, 'ds-montage');
+		control(montage, 'montage.bar.log').click();
+		await later(20);
+		const chrome = q(card(montage), '.dse-chrome');
+		await outsideEdit(env2, 'Session.md', addAbove('title: Cross', 'prefs:', '  sbDensity: compact'));
+		expect(card(montage).getAttribute('data-dse-density')).toBe('compact');
+		expect(q(card(montage), '.dse-chrome')).toBe(chrome);
+		expect(document.querySelector('.dse-modal')).not.toBeNull();
+	});
+});
+
+describe('GH #251: the pins and the serializer of an earlier read', () => {
+	const listeners = (env: Env): Map<string, Set<unknown>> => (env.prefs as unknown as { listeners: Map<string, Set<unknown>> }).listeners;
+	const listenerCount = (env: Env): number => [...listeners(env).values()].reduce((n, set) => n + set.size, 0);
+
+	test('[RK20] a press pending, keys added and reverted before its refresh runs: the press is written WITHOUT the reverted lines', async () => {
+		const env = setup();
+		const panel = await pin(env, 'Session.md', COUNTER_NOTE, 'ds-counter');
+		const file = env.app.vault.getAbstractFileByPath('Session.md') as TFile;
+		const original = content(env, 'Session.md');
+		control(panel, 'counter.inc').click();
+		await later(50);
+		env.app.vault.setFile('Session.md', addAbove('name: Health', 'prefs:', '  sbDensity: compact', 'collapsed: true')(original));
+		env.fireModify(file);
+		env.app.vault.setFile('Session.md', original);
+		env.fireModify(file);
+		await later(1000);
+		const body = blockBody(env, 'Session.md', 'ds-counter');
+		expect(body.current_value).toBe(2);
+		expect(body.prefs).toBeUndefined();
+		expect(body.collapsed).toBeUndefined();
+	});
+
+	test('[RK21] an override holds against a global change after the view rebuilt itself by the default `update()` (ds-counter)', async () => {
+		const env = setup();
+		const panel = await pin(env, 'Session.md', addAbove('name: Health', 'prefs:', '  sbDensity: compact')(COUNTER_NOTE), 'ds-counter');
+		await outsideEdit(env, 'Session.md', swap('current_value: 1', 'current_value: 2'));
+		await env.prefs.set('sbDensity', 'compact');
+		await env.prefs.set('sbDensity', 'comfortable');
+		expect(card(panel).getAttribute('data-dse-density')).toBe('compact');
+	});
+
+	test('[RK22] an override changed then removed follows the global setting; no subscription piles up and none outlives the panel', async () => {
+		const env = setup();
+		const panel = await pin(env, 'Session.md', addAbove('type: statblock', 'prefs:', '  sbStats: ledger')(STATBLOCK_NOTE), 'ds-statblock');
+		const mounted = listenerCount(env);
+		await outsideEdit(env, 'Session.md', swap('sbStats: ledger', 'sbStats: gridc'));
+		expect(listenerCount(env)).toBe(mounted);
+		await outsideEdit(env, 'Session.md', drop('prefs:', '  sbStats: gridc'));
+		expect(listenerCount(env)).toBe(mounted - 1);
+		await env.prefs.set('sbStats', 'ledger');
+		expect(card(panel).getAttribute('data-dse-sb-stats')).toBe('ledger');
+		await outsideEdit(env, 'Session.md', addAbove('type: statblock', 'prefs:', '  sbStats: grid'));
+		control(panel, 'chrome.unpin').click();
+		await later(50);
+		expect(listeners(env).get('sbStats')?.size ?? 0).toBe(0);
 	});
 });
