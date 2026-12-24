@@ -247,9 +247,10 @@ it survives navigating between notes.
   `data-dse-*` attributes become what a fresh draw would stamp (old pins unsubscribed; a removed override follows the global value
   again; a print under way keeps the print scheme). Collapse keys (`collapsed:` / `collapsible:` / `collapse_default:`): if one
   changed, the fold is resolved again (reader's toggle > block keys > preference, as a redraw of the note does), otherwise the live
-  fold is kept. The chrome is built from the new keys by the view's own rebuild; the montage and the initiative tracker keep a
-  window of theirs open over a refresh and do not rebuild then, so the panel runs the finisher `applyReservedKeys` returns after
-  the view has the new model, which builds it if nothing did. The serializer's re-emitted lines follow the new read (SC-652). Gate:
+  fold is kept. The chrome is built from the new keys by the view's own rebuild. With a window of theirs open, the montage and the
+  initiative tracker do not rebuild when the edit left the model unchanged (an edit that changes the model closes the window and
+  rebuilds the card), so the panel runs the finisher `applyReservedKeys` returns after the view has the new model, which builds
+  the chrome if nothing did. The serializer's re-emitted lines follow the new read (SC-652). Gate:
   `test/dom/framework/sidebarReservedKeys.test.ts` (RK01..RK22), e2e `SIDE-OE13..OE17`.
 - **D7 consumer contract (spec §1.9):** any caller — the hero suite, not
   just the D8 trackers — pins a block the same way: ensure `_dse_anchor` (`ensureAnchor`),
