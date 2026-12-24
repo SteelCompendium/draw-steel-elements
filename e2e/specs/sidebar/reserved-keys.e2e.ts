@@ -2,12 +2,16 @@
 // note is redrawn after that edit. The pinned card is refreshed in place (no remount), so the keys have to be re-applied to it.
 //   Sidebar/reserved-statblock.md   one ds-statblock block, fixed `_dse_anchor`, pinned by script (no note write)
 //   Sidebar/reserved-counter.md     one ds-counter block, fixed `_dse_anchor`, pinned by script (no note write)
-import { expect } from '@wdio/globals';
+//   Sidebar/pending-montage.md      one ds-montage block (SIDE-OE17): the montage keeps its own window open over a refresh and does not
+//                                   rebuild the card for it, so a changed collapse key has to reach the chrome another way
+import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 
 const SIDEBAR = '.dse-sidebar';
 const STATBLOCK = 'Sidebar/reserved-statblock.md';
 const COUNTER = 'Sidebar/reserved-counter.md';
+const MONTAGE = 'Sidebar/pending-montage.md';
+const NOTICE = 'The note changed outside, so this window closed without saving';
 
 const closeSidebar = (): Promise<unknown> => dse.page(`(() => { app.workspace.detachLeavesOfType('dse-sidebar'); return true; })()`);
 
@@ -108,5 +112,25 @@ describe('sidebar: an outside edit of prefs: and the collapse keys updates the o
 		await waitForAttr(PINNED, 'data-dse-collapsed', null, 'the pinned card to unfold');
 		await waitForAttr(IN_NOTE, 'data-dse-collapsed', null, 'the card in the note to unfold');
 		expect(await attrs(PINNED)).toEqual(await attrs(IN_NOTE));
+	});
+
+	it('[SIDE-OE17] a pinned montage with its Log window open when `collapsed: true` arrives folds at once; the window stays open and its Log still reaches the note', async () => {
+		await pin(MONTAGE, 'ds-montage', 'spm01');
+		await dse.page(`(() => { document.querySelector('${SIDEBAR} [data-dse-control="montage.bar.log"]').click(); return true; })()`);
+		await dse.modal('montage-log');
+
+		await add(MONTAGE, 'title: Cross the Gap', 'collapsed: true');
+		await waitForAttr(PINNED, 'data-dse-collapsed', 'on', 'the pinned montage to fold while its window is open');
+		expect(await sameCard()).toEqual({ same: true, chrome: 1, summary: 1 });
+		expect(await dse.page<number>(`document.querySelectorAll('.modal-container').length`)).toBe(1);
+		expect(await dse.page<number>(`Array.from(document.querySelectorAll('.notice')).filter((n) => n.textContent === ${JSON.stringify(NOTICE)}).length`)).toBe(0);
+
+		await dse.page(`(() => { document.querySelector('.modal-container [data-dse-control="montage.log.submit"]').click(); return true; })()`);
+		await dse.waitFor(`document.querySelectorAll('.modal-container').length === 0`, 'the window to close on submit');
+		await browser.pause(1500); // a pinned card's write is not in the registry `settle` watches; it waits out its 400 ms debounce
+		const text = await dse.noteText(MONTAGE);
+		expect(text).toMatch(/entries:\n\s+- hero: Kira/);
+		expect(text.match(/^collapsed: true$/gm)).toHaveLength(1);
+		expect(await attr('data-dse-collapsed')).toBe('on');
 	});
 });
