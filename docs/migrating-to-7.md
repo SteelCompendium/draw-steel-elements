@@ -115,6 +115,9 @@ vault — *Draw Steel Elements migration report &lt;date&gt;* — listing, by pa
 every file it moved but flagged, every file it couldn't move, and every file it
 left alone. Counts are in the dialog; the actual filenames are in that note, and
 it stays there until you delete it.
+If *Automatically update internal links* was off when the move started, or the
+plugin could not read it, the note also says how to fix a link Obsidian did not
+update, and lists the old and new path of every file that was moved.
 
 **What it will never do:**
 
