@@ -1,8 +1,12 @@
 import { parseYaml } from "obsidian";
 import { Statblock } from "steel-compendium-sdk";
 
-/** SDK 3.0's MarkdownStatblockReader organization-name set (fixed, uppercase). */
-const ORGANIZATIONS = new Set(["MINION", "HORDE", "PLATOON", "ELITE", "SOLO", "LEADER"]);
+/** Organization names, uppercase. Matches `ORGANIZATIONS` in the SDK's
+ * MarkdownStatblockReader (data-sdk-npm/src/io/markdown/MarkdownStatblockReader.ts) as
+ * fixed in SC-415; must cover every organization the compendium data uses. */
+const ORGANIZATIONS = new Set([
+    "CHAMPION", "COMPANION", "ELITE", "HORDE", "LEADER", "MINION", "PLATOON", "RETAINER", "SOLO",
+]);
 
 /**
  * OD-4 (F2 §2.1 B1): one-cycle compat shim for pre-7.0.0 homebrew `ds-sb` YAML.
@@ -26,8 +30,8 @@ export function applyLegacyStatblockKeys(raw: Record<string, unknown>): Record<s
 
     const out: Record<string, unknown> = { ...raw };
     if (shimRoles) {
-        // Mirrors the SDK 3.0 MarkdownStatblockReader's classification loop
-        // (data-sdk-npm/src/io/markdown/MarkdownStatblockReader.ts:130-141) exactly:
+        // Mirrors the classification loop in the SDK's MarkdownStatblockReader
+        // (data-sdk-npm/src/io/markdown/MarkdownStatblockReader.ts):
         // last-wins per axis, not accumulate-and-join.
         let organization = "";
         let role = "";

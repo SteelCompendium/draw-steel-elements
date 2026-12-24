@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **Statblocks with the old `roles:` key keep "Retainer", "Companion" and "Champion" next to a role** (#352).
+  Before: in a statblock written with the pre-7.0.0 `roles:` key, "Retainer", "Companion" or "Champion" listed next to a role was dropped from the card's header: `Retainer` and `Harrier` showed "Harrier".
+  Now: the header shows "Retainer Harrier".
+
 - [FIX] **The compendium migration report note no longer says your links were updated when they may not have been** (#339).
   Before: the note, and the message after the move, always said Obsidian had updated the links in your notes, even with "Automatically update internal links" off.
   Now: they say so only when the setting was on. Otherwise the note says how to fix a link and lists the old and new path of every moved file.

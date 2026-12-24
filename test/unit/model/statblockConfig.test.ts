@@ -35,6 +35,21 @@ describe("OD-4 legacy ds-sb key shim", () => {
             .toMatchObject({ organization: "minion", role: "Hexer" });
     });
 
+    // GitHub #352: the three organizations the shim's set was missing.
+    test.each(["Champion", "Companion", "Retainer"])(
+        "%s alone is the organization, with no role", (name) => {
+            expect(applyLegacyStatblockKeys({ roles: [name] }))
+                .toMatchObject({ organization: name, role: "" });
+        });
+
+    test.each(["Champion", "Companion", "Retainer"])(
+        "%s listed with a role, in either order, is the organization", (name) => {
+            expect(applyLegacyStatblockKeys({ roles: [name, "Harrier"] }))
+                .toMatchObject({ organization: name, role: "Harrier" });
+            expect(applyLegacyStatblockKeys({ roles: ["Harrier", name] }))
+                .toMatchObject({ organization: name, role: "Harrier" });
+        });
+
     test("modern keys pass through untouched, no warning", () => {
         const modern = { name: "X", role: "Controller", organization: "Horde", keywords: ["Goblin"] };
         expect(applyLegacyStatblockKeys({ ...modern })).toEqual(modern);
@@ -52,7 +67,7 @@ describe("OD-4 legacy ds-sb key shim", () => {
     });
 
     // F1 fix-round-1: classification must mirror the SDK MarkdownStatblockReader's
-    // last-wins-per-axis loop (data-sdk-npm/src/io/markdown/MarkdownStatblockReader.ts:130-141),
+    // last-wins-per-axis loop (data-sdk-npm/src/io/markdown/MarkdownStatblockReader.ts),
     // not accumulate-and-join, for lists with more than one entry on the same axis.
     test("multi-entry same-axis lists: last entry wins per axis (matches SDK reader)", () => {
         expect(applyLegacyStatblockKeys({ roles: ["Horde", "Elite"] }))

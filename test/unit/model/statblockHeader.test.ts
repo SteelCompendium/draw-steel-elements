@@ -43,6 +43,14 @@ describe('SDK 3.x statblock fields (F2 §2.1 B1)', () => {
 		expect(parts.role).toBe('Controller');
 	});
 
+	// GitHub #352: the old `roles:` key lost "Retainer" from this line.
+	test("old-key `roles:` Retainer + Harrier renders 'Retainer Harrier'", () => {
+		const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+		const config = StatblockConfig.readYaml('name: X\nroles:\n  - Retainer\n  - Harrier');
+		warnSpy.mockRestore();
+		expect(statblockHeaderParts(config.statblock).rightPrimary).toBe('Retainer Harrier');
+	});
+
 	test('header parts degrade gracefully when fields are absent', () => {
 		const parts = statblockHeaderParts(
 			StatblockConfig.readYaml('name: Nameless Thing').statblock,
