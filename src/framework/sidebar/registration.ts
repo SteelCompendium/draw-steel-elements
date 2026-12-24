@@ -9,7 +9,9 @@ import type { DseSidebarServices, DseSidebarState, SidebarPanelState } from './D
 import { stripBlockPrefix } from '../host/blockPrefix';
 import { blockBodyLines, replaceFenceBody } from '../host/fenceLine';
 import { splitLines } from '../host/lineEnding';
-import { ensureAnchor, fenceAlias, findFenceAtLine, listFences, matchFenceLine, isFenceClose } from './anchor';
+import { readBlockBody } from '../blockBody';
+import type { ElementDefinition } from '../registry';
+import { ANCHOR_KEY, ensureAnchor, fenceAlias, findFenceAtLine, listFences, matchFenceLine, isFenceClose } from './anchor';
 
 /** Top-down scan (fences don't nest — same rationale as anchor.ts's scanner, whose exact
  *  `matchFenceLine`/`isFenceClose` primitives this reuses rather than re-testing "is this
@@ -177,7 +179,8 @@ async function openSidebarView(services: DseSidebarServices): Promise<DseSidebar
  * The shared "bind a block to the sidebar" entry point (spec §1.7 — D7's hero sheet and
  * D8's other trackers reuse this). Ensures the target block carries a `_dse_anchor`
  * (stamping one via an atomic Vault.process splice if it doesn't already), then opens/
- * reveals the sidebar and adds a panel for it.
+ * reveals the sidebar and adds a panel for it. A block that line would break is refused
+ * with a Notice, nothing written (#266, `anchorBreaksBody`).
  *
  * `cursorLine` (optional — callers with no live cursor, e.g. a future non-editor caller,
  * simply omit it) picks WHICH block gets bound when the note has more than one `alias`
@@ -201,6 +204,7 @@ export async function sendToSidebar(
 ): Promise<boolean> {
 	const result = await bindBlockToSidebar(services, filePath, alias, cursorLine);
 	if (result === 'unreadable-anchor') new Notice(UNREADABLE_ANCHOR_NOTICE);
+	else if (result === 'unanchorable') new Notice(UNANCHORABLE_NOTICE);
 	else if (result === 'unregistered') new Notice(unregisteredNotice(alias));
 	return result === 'bound';
 }
@@ -209,6 +213,27 @@ export async function sendToSidebar(
  *  sidebar cannot read, so pinning it would have appended a second key and killed the block. */
 const UNREADABLE_ANCHOR_NOTICE =
 	'Draw Steel Elements: this block already has an `_dse_anchor` line the sidebar cannot read, so it was not sent to the sidebar. Put it on one line as `_dse_anchor: value` (no comment or tag), or delete it, then send the block again.';
+
+/** #266 - shown when the `_dse_anchor` line would stop the block from being read; nothing was written to the note. */
+const UNANCHORABLE_NOTICE =
+	'Draw Steel Elements: this block was not sent to the sidebar, and the note was not changed. The sidebar only works with a block written as `key: value` lines that start at the left edge.';
+
+/** #266 - would the stamped line break a body that reads today? "Reads" is the card's own reader (`readBlockBody`, so an
+ *  `@path` reference counts). True when `body` reads but `stamped` does not read as a map holding `id`: text, a list,
+ *  `null`, a flow or indented map, a reference. A body that does not read today is stamped as before (SC-360). */
+function anchorBreaksBody(def: ElementDefinition<unknown>, body: string, stamped: string, id: string): boolean {
+	try {
+		readBlockBody(def, body);
+	} catch {
+		return false;
+	}
+	try {
+		const { rawData } = readBlockBody(def, stamped);
+		return !(Object.prototype.toString.call(rawData) === '[object Object]' && (rawData as Record<string, unknown>)[ANCHOR_KEY] === id);
+	} catch {
+		return true;
+	}
+}
 
 /** SC-487 - the alias as the Notice prints it: anything but printable ASCII (an invisible zero-width character, a
  *  no-break space, a non-ASCII letter) shows as `<U+XXXX>`, so the text never reads as a type that looks registered. */
@@ -226,7 +251,7 @@ function isMountableAlias(services: DseSidebarServices, alias: string): boolean 
 	return def !== undefined && def.aliases.includes(alias);
 }
 
-type BindResult = 'bound' | 'not-found' | 'unreadable-anchor' | 'unregistered';
+type BindResult = 'bound' | 'not-found' | 'unreadable-anchor' | 'unanchorable' | 'unregistered';
 
 /** `sendToSidebar`'s body, reporting WHY nothing was bound so each caller can say the right thing
  *  (`requestPinToSidebar` must not answer an unreadable anchor with "couldn't find that block"). */
@@ -249,12 +274,14 @@ async function bindBlockToSidebar(
 	// one SCC code, and the stamp turned every pinned block into the element's own refusal
 	// card, permanently. For a `strictBody` element the note is left BYTE-IDENTICAL and the
 	// block is addressed by its body instead (SidebarBlockHost.findUnanchoredBlock).
-	const strictBody = services.registry.get(alias)?.strictBody === true;
+	const def = services.registry.get(alias)!; // defined: isMountableAlias above
+	const strictBody = def.strictBody === true;
 
 	let anchorId: string | null = null;
 	let boundBody: string | null = null;
 	let bound = false;
 	let unreadableAnchor = false;
+	let unanchorable = false;
 	let noticeLine: number | null = null;
 	await services.app.vault.process(file, (content) => {
 		const fences = listFences(content, alias);
@@ -283,12 +310,18 @@ async function bindBlockToSidebar(
 		}
 		anchorId = id;
 		if (anchoredBody === body) return content; // already anchored — no write needed
+		if (anchorBreaksBody(def, body, anchoredBody, id)) {
+			bound = false;
+			unanchorable = true;
+			return content; // #266: never write; the caller tells the user
+		}
 
 		const next = replaceFenceBody(content, info.lineStart, info.lineEnd, anchoredBody) ?? content;
 		if (report && next !== content) report.wrote = true;
 		return next;
 	});
 	if (unreadableAnchor) return 'unreadable-anchor';
+	if (unanchorable) return 'unanchorable';
 	if (!bound) return 'not-found'; // no matching block found
 
 	if (noticeLine !== null) {
@@ -354,6 +387,8 @@ export async function requestPinToSidebar(filePath: string, alias: string, curso
 		const result = await bindBlockToSidebar(dseSidebarPinTarget, filePath, alias, cursorLine, report);
 		if (result === 'unreadable-anchor') {
 			new Notice(UNREADABLE_ANCHOR_NOTICE);
+		} else if (result === 'unanchorable') {
+			new Notice(UNANCHORABLE_NOTICE);
 		} else if (result === 'unregistered') {
 			new Notice(unregisteredNotice(alias));
 		} else if (result !== 'bound') {

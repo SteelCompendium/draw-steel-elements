@@ -197,7 +197,12 @@ it survives navigating between notes.
   live editor). Block identity is instead a reserved YAML key, `_dse_anchor: <id>`,
   stamped into the block body on first hand-off (`anchor.ts`'s `ensureAnchor`) and
   round-tripped by every element's `serialize()` like any other passthrough field —
-  durable across line drift, greppable, never an Obsidian `^block-id`.
+  durable across line drift, greppable, never an Obsidian `^block-id`. The line is only added
+  when the block still reads with it (#266): a body that reads today (the card's own
+  `readBlockBody`, so an `@path` reference counts) but would not read as a map once stamped (text,
+  a list, `null`, a flow or indented map, a reference) is refused with a Notice and the note is not
+  written. A body that does not read today is still stamped (SC-360), and a `strictBody` element
+  (`ds-scc`) never is.
 - **`onUpdate` live-refresh + self-echo guard:** `SidebarBlockHost` watches the backing
   file for external edits. On a genuine external change it calls the mounted view's
   `update(newModel)` (F1's in-place `onUpdate` path, §1.6) — the sidebar is the first
