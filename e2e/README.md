@@ -222,6 +222,9 @@ it('[STAM-X01] what a user sees happen', async () => {
   | `Negotiation/current-only.md` | `current_interest: 3`, `current_patience: 2` and no `initial_*` keys (Reset falls back to the defaults, Interest 2 / Patience 5, and writes no `initial_*` key; SC-641) |
   | `Negotiation/quoted.md` | quoted standing numbers: `current_interest: "3"`, `current_patience: "2"` |
   | `Negotiation/twins.md` | TWO IDENTICAL `ds-negotiation` blocks (Twin, Interest 3 / Patience 3, one motivation, one pitfall) with prose above, between and below |
+  | `Sidebar/send-refused-counter.md`, `Sidebar/send-refused-montage.md` | a `ds-counter` / `ds-montage` whose whole block is `hello`: "Send block to sidebar" refuses it with a Notice and writes nothing (#266) |
+  | `Sidebar/send-refused-reference.md`, `Sidebar/send-refused-target.md` | a `ds-feature` that is `@Sidebar/send-refused-target`, and the note it names: its Pin button refuses it the same way (#266) |
+  | `Sidebar/send-counter.md` | one normal `ds-counter` with no `_dse_anchor`: the command stamps it and shows it in the sidebar (#266) |
   | `Settings/statblock.md` | one `ds-statblock` (the Human Bandit Chief the settings preview shows, without its per-block `sbSticky` override): the representative element for the live re-render of every Statblock display row and the sticky pair (SC-440) |
   | `Settings/featureblock.md` | one `ds-featureblock` (the Bloodstone of Yendral the settings preview shows, with its loose stat header): the representative element for the Featureblock display rows (SC-440) |
   | `Settings/scc-link.md` | one `scc.v1:` link to a code the vault does not hold, above a `ds-stamina-bar` (the block lets `openNote` find the note ready): the link is a steelcompendium.io link with "Fall back to steelcompendium.io links" on, a plain-text span with it off (SC-440) |
