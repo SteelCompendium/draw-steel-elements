@@ -163,6 +163,7 @@ it('[STAM-X01] what a user sees happen', async () => {
   | `Initiative/tracker.md` | `ds-initiative`: hero Alice Alpha 30/30, three Ogres 60/60 (cells `0-1`..`0-3`) |
   | `Initiative/squad.md` | `ds-initiative`: hero Alice Alpha 30/30, one minion squad "Goblin Squad" of five Goblins with 4 Stamina each (pool 20, cells `0-1`..`0-5`; SC-435) |
   | `Initiative/squad-hurt.md` | the same squad at pool 10 with Goblins #1 and #2 dead, #3 (selected) grabbed and dazed (`- grabbed` stays a plain name on every write, SC-592; SC-435) |
+  | `Initiative/rich-embed.md` | no block of its own: `![[Initiative/rich]]`, so the tracker is drawn inside an embed (GH #221) |
   | `Initiative/squad-custom.md` | the `squad-hurt.md` squad, but Goblin #3 carries `on-fire` (a custom key) twice, with `grabbed` between the copies and `dazed` last, all plain strings (SC-574) |
   | `Initiative/squad-empty.md` | the same squad with its pool at 0 and all five Goblins still alive (a relieved captain or a hand-edited pool; SC-573) |
   | `Initiative/two-squads.md` | `ds-initiative`: hero Alice Alpha and two groups of two minion squads: "Wolves" (Wolf, Dire Wolf) and "River" (two squads of the same creature "Flow of the River"), two Stamina cells per squad (`nth` 0-1, 2-3, 4-5, 6-7 across the tracker), for the pool modal's squad-naming title (SC-569) |

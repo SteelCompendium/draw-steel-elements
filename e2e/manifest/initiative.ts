@@ -25,7 +25,7 @@ export default surface('initiative', {
 		'init.round.advance': c(['click', 'press:Enter'], ['R01', 'F02', 'M10']),
 		'init.reset-turns': c(['click', 'press:Enter'], ['R02', 'F03']),
 		// A chrome-panel item that opens ResetEncounterModal (see manifest/reset-encounter-modal.ts).
-		'init.reset-encounter': c(['click', 'press:Enter'], ['SC-485', 'SC-500', 'X01', 'F05']),
+		'init.reset-encounter': c(['click', 'press:Enter'], ['SC-485', 'SC-500', 'X01', 'F05', 'X08', 'X09']),
 
 		// -- M. Malice: the kit stepper (min 0 since SC-577: the - button disables at 0), the quick-add row and the log disclosure. The stepper's value node is
 		//    a programmatic focus target (tabindex -1) that nothing clicks, so it lists no interaction.
