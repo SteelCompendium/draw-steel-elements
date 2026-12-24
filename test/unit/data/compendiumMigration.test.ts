@@ -1130,6 +1130,15 @@ describe("#339 — what the report note says about links", () => {
 		expect(vault.text(report.reportNotePath!)!).not.toContain("An earlier run stopped");
 	});
 
+	test("a declined offer is not an earlier run", async () => {
+		const { vault, service, stateStore } = await setup();
+		await stateStore.save({ ...emptyMigrationState(ROOT), declined: true });
+		seedLegacyVault(vault);
+		const report = await service.execute(await service.plan(ROOT), { linksAutomatic: true });
+		expect(report.continuesStoppedRun).toBe(false);
+		expect(vault.text(report.reportNotePath!)!).not.toContain("An earlier run stopped");
+	});
+
 	test("an unfinished run recorded for ANOTHER folder is not this run's earlier run", async () => {
 		const { vault, service, stateStore } = await setup();
 		await stateStore.save({ ...emptyMigrationState("Other folder"), incomplete: true });
