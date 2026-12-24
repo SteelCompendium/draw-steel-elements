@@ -54,6 +54,7 @@ function emptyReport(overrides: Partial<MigrationReport> = {}): MigrationReport 
 		backedUp: [],
 		backupFolder: null,
 		linksAutomatic: null,
+		continuesStoppedRun: false,
 		...overrides,
 	};
 }

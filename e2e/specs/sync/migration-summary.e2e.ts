@@ -24,7 +24,10 @@ const listed = (p: { oldRelative: string; newRelative: string }): string => `- \
 function expectLinksOffNote(note: string, ...linked: Array<{ oldRelative: string; newRelative: string }>): void {
 	expect(note).not.toContain('Obsidian updated the links in your notes');
 	expect(note).toContain('**Some links in your notes may need fixing.** "Automatically update internal links" was off when the move started');
+	expect(note).toContain('Or it may open the copy in the backup folder instead of the moved file.'); // every fixture file is backed up
 	expect(note).toContain('To fix a link, open the note it is in');
+	expect(note).toContain('write the new path with `%20` for each space');
+	expect(note).not.toContain('An earlier run stopped'); // one run only
 	expect(note).toContain(`## Where each file went — ${N}`);
 	for (const pair of linked) expect(note).toContain(listed(pair));
 }
@@ -206,16 +209,22 @@ describe('migration window: what happens to the user\'s links', () => {
 });
 
 describe('migration window: path-qualified links with the setting OFF', () => {
-	it('[SYNC-L04] with the setting OFF, a link written WITH the folder path breaks when the user answers "Do not update", and the summary says such a link may no longer work (GH #274)', async () => {
+	it('[SYNC-L04] with the setting OFF, a link written WITH the folder path breaks when the user answers "Do not update", and the summary says such a link may no longer work (GH #274); a Markdown-style link fixed as the report note says resolves again (GH #339)', async () => {
 		const t = await startSyncTest({ updateLinks: false });
 		let pathy = '';
 		let target!: Fixture['linked'];
+		const markdown = (path: string): string => `Linked as Markdown: [the file](${path.replace(/ /g, '%20')}) and that is all.`;
 		const f = await legacyFixture(t, N, (pairs) => {
 			target = pairs[pairs.length - 1];
 			pathy = `${DC}/${target.oldRelative.replace(/\.md$/, '')}`;
-			return { 'Pathy.md': `Linked with its path: [[${pathy}]] and that is all.` };
+			return { 'Pathy.md': `Linked with its path: [[${pathy}]] and that is all.`, 'Markdown.md': markdown(`${DC}/${target.oldRelative}`) };
 		});
-		await ev(`new Promise((resolve) => { const t = setInterval(() => { const r = app.metadataCache.resolvedLinks['Pathy.md'] ?? {}; if (Object.keys(r).length) { clearInterval(t); resolve(true); } }, 25); })`);
+		const links = (kind: 'resolvedLinks' | 'unresolvedLinks', note: string): Promise<string[]> =>
+			ev<string[]>(`Object.keys(app.metadataCache.${kind}[${JSON.stringify(note)}] ?? {})`);
+		const resolves = (note: string): Promise<unknown> =>
+			ev(`new Promise((resolve) => { const t = setInterval(() => { const r = app.metadataCache.resolvedLinks[${JSON.stringify(note)}] ?? {}; if (Object.keys(r).length) { clearInterval(t); resolve(true); } }, 25); })`);
+		await resolves('Pathy.md');
+		await resolves('Markdown.md');
 		await reachPreview();
 		await dse.click(dse.control('migration.preview.move'));
 		for (let i = 0; i < 2; i++) { // one prompt per moved file that has incoming links: the journal's target and this note's
@@ -234,7 +243,18 @@ describe('migration window: path-qualified links with the setting OFF', () => {
 		expect(unresolved).toEqual([pathy]);
 		expect(body).not.toMatch(/links updated by Obsidian/);
 		expect(body).toMatch(/a link it did not update may no longer work/);
-		expectLinksOffNote(await reportNote(t), f.linked, target);
+		const note = await reportNote(t);
+		expectLinksOffNote(note, f.linked, target);
+		// The Markdown-style link broke too. Fix it as the note says: look the old path up with ordinary spaces, write the
+		// new one with %20 for each space.
+		expect(t.read('Markdown.md')).toBe(markdown(`${DC}/${target.oldRelative}`));
+		expect(await links('resolvedLinks', 'Markdown.md')).toEqual([]);
+		const line = note.split('\n').find((l) => l.startsWith(`- \`${DC}/${target.oldRelative}  →  `)) as string;
+		const newPath = line.slice(line.indexOf('→  ') + 3, -1);
+		await editNote('Markdown.md', markdown(newPath));
+		await resolves('Markdown.md');
+		expect(await links('resolvedLinks', 'Markdown.md')).toEqual([`${DC}/${target.newRelative}`]);
+		expect(await links('unresolvedLinks', 'Markdown.md')).toEqual([]);
 		await dismiss('summary', 'x');
 		await noWindows();
 	});

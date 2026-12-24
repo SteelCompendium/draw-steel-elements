@@ -27,7 +27,7 @@ const plan: MigrationPlan = {
 const report = (aborted: boolean): MigrationReport => ({
 	root: ROOT, mapRelease: 'v3.test', migrated: [rename('Rules/Careers/Disciple.md', 'career/disciple.md')],
 	migratedModified: [], blocked: [], failed: [], unmapped: [], aborted, remaining: aborted ? 7 : 0, reportNotePath: null,
-	backedUp: [], backupFolder: null, linksAutomatic: null,
+	backedUp: [], backupFolder: null, linksAutomatic: null, continuesStoppedRun: false,
 });
 const settle = async (): Promise<void> => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 const click = (modal: { containerEl: HTMLElement }, id: string): void => {

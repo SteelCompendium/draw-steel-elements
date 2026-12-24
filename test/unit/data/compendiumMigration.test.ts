@@ -985,9 +985,22 @@ describe("H3 — the per-path lists survive the dialog", () => {
 // GH #339: the note claims Obsidian updated the links only when the setting was on when the move started.
 describe("#339 — what the report note says about links", () => {
 	const HEAD = `Moved **2** file(s) in \`${ROOT}\` to the 7.0.0 layout.`;
+	const LEAD = "**Some links in your notes may need fixing.** ";
+	const OFF = '"Automatically update internal links" was off when the move started, so where another note links to a ' +
+		"moved file, Obsidian updated those links only if you told it to; a link it did not update may no longer work.";
+	const UNKNOWN = "Where another note links to a moved file, Obsidian updated those links if " +
+		'"Automatically update internal links" was on, or if it was off and you told it to; a link it did not update ' +
+		"may no longer work.";
+	const BACKUP_COPY = " Or it may open the copy in the backup folder instead of the moved file.";
 	const FIX = 'To fix a link, open the note it is in and change the link to the file\'s new path. The list ' +
-		'"Where each file went" at the end of this note gives the old and the new path of every file that was moved. ' +
-		'Turning the setting on now (Settings → Files and links) does not repair a link that is already broken.';
+		'"Where each file went" at the end of this note gives the old and the new path of every file this run moved. ' +
+		"In a link written as `[text](path)`, a space is written as `%20`: look the file up in the list with ordinary " +
+		"spaces, and write the new path with `%20` for each space. Turning the setting on now (Settings → Files and " +
+		"links) does not repair a link that is already broken.";
+	const EARLIER = "**An earlier run stopped before it finished.** The files it moved are not listed in this note. If " +
+		"that run wrote its own report note, look there for them, and for links to them that may need fixing.";
+	/** The note's paragraphs between its title and its first section. */
+	const intro = (note: string) => note.split("\n\n## ")[0].split("\n\n").slice(1);
 	const PAIRS = [
 		`- \`${ROOT}/Rules/Careers/Disciple.md  →  ${ROOT}/career/disciple.md\``,
 		`- \`${ROOT}/Rules/Careers/Sage.md  →  ${ROOT}/career/sage.md\``,
@@ -1011,31 +1024,37 @@ describe("#339 — what the report note says about links", () => {
 		expect(note).not.toContain("Where each file went");
 	});
 
-	test("off: no claim; how to fix a link, and every moved file's old and new path in the last section", async () => {
-		const { report, note } = await run({ linksAutomatic: false });
-		expect(report.linksAutomatic).toBe(false);
-		expect(note.split("\n").slice(2, 5)).toEqual([
-			`${HEAD} Nothing was deleted.`,
-			"",
-			'**Some links in your notes may need fixing.** "Automatically update internal links" was off when the move ' +
-				"started, so where another note links to a moved file, Obsidian updated those links only if you told it to; " +
-				`a link it did not update may no longer work. ${FIX}`,
-		]);
-		expect(note).not.toContain("Obsidian updated the links in your notes");
-		expect(note.endsWith(`Remove them yourself whenever you like.\n\n${list(PAIRS)}`)).toBe(true);
-	});
-
-	test.each<[string, ExecuteOptions]>([["omitted", {}], ["null", { linksAutomatic: null }]])(
-		"unknown (the option %s): neither value is claimed; how to fix, and the list", async (_name, options) => {
+	test.each<[string, ExecuteOptions, string]>([
+		["off", { linksAutomatic: false }, OFF],
+		["unknown (the option omitted)", {}, UNKNOWN],
+		["unknown (null)", { linksAutomatic: null }, UNKNOWN],
+	])("%s, no backups: no claim; the two links paragraphs, and every moved file's old and new path in the last section",
+		async (_name, options, sentence) => {
 			const { report, note } = await run(options);
-			expect(report.linksAutomatic).toBeNull();
-			expect(note.split("\n")[4]).toBe(
-				"**Some links in your notes may need fixing.** Where another note links to a moved file, Obsidian updated " +
-				'those links if "Automatically update internal links" was on, or if it was off and you told it to; ' +
-				`a link it did not update may no longer work. ${FIX}`);
-			expect(note).not.toContain("Obsidian updated the links in your notes");
-			expect(note.endsWith(list(PAIRS))).toBe(true);
+			expect(report.linksAutomatic).toBe(options.linksAutomatic ?? null);
+			expect(report.backedUp).toEqual([]);
+			expect(intro(note)).toEqual([`${HEAD} Nothing was deleted.`, `${LEAD}${sentence}`, FIX]);
+			expect(note.endsWith(`Remove them yourself whenever you like.\n\n${list(PAIRS)}`)).toBe(true);
 		});
+
+	const editedSage = (vault: Parameters<typeof seedLegacyVault>[0]) => {
+		seedLegacyVault(vault);
+		vault.setText(`${ROOT}/Rules/Careers/Sage.md`, "sage text, edited");
+	};
+
+	test.each<[string, false | null, string]>([["off", false, OFF], ["unknown", null, UNKNOWN]])(
+		"%s, with a backup: the first paragraph also says a link may open the backup copy", async (_name, linksAutomatic, sentence) => {
+			const { note } = await run({ linksAutomatic }, editedSage);
+			const [opening, links, fix, backups] = intro(note);
+			expect([opening, links, fix]).toEqual([`${HEAD} Nothing was deleted.`, `${LEAD}${sentence}${BACKUP_COPY}`, FIX]);
+			expect(backups).toContain("**1 file(s) were copied to");
+		});
+
+	test("on, with a backup: no word about a link opening the backup copy", async () => {
+		const { note } = await run({ linksAutomatic: true }, editedSage);
+		expect(intro(note)).toHaveLength(2);
+		expect(note).not.toContain("copy in the backup folder instead");
+	});
 
 	test.each([[true], [false], [null]])("nothing moved (the setting is %p): not a word about links, and no list", async (linksAutomatic) => {
 		const { note } = await run({ linksAutomatic }, (vault) => vault.setText(`${ROOT}/My Homebrew.md`, "mine"));
@@ -1054,6 +1073,70 @@ describe("#339 — what the report note says about links", () => {
 		expect(report.aborted).toBe(true);
 		expect(note.endsWith(list([PAIRS[0]]))).toBe(true);
 		expect(note).not.toContain(PAIRS[1]);
+	});
+
+	// Three renames, so that the run that continues a stopped one can be stopped again.
+	const three = (vault: Parameters<typeof seedLegacyVault>[0]) => {
+		seedLegacyVault(vault);
+		vault.setText(`${ROOT}/Careers/Retired.md`, "retired text");
+	};
+	/** A run stopped after one move, then the run(s) the user starts afterwards. */
+	async function stopped(seed = seedLegacyVault) {
+		const ctx = await setup();
+		seed(ctx.vault);
+		const go = async (options: ExecuteOptions) => {
+			const report = await ctx.service.execute(await ctx.service.plan(ROOT), options);
+			return { report, note: ctx.vault.text(report.reportNotePath!)! };
+		};
+		const stopAt = (moves: number) => () => ctx.fileManager.renamed.length >= moves;
+		const first = await go({ linksAutomatic: false, shouldAbort: stopAt(1) });
+		expect(first.report).toMatchObject({ aborted: true, continuesStoppedRun: false });
+		expect(first.note).not.toContain("An earlier run stopped");
+		return { ...ctx, go, stopAt };
+	}
+	const HEAD_ONE = `Moved **1** file(s) in \`${ROOT}\` to the 7.0.0 layout.`;
+
+	test("a run that finishes a stopped one, setting off: after the links paragraphs, it points at the earlier note", async () => {
+		const { go } = await stopped();
+		const { report, note } = await go({ linksAutomatic: false });
+		expect(report.continuesStoppedRun).toBe(true);
+		// only this run's one file is in the list
+		expect(intro(note)).toEqual([`${HEAD_ONE} Nothing was deleted.`, `${LEAD}${OFF}`, FIX, EARLIER]);
+		expect(note.endsWith(list([PAIRS[1]]))).toBe(true);
+	});
+
+	test("a run that finishes a stopped one, setting on: the earlier-run paragraph is there all the same", async () => {
+		const { go } = await stopped();
+		const { note } = await go({ linksAutomatic: true });
+		expect(intro(note)).toEqual([`${HEAD_ONE} Obsidian updated the links in your notes. Nothing was deleted.`, EARLIER]);
+	});
+
+	test("a finishing run that is stopped too: the earlier-run paragraph comes before \"Stopped early\"", async () => {
+		const { go, stopAt } = await stopped(three);
+		const { note } = await go({ linksAutomatic: true, shouldAbort: stopAt(2) });
+		const paragraphs = intro(note);
+		expect(paragraphs[1]).toBe(EARLIER);
+		expect(paragraphs[2]).toContain("**Stopped early — 1 file(s) were not moved.**");
+	});
+
+	test("a run after a completed one says nothing about an earlier run", async () => {
+		const { vault, service } = await setup();
+		seedLegacyVault(vault);
+		await service.execute(await service.plan(ROOT), { linksAutomatic: true });
+		vault.setText(`${ROOT}/Careers/Retired.md`, "retired text");
+		const report = await service.execute(await service.plan(ROOT), { linksAutomatic: true });
+		expect(report.migrated).toHaveLength(1);
+		expect(report.continuesStoppedRun).toBe(false);
+		expect(vault.text(report.reportNotePath!)!).not.toContain("An earlier run stopped");
+	});
+
+	test("an unfinished run recorded for ANOTHER folder is not this run's earlier run", async () => {
+		const { vault, service, stateStore } = await setup();
+		await stateStore.save({ ...emptyMigrationState("Other folder"), incomplete: true });
+		seedLegacyVault(vault);
+		const report = await service.execute(await service.plan(ROOT), { linksAutomatic: true });
+		expect(report.continuesStoppedRun).toBe(false);
+		expect(vault.text(report.reportNotePath!)!).not.toContain("An earlier run stopped");
 	});
 });
 

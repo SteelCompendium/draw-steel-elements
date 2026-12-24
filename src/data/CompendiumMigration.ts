@@ -203,6 +203,8 @@ export interface MigrationReport {
 	backupFolder: string | null;
 	/** The links setting as it was when the move started (#339). */
 	linksAutomatic: LinksSetting;
+	/** This run continued an unfinished one in the same folder, whose moves are not in this report (#339). */
+	continuesStoppedRun: boolean;
 }
 
 export type MigrationPhase = "backup" | "move";
@@ -583,6 +585,7 @@ export class CompendiumMigrationService {
 			backedUp: [],
 			backupFolder: null,
 			linksAutomatic: options.linksAutomatic ?? null,
+			continuesStoppedRun: false,
 		};
 
 		// SC-706: the stored state describes the folder it was written for. A run into a DIFFERENT folder
@@ -592,6 +595,8 @@ export class CompendiumMigrationService {
 		if (stored !== null && !sameFolder(stored.root, plan.root)) {
 			await this.stateStore.save(emptyMigrationState(plan.root));
 		}
+		// #339: read before this run sets `incomplete` itself.
+		report.continuesStoppedRun = stored !== null && sameFolder(stored.root, plan.root) && stored.incomplete;
 		// Self-heal anything a previous, interrupted run moved but never recorded.
 		await this.reconcile(plan.root, true);
 		const state = (await this.stateStore.load()) ?? emptyMigrationState(plan.root);
@@ -845,11 +850,23 @@ export class CompendiumMigrationService {
 		if (moved > 0 && report.linksAutomatic !== true) {
 			lines.push("");
 			lines.push(
-				`**Some links in your notes may need fixing.** ${linksSentence(report.linksAutomatic)} ` +
+				`**Some links in your notes may need fixing.** ${linksSentence(report.linksAutomatic)}` +
+				// a link by name can resolve to the backup copy, which has the same name
+				(report.backedUp.length > 0 ? " Or it may open the copy in the backup folder instead of the moved file." : ""));
+			lines.push("");
+			lines.push(
 				"To fix a link, open the note it is in and change the link to the file's new path. The list " +
-				'"Where each file went" at the end of this note gives the old and the new path of every file that ' +
-				"was moved. Turning the setting on now (Settings → Files and links) does not repair a link that " +
-				"is already broken.");
+				'"Where each file went" at the end of this note gives the old and the new path of every file this ' +
+				// Obsidian does not read a Markdown link with a plain space in its path
+				"run moved. In a link written as `[text](path)`, a space is written as `%20`: look the file up in the " +
+				"list with ordinary spaces, and write the new path with `%20` for each space. Turning the setting on " +
+				"now (Settings → Files and links) does not repair a link that is already broken.");
+		}
+		if (report.continuesStoppedRun) {
+			lines.push("");
+			lines.push(
+				"**An earlier run stopped before it finished.** The files it moved are not listed in this note. If " +
+				"that run wrote its own report note, look there for them, and for links to them that may need fixing.");
 		}
 		if (report.aborted) {
 			lines.push("");
