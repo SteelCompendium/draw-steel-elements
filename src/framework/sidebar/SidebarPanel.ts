@@ -289,7 +289,8 @@ export class SidebarPanel extends Component {
 	 * in which case the pipeline's own error card is the correct outcome, not something
 	 * to swallow silently here.
 	 *
-	 * GH #251: the block's reserved keys (`prefs:`, the collapse keys) are re-applied too (`applyReservedKeys`), since the view is kept.
+	 * GH #251: the block's reserved keys (`prefs:`, the collapse keys) are re-applied too (`applyReservedKeys`, and its finisher once the view
+	 * has the new model), since the view is kept.
 	 *
 	 * SC-662 -- a refresh may not lose data, so (in this order): a block equal to what the view last loaded or wrote does nothing;
 	 * otherwise the view's own pending save is settled first (the host refuses it if the block changed on disk first), the windows over
@@ -346,9 +347,10 @@ export class SidebarPanel extends Component {
 			host.adoptViewBody(body);
 			// SC-652 / GH #251: the reserved keys the block has NOW (look, fold, and the lines the next write must keep). SC-662: only after the
 			// view's own pending save was written (above), which belongs to the block as it was and must serialize with the old ones.
-			applyReservedKeys(view, prepared);
+			const finishReservedKeys = applyReservedKeys(view, prepared);
 			try {
 				await view.refreshFromOutside(prepared.model);
+				finishReservedKeys(); // a view that kept a window open did not rebuild the card: a changed collapse key still has to reach it
 				return;
 			} catch {
 				// Fall through to the full remount below.

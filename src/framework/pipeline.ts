@@ -348,16 +348,22 @@ export interface PreparedModel<M> {
 /** GH #251: the reserved per-block keys of one read of a block (`prefs:` and the collapse keys), as `prepareModel` popped them. */
 export type ReservedKeys = Omit<PreparedModel<unknown>, 'model'>;
 
-const RESERVED_KEYS = new WeakMap<Component, (next: ReservedKeys) => void>();
+const RESERVED_KEYS = new WeakMap<Component, (next: ReservedKeys) => () => void>();
 
 /**
  * GH #251: give a mounted view the reserved keys of a FRESH read of its block, before it is given the new model (the pinned sidebar's
  * in-place refresh, which keeps the view and its root). Registered by `ElementPipeline.run`, which owns everything they drive: the
  * `prefs:` attributes on the root, the collapse state of the chrome and the serializer's re-emitted lines. A no-op for a view the pipeline
  * did not mount.
+ *
+ * Returns the finisher, which the caller (`SidebarPanel.handleExternalChange`) runs AFTER the view took the new model. A changed collapse
+ * key reaches the chrome through the rebuild that follows the view's own `update()`, but the montage and the initiative tracker return
+ * from `update()` without rebuilding while a window of theirs is open and the model is unchanged, as it is for an edit of these keys. The
+ * finisher then builds the chrome; after a rebuild it does nothing. It is not built here: folding hides the body before `update()` has
+ * recorded the focus in it.
  */
-export function applyReservedKeys(view: Component, next: ReservedKeys): void {
-	RESERVED_KEYS.get(view)?.(next);
+export function applyReservedKeys(view: Component, next: ReservedKeys): () => void {
+	return RESERVED_KEYS.get(view)?.(next) ?? (() => undefined);
 }
 
 /**
@@ -626,6 +632,9 @@ export class ElementPipeline {
 			let pencilEl: HTMLElement | undefined;
 			// SC-644: the live chrome handle, kept for its collapsed state (carried across rebuilds).
 			let chromeHandle: ChromeHandle | undefined;
+			// GH #251: a collapse key changed and no chrome has been built from it yet. The next build, whoever asks for it, resolves the
+			// state instead of carrying it.
+			let collapseKeysPending = false;
 
 			// SC-340 §9.2: an adopted view outlives the pipeline run that captured `source`;
 			// the form editor must start from the body on disk NOW (SC-343's lastKnownBody).
@@ -650,7 +659,10 @@ export class ElementPipeline {
 			const mountPipelineChrome = (current: M, reason?: keyof DsePrefs): void => {
 				// SC-644: the state this block is in NOW, read before its chrome is torn down. A rebuild keeps
 				// it (see carriedCollapsedFor) rather than re-resolving it from block keys + preferences.
-				const wasCollapsed = chromeHandle?.isCollapsed();
+				// GH #251: after a changed collapse key there is nothing to carry (and the SC-644 O1 session clear below, which is for a
+				// flipped preference, does not run: the reader's toggle is remembered, as for a redraw of the note).
+				const wasCollapsed = collapseKeysPending ? undefined : chromeHandle?.isCollapsed();
+				collapseKeysPending = false;
 				// SC-644: the teardown below removes the button that holds keyboard focus (a reader who opened the settings
 				// from it comes back to <body>); it is handed back at the end, only if nothing else holds focus by then.
 				const restoreFocus = holdChromeFocus(root, pencilEl);
@@ -842,9 +854,9 @@ export class ElementPipeline {
 			// body re-renders through a CHILD view mounted onto this same root).
 			registerAfterRender(root, () => mountPipelineChrome(view.currentModel()));
 			// GH #251: a fresh read of the block (the pinned sidebar's refresh; `applyReservedKeys`). The root then carries what a fresh
-			// draw would stamp. A changed collapse key makes the next chrome rebuild resolve the state again (reader's toggle > block keys >
-			// preference, as a redraw of the note does); unchanged keys leave it carried, whatever else changed. Dropping the handle is that
-			// switch: with no previous state there is nothing to carry, and the SC-644 O1 session clear (for a flipped preference) does not run.
+			// draw would stamp. A changed collapse key makes the next chrome build resolve the state again (reader's toggle > block keys >
+			// preference, as a redraw of the note does); unchanged keys leave it carried, whatever else changed. The returned finisher builds
+			// that chrome if the view did not rebuild itself (`applyReservedKeys`).
 			RESERVED_KEYS.set(view, (next) => {
 				const before = reserved;
 				reserved = next;
@@ -853,8 +865,11 @@ export class ElementPipeline {
 				pins.load();
 				restampForPrint(() => replacePrefOverrides(root, pins, before.prefOverrides, next.prefOverrides, cx.prefs));
 				const authored = (keys: ReservedKeys): unknown[] => [keys.collapseKeys.collapsible, keys.collapseKeys.collapsed, keys.collapseKeys.collapseDefault];
-				if (authored(before).some((value, i) => value !== authored(next)[i])) chromeHandle = undefined;
+				if (authored(before).some((value, i) => value !== authored(next)[i])) collapseKeysPending = true;
 				wireSerializer();
+				return () => {
+					if (collapseKeysPending) mountPipelineChrome(view.currentModel());
+				};
 			});
 			if (host instanceof ReadingModeBlockHost && host.registry) {
 				// SC-340 §6.1: a reading-mode view is owned by the plugin-scoped ViewRegistry —
