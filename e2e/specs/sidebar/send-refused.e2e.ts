@@ -21,11 +21,12 @@ const closeSidebar = (): Promise<unknown> => dse.page(`(() => { app.workspace.de
 const sidebarLeaves = (): Promise<number> => dse.page<number>(`app.workspace.getLeavesOfType('dse-sidebar').length`);
 
 /** Open `note` in Live Preview, put the editor cursor on the first line that is `line`, and run "Send block to sidebar" from the
- *  command palette with real keys (Ctrl+P, the name, Enter). */
-async function sendFromPalette(note: string, line: string, opts: { errorCard?: boolean } = {}): Promise<void> {
+ *  command palette with real keys (Ctrl+P, the name, Enter). Returns the note's text as it was before the command. */
+async function sendFromPalette(note: string, line: string, opts: { errorCard?: boolean } = {}): Promise<string> {
 	await closeSidebar();
 	await dse.openNote(note, { mode: 'live-preview', errorCard: opts.errorCard });
 	await clearNotices();
+	const before = await dse.noteText(note);
 	await dse.page(`(() => {
 		const editor = app.workspace.getMostRecentLeaf().view.editor;
 		editor.setCursor({ line: editor.getValue().split('\\n').indexOf(${JSON.stringify(line)}), ch: 0 });
@@ -41,6 +42,7 @@ async function sendFromPalette(note: string, line: string, opts: { errorCard?: b
 	);
 	await browser.keys('Enter');
 	await dse.waitFor(`!document.querySelector('.modal-container .prompt')`, 'the palette to close');
+	return before;
 }
 
 /** The refusal: the Notice, then (1.5 s later, past any late write) the note byte-identical, that one Notice and no sidebar. */
@@ -60,15 +62,13 @@ describe('sidebar: a block the anchor line would break is not sent (#266)', () =
 	});
 
 	it('[SIDE-N01] a counter that is just `hello`: the command shows the Notice, writes nothing and opens no panel', async () => {
-		await sendFromPalette(COUNTER_TEXT, 'hello', { errorCard: true });
-		const before = await dse.noteText(COUNTER_TEXT);
+		const before = await sendFromPalette(COUNTER_TEXT, 'hello', { errorCard: true });
 		expect(before).toContain('```ds-counter\nhello\n```');
 		await expectRefused(COUNTER_TEXT, before);
 	});
 
 	it('[SIDE-N02] a montage that is just `hello`: the command shows the Notice, writes nothing and opens no panel', async () => {
-		await sendFromPalette(MONTAGE_TEXT, 'hello', { errorCard: true });
-		const before = await dse.noteText(MONTAGE_TEXT);
+		const before = await sendFromPalette(MONTAGE_TEXT, 'hello', { errorCard: true });
 		expect(before).toContain('```ds-montage\nhello\n```');
 		await expectRefused(MONTAGE_TEXT, before);
 	});
