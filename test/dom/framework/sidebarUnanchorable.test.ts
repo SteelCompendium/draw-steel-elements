@@ -58,6 +58,7 @@ describe.each(ENTRY_POINTS)('#266: %s refuses a block the anchor line would brea
 		['an indented map', 'ds-counter', '  current_value: 1\n  max_value: 3'],
 		['a map ending in ...', 'ds-counter', 'current_value: 1\n...'],
 		['text (montage)', 'ds-montage', 'hello'],
+		['a block scalar at the left edge', 'ds-counter', '|\nhello'],
 		['an scc reference', 'ds-feature', 'scc.v1:mcdm.heroes.v1/feature.ability.fury.level-1/gouge'],
 		['a wikilink reference', 'ds-feature', '[[Goblin]]'],
 		['an @path reference', 'ds-feature', '@Ref.md'],
