@@ -77,7 +77,7 @@ export function parseRollModel(data: unknown): RollModel {
 	const expressionText =
 		raw.roll?.trim() ||
 		(mode === 'flat'
-			? `${flat!.count}d${flat!.sides}${flat!.bonus > 0 ? '+' : ''}${flat!.bonus || ''}`
+			? `${flat!.count}d${flat!.sides}${(flat!.bonus ?? 0) > 0 ? '+' : ''}${flat!.bonus || ''}`
 			: [
 					mode === 'test' ? 'Test' : mode === 'opposed' ? 'Opposed Power Roll' : 'Power Roll',
 					characteristicLabel !== undefined ? `+ ${characteristicLabel}` : '',
