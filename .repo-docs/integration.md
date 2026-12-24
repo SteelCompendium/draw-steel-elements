@@ -242,6 +242,13 @@ it survives navigating between notes.
   tokens did not; `persistedAnchorPassthrough.test.ts` sweeps them all). A refresh that was waiting for the view's save
   when the block was deleted (`handleAnchorLost`) bails out instead of adopting the old body. Gate:
   `test/dom/framework/sidebarPendingSave.test.ts` (PS01..PS30), `formSaveRedraw.test.ts` (SF01, SF02), e2e `SIDE-OE01..OE12`.
+- **What a refresh re-applies (GH #251):** the view and its root stay, so the block's reserved keys are handed to the view before its
+  new model (`applyReservedKeys`, `framework/pipeline.ts`, after the pending save of the block as it was). `prefs:`: the root's
+  `data-dse-*` attributes become what a fresh draw would stamp (old pins unsubscribed; a removed override follows the global value
+  again; a print under way keeps the print scheme). Collapse keys (`collapsed:` / `collapsible:` / `collapse_default:`): if one
+  changed, the fold is resolved again (reader's toggle > block keys > preference, as a redraw of the note does), otherwise the live
+  fold is kept. The serializer's re-emitted lines follow the new read (SC-652). Gate:
+  `test/dom/framework/sidebarReservedKeys.test.ts` (RK01..RK14), e2e `SIDE-OE13..OE16`.
 - **D7 consumer contract (spec §1.9):** any caller — the hero suite, not
   just the D8 trackers — pins a block the same way: ensure `_dse_anchor` (`ensureAnchor`),
   then `view.addPanel({ filePath, alias, anchorId })`. `sendToSidebar(services, filePath,
