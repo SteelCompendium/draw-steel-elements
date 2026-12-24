@@ -100,9 +100,9 @@ effects:
 ```
 
 1. If the line names a characteristic (**might**, **agility**, **reason**, **intuition** or
-   **presence**), that becomes the characteristic stepper. A number at the end
-   (`Power Roll + 2`, `Power Roll + Reason + 2`) is added for you as a bonus. If the line has the word **test**
-   (`Might test`), it rolls as a test, which can't be a critical hit.
+   **presence**), that becomes the characteristic stepper. All the numbers at the end
+   (`Power Roll + 2`, `Power Roll + Reason + 2 - 1`) are added or subtracted for you as a bonus. If the line has
+   the word **test** (`Might test`), it rolls as a test, which can't be a critical hit.
 
 A complete card you can paste into a note:
 
