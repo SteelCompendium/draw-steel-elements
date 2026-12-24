@@ -7,8 +7,8 @@
   Now: they say so only when the setting was on. Otherwise the note says how to fix a link and lists the old and new path of every moved file.
 
 - [FIX] **A roll line that ends in two numbers or a minus now adds up** (SC-740).
-  Before: `Power Roll + Reason + 2 + 1` added only the 1, and `Power Roll + Reason - 1` ignored the -1. In `ds-roll`, `dice: 1d6-2` ignored the -2.
-  Now: all the numbers at the end are added or subtracted. If you made up for a missing number by hand (on the stepper, with a skill, or with `bonus:` in `ds-roll`), take it off, or it counts twice.
+  Before: `Power Roll + Reason + 2 + 1` added only the 1, and `Power Roll + Reason - 1` ignored the -1.
+  Now: all the numbers at the end are added or subtracted. If you made up for a missing number by hand (on the stepper or with a skill), take it off, or it counts twice.
 
 ## 7.0.7
 

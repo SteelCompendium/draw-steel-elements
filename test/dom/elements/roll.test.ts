@@ -78,6 +78,11 @@ test('SC-740: mode flat + dice "1d6-2" shows "1d6-2"; seeded [4] rolls 2', async
 	expect(containerEl.querySelector('.dse-rollcard__breakdown')!.textContent).toContain('-2 bonus');
 });
 
+test.each(['1d6', '1d6+2-2'])('SC-740: mode flat + dice "%s" has no bonus and shows "1d6"', async (dice) => {
+	const { containerEl } = await mountRoll(`mode: flat\ndice: "${dice}"`);
+	expect(containerEl.querySelector('.dse-roll__expr')!.textContent).toBe('1d6');
+});
+
 test('numeric characteristic is fixed (no stepper for it)', async () => {
 	const { containerEl } = await mountRoll('characteristic: 3');
 	expect(containerEl.querySelectorAll('.dse-stepper')).toHaveLength(2);
