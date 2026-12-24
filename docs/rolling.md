@@ -27,6 +27,8 @@ The Rolling page has three settings:
 | **Roller** | **Draw Steel native** (the plugin's own dice) or **Dice Roller plugin** (see [Use the Dice Roller plugin](#use-the-dice-roller-plugin)) |
 | **Click ability to roll** | On by default. Clicking a tier row rolls too. The dice button always works, whatever this says |
 
+![The Rolling settings page with its default values: the Enable rolling switch is off, Roller is set to Draw Steel native, the Click ability to roll switch is on, and a Reset rolling link sits at the bottom](Media/rolling-settings.png)
+
 ## Roll an ability
 
 1. Find the power roll on the card. Its header names the roll, for example **Power Roll + Reason**.

@@ -573,12 +573,11 @@ export const DOCS_SHOTS = [
 		body: fence('ds-scc', 'mcdm.heroes.v1/kit/not-a-real-kit'),
 		element: 'scc',
 	},
-	// docs/rolling.md. Rolling is off by default, so each entry turns the pref on (and the camera turns it
-	// back off). The dice are not seeded in this camera, so the numbers on the result card differ from run
-	// to run; the page's text never quotes them.
-	// (No `rolling-settings.png` yet: Enable rolling's description used to name an element that is not in this release.
-	// That text is fixed (#288), so the image can come back: add its entry here, run
-	// `npm run docs-shots -- --only=rolling-settings.png`, and add it to docs/rolling.md.)
+	// docs/rolling.md. Rolling is off by default. The settings image shows the page with the shipped
+	// defaults; each card entry turns the pref on (and the camera turns it back off). The dice are not
+	// seeded in this camera, so the numbers on the result card differ from run to run; the page's text
+	// never quotes them.
+	{ out: 'rolling-settings.png', source: 'obsidian', kind: 'settings', page: 'Rolling' },
 	{
 		out: 'rolling-result-card.png',
 		source: 'obsidian',
