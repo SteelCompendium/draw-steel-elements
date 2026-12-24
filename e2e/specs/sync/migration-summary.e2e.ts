@@ -13,6 +13,21 @@ import type { SyncTest, Tree } from '../../driver/sync';
 
 const clearNotices = (): Promise<unknown> => ev(`(document.querySelectorAll('.notice').forEach((n) => n.click()), true)`);
 const MOVED_NOTICE = new RegExp(`${N} compendium file\\(s\\) moved to the 7\\.0\\.0 layout`);
+/** GH #339: the report note the run wrote (one per scenario: each starts from the reset vault). */
+async function reportNote(t: SyncTest): Promise<string> {
+	const paths = await ev<string[]>(`app.vault.getMarkdownFiles().map((f) => f.path).filter((p) => p.startsWith('Draw Steel Elements migration report '))`);
+	expect(paths).toHaveLength(1);
+	return t.read(paths[0]);
+}
+const listed = (p: { oldRelative: string; newRelative: string }): string => `- \`${DC}/${p.oldRelative}  →  ${DC}/${p.newRelative}\``;
+/** The note of a run started with the setting off: no claim, the fix, and the old and new path of every moved file. */
+function expectLinksOffNote(note: string, ...linked: Array<{ oldRelative: string; newRelative: string }>): void {
+	expect(note).not.toContain('Obsidian updated the links in your notes');
+	expect(note).toContain('**Some links in your notes may need fixing.** "Automatically update internal links" was off when the move started');
+	expect(note).toContain('To fix a link, open the note it is in');
+	expect(note).toContain(`## Where each file went — ${N}`);
+	for (const pair of linked) expect(note).toContain(listed(pair));
+}
 const MOVES_FILES = ['migration.preview.move', 'migration.preview.sync-anyway', 'migration.summary.sync-now', 'migration.stopped.finish', 'sync.legacy.trash'];
 
 /** A complete run on screen as its summary, plus the tree at that moment. */
@@ -137,6 +152,10 @@ describe('migration window: what happens to the user\'s links', () => {
 		expect(after[1]).toMatch(/^See \[\[.+\]\] for the details\.$/);
 		const resolved = await ev<string[]>(`Object.keys(app.metadataCache.resolvedLinks[${JSON.stringify(USER_OUT)}] ?? {})`);
 		expect(resolved).toEqual([`${DC}/${f.linked.newRelative}`]);
+		const note = await reportNote(t);
+		expect(note).toContain('Obsidian updated the links in your notes. Nothing was deleted.');
+		expect(note).not.toContain('may need fixing');
+		expect(note).not.toContain('Where each file went');
 		await dismiss('summary', 'x');
 		await noWindows();
 	});
@@ -167,6 +186,7 @@ describe('migration window: what happens to the user\'s links', () => {
 		expect(resolved).toEqual([`${DC}/${f.linked.newRelative}`]); // a link BY NAME ([[Abyssal]]) still finds the moved file: only the folder changed
 		expect(body).not.toMatch(/links updated by Obsidian/);
 		expect(body).toMatch(/"Automatically update internal links" was off when the move started/);
+		expectLinksOffNote(await reportNote(t), f.linked);
 		await dismiss('summary', 'x');
 		await noWindows();
 	});
@@ -179,6 +199,7 @@ describe('migration window: what happens to the user\'s links', () => {
 		expect([after[0], after[2]]).toEqual([before[0], before[2]]);
 		expect(after[1]).not.toBe(before[1]);
 		expect(await ev<unknown>(`app.vault.getConfig('alwaysUpdateLinks')`)).toBe(false);
+		expectLinksOffNote(await reportNote(t), f.linked);
 		await dismiss('summary', 'x');
 		await noWindows();
 	});
@@ -188,8 +209,9 @@ describe('migration window: path-qualified links with the setting OFF', () => {
 	it('[SYNC-L04] with the setting OFF, a link written WITH the folder path breaks when the user answers "Do not update", and the summary says such a link may no longer work (GH #274)', async () => {
 		const t = await startSyncTest({ updateLinks: false });
 		let pathy = '';
+		let target!: Fixture['linked'];
 		const f = await legacyFixture(t, N, (pairs) => {
-			const target = pairs[pairs.length - 1];
+			target = pairs[pairs.length - 1];
 			pathy = `${DC}/${target.oldRelative.replace(/\.md$/, '')}`;
 			return { 'Pathy.md': `Linked with its path: [[${pathy}]] and that is all.` };
 		});
@@ -212,7 +234,7 @@ describe('migration window: path-qualified links with the setting OFF', () => {
 		expect(unresolved).toEqual([pathy]);
 		expect(body).not.toMatch(/links updated by Obsidian/);
 		expect(body).toMatch(/a link it did not update may no longer work/);
-		void f;
+		expectLinksOffNote(await reportNote(t), f.linked, target);
 		await dismiss('summary', 'x');
 		await noWindows();
 	});

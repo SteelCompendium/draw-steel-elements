@@ -1365,6 +1365,7 @@ describe('SC-441 census: the compendium sync windows, scoped by container, windo
 		reportNotePath: 'Draw Steel Elements migration report.md',
 		backedUp: [{ fromPath: `${ROOT}/Rules/Careers/Sage.md`, backupPath: `${ROOT} backup (pre-7.0.0)/Rules/Careers/Sage.md` }],
 		backupFolder: `${ROOT} backup (pre-7.0.0)`,
+		linksAutomatic: null,
 	});
 	const settle = async (): Promise<void> => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 

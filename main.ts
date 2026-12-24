@@ -1026,8 +1026,8 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
         };
 
         new CompendiumMigrationModal(this.app, plan, {
-            run: (onProgress, shouldAbort) =>
-                this.migrationService.execute(plan, { onProgress, shouldAbort }),
+            run: (onProgress, shouldAbort, linksAutomatic) =>
+                this.migrationService.execute(plan, { onProgress, shouldAbort, linksAutomatic }),
             decline: declined,
             // SC-243 fix round 1 (review L1, owner FOLD): same lock-first pattern as the
             // legacy-modal choice above. `markSettled(root)` itself isn't destructive, but
@@ -1094,13 +1094,17 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
         const tail = report.reportNotePath !== null
             ? ` Full details: "${report.reportNotePath}".`
             : '';
+        // #339: "updated" only when the links setting was on at the move; with nothing moved, no word about links.
+        const links = report.migrated.length === 0 ? ''
+            : report.linksAutomatic === true ? ' Links in your notes were updated by Obsidian.'
+            : ` Some links in your notes may need fixing${report.reportNotePath !== null ? ': see the report note' : ''}.`;
         new Notice(
             report.aborted
                 ? `Draw Steel Elements: stopped after moving ${report.migrated.length} file(s); ` +
                   `${report.remaining} still to go. Run "Migrate compendium from the pre-7.0.0 ` +
                   `layout" to finish before syncing.${tail}`
                 : `Draw Steel Elements: ${report.migrated.length} compendium file(s) moved to the ` +
-                  `7.0.0 layout. Links in your notes were updated by Obsidian.${tail}`,
+                  `7.0.0 layout.${links}${tail}`,
             10000);
     }
 

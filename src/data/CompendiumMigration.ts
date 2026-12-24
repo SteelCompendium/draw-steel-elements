@@ -165,6 +165,22 @@ export interface MigrationPlan {
 	backupFolder: string;
 }
 
+/** GH #274: Obsidian's "Automatically update internal links" setting as read: true or false, or null when it
+ *  cannot be read. */
+export type LinksSetting = boolean | null;
+
+/** GH #274, #339: what can be said about the user's links when the setting was not known to be on at the start of
+ *  the move: off (false) or unreadable (null). The window's summary and the report note both use it. */
+export function linksSentence(linksAutomatic: false | null): string {
+	if (linksAutomatic === null) {
+		return `Where another note links to a moved file, Obsidian updated those links if ` +
+			`"Automatically update internal links" was on, or if it was off and you told it to; a link it did not ` +
+			`update may no longer work.`;
+	}
+	return `"Automatically update internal links" was off when the move started, so where another note links to a ` +
+		`moved file, Obsidian updated those links only if you told it to; a link it did not update may no longer work.`;
+}
+
 export interface MigrationReport {
 	root: string;
 	/** The legacy release the map's content hashes describe. */
@@ -185,6 +201,8 @@ export interface MigrationReport {
 	backedUp: Array<{ fromPath: string; backupPath: string }>;
 	/** The folder those copies went into, or null when no backup was needed. */
 	backupFolder: string | null;
+	/** The links setting as it was when the move started (#339). */
+	linksAutomatic: LinksSetting;
 }
 
 export type MigrationPhase = "backup" | "move";
@@ -195,6 +213,8 @@ export interface ExecuteOptions {
 	shouldAbort?: () => boolean;
 	/** Write the per-path report note into the vault (review H3). Default true. */
 	writeReportNote?: boolean;
+	/** The links setting as read when the move started (#339; the engine never reads it). Omitted counts as null. */
+	linksAutomatic?: LinksSetting;
 }
 
 /** Total renames a fully-executed plan performs — the headline dry-run number. */
@@ -562,6 +582,7 @@ export class CompendiumMigrationService {
 			reportNotePath: null,
 			backedUp: [],
 			backupFolder: null,
+			linksAutomatic: options.linksAutomatic ?? null,
 		};
 
 		// SC-706: the stored state describes the folder it was written for. A run into a DIFFERENT folder
@@ -815,9 +836,21 @@ export class CompendiumMigrationService {
 		const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
 		lines.push(`# Draw Steel Elements — compendium migration, ${stamp}`);
 		lines.push("");
+		// #339: "updated" is claimed only for a setting known to be on when the move started.
+		const moved = report.migrated.length;
 		lines.push(
-			`Moved **${report.migrated.length}** file(s) in \`${report.root}\` to the 7.0.0 layout. ` +
-			"Obsidian updated the links in your notes. Nothing was deleted.");
+			`Moved **${moved}** file(s) in \`${report.root}\` to the 7.0.0 layout. ` +
+			(moved > 0 && report.linksAutomatic === true ? "Obsidian updated the links in your notes. " : "") +
+			"Nothing was deleted.");
+		if (moved > 0 && report.linksAutomatic !== true) {
+			lines.push("");
+			lines.push(
+				`**Some links in your notes may need fixing.** ${linksSentence(report.linksAutomatic)} ` +
+				"To fix a link, open the note it is in and change the link to the file's new path. The list " +
+				'"Where each file went" at the end of this note gives the old and the new path of every file that ' +
+				"was moved. Turning the setting on now (Settings → Files and links) does not repair a link that " +
+				"is already broken.");
+		}
 		if (report.aborted) {
 			lines.push("");
 			lines.push(
@@ -873,6 +906,13 @@ export class CompendiumMigrationService {
 		lines.push(
 			"The old, now-empty folders were left behind on purpose — deleting folders is not " +
 			"something this does. Remove them yourself whenever you like.");
+		// #339: a link Obsidian did not update can only be fixed with the file's old and new path. Last: it is long.
+		if (report.linksAutomatic !== true) {
+			section(
+				"Where each file went",
+				"The old path and the new path of every file this run moved.",
+				report.migrated.map((r) => `${r.fromPath}  →  ${r.toPath}`));
+		}
 
 		const base = `Draw Steel Elements migration report ${stamp.replace(":", "")}`;
 		let path = normalizePath(`${base}.md`);

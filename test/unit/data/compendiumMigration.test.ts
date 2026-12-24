@@ -13,7 +13,7 @@ import {
 	CHECKPOINT_INTERVAL, CompendiumMigrationService, LEGACY_DETECTION_THRESHOLD,
 	backupFolderName, describePlan, migrationMap,
 } from "@/data/CompendiumMigration";
-import type { MigrationMap } from "@/data/CompendiumMigration";
+import type { ExecuteOptions, MigrationMap } from "@/data/CompendiumMigration";
 import { CompendiumSyncService } from "@/data/CompendiumSyncService";
 import { ManifestStore, MANIFEST_SCHEMA_VERSION, sha256Hex } from "@/data/manifest";
 import type { CompendiumManifest } from "@/data/manifest";
@@ -979,6 +979,81 @@ describe("H3 — the per-path lists survive the dialog", () => {
 		const report = await service.execute(await service.plan(ROOT));
 		expect(report.reportNotePath).toBeNull();
 		expect([...vault.files.keys()]).toEqual([]);
+	});
+});
+
+// GH #339: the note claims Obsidian updated the links only when the setting was on when the move started.
+describe("#339 — what the report note says about links", () => {
+	const HEAD = `Moved **2** file(s) in \`${ROOT}\` to the 7.0.0 layout.`;
+	const FIX = 'To fix a link, open the note it is in and change the link to the file\'s new path. The list ' +
+		'"Where each file went" at the end of this note gives the old and the new path of every file that was moved. ' +
+		'Turning the setting on now (Settings → Files and links) does not repair a link that is already broken.';
+	const PAIRS = [
+		`- \`${ROOT}/Rules/Careers/Disciple.md  →  ${ROOT}/career/disciple.md\``,
+		`- \`${ROOT}/Rules/Careers/Sage.md  →  ${ROOT}/career/sage.md\``,
+	];
+	const list = (items: string[]) => [
+		`## Where each file went — ${items.length}`, "", "The old path and the new path of every file this run moved.", "", ...items,
+	].join("\n");
+
+	async function run(options: ExecuteOptions, seed = seedLegacyVault) {
+		const { vault, service } = await setup();
+		seed(vault);
+		const report = await service.execute(await service.plan(ROOT), options);
+		return { report, note: vault.text(report.reportNotePath!)! };
+	}
+
+	test("on: the opening paragraph claims the links were updated, and no list of moved files follows", async () => {
+		const { report, note } = await run({ linksAutomatic: true });
+		expect(report.linksAutomatic).toBe(true);
+		expect(note.split("\n")[2]).toBe(`${HEAD} Obsidian updated the links in your notes. Nothing was deleted.`);
+		expect(note).not.toContain("may need fixing");
+		expect(note).not.toContain("Where each file went");
+	});
+
+	test("off: no claim; how to fix a link, and every moved file's old and new path in the last section", async () => {
+		const { report, note } = await run({ linksAutomatic: false });
+		expect(report.linksAutomatic).toBe(false);
+		expect(note.split("\n").slice(2, 5)).toEqual([
+			`${HEAD} Nothing was deleted.`,
+			"",
+			'**Some links in your notes may need fixing.** "Automatically update internal links" was off when the move ' +
+				"started, so where another note links to a moved file, Obsidian updated those links only if you told it to; " +
+				`a link it did not update may no longer work. ${FIX}`,
+		]);
+		expect(note).not.toContain("Obsidian updated the links in your notes");
+		expect(note.endsWith(`Remove them yourself whenever you like.\n\n${list(PAIRS)}`)).toBe(true);
+	});
+
+	test.each<[string, ExecuteOptions]>([["omitted", {}], ["null", { linksAutomatic: null }]])(
+		"unknown (the option %s): neither value is claimed; how to fix, and the list", async (_name, options) => {
+			const { report, note } = await run(options);
+			expect(report.linksAutomatic).toBeNull();
+			expect(note.split("\n")[4]).toBe(
+				"**Some links in your notes may need fixing.** Where another note links to a moved file, Obsidian updated " +
+				'those links if "Automatically update internal links" was on, or if it was off and you told it to; ' +
+				`a link it did not update may no longer work. ${FIX}`);
+			expect(note).not.toContain("Obsidian updated the links in your notes");
+			expect(note.endsWith(list(PAIRS))).toBe(true);
+		});
+
+	test.each([[true], [false], [null]])("nothing moved (the setting is %p): not a word about links, and no list", async (linksAutomatic) => {
+		const { note } = await run({ linksAutomatic }, (vault) => vault.setText(`${ROOT}/My Homebrew.md`, "mine"));
+		expect(note.split("\n")[2]).toBe(`Moved **0** file(s) in \`${ROOT}\` to the 7.0.0 layout. Nothing was deleted.`);
+		expect(note).not.toMatch(/links in your notes|Where each file went|update internal links/);
+	});
+
+	test("a stopped run with the setting off lists only the files that run moved", async () => {
+		let asks = 0;
+		// Sage is edited, so the backup phase polls once before the move loop does: stop at the third poll.
+		const { report, note } = await run({ linksAutomatic: false, shouldAbort: () => ++asks > 2 }, (vault) => {
+			seedLegacyVault(vault);
+			vault.setText(`${ROOT}/Rules/Careers/Sage.md`, "sage text, edited");
+		});
+		expect(report.migrated.map((r) => r.newRelative)).toEqual(["career/disciple.md"]);
+		expect(report.aborted).toBe(true);
+		expect(note.endsWith(list([PAIRS[0]]))).toBe(true);
+		expect(note).not.toContain(PAIRS[1]);
 	});
 });
 

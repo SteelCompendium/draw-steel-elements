@@ -20,17 +20,20 @@
 // Escape counts as "not now" (review M2), never as consent.
 import type { App } from 'obsidian';
 import { DseModal, collapsible } from '@/framework/kit';
-import type { MigrationPhase, MigrationPlan, MigrationReport } from '@/data/CompendiumMigration';
+import { linksSentence } from '@/data/CompendiumMigration';
+import type { LinksSetting, MigrationPhase, MigrationPlan, MigrationReport } from '@/data/CompendiumMigration';
 
 const SAMPLE_SIZE = 6;
 /** Per-path lists are complete in the report NOTE; the dialog shows a readable slice. */
 const LIST_LIMIT = 40;
 
 export interface MigrationModalCallbacks {
-	/** Run the plan. Resolves with the report; the modal shows the summary. */
+	/** Run the plan. Resolves with the report; the modal shows the summary. `linksAutomatic` is the links setting
+	 *  as read in the Move click, for the report (#339). */
 	run: (
 		onProgress: (done: number, total: number, phase?: MigrationPhase) => void,
 		shouldAbort: () => boolean,
+		linksAutomatic: LinksSetting,
 	) => Promise<MigrationReport>;
 	/** "Not now", or Escape at the preview. Records the decline; does NOT sync. */
 	decline: () => void;
@@ -267,6 +270,7 @@ export class CompendiumMigrationModal extends DseModal {
 						: `${done} / ${total} moved`);
 				},
 				() => this.aborted,
+				linksAutomaticAtRun,
 			);
 		} catch (error: unknown) {
 			// Review round 2, item 6. The engine swallows its own bookkeeping failures,
@@ -452,19 +456,8 @@ export class CompendiumMigrationModal extends DseModal {
 function movedLine(moved: number, linksAutomatic: LinksSetting): string {
 	if (moved === 0) return '0 file(s) moved.'; // no file moved, so no link to update, whatever the setting
 	if (linksAutomatic === true) return `${moved} file(s) moved; links updated by Obsidian.`;
-	if (linksAutomatic === null) {
-		return `${moved} file(s) moved. Where another note links to a moved file, Obsidian updated those links if ` +
-			`"Automatically update internal links" was on, or if it was off and you told it to; a link it did not ` +
-			`update may no longer work.`;
-	}
-	return `${moved} file(s) moved. "Automatically update internal links" was off when the move started, so where ` +
-		`another note links to a moved file, Obsidian updated those links only if you told it to; a link it did not ` +
-		`update may no longer work.`;
+	return `${moved} file(s) moved. ${linksSentence(linksAutomatic)}`;
 }
-
-/** GH #274: Obsidian's "Automatically update internal links" setting as read: true or false, or null when it
- *  cannot be read. */
-type LinksSetting = boolean | null;
 
 /** GH #274: Obsidian's "Automatically update internal links" setting (Files and links), which decides
  *  whether moving a file rewrites the links to it without asking. A boolean from `getConfig` is the setting

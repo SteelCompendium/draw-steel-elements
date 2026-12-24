@@ -27,7 +27,7 @@ const plan: MigrationPlan = {
 const report = (aborted: boolean): MigrationReport => ({
 	root: ROOT, mapRelease: 'v3.test', migrated: [rename('Rules/Careers/Disciple.md', 'career/disciple.md')],
 	migratedModified: [], blocked: [], failed: [], unmapped: [], aborted, remaining: aborted ? 7 : 0, reportNotePath: null,
-	backedUp: [], backupFolder: null,
+	backedUp: [], backupFolder: null, linksAutomatic: null,
 });
 const settle = async (): Promise<void> => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 const click = (modal: { containerEl: HTMLElement }, id: string): void => {
@@ -123,7 +123,7 @@ describe('the migration window: every button, in every phase, fires exactly one 
 	const BUTTONS: Array<[Phase, string, Record<string, unknown[]>]> = [
 		['preview', 'migration.preview.not-now', { decline: [] }],
 		['preview', 'migration.preview.sync-anyway', { syncAnyway: [] }],
-		['preview', 'migration.preview.move', { run: [expect.any(Function), expect.any(Function)] }],
+		['preview', 'migration.preview.move', { run: [expect.any(Function), expect.any(Function), null] }],
 		['summary', 'migration.summary.close', { dismissed: [report(false)] }],
 		['summary', 'migration.summary.sync-now', { syncAfter: [report(false)] }],
 		['stopped', 'migration.stopped.close', { dismissed: [report(true)] }],

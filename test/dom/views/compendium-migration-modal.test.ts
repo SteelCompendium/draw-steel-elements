@@ -53,6 +53,7 @@ function emptyReport(overrides: Partial<MigrationReport> = {}): MigrationReport 
 		reportNotePath: null,
 		backedUp: [],
 		backupFolder: null,
+		linksAutomatic: null,
 		...overrides,
 	};
 }
@@ -76,6 +77,7 @@ function makeModal(plan = makePlan(), report = emptyReport(), app: any = new App
 		run: jest.fn((
 			onProgress: (done: number, total: number, phase?: MigrationPhase) => void,
 			shouldAbort: () => boolean,
+			_linksAutomatic?: boolean | null,
 		) => {
 			runCalls.push({ onProgress, shouldAbort });
 			return new Promise<MigrationReport>((resolve, reject) => {
@@ -449,7 +451,7 @@ describe('CompendiumMigrationModal — "Automatically update internal links"', (
 		during?.(app);
 		made.finishRun();
 		await settle();
-		return { text: bodyText(made.container), container: made.container };
+		return { text: bodyText(made.container), container: made.container, run: made.callbacks.run };
 	}
 	/** As toSummaryWith, on a mock app whose getConfig returns `setting` for the key (a boolean, or anything else:
 	 *  unreadable). */
@@ -502,10 +504,16 @@ describe('CompendiumMigrationModal — "Automatically update internal links"', (
 		expect(text).toContain('1 file(s) moved. "Automatically update internal links" was off when the move started, so where another note links to a moved file, Obsidian updated those links only if you told it to; a link it did not update may no longer work.');
 	});
 
+	test.each([[true, true], [false, false], [undefined, null], ['yes', null]])('#339: `run` gets the setting as read in the Move click (%p reads as %p)', async (setting, read) => {
+		const { run } = await toSummary(setting);
+		expect(run.mock.calls[0][2]).toBe(read);
+	});
+
 	test('off when the run started, turned on during it ("Always update" in Obsidian\'s prompt): the summary still warns', async () => {
-		const { text } = await toSummary(false, { during: (app) => {
+		const { text, run } = await toSummary(false, { during: (app) => {
 			app.vault.getConfig = jest.fn((key: string) => key === 'alwaysUpdateLinks');
 		} });
+		expect(run.mock.calls[0][2]).toBe(false); // the report note gets the same reading (#339)
 		expect(text).not.toContain('links updated by Obsidian');
 		expect(text).toContain('was off when the move started, so where another note links to a moved file, Obsidian updated those links only if you told it to');
 	});
