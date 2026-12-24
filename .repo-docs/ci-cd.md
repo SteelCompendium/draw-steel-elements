@@ -132,18 +132,11 @@ no more per-component SFC-style extraction step) to `styles.css`.
 
 ## Commit Conventions
 
-Commits use informal descriptive messages. No strict conventional commits format is enforced. Examples from history:
-
-```
-Removes legacy link
-Initial pass on splitting up css
-Prepares for release '5.1.1'
-Corrects issue where double-clicking on an Element in reading mode will open edit mode
-```
+Commits use Conventional Commit prefixes; see [conventions.md](conventions.md#commit-messages).
 
 ## Release Process
 
-### Using the justfile (recommended)
+### Using the justfile
 
 ```sh
 just release <version>
@@ -151,17 +144,24 @@ just release <version>
 
 This recipe:
 1. Updates `version` in `manifest.json` and `package.json`
-2. Runs `npm run build-no-check` (production build)
+2. Runs `npm run build` (type check and production build)
 3. Commits all changes
 4. Pushes to origin
 5. Creates a GitHub release with tag `<version>`, uploading `main.js`, `manifest.json`, `styles.css`
 
+The recipe does not update `versions.json`, `package-lock.json` or `CHANGELOG.md`. Update them
+first (the command in "Manual release" step 1 does the first two); Obsidian reads
+`versions.json` to choose a build for older app versions.
+
 ### Manual release
 
-1. Update version in `manifest.json` and `package.json` (semver without `v` prefix)
+1. Run `npm version <version> --no-git-tag-version` (semver without `v` prefix). It updates
+   `package.json`, `package-lock.json`, `manifest.json` and `versions.json` (a new row mapping
+   the version to `minAppVersion`) without committing or tagging. Keep the flag: by default `npm version` also commits and tags.
 2. Update `CHANGELOG.md`
 3. Run `npm run build`
-4. Create a GitHub release:
+4. Commit the version files and `CHANGELOG.md`, and push
+5. Create a GitHub release:
    - Tag matches the version in `manifest.json`
    - Upload `main.js`, `manifest.json`, `styles.css` as binary attachments
 
@@ -176,10 +176,10 @@ This recipe:
 | Environment | Description |
 |-------------|-------------|
 | Local dev | `npm run dev` in a symlinked Obsidian vault plugin directory |
-| Docs site | https://steelcompendium.io (MkDocs Material on gh-pages) |
+| Docs site | https://steelcompendium.io/draw-steel-elements/ (MkDocs Material on gh-pages) |
 | Distribution | GitHub Releases (Obsidian community plugin registry fetches from here) |
 
 ## Secrets and Configuration
 
 - No secrets required for CI (MkDocs deployment uses `GITHUB_TOKEN` from Actions)
-- The `CompendiumDownloader` supports an optional GitHub token for authenticated API requests but does not require one
+- The plugin's compendium sync calls the GitHub API without a token

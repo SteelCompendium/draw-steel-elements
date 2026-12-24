@@ -2,10 +2,9 @@
 
 ## Do NOT
 
-- **Do not use Live Preview mode.** The plugin only renders in Reading mode. Live Preview uses a different CodeMirror 6 rendering pipeline that the plugin does not support.
-- **Do not store homebrew content in the compendium download directory.** The `CompendiumDownloader` deletes the entire destination directory before extracting a new release. Default directory: `DS Compendium`.
+- **Do not reintroduce directory wipes in the compendium sync.** It updates and trashes only the files its manifest tracks; the user's own files under the compendium folder (default `DS Compendium`) are never touched.
 - **Do not use the `v` prefix in version tags.** The manifest, package.json, and GitHub release tags all use bare semver (e.g., `5.1.1`).
-- **Do not register schemas that are validated directly** in `initializeSchemas()`. Only register dependency schemas that other schemas reference via `$ref`.
+- **Do not register schemas that are validated directly** in `FRAMEWORK_V2_DEPENDENCY_SCHEMAS` (`src/framework/dependencySchemas.ts`). Only register dependency schemas that other schemas reference via `$ref`.
 
 ## Running the checks
 
@@ -130,9 +129,9 @@ says `NOT PORTABLE` you are not on Linux.
 
 ## Known Issues
 
-- **No Live Preview support** -- Elements only render in Reading mode. This is the primary known limitation.
+- **Live Preview** -- blocks draw there only while the cursor is outside them, and not inside a plain (non-callout) quote. The full user-facing list is [`docs/known-limitations.md`](../docs/known-limitations.md).
 - **Double-click to edit** -- Fixed in v5.1.1. Previously, double-clicking a rendered element in Reading mode would switch to edit mode.
-- **Compendium re-download required on breaking SDK updates** -- When the SDK version has breaking changes, users must re-download the compendium. The old compendium directory is deleted.
+- **Compendium re-sync required on breaking SDK updates** -- When the SDK version has breaking changes, users must run "Sync compendium" again.
 
 ## Common Errors
 
@@ -152,11 +151,11 @@ says `NOT PORTABLE` you are not on Linux.
 
 **Fix:** Ensure the referenced note contains a fenced code block with a `ds-*` language tag.
 
-### "DSE Release asset 'repo.zip' not found"
+### "Release (tag) has no asset named md-dse-unified-en.zip"
 
-**Cause:** The GitHub release for `data-md-dse` doesn't have a `repo.zip` asset attached.
+**Cause:** The `data-unified` GitHub release the plugin resolved (the latest, or the one set in **Release**) has no asset for this locale and format.
 
-**Fix:** Check the release on GitHub. The compendium downloader specifically looks for an asset named `repo.zip`.
+**Fix:** Check the release on GitHub, or clear the **Release** setting to use the latest.
 
 ### Schema validation errors displayed inline
 
@@ -164,8 +163,8 @@ says `NOT PORTABLE` you are not on Linux.
 
 **Fix:** Check the element's documentation in `docs/` for the expected YAML structure. The error message shows the validation path and issue.
 
-### Plugin fails to load a component
+### A block shows "(element): failed to render (stage)"
 
-**Cause:** YAML parsing error or model constructor error.
+**Cause:** The error card names the stage that failed: `parse` (the block is not valid YAML), `schema` (the YAML does not match the element's schema), `reference` (in the initiative tracker: a `statblock:` reference could not be resolved, or a hero or creature has no `name` or no usable `max_stamina` once references are filled in) or `render` (the element's own `parse`, `createView` or `onMount` threw, or a whole-block reference could not be resolved).
 
-**Fix:** The error is displayed inline with the message prefix "The Draw Steel Elements plugin failed to load the [Component Name]". Check the YAML syntax and required fields.
+**Fix:** Read the message on the card. Check the YAML syntax and required fields against the element's page in `docs/`.

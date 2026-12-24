@@ -4,17 +4,18 @@ type: tool
 status: active
 tech:
   - TypeScript
-  - Vue 3 (Composition API)
   - esbuild
   - Obsidian Plugin API
-updated: 2026-04-06
+  - AJV
+  - Jest
+updated: 2026-12-24
 ---
 
 # Draw Steel Elements
 
 An Obsidian plugin that renders Draw Steel TTRPG (by MCDM Productions) content as interactive, styled elements inside Obsidian notes. Users write YAML inside fenced code blocks (e.g. ` ```ds-feature `) and the plugin renders them as rich UI components: statblocks, initiative trackers, negotiation trackers, ability cards, skill lists, and more.
 
-**This repo is not:** a data source for Draw Steel content (that lives in `data-md-dse`), the SDK for parsing Draw Steel data models (that lives in `data-sdk-npm`), or the compendium website (that lives in `steelCompendium.github.io`).
+**This repo is not:** a data source for Draw Steel content (that lives in `data-unified`), the SDK for parsing Draw Steel data models (that lives in `data-sdk-npm`), or the compendium website (that lives in `v2`).
 
 ## Quick Reference
 
@@ -29,11 +30,11 @@ An Obsidian plugin that renders Draw Steel TTRPG (by MCDM Productions) content a
 | Screenshots, then the byte check | `npm run shots`, then `npm run freeze` (see `visual-harness/README.md`) |
 | Build for production | `npm run build` |
 | Type check only | `npm run tsc` |
-| Prepare release | `just release <version>` |
+| Prepare release | see [ci-cd.md](ci-cd.md#release-process) |
 
 | Resource | URL |
 |----------|-----|
-| Docs site | https://steelcompendium.io |
+| Docs site | https://steelcompendium.io/draw-steel-elements/ |
 | Issue tracker | https://github.com/SteelCompendium/draw-steel-elements/issues |
 | Bug report form | https://docs.google.com/forms/d/e/1FAIpQLSc6m-pZ0NLt2EArE-Tcxr-XbAPMyhu40ANHJKtyRvvwBd2LSw/viewform |
 | GitHub | https://github.com/SteelCompendium/draw-steel-elements |
@@ -42,48 +43,56 @@ An Obsidian plugin that renders Draw Steel TTRPG (by MCDM Productions) content a
 
 ```
 draw-steel-elements/
-├── main.ts                          # Plugin entry point (extends Obsidian Plugin)
-├── esbuild.config.mjs               # Build config with Vue and YAML plugins
-├── manifest.json                    # Obsidian plugin manifest
-├── styles-source.css                # All plugin CSS (copied to styles.css on build)
+├── main.ts                          # Plugin entry point: services, element registration, commands
+├── esbuild.config.mjs               # Production and watch build (YAML loader, CSS copy, bundle checks)
+├── eslint.config.mjs                # Lint rules (eslint.review.config.mjs mirrors Obsidian's review)
+├── jest.config.ts                   # The `unit` (node) and `dom` (jsdom) test projects
+├── manifest.json                    # Obsidian plugin manifest (versions.json maps version to minimum app)
+├── styles-source.css                # All plugin CSS (bundled and copied to styles.css on build)
 ├── justfile                         # Release automation recipes
-├── mkdocs.yml                       # Docs site config (deployed to gh-pages)
+├── mkdocs.yml                       # User docs site config (deployed to gh-pages)
+├── CONTRIBUTING.md                  # What a pull request needs
+├── CHANGELOG.md                     # Release history
+├── assets/fonts/                    # Sources and licences of the fonts embedded in the stylesheet
 ├── docs/                            # User-facing documentation (MkDocs source)
 │   ├── Media/                       # Screenshots and images
-│   └── *.md                         # Element-specific docs
+│   └── *.md                         # Guides and element pages
+├── overrides/                       # MkDocs theme overrides
 ├── src/
-│   ├── drawSteelAdmonition/         # Code block processors (one per element type)
-│   │   ├── Features/                # ds-feature / ds-ft / ds-feat
-│   │   ├── featureblock/            # ds-featureblock / ds-fb
-│   │   ├── statblock/               # ds-statblock / ds-sb
-│   │   ├── negotiation/             # ds-negotiation / ds-nt
-│   │   ├── Characteristics/         # ds-characteristics / ds-char
-│   │   ├── Counter/                 # ds-counter / ds-ct
-│   │   ├── Skills/                  # ds-skills
-│   │   ├── StaminaBar/              # ds-stamina-bar / ds-stamina / ds-stam
-│   │   ├── ValuesRow/               # ds-values-row / ds-vr
-│   │   ├── Common/                  # Shared views (headers, horizontal rules)
-│   │   ├── initiativeProcessor.ts   # ds-initiative / ds-init / ds-it
-│   │   └── EncounterData.ts         # Runtime encounter state
-│   ├── drawSteelComponents/         # Vue 3 components
-│   │   ├── Common/                  # Shared UI (buttons, modals, toggles)
-│   │   ├── SkillList/               # Skill list Vue component
-│   │   ├── StaminaBar/              # Stamina bar Vue component + edit modal
-│   │   ├── HorizontalRule.vue
-│   │   ├── VerticalRule.vue
-│   │   └── Modal.vue
-│   ├── model/                       # Data models and YAML parsing
-│   │   ├── schemas/                 # JSON/YAML schemas for validation
-│   │   └── *.ts                     # TypeScript model classes
-│   ├── types/                       # Type declarations
-│   ├── utils/                       # Utilities
-│   │   ├── RegisterElements.ts      # Registers all code block processors
-│   │   ├── ComponentProcessor.ts    # Generic Vue component mounting
-│   │   ├── CompendiumDownloader.ts  # GitHub release downloader
-│   │   ├── ReferenceResolver.ts     # Cross-note reference resolution
-│   │   └── JsonSchemaValidator.ts   # AJV-based schema validation
-│   └── views/                       # Obsidian modals and settings UI
-└── .github/workflows/ci.yml         # MkDocs deployment to gh-pages
+│   ├── framework/                   # Element Framework v2
+│   │   ├── registry.ts              # ElementDefinition and ElementRegistry
+│   │   ├── pipeline.ts              # Parse, validate, resolve, mount; one error card
+│   │   ├── view.ts                  # ElementView base class (lifecycle and persist)
+│   │   ├── chrome/                  # Element hover menu, collapse, focus hand-off
+│   │   ├── host/                    # BlockHosts, view adoption, Live Preview handling
+│   │   ├── kit/                     # Shared UI parts (stepper, tabs, divider, modals)
+│   │   ├── roll/                    # Dice engine and RollService
+│   │   ├── seams/                   # Theme, preference and reference services
+│   │   └── sidebar/                 # Sidebar view (held back behind `experimental`)
+│   ├── elements/                    # One directory per element: definition.ts, view.ts, example.yaml
+│   │   ├── counter/                 # ds-counter: a small persisted element to copy from
+│   │   ├── scc/                     # ds-scc: whole-block compendium reference
+│   │   ├── display/                 # Card layouts ds-scc draws (not code-block languages)
+│   │   └── shared/                  # Reference wrapper, card layout, default-key handling
+│   ├── authoring/                   # Insert commands, /ds, autocomplete, form editor (held back), compendium search
+│   ├── services/                    # CompendiumIndex and the SCC type adapters
+│   ├── refs/                        # scc.v1: resolution, link rewriting and click handling
+│   ├── prefs/                       # Preference catalog, font stacks, scale ranges
+│   ├── data/                        # Compendium sync, manifest and layout migration
+│   ├── views/                       # Obsidian modals and the settings tab
+│   ├── model/                       # Data model classes and shared schemas (model/schemas/)
+│   ├── utils/                       # Small helpers (conditions, skills data, images)
+│   ├── drawSteelAdmonition/         # What is left of the old processors: EncounterData.ts, negotiation/ sub-views
+│   └── types/                       # Type declarations
+├── test/                            # Jest: unit/, dom/, fixtures/, mocks/, fakes/, setup/
+├── e2e/                             # Functional tests in a real Obsidian (see e2e/README.md)
+├── visual-harness/                  # Screenshots, byte freeze, parity, write-lifecycle gate (see its README.md)
+├── scripts/                         # Build checks and Xvfb / CDP helpers
+├── tools/                           # Compendium migration map generator and verifier
+├── demo-vault/                      # Obsidian vault for manual testing
+└── .github/workflows/
+    ├── ci.yml                       # User docs deployment to gh-pages
+    └── plugin-ci.yml                # Type check, lint, jest, build, parity, e2e, shots and freeze, lifecycle
 ```
 
 ## Reading Guide by Role
@@ -108,7 +117,6 @@ draw-steel-elements/
 | **CSS / styling work** | [font-sizes.md](font-sizes.md) | [conventions.md](conventions.md) (support floor), the workspace `DESIGN.md` |
 | **Bug fix / debug** | [troubleshooting.md](troubleshooting.md) | [development.md](development.md), [architecture.md](architecture.md) |
 | **Feature implementation** | [architecture.md](architecture.md) | [conventions.md](conventions.md), [development.md](development.md), [decisions/](decisions/) |
-| **Codebase migration** | [architecture.md](architecture.md) | [integration.md](integration.md), [conventions.md](conventions.md), [decisions/](decisions/) |
 | **PR review** | [conventions.md](conventions.md) | [architecture.md](architecture.md), [troubleshooting.md](troubleshooting.md) |
 | **Security audit** | [architecture.md](architecture.md) | [integration.md](integration.md), [ci-cd.md](ci-cd.md), [troubleshooting.md](troubleshooting.md) |
 | **Dependency update** | [integration.md](integration.md) | [architecture.md](architecture.md), [ci-cd.md](ci-cd.md) |
@@ -119,8 +127,8 @@ draw-steel-elements/
 ## Current Status
 
 - **Health:** active development
-- **Last significant change:** v5.1.1 -- fixed double-click opening edit mode in reading mode
-- **Known blockers:** No Live Preview mode support
+- **Releases:** see [CHANGELOG.md](../CHANGELOG.md)
+- **Known limitations:** see [`docs/known-limitations.md`](../docs/known-limitations.md)
 
 ## Documents in This Directory
 

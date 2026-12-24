@@ -79,7 +79,7 @@ moves. Run it before a release; details in `visual-harness/README.md`.
   `registry.ts`'s `ElementDefinition.hidden`): withheld from every discovery surface
   (`insert.ts`, `suggest.ts`) and the public docs. Framework v2 replaced Vue 3 (2026-04-06 revert
   decision, executed by D1) — see `.repo-docs/architecture.md` for the full picture.
-- **Sidebar host (D8)**: `src/framework/sidebar/` + `src/framework/host/
+- **Sidebar host (D8, held back behind `experimental`)**: `src/framework/sidebar/` + `src/framework/host/
   SidebarBlockHost.ts` give any element a persistent `ItemView` leaf mount
   (`mode: "sidebar"`), zero element-code changes required — a running-session tracker
   that survives note navigation. See `.repo-docs/integration.md` → "Sidebar host (D8)"
@@ -113,13 +113,12 @@ moves. Run it before a release; details in `visual-harness/README.md`.
   through the rule card's `GenericNote` path. It is an explicit list, not a catch-all (an
   unknown type keeps the "has no renderer" card); chapters render compact; its id must
   never be `negotiation`/`project`/`skills` (element-scoped tracker CSS).
-- **Legacy processor pattern**: Each not-yet-migrated `ds-*` element has a processor in
-  `src/drawSteelAdmonition/`, registered in `src/utils/RegisterElements.ts`
-- **Framework v2 element pattern**: each migrated `ds-*` element has a
+- **Framework v2 element pattern**: each `ds-*` element has a
   `src/elements/<name>/definition.ts` (`ElementDefinition`) + `view.ts` (`ElementView`
-  subclass), registered in `main.ts`'s `registerFrameworkElementDefinitions()`
-- **Models**: `src/model/` with `parseYaml()` static methods and AJV schema validation —
-  shared by both strategies
+  subclass; `ds-scc` has no view of its own), registered in `main.ts`'s
+  `registerFrameworkElementDefinitions()`
+- **Models**: `src/model/` data classes the elements parse into, with AJV schema validation
+  (`src/framework/validation.ts`)
 - **SDK**: `steel-compendium-sdk` bundled at build time for data model parsing
 - **Preferences (D4)**: descriptor-driven — `src/prefs/catalog.ts` owns the `DsePrefs`
   augmentation, the `PrefDescriptor` list, and the statblock presets; storage is a SPARSE
@@ -153,7 +152,7 @@ moves. Run it before a release; details in `visual-harness/README.md`.
   validation via F1's `ValidationService`, live preview via `createView`, Save through
   `BlockHost.replaceSource`), reachable from a reading-mode pencil gated by the default-OFF
   `authoringControls` pref. The `ElementDefinition.authoring` slot (`registry.ts`) carries
-  `example`/`sdkModel`/`fields`; each element's `example.yaml` is the SINGLE source shared
+  `example`/`sdkModel`/`fields`/`suggestSchema`; each element's `example.yaml` is the SINGLE source shared
   by the palette AND the visual-harness fixture. Deferred: the SDK-reader text importer (F2)
   and the CM6 squiggle linter (§5.2).
 

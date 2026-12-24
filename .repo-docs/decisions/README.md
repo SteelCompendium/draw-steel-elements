@@ -81,8 +81,11 @@ What actually happened? Lessons learned? Would you choose the same again?
 |------|----------|--------|
 | 2026-07-01 | [Adopt data-unified releases, manifest-driven sync, and scc.v1 resolution](2026-07-01-data-unified-and-scc-resolution.md) | accepted |
 | 2026-04-06 | [Revert Vue 3 adoption](2026-04-06-revert-vue-3-adoption.md) | accepted |
-| 2024-03-01 | [Adopt Vue 3 for interactive components](2024-03-01-adopt-vue-3.md) | superseded |
-| 2024-01-15 | [Adopt steel-compendium-sdk for data parsing](2024-01-15-adopt-sdk.md) | accepted |
-| 2023-10-01 | [Replace Power Roll with Feature element](2023-10-01-power-roll-to-feature.md) | accepted |
-| 2023-06-01 | [Use esbuild as bundler](2023-06-01-esbuild-bundler.md) | accepted |
-| 2023-06-01 | [Reading mode only -- no Live Preview](2023-06-01-reading-mode-only.md) | accepted |
+| 2025-08-22 | [Adopt Vue 3 for interactive components](2025-08-22-adopt-vue-3.md) | superseded |
+| 2025-08-19 | [Adopt steel-compendium-sdk for data parsing](2025-08-19-adopt-sdk.md) | accepted |
+| 2024-10-17 | [Replace Power Roll with Feature element](2024-10-17-power-roll-to-feature.md) | accepted |
+| 2024-08-18 | [Use esbuild as bundler](2024-08-18-esbuild-bundler.md) | accepted |
+| 2024-08-18 | [Reading mode only -- no Live Preview](2024-08-18-reading-mode-only.md) | superseded |
+
+No record replaces the reading-mode-only decision, and its own file still says `accepted`; the
+plugin now renders and saves in Live Preview too.

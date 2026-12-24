@@ -45,8 +45,8 @@
 npm run tsc
 ```
 
-Runs `tsc --noEmit`. Vue was removed (D1, 2026-07); this is now plain TypeScript
-type-checking, no `vue-tsc` involved. This is also a hard gate in CI (`plugin-ci.yml`).
+Runs `tsc --noEmit` for the plugin and again for `e2e/`. This is also a hard gate in CI
+(`plugin-ci.yml`).
 
 ### Production build
 
@@ -62,15 +62,47 @@ Runs type checking first (`tsc --noEmit`), then builds minified output without s
 npm run build-no-check
 ```
 
-Skips `tsc` and just runs esbuild in production mode. Used by the release recipe.
+Skips `tsc` and just runs esbuild in production mode. Plugin CI, `npm run obsidian-lifecycle`,
+`npm run obsidian-shots` and `npm run docs-shots` use it.
 
 ### Adding a new element
 
-1. Create processor in `src/drawSteelAdmonition/<Name>/`
-2. Create model in `src/model/` with static `parseYaml(source: string)` method
-3. Register in `src/utils/RegisterElements.ts` with one or more `ds-*` language tags
-4. Add styles in `styles-source.css`
-5. Add user docs in `docs/`
+[`src/elements/counter/`](../src/elements/counter/) is a small persisted element to copy from.
+
+1. Create `src/elements/<name>/definition.ts` exporting an `ElementDefinition`: `id`, `name`,
+   `aliases` (`ds-*`, the first one is canonical), `shape` (`static`, `interactive` or
+   `persisted`), `parse`, `createView`, and `serialize` (required when `persisted`). Optional:
+   `schema`, `chrome` (hover menu and collapse), `authoring`, `deferred` / `hidden`. The type
+   in `src/framework/registry.ts` documents every field.
+2. Create `view.ts` with an `ElementView` subclass that implements `onMount` (and `onUpdate`
+   if the default rebuild is not enough).
+3. If the element parses into a model, add `model.ts` with `parse` (and `serialize`). A write
+   should not add default keys the user never wrote, or drop keys it does not know; see
+   "Writes add no default keys" in [architecture.md](architecture.md) and
+   `src/elements/counter/model.ts`.
+4. Add `example.yaml` and pass it as `authoring.example`. It is also the visual harness fixture
+   and the body of the Obsidian screenshot notes. For validation, add `schema.yaml` and pass it
+   as `schema`.
+5. Register the definition in `main.ts`'s `registerFrameworkElementDefinitions()`. The code
+   block processors, the insert command and the `/ds` entry follow from the registry, and so do
+   in-block field suggestions when the definition has a `schema` (or
+   `authoring.suggestSchema`).
+6. Add the id and its first alias to `visual-harness/aliases.json`, and the fixture to
+   `FIXTURES` in `visual-harness/entry.ts`. If the directory name differs from the id, also
+   add it to `DIRNAME_OVERRIDES` in `visual-harness/notes-gen.mjs`.
+7. Add styles in `styles-source.css`, scoped under `[data-dse-element="<id>"]`. Take font sizes
+   from the `--dse-fs-*` scale ([font-sizes.md](font-sizes.md)). For the standard card frame,
+   add the id to the selector lists that already name `counter`.
+8. Add tests under `test/`. Several existing tests list or count every element (for example
+   `test/dom/framework/plugin-wiring.test.ts` and `test/dom/authoring/insertMatrix.test.ts`);
+   run `npx jest` and add the new id, row or count where they fail. Cover the element in `e2e/`
+   (see [`e2e/README.md`](../e2e/README.md)): unless it is `hidden`, its insert command needs a
+   row in `e2e/manifest/authoring-commands.ts`, a row in `ELEMENTS` in
+   `e2e/driver/authoringTrips.ts` and a scenario in
+   `e2e/specs/authoring/insert-commands.e2e.ts` (for a `deferred` element: `gate-on.e2e.ts` in the
+   same folder, plus `GATE_ON_COMMANDS` in the manifest), even if the element has no controls. If it has
+   controls, give each a `data-dse-control` id, a manifest row and a scenario.
+9. Add user docs in `docs/` and a `mkdocs.yml` nav entry (not for a `deferred` element).
 
 ## Testing
 
@@ -133,5 +165,5 @@ Notes on running them:
 
 1. Open DevTools console in Obsidian.
 2. Filter for `Draw Steel` or `DSE` in console output.
-3. Check the rendered element for `.error-message` CSS class elements.
+3. A block that failed to draw shows an error card (`.dse-error-card`) naming the stage: parse, schema, reference or render.
 4. For reference resolution issues, check that the target file exists at the expected path or in the compendium directory.

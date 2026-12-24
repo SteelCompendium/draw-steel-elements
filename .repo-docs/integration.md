@@ -17,7 +17,7 @@ draw-steel-elements (this repo)
 
 | Dependency | Type | How used |
 |-----------|------|----------|
-| `steel-compendium-sdk` (`data-sdk-npm`) | npm devDependency (bundled) | Provides TypeScript model classes and YAML parsing for Draw Steel data structures. Used by model classes in `src/model/`. Pinned to 3.2.0 (`"file:../data-sdk-npm"` until it's published to npm — see the ADR). Version changes can be breaking (7.0.0's statblock field rename required a compat shim; see `src/model/StatblockConfig.ts`). |
+| `steel-compendium-sdk` (`data-sdk-npm`) | npm devDependency (bundled) | Provides TypeScript model classes and YAML parsing for Draw Steel data structures. Used by model classes, element views and `src/services/`. Pinned to an exact version from the npm registry in `package.json`. Version changes can be breaking (7.0.0's statblock field rename required a compat shim; see `src/model/StatblockConfig.ts`). |
 | `data-unified` | Runtime data (GitHub releases) | Markdown files with Draw Steel reference content, `md-dse` format. Synced (not wiped-and-replaced) via `CompendiumSyncService`. Not a build dependency. |
 | Obsidian Plugin API | Runtime host | Provides `Plugin`, `App`, `Vault`, `parseYaml`, `MarkdownPostProcessorContext`, modal APIs. Externalized in esbuild config. |
 
@@ -32,7 +32,7 @@ This plugin exposes no programmatic API. Its interface is the set of code block 
 | Language tag(s) | Element |
 |----------------|---------|
 | `ds-ft`, `ds-feat`, `ds-feature` | Feature (ability/power roll) |
-| `ds-fb`, `ds-featureblock` | Featureblock (grouped features with stats) |
+| `ds-fb`, `ds-featureblock` | Featureblock (grouped features with optional stats) |
 | `ds-sb`, `ds-statblock` | Statblock (creature/NPC) |
 | `ds-it`, `ds-init`, `ds-initiative`, `ds-initiative-tracker` | Initiative tracker |
 | `ds-nt`, `ds-negotiation`, `ds-negotiation-tracker` | Negotiation tracker |
@@ -42,17 +42,20 @@ This plugin exposes no programmatic API. Its interface is the set of code block 
 | `ds-skills` | Skill list |
 | `ds-vr`, `ds-value-row`, `ds-values-row` | Values row |
 | `ds-hr`, `ds-horizontal-rule` | Horizontal rule |
-| `ds-roll` | Standalone dice roll (D5) |
+| `ds-roll`, `ds-r`, `ds-power-roll` | Standalone dice roll (D5) — held back |
 | `ds-scc` | Compendium reference — body is an SCC code, renders whatever that code is (D6 machinery, SC-149 surface) |
-| `ds-encounter` | Encounter Builder — live EV via the compendium, budget/difficulty, hand-off to a tracker (D8) |
+| `ds-encounter` | Encounter Builder — live EV via the compendium, budget/difficulty, hand-off to a tracker (D8) — held back |
 | `ds-montage` | Montage/Test tracker — negotiation-sibling, derived outcome bands (D8) |
-| `ds-project` | Project/Downtime tracker — points, breakthroughs, respite log (D8) |
-| `ds-party` | Party tracker — victories/renown/wealth, respite XP conversion, follower hints (D8) |
-| `ds-conditions`, `ds-cond` | Conditions strip (single-actor) — reuses the initiative tracker's condition engine, decoupled (D7) |
-| `ds-resource`, `ds-hr` | Heroic resource tracker — class-aware (D7) |
-| `ds-surges`, `ds-surge` | Surge tracker (D7) |
-| `ds-tokens`, `ds-hero-tokens` | Hero Tokens — canonical party-wide pool (D7) |
-| `ds-hero` | Hero sheet — the flagship: composes the four D7 panels above + Characteristics/Stamina/Skills/Abilities over one persisted block (D7) |
+| `ds-project` | Project/Downtime tracker — points, breakthroughs, respite log (D8) — held back |
+| `ds-party` | Party tracker — victories/renown/wealth, respite XP conversion, follower hints (D8) — held back |
+| `ds-conditions`, `ds-cond` | Conditions strip (single-actor) — reuses the initiative tracker's condition engine, decoupled (D7) — held back |
+| `ds-resource` | Heroic resource tracker — class-aware (D7) — held back |
+| `ds-surges` | Surge tracker (D7) — held back |
+| `ds-tokens` | Hero Tokens — canonical party-wide pool (D7) — held back |
+| `ds-hero` | Hero sheet — composes the four D7 panels above + Characteristics/Stamina/Skills/Abilities over one persisted block (D7) — held back |
+
+**Held back** elements draw an inert "not available in this release" card unless the
+`experimental` switch is on.
 
 Users interact by writing YAML inside these fenced code blocks in Obsidian notes.
 `ds-scc` and `ds-sb`/`ds-ft`/`ds-fb` additionally accept a **whole-block reference**
@@ -102,15 +105,17 @@ set matching the same code through the typed element.
 
 ### Element YAML format
 
-Each element type expects YAML conforming to its model class. Schemas in `src/model/schemas/` define the expected structure for validated elements. Unvalidated elements rely on the model's `parseYaml()` method to extract fields.
+Each element type expects the YAML its definition's `parse` step reads. Elements with a schema (`src/elements/<name>/schema.yaml`, or `src/model/schemas/` for skills and the stamina bar) are validated before `parse`; the others rely on `parse` alone.
 
 ### Reference syntax
 
-Elements can reference content in other notes:
+Some elements can reference content in other notes: a whole-block reference in `ds-statblock`, `ds-feature` and `ds-featureblock`, and the `statblock:` field of the initiative tracker. Besides an SCC code, they take:
 - `@path/to/note` -- resolve by vault path
 - `[[Note Name]]` -- resolve by Obsidian wikilink
 
-The `ReferenceResolver` searches: exact path, path + `.md`, compendium directory prefix, then Obsidian metadata cache.
+The initiative tracker's `statblock:` also takes a bare path or note name (`Creatures/Goblin`).
+
+The `ReferenceService` (`src/framework/seams/refs.ts`) searches: exact path, path + `.md`, compendium directory prefix, then Obsidian metadata cache. It reads the first `ds-*` block of the note it finds.
 
 ### Compendium reference (by-SCC) — D6
 
@@ -158,8 +163,9 @@ asserts a nested `[data-dse-element="feature"]` actually mounts. A `flavor`/row 
 duplicates (a prefix of) the real source body is suppressed rather than shown twice
 (`omitWhenSource` rows; the flavor/body duplicate-text guard).
 
-Compendium search (`Ctrl/Cmd+P` → "Search compendium") and insert
-(`src/authoring/CompendiumSearchModal.ts` + `src/authoring/compendiumInsert.ts`) are a
+Compendium search and insert (the "Insert Draw Steel: compendium reference" and "Insert Draw
+Steel: compendium block (snapshot)" commands; `src/authoring/CompendiumSearchModal.ts` +
+`src/authoring/compendiumInsert.ts`) are a
 fuzzy `SuggestModal` over `CompendiumIndex.query()`, offering a reference block, an inline
 `scc.v1:` link (Shift), a copied code (Ctrl/Cmd) and — separately — a full-block snapshot.
 **SC-149 split those last two by family** (`referenceAliasForType`/`snapshotAliasForType`,
@@ -176,9 +182,10 @@ autocomplete for by-SCC block bodies (OD-D6-4) — both future work, not blockin
 
 ### Sidebar host (D8)
 
+The sidebar is held back behind the `experimental` switch.
 `src/framework/sidebar/` + `src/framework/host/SidebarBlockHost.ts` give any registered
-element a THIRD mount surface — a persistent `ItemView` leaf — alongside the existing
-reading-mode and live-preview `BlockHost`s, with **zero element-code changes** (the D7
+element a second mount surface — a persistent `ItemView` leaf — beside the code block host
+that serves Reading view and Live Preview, with **zero element-code changes** (the D7
 consumer contract, spec §1.9: "element-agnostic — `onUpdate` works for any view"). This
 is the running-session tracker use case: pin a `ds-initiative`/`ds-encounter`/… block so
 it survives navigating between notes.
@@ -188,7 +195,7 @@ it survives navigating between notes.
   multi-panel GM dashboard is a pure additive follow-up on top of today's one-panel MVP).
   `getState()`/`setState()` serialize `{ panels: SidebarPanelState[] }`
   (`{ filePath, alias, anchorId, collapsed? }`) so panels survive an Obsidian restart.
-- **`SidebarBlockHost`** is the third concrete `BlockHost` (`mode: "sidebar"` — the
+- **`SidebarBlockHost`** is the second concrete `BlockHost` (`mode: "sidebar"` — the
   **already-reserved** `RenderMode` member from F1, OD-1: no union widening needed).
   Unlike a markdown-leaf host it isn't tied to the active editor — it reads/writes the
   backing file **directly by path** via `Vault.process`, so it keeps persisting correctly
@@ -235,7 +242,7 @@ it survives navigating between notes.
   tokens did not; `persistedAnchorPassthrough.test.ts` sweeps them all). A refresh that was waiting for the view's save
   when the block was deleted (`handleAnchorLost`) bails out instead of adopting the old body. Gate:
   `test/dom/framework/sidebarPendingSave.test.ts` (PS01..PS30), `formSaveRedraw.test.ts` (SF01, SF02), e2e `SIDE-OE01..OE12`.
-- **D7 consumer contract (spec §1.9):** any caller — a future hero-sheet element, not
+- **D7 consumer contract (spec §1.9):** any caller — the hero suite, not
   just the D8 trackers — pins a block the same way: ensure `_dse_anchor` (`ensureAnchor`),
   then `view.addPanel({ filePath, alias, anchorId })`. `sendToSidebar(services, filePath,
   alias, cursorLine?)` (`framework/sidebar/registration.ts`) is the shared entry point
@@ -295,7 +302,9 @@ four ADDITIVE-OPTIONAL fields (never emitted unless set, never materialized by `
 
 ### Hero suite (D7)
 
-Five new elements (27→32) implementing `D7-hero-suite-spec.md`: four small standalone
+Held back behind the `experimental` switch.
+
+Five elements implementing `D7-hero-suite-spec.md`: four small standalone
 trackers that each prove one composition seam, then the flagship `ds-hero` sheet that
 composes all of them plus three extracted presentational cores over a single persisted
 block.
@@ -316,8 +325,8 @@ block.
   neutrality proof: every existing `stamina-bar`/`characteristics`/`initiative` golden
   and DOM test passed unmodified).
 - **The five new elements:** `conditions` (`ds-conditions`/`ds-cond`), `heroic-resource`
-  (`ds-resource`/`ds-hr`), `surges` (`ds-surges`/`ds-surge`), `hero-tokens`
-  (`ds-tokens`/`ds-hero-tokens`), and `hero` (`ds-hero`, the flagship). **Note:** for the
+  (`ds-resource`), `surges` (`ds-surges`), `hero-tokens` (`ds-tokens`), and `hero`
+  (`ds-hero`, the flagship). **Note:** for the
   two multi-word elements, the registered `id` (aliases.json key, registry identity) is
   NOT the source directory's basename — `heroic-resource`'s code lives in
   `src/elements/resource/` and `hero-tokens`'s in `src/elements/tokens/` (shorter names
@@ -361,12 +370,11 @@ block.
   doesn't cover a hero's specific refs. `abilities[]` SCC codes are explicitly out of
   this scope — left unresolved, rendered lazily per-row on expand via the existing
   by-SCC path.
-- **Loosened conditions modals** (`ConditionSelectModal`/`CustomizeConditionModal`, spec
-  §2.4, recon delta 7): `character`'s parameter type widened from the encounter-specific
+- **Loosened conditions modal** (`ConditionsModal`, spec §2.4, recon delta 7): the holder
+  parameter's type is widened from the encounter-specific
   `Hero | CreatureInstance` to the structural `ConditionHolder` superset (`{
-  conditions?: (string|Condition)[] }`, `EncounterData.ts`) — source-compatible (the
-  field is stored but never read), so `ds-conditions`'s standalone panel can open the
-  SAME modal with a minimal `{conditions}` holder instead of fabricating encounter-only
+  conditions?: (string|Condition)[] }`, `EncounterData.ts`), so `ds-conditions`'s
+  standalone panel can open the SAME modal with a minimal `{conditions}` holder instead of fabricating encounter-only
   fields (id, statblock ref, initiative order) onto a fake `CreatureInstance`. Both
   `Hero` and `CreatureInstance` structurally satisfy the wider type, so the initiative
   tracker's existing call site keeps typechecking unmodified.
@@ -440,7 +448,7 @@ block.
 2. In this repo: `npm install steel-compendium-sdk@<version>`.
 3. Update model classes if schemas changed.
 4. Rebuild and test with existing compendium content.
-5. If breaking: bump major version, update CHANGELOG, note that users must re-download compendium.
+5. If breaking: bump major version, update CHANGELOG, note that users must run "Sync compendium" again.
 
 ### Compendium content update
 
@@ -450,7 +458,11 @@ block.
 
 ## Integration Testing
 
-No automated integration tests exist. Manual testing:
+`npm run e2e` drives a real Obsidian and checks the note file, and `npm run obsidian-lifecycle`
+runs write-lifecycle scenarios in a real Obsidian; CI runs both. See
+[development.md](development.md#testing).
+
+For manual testing:
 
 1. Install the plugin in a test vault.
 2. Create notes with various `ds-*` code blocks.

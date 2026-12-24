@@ -2,105 +2,65 @@
 
 ## System Overview
 
-The plugin follows a processor-based architecture where each Draw Steel element type has
-a dedicated processor (or, for migrated elements, an `ElementDefinition`) that parses
-YAML input and renders DOM output. Two rendering strategies coexist: **Element Framework
-v2** (`src/framework/`) handles migrated elements via a declarative
-registry/pipeline/view model; plain TypeScript DOM manipulation (`src/drawSteelAdmonition/`)
-handles the rest via hand-rolled processors. Vue 3 was adopted (2025-08-22) and later
-removed (2026-04-06, see `decisions/2026-04-06-revert-vue-3-adoption.md`) — Framework v2
-is what replaced it, not a return to DOM-only. See "Framework v2 (`src/framework/`)"
-below for the coexistence model.
+Every `ds-*` element is declared as an `ElementDefinition` in `src/elements/` and rendered
+by **Element Framework v2** (`src/framework/`): a registry, a render pipeline and a view
+base class. The definition says how to parse the block's YAML and which view draws it; the
+framework does the rest. There is one rendering strategy. Vue 3 was used from 2025-08 and
+removed in 2026-07 (see `decisions/`); the remaining hand-written processors moved onto the
+framework right after that.
 
 ```
-┌──────────────────────────────────────────────────────────────────────────┐
-│                            Obsidian App                                  │
-│                                                                          │
-│  ┌──────────────┐    ┌──────────────────────────────────────────────┐  │
-│  │  Markdown     │    │  Draw Steel Elements Plugin                    │  │
-│  │  Note with    │───>│                                               │  │
-│  │  ```ds-*      │    │  main.ts (Plugin entry, onload)               │  │
-│  │  blocks       │    │    │                                          │  │
-│  └──────────────┘    │    ├── registerElements(this)  [legacy path]   │  │
-│                      │    │     │                                     │  │
-│                      │    │     ├── FeatureProcessor                  │  │
-│                      │    │     ├── FeatureblockProcessor             │  │
-│                      │    │     ├── StatblockProcessor                │  │
-│                      │    │     ├── InitiativeProcessor                │  │
-│                      │    │     ├── CounterProcessor                  │  │
-│                      │    │     ├── CharacteristicsProcessor           │  │
-│                      │    │     └── ValuesRowProcessor                │  │
-│                      │    │                                          │  │
-│                      │    ├── initializeElementFrameworkV2(...)       │  │
-│                      │    │     [framework/: registry + pipeline +    │  │
-│                      │    │      theme/prefs/refs/validation/session] │  │
-│                      │    ├── registerFrameworkElementDefinitions(..) │  │
-│                      │    │     ├── horizontal-rule (elements/)       │  │
-│                      │    │     ├── skills (elements/)                │  │
-│                      │    │     ├── stamina-bar (elements/)           │  │
-│                      │    │     └── negotiation (elements/)           │  │
-│                      │    └── registerFrameworkElements(this, fw)     │  │
-│                      │          [wiring loop, F1 §2.3]                │  │
-│                      │                                               │  │
-│                      │  Utils:                                       │  │
-│                      │    ├── ReferenceResolver   (legacy)            │  │
-│                      │    ├── JsonSchemaValidator (legacy, singleton) │  │
-│                      │    └── CompendiumDownloader                    │  │
-│                      └──────────────────────────────────────────────┘  │
-└──────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────┐
+│ Obsidian                                                                  │
+│                                                                           │
+│  note with ```ds-* blocks (Reading view, Live Preview)                    │
+│        │                                                                  │
+│        ▼                                                                  │
+│  main.ts (plugin entry, onload)                                           │
+│    ├── initializeElementFrameworkV2      services + registry + pipeline   │
+│    ├── registerFrameworkElementDefinitions        src/elements/*          │
+│    ├── registerFrameworkElements   one code block processor per alias     │
+│    ├── compendium    SccResolver, CompendiumIndex, sync, migration        │
+│    ├── authoring     insert commands, /ds, field suggestions              │
+│    └── sidebar       only with `experimental` on                          │
+└───────────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Components
 
 ### Plugin Entry (`main.ts`)
 
-- **Responsibility:** Loads settings, initializes the legacy schema registry, calls
-  `registerElements(this)` (legacy path), constructs the Framework v2 service bundle
-  (`initializeElementFrameworkV2`), populates its registry
-  (`registerFrameworkElementDefinitions`), wires framework elements into Obsidian
-  (`registerFrameworkElements`), and adds the compendium download command. Drops the
-  framework bundle and clears `SessionStore` in `onunload`.
-- **Depends on:** `RegisterElements`, `JsonSchemaValidator`, `Settings`,
-  `CompendiumDownloader`, `src/framework/*` (registry, pipeline, session, validation,
-  seams), `src/elements/*` (migrated element definitions)
+- **Responsibility:** Loads settings and reads the `experimental` switch, adds the settings
+  tab, builds the framework service bundle (`initializeElementFrameworkV2`) and the
+  compendium services (`SccResolver`, `CompendiumIndex`, `CompendiumSyncService`,
+  `CompendiumMigrationService`), populates the registry
+  (`registerFrameworkElementDefinitions`), wires it into Obsidian
+  (`registerFrameworkElements`), and registers the `scc.v1:` link handling, the authoring
+  commands and suggesters, the sync and migrate commands and, with `experimental` on, the
+  sidebar. `onunload` clears `SessionStore` and flushes pending preference writes.
+- **Depends on:** `src/framework/*`, `src/elements/*`, `src/authoring/*`, `src/refs/*`,
+  `src/services/*`, `src/data/*`, `src/views/*`, `src/model/*`, `src/prefs/*`, `src/utils/*`
 - **Depended on by:** Obsidian app (plugin lifecycle)
 
-### Legacy Element Registration (`src/utils/RegisterElements.ts`)
+### What is left of the old processors
 
-- **Responsibility:** Maps code block language tags (e.g., `ds-ft`, `ds-feature`) to
-  their legacy processors. Each element type gets multiple aliases. Owns every element
-  **not yet migrated** onto Framework v2 — as an element migrates, its
-  `registerMarkdownCodeBlockProcessor` call is deleted here (left as a code comment
-  pointing at the framework registration) and the alias moves to
-  `src/elements/<name>/definition.ts` instead.
-- **Depends on:** All legacy processor classes, model classes
-- **Depended on by:** `main.ts`
+No element renders through a hand-written processor any more. What remains:
 
-### Legacy Processors (`src/drawSteelAdmonition/`)
-
-Each not-yet-migrated element type has a processor with this pattern — parse YAML,
-create HTML elements via Obsidian's `createEl` API, manage any interactive state
-directly in the processor/View class:
-
-| Processor | Directory | Aliases |
-|-----------|-----------|---------|
-| FeatureProcessor | `Features/` | `ds-ft`, `ds-feat`, `ds-feature` |
-| FeatureblockProcessor | `featureblock/` | `ds-fb`, `ds-featureblock` |
-| StatblockProcessor | `statblock/` | `ds-sb`, `ds-statblock` |
-| InitiativeProcessor | `initiativeProcessor.ts` | `ds-it`, `ds-init`, `ds-initiative`, `ds-initiative-tracker` |
-| CounterProcessor | `Counter/` | `ds-ct`, `ds-counter` |
-| CharacteristicsProcessor | `Characteristics/` | `ds-char`, `ds-characteristics` |
-| ValuesRowProcessor | `ValuesRow/` | `ds-vr`, `ds-value-row`, `ds-values-row` |
-
-These 7 element families are the "legacy" side of the coexistence model. (The
-`negotiation/` directory still exists, but only its four sub-views remain — its
-processor migrated onto Framework v2 in Plan 05; see Migrated Elements below.) They may
-migrate onto Framework v2 in future work; nothing in this list is Framework-v2-only or
-Vue-based today.
+- `src/utils/RegisterElements.ts`: `registerElements()` registers nothing. `main.ts` still
+  calls it.
+- `src/drawSteelAdmonition/EncounterData.ts`: the encounter data types and helpers that the
+  initiative, conditions and stamina code import. It also holds `parseEncounterData`, which
+  the plugin no longer calls (tests compare against it).
+- `src/drawSteelAdmonition/negotiation/`: sub-views that `NegotiationView` mounts.
+- `src/utils/ReferenceResolver.ts`: its `extractFirstDsBlock` is used by the reference
+  providers. The `ReferenceResolver` class is used only by `parseEncounterData`.
+- `src/utils/JsonSchemaValidator.ts`: the older singleton validator. `main.ts` still fills
+  and resets its schema registry, but only the static `parseYaml` methods of `StaminaBar`
+  and `Skills` call it, and the plugin does not call those.
 
 ### Framework v2 (`src/framework/`)
 
-Element Framework v2 replaces Vue's role (declarative components, structured lifecycle,
+Element Framework v2 took over Vue's role (declarative components, structured lifecycle,
 one error boundary) with a small, Obsidian-decoupled-where-possible layer purpose-built
 for this plugin. Element authors declare an `ElementDefinition`; the framework handles
 everything else (parsing, validation, ref resolution, mounting, error rendering,
@@ -111,10 +71,10 @@ lifecycle cleanup, persistence write-back).
 | `experimental.ts` | SC-406 — the 7.0.0 release gate: `"experimental": true` in `data.json` (absent = off), undocumented, not in the Settings UI or `DEFAULT_SETTINGS`. Read ONCE in `main.ts onload` (`setExperimental(readExperimentalSetting(settings))`, right after `loadSettings`); every other module asks `isExperimental()`. **Default is OFF** — so tooling that never loads a `data.json` (the docs/harness build) sees the shipped state; tests (`test/setup/experimental-on.ts`, `test/mocks` `Plugin.loadData`), the visual harness (`visual-harness/entry.ts`) and the lifecycle/camera scratch vaults (`data.json`) opt IN so no fixture or gate moves — except `npm run docs-shots`: its Obsidian half (`obsidian-camera.mjs --docs`) forces the switch OFF (`seedExperimental(file, false)`) so docs images depict the shipping product, and its browser half (harness, ON) is guarded by `visual-harness/docs-deferred-guard.cjs`, which rejects a manifest entry for a `deferred` element. OFF: the nine `ElementDefinition.deferred` elements (`ds-encounter`/`project`/`party`/`conditions`/`resource`/`surges`/`tokens`/`roll`/`hero`) are effectively `hidden` (`isDefinitionHidden`: `/ds`, Insert commands) and `ElementPipeline.run` renders `renderDeferredCard` for them before touching the block's source (no parse, view, write or anchor); the sidebar (`registerDseSidebar`, ribbon, the three commands, the encounter hand-off, the Pin/Unpin menu items) is not registered; `activePrefDescriptors()` omits `authoringControls` and `printPreview`. The legacy `download-data-md-dse` alias is removed outright (not gated). |
 | `registry.ts` | `ElementRegistry` — pure in-memory `id`/alias → `ElementDefinition` lookup. No Obsidian coupling; unit-testable without a real `Plugin`. Rejects duplicate ids/aliases and `shape: "persisted"` definitions missing `serialize`. |
 | `pipeline.ts` | `ElementPipeline` — the render pipeline: parse → validate (AJV) → resolve refs → `createView` → mount, behind **one** error boundary (`renderErrorCard`, four failure stages: `parse`/`schema`/`reference`/`render`). Constructed once per plugin load with the service bundle; `run()` executes once per rendered block instance. |
-| `view.ts` | `ElementView<M>` — abstract view lifecycle base (extends Obsidian `Component`). Owns DOM (`rootEl`) and the current model; subclasses implement `onMount` (required) and optionally `onUpdate`. Implements the debounced (~400ms) `persist()` write-behind path for `shape: "persisted"` elements, flushed on unload. Also ships a `HeroPanel<S>` stub (unused in D1; reserved for a later effort). |
+| `view.ts` | `ElementView<M>` — abstract view lifecycle base (extends Obsidian `Component`). Owns DOM (`rootEl`) and the current model; subclasses implement `onMount` (required) and optionally `onUpdate`. Implements the debounced (~400ms) `persist()` write-behind path for `shape: "persisted"` elements, flushed on unload. Re-exports `HeroPanel<S>`, which lives in `kit/HeroPanel.ts`. |
 | `context.ts` | `RenderContext` — the immutable per-block-instance DTO the pipeline builds and hands to `createView`/views: `app`, `plugin`, `settings`, `host`, `mode`, and the service seams (`theme`, `prefs`, `refs`, `session`, plus the optional `roll` — a real `RollService` since D5, supplied by the pipeline; see "Rolling" below). Frozen at construction. |
 | `host/BlockHost.ts` | The `BlockHost` interface — the single seam between a mounted `ElementView` and *where* it lives (`containerEl`, `canPersist`, `replaceSource()`, `addChild()`, `getBlockInfo()`, `blockKey()`). `RenderMode` is `"reading" \| "live-preview" \| "sidebar"`. |
-| `host/ReadingModeBlockHost.ts` | The only implemented `BlockHost` (D1 ships reading mode only, matching the standing 2024-08-18 reading-mode-only decision). Fixes two legacy bugs of the former `src/utils/CodeBlocks.ts`'s approach (that file was deleted in SC-454): atomic read-modify-write via `Vault.process` (no lost updates from concurrent edits) and fence-language preservation on write-back (no silent alias-to-canonical rewriting). SC-343: keeps a durable identity (last known body/line/language), splices at the section range only when the live content there still holds that body, otherwise re-locates the block by body (nearest line; identical twins by distance), and drops an unplaceable write via `droppedWriteNotice.ts`. SC-340: registry-owned — `rebind(el, ctx)` re-points the host at the section that just adopted its view; `notePersistIntent()` only refreshes the host's durable position (`readSection()`), called at `persist()` time, ~400ms before the write — the claim ticket itself is recorded by `ViewRegistry.noteWrite` inside `replaceSource`, immediately before the `Vault.process` call, so the echo rebuild it causes can claim its own view back. SC-544: `replaceSource` first writes every other pending view of the note (`ViewRegistry.flushPendingWrites`, synchronous, before its own `readSection()`), so a second click inside the first block's debounce is placed through an element still on its own block. |
+| `host/ReadingModeBlockHost.ts` | The `BlockHost` for blocks drawn by Obsidian's code block processors, in Reading view and in Live Preview (`mode` is `'reading'` in both). Fixes two legacy bugs of the former `src/utils/CodeBlocks.ts`'s approach (that file was deleted in SC-454): atomic read-modify-write via `Vault.process` (no lost updates from concurrent edits) and fence-language preservation on write-back (no silent alias-to-canonical rewriting). SC-343: keeps a durable identity (last known body/line/language), splices at the section range only when the live content there still holds that body, otherwise re-locates the block by body (nearest line; identical twins by distance), and drops an unplaceable write via `droppedWriteNotice.ts`. SC-340: registry-owned — `rebind(el, ctx)` re-points the host at the section that just adopted its view; `notePersistIntent()` only refreshes the host's durable position (`readSection()`), called at `persist()` time, ~400ms before the write — the claim ticket itself is recorded by `ViewRegistry.noteWrite` inside `replaceSource`, immediately before the `Vault.process` call, so the echo rebuild it causes can claim its own view back. SC-544: `replaceSource` first writes every other pending view of the note (`ViewRegistry.flushPendingWrites`, synchronous, before its own `readSection()`), so a second click inside the first block's debounce is placed through an element still on its own block. |
 | `host/droppedWriteNotice.ts` | SC-343: the dropped-write Obsidian Notice ("…was not saved — the block changed on disk first."), at most one per note per 5 s, plus a `console.warn` on every drop. |
 | `host/viewRegistry.ts` | SC-340 — `ViewRegistry`: a plugin-scoped `Component` that OWNS every reading-mode `ElementView`, so a view can outlive the section it was drawn in. `own()` takes a freshly mounted view; `noteWrite()` records a claim ticket (body + timestamp) before a write; `claim(docId, sourcePath, body)` hands back the one live, unclaimed view whose recent own write produced exactly that body (newest matching ticket wins — a multiple-candidate match is recorded in `stats.ambiguous` but still resolved, never refused on that alone), refusing only on a same-docId+position collision (§6.2); `release()` unloads a view for real (its registered flush-on-unload runs after callbacks registered later, e.g. a modal's close — Components unload children LIFO). `stats` (`claims`/`misses`/`releases`/`ambiguous`/`collisions`) is what the gate and `liveEntries()` (`app.plugins.plugins['draw-steel-elements'].viewRegistry`) inspect. Kill switch: `enabled` (`viewAdoption !== false` in `data.json`, default ON, not in Settings UI). |
 | `host/adoptView.ts` | SC-340 — `adoptView(registry, entry, el, ctx)`: re-points the host at the new section and moves the view's root into the new (still-detached) `el` SYNCHRONOUSLY, so Obsidian measures/inserts the section with its real content. The root carries `data-dse-moving` (`MOVING_ATTR`) for the exact duration of the move — Chromium fires a focused input's `blur`/`change` DURING `appendChild` itself, while the node is still connected, so `!el.isConnected` alone can't catch it; a control (the kit stepper) that must not commit a half-typed draft on that blur checks the marker via `closest()` instead. `captureFocus`/`restoreFocusWhenConnected` save and restore focus + caret across the move (5000 ms backstop; never steals focus back if the user has already clicked elsewhere). If a hovering pointer was on the root before the move, the root gets `data-dse-chrome-hold` after it, which keeps the chrome panel revealed until the next `mousemove` or `mouseover` (`mouseover` because a wheel scroll moves the card from under a still pointer without a `mousemove`; it also ends when the pointer leaves the window, or after 10 s; GitHub #332; a Live Preview pane rebuilds the card instead and is not covered, #334). |
@@ -124,37 +84,51 @@ lifecycle cleanup, persistence write-back).
 | `host/livePreviewFocusCarry.ts` | SC-602 — keyboard focus across an element's OWN save in Live Preview. `carryOwnSaveFocus(entry)` (called from `ViewRegistry.beforeRelease`, plus a CodeMirror `ViewPlugin` for the identical-twin hand-off) remembers the focused control (`captureControlFocus`) and arms a one-shot successor request (`armSuccessorFocus`, SC-518's machinery in `chrome/focusHandoff.ts`) keyed by the block the write landed in; the new mount's `claimChromeFocus` focuses the control's successor. See "Keyboard focus across an own save in Live Preview" below. |
 | `host/livePreviewStateCarry.ts` | SC-605 — a view's opt-in session state across its OWN save in Live Preview. `carryOwnSaveState(entry)` (same capture points as the focus carry above: `ViewRegistry.beforeRelease` + a CodeMirror update limited to Obsidian's `setViewData` transaction) calls the old view's `carryState()` and stores it, keyed by the block the write landed in and scoped to the pane/embed; `pipeline.ts` calls `takeCarriedState` before `view.mount` and hands it to the new view's `receiveCarriedState()`. Only the initiative tracker implements the seam today (its Malice quick-add draft). See "View state across an own save in Live Preview" below. |
 | `chrome/windowHandoff.ts` | SC-608 (initiative), SC-650 (montage: Log an action, its edit sheet, Add a hero, Remove a hero (SC-690), Set limits) — shared by both; an element brings its `families` and optional nearest-equivalent `fallbacks` (montage's `focusRules.ts`), and builds its `WindowRootRecord.content` from `normalizeBlockText`. A window (modal) an element opened is still closed when its view unloads (F1 §4.5), and that is what an outside edit that redraws the block does (Reading view, Live Preview; the pinned sidebar refreshes the view in place instead, see `InitiativeView.update` / `MontageView.update`; every other element's windows take the shared rule in `ElementView.refreshFromOutside` (SC-662), see `integration.md` "What a refresh may not lose"). The unloading view calls `handOffAfterOutsideClose` once the window has closed. It finds the NEW root at the slot the window opened in (same `sourcePath`, same pane / embed, same position among that pane's roots of the element, plus the root count then; not the block key, whose fence line an edit above moves; roots publish a record with `publishWindowRoot`, and roots of unloading views are ignored), looking at once and then watching the document for 3 s (Reading view draws the new section first, Live Preview closes first), and waits one task for the pipeline's chrome panel. The Notice "The note changed outside, so this window closed without saving" shows once, only when the successor's disk content differs from the closing view's (`InitiativeView.diskContent()`: the note's own text of the block when the host knows it, `lastKnownBody`, so a YAML comment counts; else the model's serialization; updated at every flush through the `setSerializer` override). Focus does NOT depend on that check: it goes to `controlSuccessor` of the token taken when the window opened (`controlFocus.ts`, SC-588), only while focus is free in the root's own document or sits on the dying view's own control, never after the user moved focus elsewhere, and not when the pane's root count changed since the window opened (SC-650: when no root sits at the slot's position and the count changed, because the edit deleted a block above and changed this one, the Notice shows once for a root of the same note that is NEW since the window opened (`WindowSlot.before`) and differs from the closing view's content AND from the content of every root present when the window opened (`WindowSlot.beforeContents`: a callout rebuilt as a whole gives a sibling a new root with its old content); never for an untouched neighbour, so an own save is silent; focus is not moved and the watch goes on) (an edit inserted or removed a tracker, so the position no longer says which is ours; an unpublished error card at a changed slot counts as found, so the Notice is not held up). After the first success the watch stays armed for `HANDOFF_SETTLE_MS` (1500 ms, extended by each success) and re-claims each later redraw of a Sync burst while focus is on `<body>`. The watch belongs to the plugin (`owner`: a child Component, so unloading the plugin cancels it; none starts when the plugin is not loaded). A window opened with the mouse (no token) gets the Notice only; no successor (note closed, block deleted) gets nothing. The initiative tracker's sidebar path: a refresh while a window is open keeps the window and the model when the incoming block equals what the view last loaded or wrote (`disk.ser`, not the live model, which can be ahead of the disk by an unwritten edit), and otherwise closes it (same Notice and focus) before the rebuild, because the window's callbacks hold the old model's objects (before SC-608 the Apply was written into a model nobody serialized). The montage's window sits in its own child component, which unloads (and closes the window) BEFORE the view's own registrations run and also whenever a write rebuilds the card (`update()` unloads the view's children), so `openTrackedModal` makes that component note the window (`closingWindow`: token plus the view's disk content) and close it, the view's own unload registration starts the hand-off from the note, and the end of a rebuild drops it (a write's own window is not an outside close). The montage publishes its root at the END of `onMount` (a card still drawing its brief is not a successor). Gate: `test/dom/elements/initiative-outside-edit.test.ts` (O01..O26, O20b, O20c), `sidebarInitiative.test.ts` (SC-608, S01..S08), e2e `INIT-W01..W13`; montage: `test/dom/elements/montage-outside-edit.test.ts` (OW01..OW30, OW18b..i), e2e `MONT-OW01..OW09`. SC-656 (negotiation, NO window): the same hand-off for an outside redraw while a control of the card has focus, only when focus was INSIDE the card at the moment of the change. Reading view unloads the old view after the new section is drawn (700 ms on a slow redraw) with the old root already out of the document, so the view records `atChange` (token + `WindowSlot`) at the vault's `modify` for its note (`focusNow()`: only when the root is connected with focus inside; no timer). At unload: Live Preview (root still connected, focus on it) uses the live `FocusMemory` kept by `rememberFocus(owner, root, elementId)` (focusin sets it; a focusout clears it one microtask later only when the card is still in the document and focus is not inside it again); Reading view uses `atChange` alone, so a card that scrolled out of the page keeps no claim. `atChange` describes one change and the redraw right behind it, so it is dropped by a `pointerdown` / `keydown` made OUTSIDE the card while the card is still in the page, and by any `wheel` while it is (capture listeners on the card's own document; input inside the card, or while the old root is already out of the page, is the redraw's own gap and keeps it) and by a `focusout` that leaves the card while it is still in the page (checked one microtask later): a re-render with no modify (`previewMode.rerender`) then finds nothing. In the silent path `focusSuccessor` falls to the card root (`tabindex=-1`) when the chosen control cannot take focus (an outside `collapsed: true` hides it). The view's unload passes it to `handOffAfterOutsideRedraw`, which is `handOffAfterOutsideClose` with `silent: true` (no Notice) and an optional `carry` handed to the claimed successor's `WindowRootRecord.receive` (only while the root count is unchanged), before focus follows. The view skips it when `ownSaveCarried(root)` (`host/livePreviewFocusCarry.ts`: the SC-602 carry armed for this release, i.e. the view's own save is being redrawn; Reading view adopts its own write and never unloads there). The chosen tier is view state: the unload carries `{tier, key}` with `NegotiationData.argumentKey()` (standing, the argument's fields, spent flags, motivation / pitfall names); the redrawn card keeps the tier only when its own key is the same (an argument completed elsewhere moves the standing, so the tier is dropped). The pinned sidebar refreshes the card in place, so `NegotiationView.update(model)` captures focus and tier itself when handed a model other than the one on screen. Gate: `test/dom/elements/negotiation-outside-edit.test.ts` (OE01..OE33), e2e `NEGO-O01..O19`. |
-| `host/LivePreviewBlockHost.ts` | Deliberately unimplemented stub — every member throws. Documents the CM6 realization of each `BlockHost` member for a future Live Preview effort; not to be constructed until that effort supersedes the reading-mode-only decision. |
-| `seams/theme.ts` | `ThemeService` — stamps `data-dse-theme="<active>"` on every element root, token → CSS var resolution (`cssVar()`). Minimal in D1 (effectively one constant theme); the token/theme value space is a later effort's scope. |
-| `seams/prefs.ts` | `PreferenceStore` — a typed preference store (`DsePrefs`, built-in `theme` key only) backed by an injected `PrefsStorage` adapter, with `reflect()` stamping any `attr`-bearing preference as `data-dse-<attr>` on element roots and writing any `css`-bearing preference (SC-112) as an inline `--dse-*` custom property (`reflectCss()` is the css-only twin for roots outside the pipeline, e.g. managed modals). The preference catalog, settings tab, and per-block overrides are D4's scope — see "Preferences (`src/prefs/`, D4)" below. |
-| `seams/refs.ts` | `ReferenceService` — generalizes `src/utils/ReferenceResolver.ts` into a provider chain (`RefProvider`). Ships `at-path` (`@Creatures/Goblin`) and `wikilink` (`[[Thorn Dragon]]`) providers ported verbatim from the legacy resolver, plus a reserved, always-failing `scc`/`scc.vN:` provider placeholder for a future effort to supersede. `resolveDeep()` walks arbitrary parsed YAML. Does **not** replace `ReferenceResolver.ts`, which stays live for legacy elements. |
+| `host/LivePreviewBlockHost.ts` | Unused stub from before Live Preview support: every member throws and nothing constructs it. Live Preview blocks go through `ReadingModeBlockHost`. |
+| `host/SidebarBlockHost.ts` | The `BlockHost` for a block pinned in the sidebar (`mode: "sidebar"`, held back behind `experimental`). See `integration.md` → "Sidebar host (D8)". |
+| `host/previewScrollPin.ts`, `host/livePreviewScrollHold.ts`, `host/hoverLinks.ts` | Registered by `registerFrameworkElements.ts`. `previewScrollPin` keeps Reading view's scroll position across Obsidian's rebuild after a write; `livePreviewScrollHold` keeps a Live Preview pane's reading position when a write redraws a DSE block; `hoverLinks` records which link a hover preview was opened for, so a card in a heading or block preview can tell where it sits in the note. |
+| `seams/theme.ts` | `ThemeService` — stamps `data-dse-theme="<active>"` on every element root, token → CSS var resolution (`cssVar()`). Steel is the only shipped theme; token names are in `framework/tokens.ts` and their values in `styles-source.css`. |
+| `seams/prefs.ts` | `PreferenceStore` — a typed preference store (`DsePrefs`; this file declares only `theme`, `src/prefs/catalog.ts` adds the rest) backed by an injected `PrefsStorage` adapter, with `reflect()` stamping any `attr`-bearing preference as `data-dse-<attr>` on element roots and writing any `css`-bearing preference (SC-112) as an inline `--dse-*` custom property (`reflectCss()` is the css-only twin for roots outside the pipeline, e.g. managed modals). The preference catalog, settings tab, and per-block overrides are D4's scope — see "Preferences (`src/prefs/`, D4)" below. |
+| `seams/refs.ts` | `ReferenceService` — generalizes `src/utils/ReferenceResolver.ts` into a provider chain (`RefProvider`). Ships `at-path` (`@Creatures/Goblin`) and `wikilink` (`[[Thorn Dragon]]`) providers ported verbatim from the legacy resolver, plus an always-failing `scc`/`scc.vN:` placeholder that `main.ts` supersedes by registering `SccRefProvider` (`src/refs/`). `resolveDeep()` walks arbitrary parsed YAML. |
 | `session.ts` | `SessionStore` — plugin-scoped, in-memory, best-effort UI state (e.g. collapse open/closed) keyed by `(blockKey, slot)`. Cleared on plugin `onunload`. Pure — no Obsidian imports. Never used for document state. |
-| `validation.ts` | `ValidationService` — a plugin-scoped AJV wrapper (2019 dialect, `ajv-keywords` + `ajv-errors`, ported from `src/utils/JsonSchemaValidator.ts`) that compiles and caches one validator per element id (fixing the legacy validator's recompile-on-every-call cost). One instance per plugin load, dropped on unload — no module-global singleton (unlike the legacy validator, which stays a singleton for its own unmigrated clients). |
+| `validation.ts` | `ValidationService` — a plugin-scoped AJV wrapper (2019 dialect, `ajv-keywords` + `ajv-errors`, ported from `src/utils/JsonSchemaValidator.ts`) that compiles and caches one validator per element id (fixing the legacy validator's recompile-on-every-call cost). One instance per plugin load, dropped on unload — no module-global singleton. |
 | `registerFrameworkElements.ts` | The framework → Obsidian wiring loop: for every `ElementDefinition` currently in the registry, registers one `plugin.registerMarkdownCodeBlockProcessor` per alias, each invoking `pipeline.run(def, source, new ReadingModeBlockHost(...))`. A one-shot pass over `registry.all()` at call time — called once from `main.ts onload`, after the registry is populated. SC-340: constructs and returns the plugin's one `ViewRegistry` (`{ viewAdoption }` option); each processor call first asks it to CLAIM the write behind the incoming render before falling back to a fresh `pipeline.run` — a claim ADOPTS the live view (`adoptView.ts`) instead of building a new one. `main.ts` holds the returned registry on `plugin.viewRegistry`. |
-| `kit/collapsible.ts`, `kit/componentWrapper.ts` | Small reusable, purely presentational DOM-mounting helpers (vanilla ports of the former `CollapsibleHeading.vue`/`RightArrowToggleIndicator.vue` and `ComponentWrapper.vue`/`ComponentHideIndicator.vue`+`VerticalRule.vue`). No persistence or service coupling; the calling `ElementView` owns state and lifecycle-binds listeners via `owner.registerDomEvent`. |
+| `kit/` | Reusable, mostly presentational DOM helpers (`stepper`, `tabs`, `divider`, `collapsible`, `managedModal` and others). The calling `ElementView` owns state and lifecycle-binds listeners via `owner.registerDomEvent`. |
+| `chrome/` | The hover menu panel, whole-element collapse and focus hand-off that an element opts into with `ElementDefinition.chrome`. |
 
-**Coexistence model:** `main.ts onload` calls the legacy `registerElements(this)` and the
-framework wiring (`registerFrameworkElementDefinitions` + `registerFrameworkElements`)
-back to back. Obsidian's markdown code-block processor registry is owned by both paths
-at once, one alias at a time — an element belongs to exactly one path (never both), and
-which path owns it is a one-line decision recorded at the call site (a live
-`registerMarkdownCodeBlockProcessor` call in `RegisterElements.ts`, or a
-`registry.register(...)` line in `registerFrameworkElementDefinitions`). This is the
-incremental migration switch F1 designed for: elements move off `RegisterElements.ts`
-one at a time as they migrate, with no big-bang rewrite and no window where both paths
-fight over the same alias.
+### Elements (`src/elements/`)
 
-### Migrated Elements (`src/elements/`)
-
-The elements migrated onto Framework v2 so far (Horizontal Rule → Skills → Stamina Bar
-in D1, simplest-to-most-complex by `ElementShape`; Negotiation Tracker in Plan 05):
+The elements `main.ts` registers. **Held back** means `deferred: true`: without
+`experimental` the block draws an inert "not available in this release" card.
 
 | Element | Directory | `shape` | Aliases | Notes |
 |---------|-----------|---------|---------|-------|
-| Horizontal Rule | `horizontal-rule/` | `static` | `ds-hr`, `ds-horizontal-rule` | No model (`parse` returns `undefined`); `onMount` reuses the legacy `HorizontalRuleProcessor.build()` DOM builder verbatim (that builder also stays live for Statblock/Featureblock, which embed it directly — not yet migrated). `noClickShield: true` matches the legacy Vue element's behavior. |
-| Skills | `skills/` | `interactive` | `ds-skills` | First interactive element: per-group and whole-element collapse state lives in `SessionStore`, never written back to the note (no `serialize`, matching the legacy Vue element). `model.ts` wraps `@model/Skills` verbatim. |
-| Stamina Bar | `stamina-bar/` | `persisted` | `ds-stam`, `ds-stamina`, `ds-stamina-bar` | First (and only, in D1) persisted element: edits write back via `ElementView.persist()` → `serialize()` → `host.replaceSource()`. `serialize()` reuses `@model/StaminaBar`'s own field/order shape (`stringifyYaml(model).trim()`) to stay byte-compatible with the legacy write path for every key the block declared; since SC-466 it omits a default key (collapsible, collapse_default, current/temp_stamina, height, style) the source never declared and that is still at its parsed default (SC-482 moved this onto the shared `shared/undeclaredDefaults.ts`, below). Was the last Vue element — its migration unblocked Vue removal (D1 Task 4). |
-| Negotiation Tracker | `negotiation/` | `persisted` | `ds-nt`, `ds-negotiation`, `ds-negotiation-tracker` | Plan 05 (F1 §6 step 8): `NegotiationView` re-expresses the deleted `NegotiationTrackerProcessor`'s orchestration and REUSES the four sub-views still under `src/drawSteelAdmonition/negotiation/`, which now take an injected `persist: () => void` instead of calling the former `CodeBlocks.updateNegotiationTracker` (deleted in SC-454). No schema (the legacy element never had one). Active tab is `SessionStore` state; rendering never writes (the legacy processor persisted during render — deliberately dropped). Since SC-482 `serialize()` omits every key the source never declared and that is still at its parsed default (current_patience / current_interest while unchanged, motivations / pitfalls `[]`, currentArgument, i5..i0, and each Motivation's / Pitfall's own absent name / reason / hasBeenAppealedTo); a block that declares every key serializes byte-identically to the legacy writer. SC-641: the defaults are Patience 5 / Interest 2, so a name-only block driven to Interest 0 writes `current_interest: 0`; Reset falls back to `initial_* ?? default` per field and writes no new key. |
+| Horizontal Rule | `horizontal-rule/` | `static` | `ds-hr`, `ds-horizontal-rule` | No model (`parse` returns `undefined`); `onMount` draws the kit `divider`. `noClickShield: true`. |
+| Skills | `skills/` | `interactive` | `ds-skills` | Per-group and whole-element collapse state lives in `SessionStore`, never written back to the note (no `serialize`). `model.ts` wraps `@model/Skills` verbatim. |
+| Stamina Bar | `stamina-bar/` | `persisted` | `ds-stam`, `ds-stamina`, `ds-stamina-bar` | Edits write back via `ElementView.persist()` → `serialize()` → `host.replaceSource()`. `serialize()` reuses `@model/StaminaBar`'s own field/order shape (`stringifyYaml(model).trim()`) to stay byte-compatible with the legacy write path for every key the block declared; since SC-466 it omits a default key (collapsible, collapse_default, current/temp_stamina, height, style) the source never declared and that is still at its parsed default (SC-482 moved this onto the shared `shared/undeclaredDefaults.ts`, below). |
+| Negotiation Tracker | `negotiation/` | `persisted` | `ds-nt`, `ds-negotiation`, `ds-negotiation-tracker` | Plan 05 (F1 §6 step 8): `NegotiationView` re-expresses the deleted `NegotiationTrackerProcessor`'s orchestration and REUSES the sub-views still under `src/drawSteelAdmonition/negotiation/`; the ones that write take an injected `persist: () => void` instead of calling the former `CodeBlocks.updateNegotiationTracker` (deleted in SC-454). No schema (the legacy element never had one). Active tab is `SessionStore` state; rendering never writes (the legacy processor persisted during render — deliberately dropped). Since SC-482 `serialize()` omits every key the source never declared and that is still at its parsed default (current_patience / current_interest while unchanged, motivations / pitfalls `[]`, currentArgument, i5..i0, and each Motivation's / Pitfall's own absent name / reason / hasBeenAppealedTo); a block that declares every key serializes byte-identically to the legacy writer. SC-641: the defaults are Patience 5 / Interest 2, so a name-only block driven to Interest 0 writes `current_interest: 0`; Reset falls back to `initial_* ?? default` per field and writes no new key. |
+| Initiative Tracker | `initiative/` | `persisted` | `ds-it`, `ds-init`, `ds-initiative`, `ds-initiative-tracker` | No schema (its own parse validates). `resolveRefs.ts` fills heroes and creatures from `statblock:` references. |
+| Montage Test Tracker | `montage/` | `persisted` | `ds-montage` | Board, guide and outcome sub-views, with its own windows. |
+| Feature | `feature/` | `static` | `ds-ft`, `ds-feat`, `ds-feature` | Accepts a whole-block reference. `renderFeature.ts` is the shared ability card; `rollController.ts` adds rolling. |
+| Featureblock | `featureblock/` | `static` | `ds-fb`, `ds-featureblock` | Accepts a whole-block reference. |
+| Statblock | `statblock/` | `static` | `ds-sb`, `ds-statblock` | Accepts a whole-block reference. |
+| Counter | `counter/` | `persisted` | `ds-ct`, `ds-counter` | No schema. Keeps the user's unknown keys on write. |
+| Characteristics | `characteristics/` | `static` | `ds-char`, `ds-characteristics` | |
+| Values Row | `values-row/` | `static` | `ds-vr`, `ds-value-row`, `ds-values-row` | `noClickShield: true`. |
+| Compendium reference | `scc/` | `static` | `ds-scc` | Body is one SCC code; mounts the view of whatever type the code resolves to. No `view.ts`. |
+| Roll | `roll/` | `interactive` | `ds-roll`, `ds-r`, `ds-power-roll` | Held back. |
+| Encounter Builder | `encounter/` | `persisted` | `ds-encounter` | Held back. |
+| Project Tracker | `project/` | `persisted` | `ds-project` | Held back. |
+| Party Tracker | `party/` | `persisted` | `ds-party` | Held back. |
+| Conditions | `conditions/` | `persisted` | `ds-conditions`, `ds-cond` | Held back. |
+| Heroic Resource | `resource/` | `persisted` | `ds-resource` | Held back. Element id `heroic-resource`. |
+| Surges | `surges/` | `persisted` | `ds-surges` | Held back. |
+| Hero Tokens | `tokens/` | `persisted` | `ds-tokens` | Held back. Element id `hero-tokens`. |
+| Hero Sheet | `hero/` | `persisted` | `ds-hero` | Held back, and `hidden: true` (not offered by insert commands or `/ds`). |
+
+`display/` holds the card layouts that `ds-scc` draws (not registered as code block
+languages), and `shared/` holds the reference wrapper (`withReference.ts`), the card layout
+engine and the default-key handling below.
 
 **Writes add no default keys the user never wrote (SC-466 / SC-482).** Several parsers fill
 defaults into the model (counter `min_value` / `value_height` / `name_height` / `current_value`;
@@ -197,11 +171,10 @@ helpers (`minionCreatures`, `captainOfSquad`) and `resetEncounter` skip a refuse
 Reset turns) does too: nothing changes its entry. Parse still resizes and fills the live copy, but `serialize` writes a refused entry from `authoredCreatures` (a deep copy taken before parse touches it), so it is persisted exactly as the note had it. A squad group with two or more minion entries and any `statblock:` ref defers its pool init and orphan-bonus reconcile from `parse` to `resolveRefs` phase 3 (`deferSquadDerivations`), after refusals are known, so a captain binds to the first LIVE minion. An authored `max_stamina` is usable iff a finite positive integer (number or
 string form); anything else is "not set" quoting the value (`readAuthoredMax`). Summoner-minion squads have no home on the hero side yet (SC-715), so the one exception to the refusal is SC-733: `heroSideRefusalKind(scc, authoredMax)` (`HeroSide.ts`, which the tracker's `resolveRefs` and the builder both call) lifts it for a `summoner-minion` kind (`monster.minion.summoner.*` and `monster.retainer.summoner.minion.*`) whose entry has an authored `max_stamina` that `readAuthoredMax` accepts: the Summoner book's minions-into-monsters conversion always sets a new Stamina. Parse leaves `max_stamina` only when it is accepted, so `resolveRefs` passes the entry's own value; the builder passes none and keeps refusing. Every other kind stays refused whatever `max_stamina` it has.
 
-Each element directory follows the same shape: `definition.ts` (the `ElementDefinition`,
-registered in `main.ts`'s `registerFrameworkElementDefinitions`), `view.ts` (the
-`ElementView` subclass), and — for Skills/Stamina Bar — `model.ts` (a thin `parse`/
-`serialize` wrapper around the pre-existing `@model/*` class, kept renderer-agnostic so
-the same model classes still back the legacy validator/schemas).
+An element directory has `definition.ts` (the `ElementDefinition`, registered in
+`main.ts`'s `registerFrameworkElementDefinitions`), usually `view.ts` (the `ElementView`
+subclass) and `example.yaml`, and, depending on the element, `model.ts`
+(`parse`/`serialize`) and `schema.yaml`.
 
 ### Steel card compositions (`CardLayout.steel`, plan 24 / SC-100; de-branched by SC-144)
 
@@ -222,7 +195,7 @@ and the tear-down/re-render path are gone.
 - **The slot.** `CardLayout<M>` has an optional `steel?: SteelCardComposition<M>`
   (eyebrow + crest for the shared `cardHead`, an optional `crestSize`, and ordered
   `SteelBand`s — each band an optional small-caps head plus its own `render()` into a
-  positioned container). Absent (every layout except kit today) ⇒ zero behavior change:
+  positioned container). Every display layout declares one today (kit was the first). Absent ⇒
   the view never takes the composition branch.
 - **Branch condition.** `DisplayCardView.computeBranch()` is `layout.steel ? 'steel' :
   'base'`, evaluated once at mount. The base branch is the pre-seam `onMount` body **moved
@@ -254,8 +227,7 @@ and the tear-down/re-render path are gone.
   (`src/framework/kit/statTiles.ts`, its own `.dse-tiles*` class grammar — an absent bonus
   renders its slot as an em dash, never an omitted cell), then the signature ability
   through the existing `renderFeatureList` sub-render (deliberately richer than the site's
-  tile). Remaining display families are sequenced as SC-120 — the seam + primitive make
-  each one layout-data + CSS + one sanctioned rebaseline. (SC-149 did not change any of
+  tile). The other display layouts have since added their own compositions. (SC-149 did not change any of
   this: the display families' LAYOUTS are all still live — they are what `ds-scc` renders
   once it resolves a code — only their ten typed code-block languages were retired.)
 - **Dark-mode material rule** (SC-100 visual-gate finding — read before styling any sunken
@@ -345,8 +317,8 @@ it **could not move or disappear in TS** without breaking the legacy theme; that
 now lifted (with legacy gone, the node's only job is to be hidden under Steel), but **nothing
 here has acted on it** — moving or deleting the node is a DOM change with its own freeze
 exposure and belongs to its own ticket. Steel currently
-hides it (`[data-dse-theme='steel'] .dse-sb > .dse-hr { display: none }` / the `.dse-fb`
-twin) and paints the site's real notch — `.sb__head::after` / `.fb__head::after`, a 9px
+hides it (`[data-dse-theme='steel'] .dse-sb[data-dse-role] > .dse-hr { display: none }` / the
+`.dse-fb` twin) and paints the site's real notch — `.sb__head::after` / `.fb__head::after`, a 9px
 role-hued diamond straddling the head band's bottom edge — as a Steel-scoped `::after` on
 `.dse-sb[data-dse-role] > .dse-head` / `.dse-fb > .dse-head` instead (`position: relative` +
 the `::after`, both structure tier so the notch's *placement* reaches print; the band's own
@@ -355,13 +327,9 @@ future "the site draws X where the plugin's DOM node lives at Y" fix: hide the o
 Steel, paint the site's version as new Steel-scoped CSS on an existing anchor — never relocate
 or delete the shared DOM node itself.
 
-Deliberately **not** built here (scope boundary, not an oversight): villain-action **banding**
-(the site's default `<details>` grouping of villain actions into their own collapsible
-section, `.sb__band--villain`) — the plugin has no band concept at all today, it is a named
-setting in SC-123's inventory, and shipping only the inline presentation of an attribute whose
-site-default value is "banded" would make the attribute a lie. Tracked as **SC-265**
-(the original follow-up handle was lost in the 2026-08-27 Linear migration); related
-context in SC-102 and SC-123.
+Villain-action **banding** (the site's grouping of villain actions into their own collapsible
+section, `.sb__band--villain`) was not part of this work; it was built later as the
+`sbVillain` preference (SC-123, default `banded`; see "Preferences" below).
 
 ### Preferences (`src/prefs/`, D4)
 
@@ -381,8 +349,8 @@ hand-wiring four call sites.
   synchronously, then debounces the `saveData` disk write 250ms (`flush()` forces it on
   unload). The snapshot is **sparse** — only values differing from their descriptor
   default are written (`DSESettings.prefs: Partial<DsePrefs>`) — so new prefs and default
-  changes are migration-free. `DSESettings.settingsVersion` (currently 1) is reserved for
-  future *structural* changes only, via `migrateSettings()`.
+  changes are migration-free. `DSESettings.settingsVersion` (currently 3) is bumped for
+  *structural* changes only, via `migrateSettings()`.
 - **Reflection**: `reflect(root, owner)` stamps every `attr`-bearing descriptor as
   `data-dse-<attr>="<value>"` and keeps it live. The pipeline (`framework/pipeline.ts`)
   calls it once per block, after `def.createView()` and before `view.mount()`. `theme` is
@@ -403,10 +371,11 @@ hand-wiring four call sites.
   not `reflect()`, since modals must not receive the element-root attr stamps; per-block
   `prefs:` overrides reject attr-less keys (`prefOverrides.ts`), so css-bearing prefs are
   global-only by design.
-- **Settings tab** (`src/views/SettingsTab.ts`): groups descriptors by `PrefUi.group` in
-  `GROUP_ORDER` and renders one `Setting` row per descriptor — no per-pref branching.
-  SC-112 additions: `ui.advanced` rows collapse behind a per-group `<details>` ("Advanced";
-  the group reset still resets them), and the `'font'` control renders a curated dropdown
+- **Settings tab** (`src/views/SettingsTab.ts`): builds a model, grouping descriptors by
+  `PrefUi.group` in `GROUP_ORDER` with one row per descriptor — no per-pref branching;
+  `src/views/settingsDeclarative.ts` turns it into Obsidian's declarative settings pages.
+  `ui.advanced` rows move to the section's nested "Advanced" page (the section reset still
+  resets them), and the `'font'` control renders a curated dropdown
   led by the uniform "Default (Obsidian vault fonts)" option, a "Custom…" free-text entry
   (sanitized via `prefs/fontStacks.ts`), and a user-activation "List installed fonts"
   affordance (`queryLocalFonts`, feature-detected — curated+Custom is the unconditional
@@ -418,29 +387,24 @@ hand-wiring four call sites.
   whole-tab reset actions write descriptor defaults (sparse storage then drops them). The
   Statblock display group also renders the preset dropdown and a live preview
   (`SettingsPreview.ts`), both wholly derived, never persisted. SC-123 added a
-  **Featureblock display** section (`fbFeatureStyle`/`fbStats`) and five secondary
-  Statblock-display rows (`kwUsage`/`distTarget`/`sbCharLine`/`sbCharBox`/`sbVillain`,
-  all `ui.advanced`); the preview's SUBJECT now follows the section — a featureblock
-  under the featureblock page, the canned statblock everywhere else.
+  **Featureblock display** section (`fbFeatureStyle`/`fbStats`) and the advanced
+  Statblock-display rows `sbCharLine`/`sbCharBox`/`sbVillain`; `kwUsage`/`distTarget` are in
+  the **Feature display** section (SC-193). The preview's SUBJECT follows the section — a
+  featureblock or a feature card under those pages, the canned statblock everywhere else.
 - **Conditional-DOM preferences (SC-123)** — the one class of pref that is NOT a pure CSS
   reflow, and the reason it exists. Three keys change what the statblock view BUILDS:
   `sbCharLine`/`sbCharBox` (the merged `"Might +2"` text node vs the site's
   `.dse-sb__char-box`/`-v`/`-l` split) and `sbVillain` (villain actions inline vs lifted
-  into one kit `collapsible()` band). Their DEFAULT values emit exactly the DOM the element
-  emitted before, which is what kept the then-frozen legacy shots byte-identical (SC-144
-  retired those; the reason for the defaults is now history, and revisiting them is a live
-  design question filed as its own ticket) — a
-  plain always-on split was tried in SC-10 Task 4 and reverted because two inline spans
-  moved Chromium's sub-pixel text shaping. Consequences: the view subscribes those three
-  keys to a remount (the D5 rolling-pref mechanism, `src/elements/statblock/view.ts`), and
-  all three descriptors carry **`perBlock: false`** — a per-block `prefs:` map warns and
-  ignores them (SC-123 fix round, review M-1). The rejection is structural, not stylistic:
-  `applyPrefOverrides` runs after the view mounted and re-stamps the ATTRIBUTE only, so an
-  honoured override would dress the global DOM shape in a local attribute — measured as a
-  characteristics cell reading `"+2Might"` (global `two`, block `one`) and, for
-  `sbVillain`, a silent no-op with the band still built. Adding another conditional-DOM
-  pref means repeating exactly that trio of moves: build the old DOM at the default value,
-  subscribe the key to a remount, mark it `perBlock: false`.
+  into one kit `collapsible()` band). Their defaults (`two`, `off`, `banded`) match the
+  website. Consequences: the view subscribes those three keys to a remount (the D5
+  rolling-pref mechanism, `src/elements/statblock/view.ts`), and all three descriptors carry
+  **`perBlock: false`** — a per-block `prefs:` map warns and ignores them (SC-123 fix round,
+  review M-1). The rejection is structural, not stylistic: `applyPrefOverrides` runs after
+  the view mounted and re-stamps the ATTRIBUTE only, so an honoured override would dress the
+  global DOM shape in a local attribute — measured as a characteristics cell reading
+  `"+2Might"` (global `two`, block `one`) and, for `sbVillain`, a silent no-op with the band
+  still built. Adding another conditional-DOM pref means repeating both moves: subscribe the
+  key to a remount and mark it `perBlock: false`.
 - **Per-block `prefs:` overrides** (`framework/prefOverrides.ts`): a reserved `prefs:`
   map, presentation keys only. `extractPrefOverrides` pops it off the parsed YAML BEFORE
   schema validation and `def.parse`; three classes are dropped with a `console.warn`, not
@@ -458,10 +422,9 @@ hand-wiring four call sites.
   the framework claims: warned about and not applied on read, kept on write. A serializer that
   splices raw source (`ds-hero`) already carries the line, so the wrapper skips a body that
   declares it (no second `prefs:`).
-- **Deliberate deferrals** (cataloged, not built): `sbChars`/`sbVillain`/`sbStickyMeta`
-  (need D2-level statblock DOM changes); `cardStyle` (needs a designed compact card
-  treatment); D3-aware filtering of the theme option list. Rationale + open-decisions
-  table: workspace repo `docs/superpowers/dse-overhaul/D4-preferences-spec.md`.
+- **Deliberate deferrals** (cataloged, not built): `sbChars` (needs D2-level statblock DOM
+  changes) and `cardStyle` (needs a designed compact card treatment). Rationale +
+  open-decisions table: workspace repo `docs/superpowers/dse-overhaul/D4-preferences-spec.md`.
 
 ### Rolling (`src/framework/roll/`, D5)
 
@@ -487,8 +450,8 @@ Interactive Draw Steel dice rolling, split pure-engine / service on purpose:
 - **Pref gates** (`src/prefs/catalog.ts`, "Rolling" group): `rollingEnabled` (master,
   default `false` — defaults render zero roll UI on ability cards), `rollClickToRoll`
   (default `true`, click a tier row to roll; moot until the master is on), and
-  `rollerEngine` (`native` default / `dice-roller`). The `ds-roll` element ignores
-  `rollingEnabled`: authoring the block is its own opt-in.
+  `rollerEngine` (`native` default / `dice-roller`). The `ds-roll` element (held back
+  behind `experimental`) ignores `rollingEnabled`: authoring the block is its own opt-in.
 - **UI composition** (`kit/rollBar.ts`, `kit/rollResultCard.ts`,
   `kit/powerRollPanel.ts`; `src/elements/feature/rollController.ts` for the shared
   feature grammar, `src/elements/roll/` for the standalone element): the panel's
@@ -502,8 +465,8 @@ Interactive Draw Steel dice rolling, split pure-engine / service on purpose:
   drift after note edits just means a cold bar. Rolling NEVER writes the note;
   read-only hosts roll fine.
 - **Deliberate deferrals**: a history popover UI (recording already ships), note-pin
-  persistence for `ds-roll`, two-sided opposed-roll compare, and D7 wiring of the live
-  `CharacteristicProvider` hook (`binding.ts`) to a real hero. Spec + open-decision
+  persistence for `ds-roll`, and two-sided opposed-roll compare. (The `CharacteristicProvider`
+  hook in `binding.ts` is used by the held-back hero sheet.) Spec + open-decision
   rationale: workspace repo `docs/superpowers/dse-overhaul/D5-rolling-interactivity-spec.md`.
 
 ### Authoring (`src/authoring/`, D9)
@@ -513,7 +476,8 @@ authoring support (insert command, `/ds` scaffold, in-fence autocomplete, form e
 free, derived from `def.schema`/`def.authoring`.
 
 - **`authoring` contract** (`framework/registry.ts`): the one additive touch D9 makes to F1's
-  `ElementDefinition` — an optional `AuthoringHint` (`example`/`sdkModel`/`fields`). Absence
+  `ElementDefinition` — an optional `AuthoringHint` (`example`/`sdkModel`/`fields`/
+  `suggestSchema`). Absence
   changes nothing (every tool falls back to the schema); presence enriches (a curated starter
   body, the SDK model the deferred text importer would route to, per-field form UI overrides).
 - **Insert commands** (`insert.ts`) and **`/ds`** (`suggest.ts`, an `EditorSuggest`): both build
@@ -550,7 +514,8 @@ free, derived from `def.schema`/`def.authoring`.
   `FRAMEWORK_V2_DEPENDENCY_SCHEMAS` AJV registers) come from `schemaShape.ts`'s
   `shapeFromSchemaYaml` — the SAME resolver `formModel.ts` uses for form fields, so the two
   never drift.
-- **Form editor** (`FormModal.ts`/`formModel.ts`): one modal for every element — schema fields
+- **Form editor** (`FormModal.ts`/`formModel.ts`; held back behind `experimental`, together
+  with the `authoringControls` pref): one modal for every element — schema fields
   render as `Setting` controls (schemaless, or a complex array/object/`$ref` field, falls back
   to a raw-YAML textarea), reachable from a reading-mode pencil the pipeline stamps only when
   `cx.host.canPersist` AND the `authoringControls` pref (default OFF) is on.
@@ -567,39 +532,34 @@ free, derived from `def.schema`/`def.authoring`.
   reads it straight off disk) — no second hand-maintained fixture. Validity-gated by
   `test/dom/visual-harness/fixtures.test.ts`, which mounts every fixture through the real
   pipeline and asserts no error card.
-- **Deliberate deferrals**: the SDK-reader text importer (blocked on F2 — the pinned SDK lacks
-  the reader/writer types it needs; `authoring.sdkModel` is declared now so it's purely
-  additive once F2 bumps the SDK) and the CM6 inline-validation squiggle linter (§5.2 — a
+- **Deliberate deferrals**: the SDK-reader text importer (not built; `authoring.sdkModel` is
+  declared for it) and the CM6 inline-validation squiggle linter (§5.2 — a
   bigger, riskier CM6 surface than the `EditorSuggest`-based tools above). Spec + open-decision
   rationale: workspace repo `docs/superpowers/dse-overhaul/D9-authoring-ux-spec.md`.
 
 ### Models (`src/model/`)
 
-- **Responsibility:** Define TypeScript types and provide `parseYaml(source)` static
-  methods that convert raw YAML strings into typed objects. Shared by both rendering
-  strategies — Framework v2 elements' `model.ts` wrappers call into the same classes the
-  legacy processors use directly.
-- **Pattern:** Each model class has a static `parseYaml()` method using Obsidian's
-  `parseYaml` function. Some models use the SDK (`steel-compendium-sdk`) for parsing.
-- **Schemas:** `src/model/schemas/` contains YAML-format JSON Schemas. Legacy elements
-  validate via the `JsonSchemaValidator.ts` singleton; Framework v2 elements validate via
-  `framework/validation.ts`'s `ValidationService`. Both load the same schema files and
-  both register the shared `component-wrapper` dependency schema independently (once
-  each, at plugin load).
+- **Responsibility:** TypeScript data model classes. An element's `model.ts` (or its
+  `definition.ts`) turns the YAML the pipeline has already parsed into one of them.
+- **Pattern:** Several have a static `parse(data)` that builds the object from parsed YAML;
+  `NegotiationData` uses its constructor, and the feature, featureblock and statblock configs
+  wrap SDK objects (`readYaml`). A static `parseYaml(source)`, where a class still has one, is
+  not called by the plugin. Some models use the SDK (`steel-compendium-sdk`) for parsing.
+- **Schemas:** YAML-format JSON Schemas, checked by `framework/validation.ts`'s
+  `ValidationService`. An element's own schema is `src/elements/<name>/schema.yaml`;
+  `src/model/schemas/` holds the shared `component-wrapper` schema (registered once, through
+  `framework/dependencySchemas.ts`) and the skills and stamina bar schemas.
 
 ### Utilities (`src/utils/`)
 
 | Utility | Purpose |
 |---------|---------|
-| `ReferenceResolver.ts` | Resolves `@path` and `[[wikilink]]` references to content in other vault notes. Legacy-only — stays live until every element that uses it migrates; Framework v2 elements use `framework/seams/refs.ts` instead. |
-| `JsonSchemaValidator.ts` | AJV-based validation with YAML schema support, singleton registry pattern. Legacy-only. |
-| `CompendiumDownloader.ts` | Downloads and extracts GitHub release zips into the Obsidian vault. |
-| `RegisterElements.ts` | Legacy code block processor registration (see above). |
 | `Conditions.ts` | Draw Steel condition definitions. |
 | `SkillsData.ts` | Draw Steel skill definitions. |
 | `Images.ts` | Image handling utilities. |
-| `ModalProcessor.ts` | Modal dialog utilities. |
 | `common.ts` | Shared utility functions. |
+| `grayMatterStub.ts` | Stands in for `gray-matter` in the bundle (see `esbuild.config.mjs`). |
+| `ReferenceResolver.ts`, `JsonSchemaValidator.ts`, `RegisterElements.ts` | Left over; see "What is left of the old processors". |
 
 ### Views (`src/views/`)
 
@@ -613,34 +573,7 @@ free, derived from `def.schema`/`def.authoring`.
 
 ## Data Flow
 
-### Code Block Rendering — legacy path
-
-```
-User writes ```ds-feature YAML``` in a note
-        │
-        ▼
-Obsidian detects registered language tag (RegisterElements.ts)
-        │
-        ▼
-FeatureProcessor.handler(source, el, ctx) called
-        │
-        ▼
-YAML source parsed (Obsidian parseYaml or model.parseYaml)
-        │
-        ├── If references found (@path / [[link]])
-        │   └── ReferenceResolver fetches content from other notes
-        │
-        ▼
-Optional: Schema validation (JsonSchemaValidator singleton, AJV)
-        │
-        ▼
-DOM elements created and appended to container (el)
-        │
-        ▼
-Rendered element visible in Reading mode
-```
-
-### Code Block Rendering — Framework v2 path
+### Code Block Rendering
 
 ```
 User writes ```ds-stam YAML``` in a note
@@ -651,13 +584,14 @@ Obsidian detects registered language tag (registerFrameworkElements wiring loop)
         ▼
 ElementPipeline.run(def, source, new ReadingModeBlockHost(...))
         │
+        ├── A held-back element (`experimental` off): renderDeferredCard, stop
         ├── Step 1: build RenderContext (services + host); stamp
         │           data-dse-element, arm click shield on root
-        ├── Step 2: parse    — parseYaml(source)                    ─┐
-        ├── Step 3: validate — ValidationService (AJV), if def.schema │ any throw here
-        ├── Step 4/5: resolve refs (def.resolveRefs or                │ → renderErrorCard
-        │            autoResolveRefs), if declared                    │   (stage-tagged)
-        ├── Step 6: def.parse() → model                              ─┘
+        ├── Step 2: parse    — parseYaml(source), pop `prefs:`           ─┐
+        ├── Step 3: validate — ValidationService (AJV), if def.schema     │ any throw here
+        ├── Step 4/5: def.parse() → model, then def.resolveRefs(model)    │ → renderErrorCard
+        │            if declared. (With autoResolveRefs: true, references │   (stage-tagged; a
+        │            in the raw data are resolved before def.parse().)   ─┘   parse() throw is `render`)
         ▼
 def.createView(cx) → ElementView; theme.apply() + prefs.reflect() stamped on root
         │
@@ -665,7 +599,7 @@ def.createView(cx) → ElementView; theme.apply() + prefs.reflect() stamped on r
 view.mount(root, model) → subclass onMount() builds DOM
         │
         ▼
-Rendered element visible in Reading mode
+Rendered element visible in Reading view or Live Preview
 (shape: "persisted" elements: user edits → view.persist() → serialize(model) →
  host.replaceSource() → debounced ~400ms write-behind to the note)
 ```
@@ -699,80 +633,64 @@ kill switch, default ON) makes every claim miss, restoring the pre-SC-340 behavi
 
 **A pinned position: the block edit form on one of several identical blocks (SC-552, SC-549):** SC-544 flushes writes that are WAITING; an open form (or a click whose write is still in its debounce) is a different kind of waiting, and a write that lands above it - another block's click, an outside edit, Sync - makes Obsidian hand the form's rendered element to the identical block below it, or throw it away (two identical blocks, or the last of them). Save used to read its block through that element (`readSection`), so the edit landed one block down, and with the element thrown away the view unloaded and the form closed by itself with nothing saved. Opening the form "after the other writes" (flush, then open) was measured wrong: the clicked view itself sits on the block below once the write settles. So the form pins its block instead: `FormModal`'s constructor (it runs in the pencil's click handler, before any rebuild) asks the host for `BlockHost.pinPosition()` - the note text its section was read from and its own fence line (`BlockPin`) - and Save passes it as `replaceSource(body, { pin })`. Inside `Vault.process`, `ReadingModeBlockHost.pinnedTarget` maps the pinned line through whatever the note has become (`host/lineMap.ts`: common head and tail lines, then a Myers line diff, giving up past `LINE_MAP_MAX_EDITS` = 400) and accepts it only when a fence of the host's language opens there (a closed fence, or the trailing fence that never closes - the same rule as `locateUnterminatedTrailingFence`) with the body the host knows. No search by body (twins cannot be told apart that way, SC-480): a position, with today's placement as the fallback, so a pin that cannot be placed is no new refusal. It covers outside edits and Sync (in-app or on disk) of other blocks and text inserted above, but not an outside edit of the form's OWN block (the pin is refused and the fallback may write a twin; a global "pin or nowhere" rule was left to SC-556). **A form can outlive its view (narrows F1 §4.5, "the form closes when its view unloads"):** `openFormEditor` no longer uses `openManagedModal`: when the owner view unloads, a form that holds a pin and whose host offers `keepFormOpenOn()` (Reading view: the `ViewRegistry`, once the section's render child is gone, the note is still shown in some pane and the registry is still loaded) stays open, hung on a child `Component` of that registry which is removed again when the form closes (nothing builds up across forms); unloading the plugin still closes it, and so does the note leaving the screen (its pane closed or navigated away: the form closes with its view as F1 §4.5 says). That form saves strictly (`pinOnly`): a pin that cannot be placed writes nothing, shows the dropped-write Notice ("the block changed on disk first") and leaves the form open, because the block may be gone and the fallback would write the twin that is left. Forms that were not kept open, and the sidebar's (no `pinPosition`), keep today's behaviour; SC-523's own Live Preview self-close (the form's OWN click still pending) is unchanged. **SC-549 (wide):** the first `notePersistIntent` of a pending round also pins the card's block (`pendingPin`, not re-pinned by later clicks of the round), and the view's own `fromView` write uses and clears it, so a + followed within 400 ms by typing in the note or an outside edit above lands in the block clicked. Gate: lifecycle G-S64 (the plugin's 400 ms timer held and fired by hand; phases (a)-(q)), `test/dom/framework/twin-reuse.test.ts` (SC-552 block), `reading-mode-host-pin.test.ts`, `lineMap.test.ts`.
 
-### Compendium Download
+### Compendium Sync
 
 ```
-User triggers "Download Compendium" command
+User runs the "Sync compendium" command
         │
         ▼
-CompendiumDownloader fetches GitHub release API
+main.ts syncCompendium (may first offer the layout migration, or ask about a
+        │                folder that already has files)
+        ▼
+CompendiumSyncService.sync asks the GitHub API for the data-unified release
         │
         ▼
-Downloads repo.zip asset
+Downloads md-dse-unified-{locale}.zip and unzips it in memory
         │
         ▼
-Deletes existing compendium directory
-        │
+applySync compares it with compendium-manifest.json: creates and updates
+        │  synced files, leaves the user's own and edited files alone, and trashes
+        │  unmodified synced files that the release removed
         ▼
-Extracts zip contents into vault (batch of 20 files)
+Saves the new manifest
 ```
 
 ## Key Design Decisions
 
 | Decision | Rationale |
 |----------|-----------|
-| Two rendering strategies (Framework v2 + legacy DOM) | Framework v2 replaced Vue (2026-04-06 revert) as the strategy for elements needing structured lifecycle/state/persistence; simpler/not-yet-migrated elements stay on hand-rolled DOM processors. Migration is ongoing, alias-by-alias — see "Coexistence model" above. |
-| One error boundary per Framework v2 render (`renderErrorCard`) | Replaces six-plus hand-rolled try/catch error `<div>`s in the legacy processors with one visual + copy standard, stage-tagged (`parse`/`schema`/`reference`/`render`). |
-| `ReferenceService`/`ValidationService` generalize rather than replace their legacy counterparts | Legacy elements keep using `ReferenceResolver.ts`/`JsonSchemaValidator.ts` untouched until they migrate; Framework v2 elements get purpose-built, plugin-scoped (non-singleton) equivalents. Avoids a risky shared-state rewrite while both strategies coexist. |
+| One rendering strategy (Framework v2) | Framework v2 replaced Vue (2026-04-06 revert). Every element gets the same lifecycle, state, persistence and error handling. |
+| One error boundary per Framework v2 render (`renderErrorCard`) | One visual + copy standard for a failed block, stage-tagged (`parse`/`schema`/`reference`/`render`). |
+| `ReferenceService`/`ValidationService` are plugin-scoped | Built once per plugin load and handed to the pipeline, with no module-global state. |
 | Multiple code block aliases per element | Convenience for users: `ds-ft`, `ds-feat`, `ds-feature` all work. Short aliases for frequent use, full names for readability. |
 | esbuild, no framework compilation step | Fast builds. YAML loaded as raw strings via a custom loader plugin; CSS is a single `styles-source.css` import bundled by esbuild and copied to `styles.css` (no per-component style extraction, unlike the removed Vue SFC pipeline). |
-| Singleton AJV schema registry (legacy) / per-load `ValidationService` (Framework v2) | Legacy: schemas registered once at plugin load, reused across validations, fresh AJV instances per validation to avoid compiled-schema conflicts. Framework v2: one `ValidationService` per plugin load, compile-and-cache per element id, dropped on unload — no module-global singleton. |
-| Reading mode only | Obsidian's Live Preview mode uses CodeMirror 6 with a different rendering pipeline. Supporting it requires significant additional work; `framework/host/LivePreviewBlockHost.ts` documents the seam for a future effort but is an unimplemented stub today. |
+| Per-load `ValidationService` | One per plugin load, compile-and-cache per element id, dropped on unload — no module-global singleton. |
+| One host for Reading view and Live Preview | Obsidian calls the same code block processors in both, so `ReadingModeBlockHost` serves both; the `host/livePreview*.ts` files handle what CodeMirror does differently. |
 | SDK as devDependency | `steel-compendium-sdk` is bundled at build time by esbuild, not needed at runtime as a separate package. |
 
 ## Dependencies
 
 | Package | Why |
 |---------|-----|
-| `ajv` / `ajv-errors` / `ajv-keywords` | Runtime YAML schema validation for element inputs (both the legacy `JsonSchemaValidator` singleton and Framework v2's `ValidationService`). |
+| `ajv` / `ajv-errors` / `ajv-keywords` | Runtime YAML schema validation for element inputs (`ValidationService`). |
 | `obsidian` (dev) | Obsidian Plugin API types and runtime APIs |
 | `steel-compendium-sdk` (dev) | Draw Steel data model parsing (bundled at build time) |
 | `esbuild` (dev) | Fast bundler producing `main.js` |
 | `fflate` (dev) | Zip extraction for compendium downloads (bundled; SC-328 — JSZip's legacy-browser polyfills injected a dynamic `<script>` element, rejected by Obsidian's community-plugin review) |
-| `jest` / `ts-jest` (dev) | Test framework: `unit` (node) and `dom` (jsdom) Jest projects, 308 tests as of D1 |
+| `jest` / `ts-jest` (dev) | Test framework: `unit` (node) and `dom` (jsdom) Jest projects |
 
 Vue (`vue`, `@vue/compiler-sfc`, `unplugin-vue`, `vue-tsc`) was removed in D1 (2026-07) —
 see `decisions/2026-04-06-revert-vue-3-adoption.md`.
 
 ## Extension Points
 
-- **Adding a new legacy (DOM) element type:**
-  1. Create a processor class in `src/drawSteelAdmonition/<ElementName>/`
-  2. Create a model in `src/model/` with a `parseYaml()` method
-  3. Register code block languages in `src/utils/RegisterElements.ts`
-  4. Add CSS in `styles-source.css`
-  5. Add docs in `docs/`
+- **Adding an element:** declare it in `src/elements/<name>/`, then register it in
+  `main.ts`'s `registerFrameworkElementDefinitions()`. The steps are in
+  [development.md](development.md#adding-a-new-element).
 
-- **Adding a new Framework v2 element type:**
-  1. Create `src/elements/<name>/definition.ts` exporting an `ElementDefinition` (id,
-     name, aliases, `shape`, optional `schema`, `parse`, optional `serialize` — required
-     when `shape: "persisted"` — and `createView`)
-  2. Create `src/elements/<name>/view.ts` with an `ElementView` subclass implementing
-     `onMount` (and optionally `onUpdate`)
-  3. If reusing an existing `@model/` class, add a thin `src/elements/<name>/model.ts`
-     wrapper (`parse`/`serialize`) around it, per the Skills/Stamina Bar pattern
-  4. Register the definition in `main.ts`'s `registerFrameworkElementDefinitions()`
-  5. Add CSS in `styles-source.css`, scoped under `[data-dse-element="<id>"]`
-  6. Add docs in `docs/`
-
-- **Migrating an existing legacy element onto Framework v2:** follow the Framework v2
-  steps above, then delete the element's `registerMarkdownCodeBlockProcessor` call(s)
-  from `RegisterElements.ts` (leave a comment pointing at the framework registration, per
-  the existing Horizontal Rule/Skills/Stamina Bar comments there).
-
-- **Adding a schema:** Create a YAML schema in `src/model/schemas/`, register it in
-  `main.ts` `initializeSchemas()` (legacy validator) and/or pass it as a
-  `def.schema` (Framework v2 — validated by `ValidationService` automatically).
+- **Adding a schema:** put it in `src/elements/<name>/schema.yaml` and pass it as
+  `def.schema`; `ValidationService` validates it. A schema that other schemas reference with
+  `$ref` goes in `src/framework/dependencySchemas.ts`.
 
 ## Constraints
 

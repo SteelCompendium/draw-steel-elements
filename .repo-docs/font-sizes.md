@@ -24,7 +24,7 @@ The tokens are defined in one place — the `:root` block in `styles-source.css`
 | `--dse-fs-subheading` | `1.15em` | A band, group or section title underneath that. |
 | `--dse-fs-numeral` | `1.75em` | A display stat VALUE meant to be read across a table (Stamina, a counter's number). |
 | `--dse-fs-body` | `1em` | The element's own reading size — i.e. the host note's. Also the explicit "stop inheriting a smaller context" reset. |
-| `--dse-fs-control` | `1em` | Interactive control text: buttons, steppers, tabs, collapse headers, inputs. |
+| `--dse-fs-control` | `0.85em` | Interactive control text: buttons, steppers, tabs, collapse headers, inputs. |
 | `--dse-fs-secondary` | `0.9em` | Supporting prose and dense tables — quieter than body, still prose. |
 | `--dse-fs-label` | `0.85em` | Field labels, card-header eyebrows and decks, chips. |
 | `--dse-fs-caption` | `0.8em` | Hints, log lines, small badges. |
@@ -128,7 +128,7 @@ rendered inside a modal.
 
 ## What the scale does NOT replace
 
-Three other size mechanisms exist and are legitimate; they are separate systems, not
+Four other mechanisms exist and are legitimate; they are separate systems, not
 violations:
 
 - **`--dse-text-scale` / `--dse-card-scale`** (SC-112) — whole-element zoom and whole-card
@@ -203,8 +203,8 @@ SC-185 round 2 (2026-08-25) adopted the **44 inert-available** declarations the 
 audit identified — a pure rename, each swap byte-identical (freeze 210/210, zero
 mismatches; shots byte-identical across two runs). It also applied **C-1**: retuned
 `--dse-fs-control`'s default from `1em` to `0.85em` (a bare `.dse-btn` computed 16px
-against a native Obsidian button's 13.33px). **62 declarations remain hardcoded** — that is
-exactly `ALLOWLIST.length` in the guard. Of those, 8 belong to the other, deliberate scale
+against a native Obsidian button's 13.33px). **62 declarations remained hardcoded** after that
+round. Of those, 8 belong to the other, deliberate scale
 systems (`--dse-text-scale`, `--dse-value-scale`/`--dse-label-scale`) and stay as they are;
 the remaining 54 are real rendering changes awaiting Scott's sanction, grouped by visual
 effect in `.superpowers/sdd/sc185/sc185-round2-report.md`.
@@ -213,6 +213,6 @@ SC-185 round 3 (2026-08-26) adopted six of the eight categories Scott approved f
 54-strong list — roll surfaces (A), the statblock's display values (B), DSE notice/badge
 chrome (D), the initiative cell readout (F), the stamina readout's derivation (G), and the
 30-values-to-9-roles snap/derive tail (H); the stamina-editor modal chrome (C) and the
-statblock sticky header + char box (E) were not taken and stay hardcoded. **98 declarations
-now sit on the role scale** (up from 55 after round 2), and the shrink-only allowlist stands
-at **26 entries** — down from 62, `ALLOWLIST.length` in the guard.
+statblock sticky header + char box (E) were not taken and stay hardcoded. That round put **98
+declarations on the role scale** (up from 55 after round 2) and took the shrink-only allowlist
+from 62 down to **26 entries**. `ALLOWLIST` in the guard is the current list.
