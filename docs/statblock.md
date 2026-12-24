@@ -119,7 +119,7 @@ ev: "20"                   # (5)!
 ```
 
 1. The creature's name, shown as the title.
-2. Minion, Horde, Platoon, Elite, Solo or Leader. It is shown before the role.
+2. Minion, Horde, Platoon, Elite, Solo, Leader, Champion, Companion or Retainer. It is shown before the role.
 3. Ambusher, Artillery, Brute, Controller, Defender, Harrier, Hexer, Mount or Support.
    Leaders and Solos usually leave it empty (`""`). The header then reads just "Leader".
 4. A list, one keyword per line, each starting with `-`. They are shown under the name.
@@ -382,7 +382,7 @@ misspelled name just shows nothing.
 | `name` | The creature's name. Missing: **Unnamed Creature** | Recommended | `name: Goblin Stinker` |
 | `type` | Always `statblock`. The plugin fills it in, and `/ds` writes it | No | `type: statblock` |
 | `level` | The creature's level. Missing: **Level N/A** | Recommended | `level: 3` |
-| `organization` | Minion, Horde, Platoon, Elite, Solo or Leader. Shown before the role | Recommended | `organization: Horde` |
+| `organization` | Minion, Horde, Platoon, Elite, Solo, Leader, Champion, Companion or Retainer. Shown before the role | Recommended | `organization: Horde` |
 | `role` | Ambusher, Artillery, Brute, Controller, Defender, Harrier, Hexer, Mount or Support. May be `""`. With neither role nor organization the header says **No Role** | Recommended | `role: Controller` |
 | `keywords` | A list of keywords, shown under the name | Recommended | `keywords:` then `- Goblin` |
 | `ev` | Encounter Value. Missing: **EV N/A**. An empty `ev: ""` hides the EV chip | Recommended | `ev: "6"` |

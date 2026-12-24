@@ -35,8 +35,10 @@ describe("OD-4 legacy ds-sb key shim", () => {
             .toMatchObject({ organization: "minion", role: "Hexer" });
     });
 
-    // GitHub #352: the three organizations the shim's set was missing.
-    test.each(["Champion", "Companion", "Retainer"])(
+    // GitHub #352: Champion, Companion and Retainer were missing from the shim's set.
+    test.each([
+        "Champion", "Companion", "Elite", "Horde", "Leader", "Minion", "Platoon", "Retainer", "Solo",
+    ])(
         "%s alone is the organization, with no role", (name) => {
             expect(applyLegacyStatblockKeys({ roles: [name] }))
                 .toMatchObject({ organization: name, role: "" });
