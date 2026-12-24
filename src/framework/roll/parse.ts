@@ -9,7 +9,10 @@ export interface ParsedRollExpression {
 	mode: RollMode;
 	/** FIRST matched characteristic keyword — labels/binds the stepper, never a value. */
 	characteristic?: CharacteristicName;
-	/** Trailing "+ N", with or without a characteristic keyword ("Power Roll + Reason + 2" → 2, #286). */
+	/**
+	 * Sum of the signed numbers in the unbroken run at the end of the line, with or without a characteristic
+	 * keyword ("Power Roll + Reason + 2" → 2, #286; "+ 2 - 1" → 1). Absent when the line ends in no number.
+	 */
 	flatBonus?: number;
 	/** Explicit "NdM" when present; tiered rolls default 2d10 without it. */
 	dice?: { count: number; sides: number };
@@ -23,6 +26,9 @@ const CHARACTERISTICS: readonly CharacteristicName[] = [
 	'intuition',
 	'presence',
 ];
+
+/** The last signed number of a line: "+ 2", "- 1", "+ -1". Minus is a hyphen, U+2212 or an en dash (U+2013). */
+const LAST_SIGNED_NUMBER = /(\+|(?:\+\s*)?[-\u2212\u2013])\s*(\d+)\s*$/;
 
 /** Parse an ability/`ds-roll` `roll:` string. Never throws. */
 export function parseRollExpression(expr: string): ParsedRollExpression {
@@ -40,9 +46,14 @@ export function parseRollExpression(expr: string): ParsedRollExpression {
 	}
 	const dice = lower.match(/\b(\d+)\s*d\s*(\d+)\b/);
 	if (dice) out.dice = { count: parseInt(dice[1], 10), sides: parseInt(dice[2], 10) };
-	// #286: the trailing number is read whether or not a characteristic is named, so
+	// #286: the trailing numbers are read whether or not a characteristic is named, so
 	// "Power Roll + Reason + 2" rolls with the +2. Only digits match, so "+ Might" is never a bonus.
-	const bonus = lower.match(/\+\s*(\d+)\s*$/);
-	if (bonus) out.flatBonus = parseInt(bonus[1], 10);
+	// They are taken off the end one at a time, so a number before a word is never reached.
+	let rest = lower;
+	for (let m = rest.match(LAST_SIGNED_NUMBER); m; m = rest.match(LAST_SIGNED_NUMBER)) {
+		const value = parseInt(m[2], 10);
+		out.flatBonus = (out.flatBonus ?? 0) + (m[1] === '+' ? value : -value);
+		rest = rest.slice(0, m.index);
+	}
 	return out;
 }

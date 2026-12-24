@@ -23,7 +23,7 @@ export interface RollModel {
 	tiers?: { t1?: string; t2?: string; t3?: string };
 	crit?: string;
 	autoRoll: boolean;
-	/** Human line shown under the head ("Power Roll + Reason", "1d6+2", …). */
+	/** Human line shown under the head ("Power Roll + Reason", "1d6+2", "1d6-2", …). */
 	expressionText: string;
 }
 
@@ -77,7 +77,7 @@ export function parseRollModel(data: unknown): RollModel {
 	const expressionText =
 		raw.roll?.trim() ||
 		(mode === 'flat'
-			? `${flat!.count}d${flat!.sides}${flat!.bonus ? `+${flat!.bonus}` : ''}`
+			? `${flat!.count}d${flat!.sides}${flat!.bonus > 0 ? '+' : ''}${flat!.bonus || ''}`
 			: [
 					mode === 'test' ? 'Test' : mode === 'opposed' ? 'Opposed Power Roll' : 'Power Roll',
 					characteristicLabel !== undefined ? `+ ${characteristicLabel}` : '',

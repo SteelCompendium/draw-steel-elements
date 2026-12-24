@@ -62,6 +62,22 @@ test('#286: "Power Roll + Reason + 2" keeps the Reason stepper and adds the 2 on
 	expect(containerEl.querySelector('.dse-rollcard__headline')!.textContent).toBe('Tier 2 · 13');
 });
 
+test('SC-740: a negative number on the `roll:` line comes off `bonus:` (10 + 3 - 2 = 11)', async () => {
+	const { containerEl } = await mountRoll('roll: "Power Roll + Reason - 2"\nbonus: 3', [5, 5]);
+	containerEl.querySelector<HTMLButtonElement>('button[aria-label="Roll"]')!.click();
+	await flushAsync(1);
+	expect(containerEl.querySelector('.dse-rollcard__headline')!.textContent).toBe('Tier 1 · 11');
+});
+
+test('SC-740: mode flat + dice "1d6-2" shows "1d6-2"; seeded [4] rolls 2', async () => {
+	const { containerEl } = await mountRoll('mode: flat\ndice: "1d6-2"', [4]);
+	expect(containerEl.querySelector('.dse-roll__expr')!.textContent).toBe('1d6-2');
+	containerEl.querySelector<HTMLButtonElement>('button[aria-label="Roll"]')!.click();
+	await flushAsync(1);
+	expect(containerEl.querySelector('.dse-rollcard__headline')!.textContent).toBe('2');
+	expect(containerEl.querySelector('.dse-rollcard__breakdown')!.textContent).toContain('-2 bonus');
+});
+
 test('numeric characteristic is fixed (no stepper for it)', async () => {
 	const { containerEl } = await mountRoll('characteristic: 3');
 	expect(containerEl.querySelectorAll('.dse-stepper')).toHaveLength(2);
@@ -81,6 +97,7 @@ test('tiers render a panel; rolling highlights the seeded tier and stores histor
 test('mode flat + dice "1d6+2": no panel; seeded [4] rolls a plain 6', async () => {
 	const { containerEl } = await mountRoll('mode: flat\ndice: "1d6+2"', [4]);
 	expect(containerEl.querySelector('.dse-pr')).toBeNull();
+	expect(containerEl.querySelector('.dse-roll__expr')!.textContent).toBe('1d6+2');
 	containerEl.querySelector<HTMLButtonElement>('button[aria-label="Roll"]')!.click();
 	await flushAsync(1);
 	expect(containerEl.querySelector('.dse-rollcard__headline')!.textContent).toBe('6');

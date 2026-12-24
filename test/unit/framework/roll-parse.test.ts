@@ -53,3 +53,36 @@ test('#286: a trailing "+ N" after a characteristic is the flat bonus, not dropp
 	// Only a number at the very end is a bonus.
 	expect(parseRollExpression('Power Roll + 2 + Agility').flatBonus).toBeUndefined();
 });
+
+test('SC-740: every signed number in the run at the end of the line is added up', () => {
+	const bonus = (line: string) => parseRollExpression(line).flatBonus;
+	expect(bonus('Power Roll + Reason + 2 + 1')).toBe(3);
+	expect(bonus('Power Roll + Reason - 1')).toBe(-1);
+	expect(bonus('Power Roll + Reason + 2 - 1')).toBe(1);
+	expect(bonus('Power Roll + Reason + 2 + -1')).toBe(1);
+	expect(bonus('Power Roll + Reason + -1')).toBe(-1);
+	expect(bonus('Power Roll+Reason+2+1')).toBe(3);
+	expect(bonus('Power Roll + Reason-1')).toBe(-1);
+	expect(bonus('Power Roll + Reason + 2 + 1  ')).toBe(3);
+	expect(bonus('2d10 - 1')).toBe(-1);
+	expect(bonus('Might test -1')).toBe(-1);
+});
+
+test('SC-740: the minus sign U+2212 and the en dash U+2013 subtract like a hyphen', () => {
+	expect(parseRollExpression('Power Roll + Reason \u2212 1').flatBonus).toBe(-1);
+	expect(parseRollExpression('Power Roll + Reason \u2013 1').flatBonus).toBe(-1);
+	expect(parseRollExpression('Power Roll + Reason + 3 \u2212 1 \u2013 1').flatBonus).toBe(1);
+	expect(parseRollExpression('Power Roll + Reason + \u22121').flatBonus).toBe(-1);
+});
+
+test('SC-740: "1d6-2" → dice {1,6} + flatBonus -2', () => {
+	expect(parseRollExpression('1d6-2')).toEqual({
+		mode: 'power-roll', flatBonus: -2, dice: { count: 1, sides: 6 }, raw: '1d6-2',
+	});
+});
+
+test('SC-740: a number before the end run stays ignored, and a line ending in no number has no flatBonus', () => {
+	expect(parseRollExpression('Power Roll - 1 + Agility')).not.toHaveProperty('flatBonus');
+	expect(parseRollExpression('Power Roll + 2 + Agility')).not.toHaveProperty('flatBonus');
+	expect(parseRollExpression('Power Roll + 5 + Agility - 1').flatBonus).toBe(-1);
+});
