@@ -117,7 +117,8 @@ left alone. Counts are in the dialog; the actual filenames are in that note, and
 it stays there until you delete it.
 If *Automatically update internal links* was off when the move started, or the
 plugin could not read it, the note also says how to fix a link Obsidian did not
-update, and lists the old and new path of every file that was moved.
+update, and lists the old and new path of every file that run moved. A stopped
+run and the run that finishes it each write their own note.
 
 **What it will never do:**
 

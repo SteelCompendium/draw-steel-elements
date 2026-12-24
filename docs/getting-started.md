@@ -74,8 +74,9 @@ It downloads into a folder called **DS Compendium**. Your own notes are never to
 plugin only ever updates files it installed itself.
 
 **If you used the plugin before 7.0.0**, this first sync stops and offers to move your old
-compendium files to their new locations first. **Say yes.** Obsidian rewrites the links in
-your notes as it moves the files, so everything you wrote keeps working. It also makes a
+compendium files to their new locations first. **Say yes.** Obsidian updates the links in
+your notes as it moves the files: without asking when *Automatically update internal links*
+is on, and otherwise it asks first. It also makes a
 backup of anything you edited before it starts. The full story, including what the dialog
 shows you before anything happens, is in
 [Migrating from 5.x to 7.0.0](migrating-to-7.md#your-links-to-compendium-notes-keep-working).
