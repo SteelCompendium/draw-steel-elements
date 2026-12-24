@@ -48,10 +48,14 @@ const PRINT_ATTR = 'data-dse-print';
  * it is torn down with the view.
  *
  * Safe to call on any element root; a no-op in environments without `matchMedia`.
+ *
+ * GH #251: returns `restamp`, for a caller that rewrites the attributes of a root already being watched (the pinned sidebar's refresh of a
+ * block's `prefs:`). While printing, `write` runs against the screen value of `data-dse-print`, what it leaves is remembered as the value to
+ * restore, and the print stamp goes back on.
  */
-export function watchPrintMedia(rootEl: HTMLElement, owner: Component): void {
+export function watchPrintMedia(rootEl: HTMLElement, owner: Component): (write: () => void) => void {
 	const win = rootEl.ownerDocument?.defaultView;
-	if (!win || typeof win.matchMedia !== 'function') return;
+	if (!win || typeof win.matchMedia !== 'function') return (write) => write();
 	const mql = win.matchMedia('print');
 
 	let printing = false;
@@ -80,4 +84,11 @@ export function watchPrintMedia(rootEl: HTMLElement, owner: Component): void {
 	owner.register(() => mql.removeEventListener('change', onMediaChange));
 	owner.registerDomEvent(win, 'beforeprint', enter);
 	owner.registerDomEvent(win, 'afterprint', leave);
+
+	return (write) => {
+		const wasPrinting = printing;
+		leave();
+		write();
+		if (wasPrinting) enter();
+	};
 }

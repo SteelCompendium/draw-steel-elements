@@ -11,8 +11,8 @@ import { focusControl, isKeyboardClick } from '../chrome/focusHandoff';
 import { OUTSIDE_CLOSE_NOTICE } from '../chrome/windowHandoff';
 import { iconButton } from '../kit/iconButton';
 import type { ElementPipeline } from '../pipeline';
-import { prepareModel } from '../pipeline';
-import { withReservedKeys } from '../chrome/collapsedKey';
+import { applyReservedKeys, prepareModel } from '../pipeline';
+import type { PreparedModel } from '../pipeline';
 import type { ElementRegistry } from '../registry';
 import type { ReferenceService } from '../seams/refs';
 import type { PreferenceStore } from '../seams/prefs';
@@ -289,6 +289,8 @@ export class SidebarPanel extends Component {
 	 * in which case the pipeline's own error card is the correct outcome, not something
 	 * to swallow silently here.
 	 *
+	 * GH #251: the block's reserved keys (`prefs:`, the collapse keys) are re-applied too (`applyReservedKeys`), since the view is kept.
+	 *
 	 * SC-662 -- a refresh may not lose data, so (in this order): a block equal to what the view last loaded or wrote does nothing;
 	 * otherwise the view's own pending save is settled first (the host refuses it if the block changed on disk first), the windows over
 	 * the card close without saving what they staged (`ElementView.refreshFromOutside`), the card is rebuilt, and the user is told.
@@ -316,26 +318,15 @@ export class SidebarPanel extends Component {
 		// addChild'd yet, degrades correctly, and empties bodyEl -- but when the in-flight pipeline.run() THEN resumes and addChild's its view,
 		// host.lastMountedChild becomes a live, loaded ElementView whose rootEl was never attached, while the panel shows the degrade card.
 		// Without this gate the fast path would .update() that detached view on the next valid change and the degrade card would never clear.
-		let model: unknown = null;
-		let nextSerializer: (() => void) | null = null;
+		let prepared: PreparedModel<unknown> | null = null;
 		if (view && refs && validation && prefs && !this.panelEl?.hasAttribute('data-dse-sidebar-unavailable')) {
 			try {
 				// spec §1.6: prepareModel() (pipeline.ts) is the pipeline's exact parse -> pop `prefs:` -> validate -> resolveRefs slice, without
 				// create-view-and-mount; ElementView.update() is the in-place target. A throw (schema drift, a dangling ref, ...) falls through
 				// to the full remount below: the pipeline's own error card is the correct outcome, not something to swallow here.
-				const prepared = await prepareModel(def, body, { prefs, refs, validation, sourcePath: host.sourcePath });
-				model = prepared.model;
-				// SC-652: the serializer the pipeline set at mount holds the reserved keys the block had THEN. An outside edit may have
-				// added, changed or removed `prefs:` / `collapsed:`, and the next write must keep what the note says now, so the wrapper is
-				// rebuilt from this read. SC-662: but only once the view's own pending save has been written (below), which belongs to the
-				// block as it was and must serialize with the old wrapper.
-				if (def.serialize) {
-					const serialize = def.serialize;
-					const { prefOverrides, prefPassthrough, collapseKeys } = prepared;
-					nextSerializer = (): void => view.setSerializer(withReservedKeys(serialize, { collapsePopped: collapseKeys.popped, prefOverrides, prefPassthrough }));
-				}
+				prepared = await prepareModel(def, body, { prefs, refs, validation, sourcePath: host.sourcePath });
 			} catch {
-				model = null;
+				prepared = null;
 			}
 		}
 
@@ -351,11 +342,13 @@ export class SidebarPanel extends Component {
 		if (view && host.lastMountedChild !== view) return;
 
 		// Nothing awaits between here and the rebuild: the view is not given the chance to schedule another write against the old block.
-		if (view && model !== null) {
+		if (view && prepared && prepared.model !== null) {
 			host.adoptViewBody(body);
-			nextSerializer?.();
+			// SC-652 / GH #251: the reserved keys the block has NOW (look, fold, and the lines the next write must keep). SC-662: only after the
+			// view's own pending save was written (above), which belongs to the block as it was and must serialize with the old ones.
+			applyReservedKeys(view, prepared);
 			try {
-				await view.refreshFromOutside(model);
+				await view.refreshFromOutside(prepared.model);
 				return;
 			} catch {
 				// Fall through to the full remount below.

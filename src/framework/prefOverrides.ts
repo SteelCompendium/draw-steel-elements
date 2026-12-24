@@ -138,6 +138,26 @@ export function applyPrefOverrides(
 }
 
 /**
+ * GH #251: what `applyPrefOverrides` does for a root that already carries the pins of an earlier read of the block (the pinned sidebar's
+ * in-place refresh). A key that read overrode and `next` does not goes back to the global value, then `next` is stamped and pinned on
+ * `owner`. The caller has unloaded the earlier pins' owner first, so an old value can never be re-stamped on a global change.
+ */
+export function replacePrefOverrides(
+	root: HTMLElement,
+	owner: Component,
+	previous: Partial<DsePrefs> | undefined,
+	next: Partial<DsePrefs> | undefined,
+	prefs: PreferenceStore,
+): void {
+	for (const descriptor of prefs.descriptors()) {
+		const key = descriptor.key as string;
+		if (!descriptor.attr || !previous || !(key in previous) || (next && key in next)) continue;
+		root.setAttribute(`data-dse-${descriptor.attr}`, String(prefs.get(descriptor.key)));
+	}
+	applyPrefOverrides(root, owner, next, prefs);
+}
+
+/**
  * `head` (re-emitted keys, ending in a newline) followed by the element's serialized `body`. SC-482: a body of
  * exactly `{}` ("nothing left to write", from a mapping source that returned to its defaults) cannot follow
  * top-level keys (`prefs:\n  x: y\n{}` is invalid YAML), so it is dropped and the result trimmed.

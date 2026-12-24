@@ -26,7 +26,7 @@ import type { SessionStore } from './session';
 import type { SccAnchorResolver } from '@/refs/rewriteSccAnchors';
 import type { CompendiumIndex } from '@/services/CompendiumIndex';
 import type { DsePrefs } from './seams/prefs';
-import { extractPrefOverrides, applyPrefOverrides, emptyPrefPassthrough } from './prefOverrides';
+import { extractPrefOverrides, applyPrefOverrides, emptyPrefPassthrough, replacePrefOverrides } from './prefOverrides';
 import type { PrefPassthrough } from './prefOverrides';
 import { watchPrintMedia } from './printMedia';
 import {
@@ -123,7 +123,7 @@ const CHROME_LIVE_PREFS: readonly (keyof DsePrefs)[] = [
  * what keeps a block collapsed (or expanded) across a rebuild that has nothing to do with collapse: a block
  * collapsed only by "Start collapsed" has no SessionStore entry, so re-resolving from the preferences would
  * silently follow whatever the preference says NOW. `undefined` = resolve from block keys + preferences
- * (the first mount, and the SC-644 O2 alternative above).
+ * (the first mount, a rebuild after an outside edit changed the block's collapse keys (GH #251), and the SC-644 O2 alternative above).
  */
 function carriedCollapsedFor(previous: boolean | undefined, reason: keyof DsePrefs | undefined): boolean | undefined {
 	if (START_COLLAPSED_REACHES_OPEN_BLOCKS && reason === 'collapseDefault') return undefined;
@@ -345,6 +345,21 @@ export interface PreparedModel<M> {
 	readonly collapseKeys: CollapseKeys;
 }
 
+/** GH #251: the reserved per-block keys of one read of a block (`prefs:` and the collapse keys), as `prepareModel` popped them. */
+export type ReservedKeys = Omit<PreparedModel<unknown>, 'model'>;
+
+const RESERVED_KEYS = new WeakMap<Component, (next: ReservedKeys) => void>();
+
+/**
+ * GH #251: give a mounted view the reserved keys of a FRESH read of its block, before it is given the new model (the pinned sidebar's
+ * in-place refresh, which keeps the view and its root). Registered by `ElementPipeline.run`, which owns everything they drive: the
+ * `prefs:` attributes on the root, the collapse state of the chrome and the serializer's re-emitted lines. A no-op for a view the pipeline
+ * did not mount.
+ */
+export function applyReservedKeys(view: Component, next: ReservedKeys): void {
+	RESERVED_KEYS.get(view)?.(next);
+}
+
 /**
  * Review round 1 (Task 3 finding #2): F1 §2.4 steps 2-5 — parse -> pop the reserved
  * `prefs:` key -> validate -> resolve refs -> `def.parse` — extracted from
@@ -529,12 +544,15 @@ export class ElementPipeline {
 			// catch below, which renders it via renderErrorCard exactly as the old inline
 			// early-return did (isValidationResult recognizes a raw ValidationResult however
 			// it arrives).
-			const { model, prefOverrides, prefPassthrough, collapseKeys } = await prepareModel(def, source, {
+			const prepared = await prepareModel(def, source, {
 				prefs,
 				refs: cx.refs,
 				validation,
 				sourcePath: host.sourcePath,
 			});
+			const { model } = prepared;
+			// The reserved keys in force: those of the block as first read, until a sidebar refresh hands in newer ones (GH #251, below).
+			let reserved: ReservedKeys = prepared;
 
 			// Step 6: render (F1 §2.4.4). theme/prefs are stamped onto root BEFORE
 			// view.mount() (which invokes onMount) so data-dse-theme / data-dse-<attr> are
@@ -545,7 +563,12 @@ export class ElementPipeline {
 			cx.prefs.reflect(root, view);
 			// D4 §1.4: pinned AFTER reflect() — registration order makes the
 			// override re-stamp last on any global change (OD-D4-3a).
-			applyPrefOverrides(root, view, prefOverrides, cx.prefs);
+			// GH #251: the pins have an owner of their own so a later read of the block can replace them. Not a child of the view:
+			// `update()` unloads those on every rebuild.
+			let pins = new Component();
+			pins.load();
+			view.register(() => pins.unload());
+			applyPrefOverrides(root, pins, reserved.prefOverrides, cx.prefs);
 			// SC-170: real @media print (Obsidian's Ctrl-P / "Export to PDF") must render
 			// the SAME print scheme as the on-screen preview twin. Registered LAST, after
 			// reflect() and the per-block pins, so its stamp is the one that survives while
@@ -569,18 +592,21 @@ export class ElementPipeline {
 			// from the @media print block at (0,4,0). There is no Steel plate on an error
 			// card to strip. A failure LATER (inside view.mount) is already covered — the
 			// watcher is registered before mount.
-			watchPrintMedia(root, view);
-			if (def.serialize) {
-				// SC-169 / D4: a block carrying a reserved collapse key or a `prefs:` map must not lose
-				// it when replaceSource rewrites the body from serialize(model). The emit order
-				// (`prefs:` ... `collapsed:` ... body) lives in withReservedKeys, shared with the block
-				// edit form. Only the keys actually POPPED are re-emitted: a `ds-stamina` whose own model
-				// still owns `collapse_default:` serializes it itself, and re-emitting would duplicate
-				// the line.
+			const restampForPrint = watchPrintMedia(root, view);
+			// SC-169 / D4: a block carrying a reserved collapse key or a `prefs:` map must not lose
+			// it when replaceSource rewrites the body from serialize(model). The emit order
+			// (`prefs:` ... `collapsed:` ... body) lives in withReservedKeys, shared with the block
+			// edit form. Only the keys actually POPPED are re-emitted: a `ds-stamina` whose own model
+			// still owns `collapse_default:` serializes it itself, and re-emitting would duplicate
+			// the line.
+			const wireSerializer = (): void => {
+				if (!def.serialize) return;
+				const { collapseKeys, prefOverrides, prefPassthrough } = reserved;
 				view.setSerializer(
 					withReservedKeys(def.serialize, { collapsePopped: collapseKeys.popped, prefOverrides, prefPassthrough }),
 				);
-			}
+			};
+			wireSerializer();
 			// SC-169 FIX ROUND 1 (H-1) — everything below this line is PIPELINE-owned DOM
 			// appended into DOM the VIEW owns, so it has to be re-appended every time the
 			// view rebuilds itself (`ElementView.update()` → `rootEl.empty()` + `onMount`).
@@ -710,7 +736,7 @@ export class ElementPipeline {
 					// ComponentWrapper pair. `collapsibleDefault` defaults true and
 					// `collapseDefault` defaults false, so an install that has touched neither
 					// gets exactly the prototype's behaviour.
-					const { collapsible, collapsedDefault } = resolveCollapseState(collapseKeys, {
+					const { collapsible, collapsedDefault } = resolveCollapseState(reserved.collapseKeys, {
 						collapsibleDefault: readCollapsePref(prefs, 'collapsibleDefault', true),
 						collapseDefault: readCollapsePref(prefs, 'collapseDefault', false),
 					});
@@ -815,6 +841,21 @@ export class ElementPipeline {
 			// see framework/view.ts's AFTER_RENDER note for why (a `ds-scc`/`ds-statblock`
 			// body re-renders through a CHILD view mounted onto this same root).
 			registerAfterRender(root, () => mountPipelineChrome(view.currentModel()));
+			// GH #251: a fresh read of the block (the pinned sidebar's refresh; `applyReservedKeys`). The root then carries what a fresh
+			// draw would stamp. A changed collapse key makes the next chrome rebuild resolve the state again (reader's toggle > block keys >
+			// preference, as a redraw of the note does); unchanged keys leave it carried, whatever else changed. Dropping the handle is that
+			// switch: with no previous state there is nothing to carry, and the SC-644 O1 session clear (for a flipped preference) does not run.
+			RESERVED_KEYS.set(view, (next) => {
+				const before = reserved;
+				reserved = next;
+				pins.unload();
+				pins = new Component();
+				pins.load();
+				restampForPrint(() => replacePrefOverrides(root, pins, before.prefOverrides, next.prefOverrides, cx.prefs));
+				const authored = (keys: ReservedKeys): unknown[] => [keys.collapseKeys.collapsible, keys.collapseKeys.collapsed, keys.collapseKeys.collapseDefault];
+				if (authored(before).some((value, i) => value !== authored(next)[i])) chromeHandle = undefined;
+				wireSerializer();
+			});
 			if (host instanceof ReadingModeBlockHost && host.registry) {
 				// SC-340 §6.1: a reading-mode view is owned by the plugin-scoped ViewRegistry —
 				// never by the block's render child — so it can outlive its section (adoption).

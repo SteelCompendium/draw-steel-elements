@@ -238,7 +238,7 @@ describe('GH #251: an outside edit of `prefs:` reaches the pinned card', () => {
 		expect(root.getAttribute('data-dse-density')).toBe('compact');
 		await outsideEdit(env, 'Session.md', swap('sbDensity: compact', 'sbCharLine: one\n  nonsense: 1'));
 		expect(root.getAttribute('data-dse-density')).toBe('comfortable');
-		expect(root.getAttribute('data-dse-charline')).toBe(env.prefs.get('sbCharLine'));
+		expect(root.getAttribute('data-dse-sb-charline')).toBe('two'); // a build-time key: never per block
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining('unknown per-block pref "nonsense"'));
 	});
 
