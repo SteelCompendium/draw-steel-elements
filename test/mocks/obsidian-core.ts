@@ -916,6 +916,19 @@ export class Menu {
 	showAtPosition(_pos: any): this {
 		return this;
 	}
+	/** GH #249: closed by `hide()`; like the real Menu, `onHide` holds ONE callback and `hide()` calls it once. */
+	hidden = false;
+	private hideCallback: (() => any) | null = null;
+	onHide(callback: () => any): void {
+		this.hideCallback = callback;
+	}
+	hide(): this {
+		this.hidden = true;
+		const callback = this.hideCallback;
+		this.hideCallback = null;
+		callback?.();
+		return this;
+	}
 }
 
 // Recording Setting fakes (Plan 13 Task 4): the settings tab is driven by REAL

@@ -634,6 +634,12 @@ export class ReadingModeBlockHost implements BlockHost {
 		this.entry = entry;
 	}
 
+	/** GH #249 (BlockHost): the view's unconsumed claim ticket is for the body the host knows now. `knownBody` moves only when a write has been spliced
+	 *  into the note, so a write still on its way does not count. */
+	ownWriteAwaitingRedraw(): boolean {
+		return this.knownBody !== null && this.entry !== null && this.registry !== null && this.registry.hasTicket(this.entry, this.knownBody);
+	}
+
 	get sourcePath(): string {
 		return this.ctx.sourcePath;
 	}

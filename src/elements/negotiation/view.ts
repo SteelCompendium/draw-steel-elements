@@ -75,6 +75,8 @@ export class NegotiationView extends ElementView<NegotiationData> {
 	 *  view with its root already out of the document, so this is all it has; a card that scrolled out of the page keeps no claim on a later change. */
 	private atChange: FocusMemory | null = null;
 	private argument: ArgumentView | null = null;
+	/** GH #249 — the options menu while it is open. */
+	private optionsMenu: Menu | null = null;
 
 	constructor(cx: RenderContext) {
 		super(cx);
@@ -107,6 +109,15 @@ export class NegotiationView extends ElementView<NegotiationData> {
 				owner: this.cx.plugin,
 			});
 		});
+	}
+
+	/** GH #249 — the options menu is outside the card and its items act on THIS view: close it when the card is unloaded (an outside edit redrew it, the note
+	 *  was closed), so nothing is chosen for numbers that are gone. Not when this view's own save is what redraws the card (Live Preview): both items still work
+	 *  then. An `unload()` override rather than a register() callback, so the host is asked before any of the teardown: flushPersist() writes an edit still in
+	 *  its debounce, and that write must not read as the save being redrawn. */
+	unload(): void {
+		if (!this.cx.host.ownWriteAwaitingRedraw?.()) this.optionsMenu?.hide();
+		super.unload();
 	}
 
 	private focusNow(): FocusMemory | null {
@@ -265,6 +276,10 @@ export class NegotiationView extends ElementView<NegotiationData> {
 					// focus was on the page or elsewhere, and a Reset then pulls nothing in.
 					const focusAtOpen = captureControlFocus(this.rootEl);
 					const m = new Menu();
+					this.optionsMenu = m;
+					m.onHide(() => {
+						if (this.optionsMenu === m) this.optionsMenu = null; // GH #249
+					});
 					m.addItem((item) => {
 						item
 							.setTitle('Reset negotiation')
@@ -314,14 +329,15 @@ export class NegotiationView extends ElementView<NegotiationData> {
 	 *  SC-639: the rebuild throws away the node a keyboard user opened the menu from. `focusAtOpen` says focus was inside the card when the menu opened
 	 *  (null: it was not, and nothing is pulled in); it goes to the NEW card's options button, the control the user came from, whichever control of
 	 *  the card held it (a mouse press on the button moves no focus, so a seal can be the one). Handed back BEFORE persist(): in Live Preview the write
-	 *  redraws the widget, and the SC-602 carry hands on whatever holds focus at that moment. */
+	 *  redraws the widget, and the SC-602 carry hands on whatever holds focus at that moment.
+	 *
+	 *  GH #249: "reset" is said only once the note has it. A write that is dropped has the host's own "not saved" Notice. */
 	private async resetNegotiation(focusAtOpen: ControlFocus | null): Promise<void> {
-		new Notice('Negotiation reset to initial state');
 		this.model.resetData();
 		try {
 			await this.update(this.model);
 			if (focusAtOpen) restoreControlFocus(this.rootEl, { family: RESET_LANDING, nth: 0, ring: focusAtOpen.ring }, {}, NEGOTIATION_FOCUS_FALLBACKS);
-			await this.persist();
+			if (await this.persist()) new Notice('Negotiation reset to initial state');
 		} catch (error) {
 			console.error('Draw Steel Elements: negotiation reset failed', error);
 		}

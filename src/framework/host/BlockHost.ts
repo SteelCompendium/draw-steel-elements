@@ -145,6 +145,12 @@ export interface BlockHost {
 	 * own Notice on a false result (the form editor) skips it when this is true: one Notice per attempt.
 	 */
 	readonly lastWriteReported?: boolean;
+	/**
+	 * GH #249 — optional, read-only: true while the block body this host now holds is one its view wrote recently and no rebuild has been handed that
+	 * view for it. At a view's unload that means the redraw is the view's own save (Live Preview draws a new view after one), not an outside change.
+	 * False while an own write is only waiting or in flight. Only the Reading-view host implements it; without it, an unload is never the own save.
+	 */
+	ownWriteAwaitingRedraw?(): boolean;
 	/** Best-effort stable key for session state (F1 §4.3). Never used for document state. */
 	blockKey(): string;
 	/**

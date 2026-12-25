@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **A negotiation's options menu no longer says it reset when it did not** (#249).
+  Before: if the note changed from outside (another pane or Sync) while the ⋮ menu was open, the card redrew but the menu stayed. Reset negotiation then showed "Negotiation reset to initial state" and changed nothing.
+  Now: the menu closes when its card is replaced, so open it again on the new card. The notice appears only once the reset is saved, a moment after you choose it. In Live Preview, the card saving your own change leaves the menu open.
+
 - [FIX] **A montage with a round number typed out of range can be reopened and reads sensibly** (#246).
   Before: with `current_round: 99` on a 2-round montage, Reopen did nothing you could see. `rounds: -1` or `2.5` showed "-1 rounds used" or "2.5 rounds used", and `rounds: 0` with `current_round: 0` showed "Round 0 / 0".
   Now: `rounds` is read as a whole number of 0 or more (2.5 is 2) and `current_round` as a round from 1 to one past the last, so Reopen always gives you a live round. Your note keeps what you typed until the montage changes it.

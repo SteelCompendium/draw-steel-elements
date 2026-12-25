@@ -150,6 +150,11 @@ export class ViewRegistry extends Component {
 		return ticket;
 	}
 
+	/** GH #249: whether this entry holds a ticket for `body` that is still within CLAIM_WINDOW_MS. Consumes nothing. */
+	hasTicket(entry: ViewRegistryEntry, body: string): boolean {
+		return findLastMatchingTicketIndex(entry.tickets, this.now(), normalizeBody(body)) >= 0;
+	}
+
 	/**
 	 * SC-340 Task 4 review (carried fix): a write that changes nothing on disk ('abort',
 	 * 'miss', or a spliced body identical to what was already there) causes no rebuild, so
