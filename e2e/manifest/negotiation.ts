@@ -29,8 +29,8 @@ export default surface('negotiation', {
 		//    id (`MenuItem.dom`) and is clicked. Focus never moves onto a menu item (it stays on the options button while the
 		//    menu's own Scope takes ArrowDown and Enter), so a key for one is `dse.aimedAt('negotiation.menu.reset')` or
 		//    `dse.aimedAt('negotiation.menu.reset-argument')`, as Escape is for the modal X.
-		'negotiation.menu': c(['click', 'press:Enter', 'press:Space'], ['R01', 'R02', 'R06', 'R07', 'R08', 'R10']),
-		'negotiation.menu.reset': c(['click', 'press:Enter'], ['R01', 'R02', 'R03', 'R05']),
+		'negotiation.menu': c(['click', 'press:Enter', 'press:Space'], ['R01', 'R02', 'R06', 'R07', 'R08', 'R10', 'O20', 'O21']),
+		'negotiation.menu.reset': c(['click', 'press:Enter'], ['R01', 'R02', 'R03', 'R05', 'O20', 'O21', 'O22', 'L10']),
 		'negotiation.menu.reset-argument': c(['click', 'press:Enter'], ['R09', 'R10']),
 
 		// -- T. The two tabs ("Make an Argument", "Learn Motivation/Pitfall"). The tablist moves selection with the arrow
