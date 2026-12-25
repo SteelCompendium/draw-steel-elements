@@ -88,9 +88,12 @@ async function setup(note: string, options: Options = {}) {
 	// The write gate: while `holding`, a write waits before it reaches the note.
 	const real = app.vault.process.bind(app.vault);
 	let holding = false;
-	const held: Array<{ go: () => void; fail: () => void }> = [];
+	const held: Array<(refused: boolean) => void> = [];
 	app.vault.process = async (file, fn) => {
-		if (holding) await new Promise<void>((go, no) => held.push({ go, fail: () => no(new Error('disk refused')) }));
+		if (holding && (await new Promise<boolean>((go) => held.push(go)))) {
+			fn(app.vault.getContent(file.path)!); // the host has made its change to the text, and the disk then refuses it
+			throw new Error('disk refused');
+		}
 		return real(file, fn);
 	};
 
@@ -221,12 +224,13 @@ async function setup(note: string, options: Options = {}) {
 		hold: (): void => void (holding = true),
 		release: async (): Promise<void> => {
 			holding = false;
-			held.splice(0).forEach((h) => h.go());
+			held.splice(0).forEach((go) => go(false));
 			await settle();
 		},
+		/** The held writes fail: the disk refuses them. */
 		fail: async (): Promise<void> => {
 			holding = false;
-			held.splice(0).forEach((h) => h.fail());
+			held.splice(0).forEach((go) => go(true));
 			await settle();
 		},
 		writes: (): number => app.vault.modifyCalls.length,
@@ -584,6 +588,38 @@ describe('GH #367 rules 10 and 16: when there is no hand-over', () => {
 		await t.settle();
 
 		expect([t.shown(a.els[0]), t.shown(redrawn.els[0])]).toEqual(['6', '5']);
+		await t.tick();
+		expect(t.values()).toEqual([6]);
+	});
+
+	test('the edited card is gone and the block is drawn in another pane: that pane shows the note', async () => {
+		const t = await setup(noteOf(counter(5)));
+		const [a] = await t.paint(t.container, 'doc-A');
+		const other = t.pane();
+		t.hold();
+		t.click(a.els[0]);
+		await t.tick(); // the write is on its way
+		a.box.remove();
+		t.unload(a); // pane A is closed
+		const b = await t.draw(0, other, 'doc-B');
+		other.appendChild(b.box);
+		await t.settle();
+
+		expect(t.shown(b.els[0])).toBe('5');
+		await t.release();
+		expect(t.values()).toEqual([6]);
+	});
+
+	test('a second copy of the block is drawn while the edited card is still on it: the card stays where it is', async () => {
+		const t = await setup(noteOf(counter(5)));
+		const [a] = await t.paint();
+		const card = a.els[0].firstElementChild;
+		t.click(a.els[0]);
+		const copy = await t.draw(0);
+		await t.settle();
+
+		expect(a.els[0].firstElementChild).toBe(card);
+		expect([t.shown(a.els[0]), t.shown(copy.els[0])]).toEqual(['6', '5']);
 		await t.tick();
 		expect(t.values()).toEqual([6]);
 	});
