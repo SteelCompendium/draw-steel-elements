@@ -89,39 +89,50 @@ export function createFailShots({ capture, gate, keep = KEEP_SHOTS, timeoutMs = 
 		return png;
 	}
 
+	/** The newest picture this text reports again: it wraps one of the picture's texts, or repeats one a level up. */
+	function reportedAgain(text, level) {
+		for (let i = shots.length - 1; i >= 0; i--) {
+			for (const [said, at] of shots[i].texts) {
+				if (!quotes(text, said)) continue;
+				// The very same words NOT one level up are a new failure (the next cell). A check that repeats a text already
+				// on the scenario's list is the final assertion of a list with one entry.
+				if (said !== text || level > at || (level === 0 && at === 2)) return shots[i];
+			}
+		}
+		return undefined;
+	}
+	const say = (shot, text, level) => shot.texts.set(text, Math.max(level, shot.texts.get(text) ?? 0));
+
 	return {
-		/** A check failed with this text. Returns its picture record, or null when none is kept. */
-		failed(message, { fromList = false } = {}) {
+		/**
+		 * A check failed with this text. `level`: 0 the check itself, 1 the list of one cell, 2 the scenario's list (a
+		 * failure is reported again one level up). Returns its picture record, or null when none is kept.
+		 */
+		failed(message, { level = 0 } = {}) {
 			const text = String(message ?? '');
 			if (!text) return null;
-			// A text that quotes an earlier one is the same failure, reported again (a cell error put on the scenario's list).
-			let shot = shots.find((s) => s.texts.some((x) => quotes(text, x)));
-			// The very same words from a NEW check, after the page was driven again: the earlier one was swallowed.
-			if (shot && !fromList && !shot.listed && shot.texts[0] === text && shot.sentAt !== gate.sent) {
-				shots.splice(shots.indexOf(shot), 1);
-				shot = undefined;
-			}
+			let shot = reportedAgain(text, level);
 			// No command sent since the last picture: it already shows this failure.
 			const last = shots[shots.length - 1];
-			if (!shot && last && last.sentAt === gate.sent) {
-				shot = last;
-				shot.texts.push(text);
-			}
+			if (!shot && last && last.sentAt === gate.sent) shot = last;
 			if (!shot) {
+				// An earlier picture of the very same check that no list ever reported: that check was swallowed.
+				const swallowed = shots.findIndex((s) => s.texts.size === 1 && s.texts.get(text) === 0);
+				if (swallowed >= 0) shots.splice(swallowed, 1);
 				if (shots.length >= keep) return null;
-				shot = { texts: [text], sentAt: gate.sent, listed: false, png: take(text) };
+				shot = { texts: new Map(), sentAt: gate.sent, png: take(text) };
 				shots.push(shot);
 			}
-			if (fromList) shot.listed = true;
+			say(shot, text, level);
 			return shot;
 		},
-		/** One more text of the failure `shot` already shows. */
+		/** One more text of the one-cell failure `shot` already shows. */
 		also(shot, message) {
-			shot.texts.push(String(message));
+			say(shot, String(message), 1);
 		},
 		/** The pictures of the failures the final error quotes, first failure first. */
 		pick(finalMessage) {
-			return shots.filter((s) => s.texts.some((x) => quotes(String(finalMessage), x)));
+			return shots.filter((s) => [...s.texts.keys()].some((x) => quotes(String(finalMessage), x)));
 		},
 	};
 }
@@ -140,7 +151,7 @@ export function createFailList(recorder, { oneCell = false } = {}) {
 				const r = recorder();
 				if (!r) continue;
 				if (oneCell && cell) r.also(cell, item);
-				else cell = r.failed(item, { fromList: true });
+				else cell = r.failed(item, { level: oneCell ? 1 : 2 });
 			}
 			return Array.prototype.push.apply(list, items);
 		},

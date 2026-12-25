@@ -142,12 +142,53 @@ describe('GitHub #324: which pictures are kept and picked', () => {
 		).toEqual({ captures: 1, picked: 1 });
 	});
 
+	it('gives the next cell its own picture when it fails with the very same words', () => {
+		expect(
+			run(`
+				const s = setup();
+				const problems = m.createFailList(() => s.rec);
+				const cell = async (label, fail) => {
+					await s.drive(label);
+					const bad = m.createFailList(() => s.rec, { oneCell: true });
+					fail(bad);
+					await s.release();
+					problems.push(label + ': ' + bad.join('; '));
+				};
+				const judged = (bad) => bad.push('Grabbed is left');
+				const timedOut = (bad) => { s.rec.failed('no preview card'); bad.push('error: no preview card'); };
+				await cell('rv', judged);
+				await cell('lp', judged);
+				await cell('rv hover', timedOut);
+				await cell('lp hover', timedOut);
+				s.rec.failed(problems.join(' | '));
+				return { captures: s.captures(), picked: await s.names(s.rec.pick(problems.join(' | '))) };
+			`),
+		).toEqual({ captures: 4, picked: ['png1', 'png2', 'png3', 'png4'] });
+	});
+
+	it('takes no second picture for a final assertion that is just the one listed text', () => {
+		expect(
+			run(`
+				const s = setup();
+				const fails = m.createFailList(() => s.rec);
+				s.rec.failed('phase a: moved');
+				await s.release();
+				await s.drive('cleanup');
+				fails.push('phase a: moved');
+				await s.drive('more cleanup');
+				s.rec.failed(fails.join(' | '));
+				return { captures: s.captures(), picked: await s.names(s.rec.pick(fails.join(' | '))) };
+			`),
+		).toEqual({ captures: 1, picked: ['png1'] });
+	});
+
 	it('joins a further failure to the last picture when no command was sent since', () => {
 		expect(
 			run(`
 				const s = setup();
-				s.rec.failed('first', { fromList: true });
-				s.rec.failed('second', { fromList: true });
+				const problems = m.createFailList(() => s.rec);
+				problems.push('first');
+				problems.push('second');
 				await s.release();
 				return { captures: s.captures(), picked: await s.names(s.rec.pick('second')) };
 			`),
