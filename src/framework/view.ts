@@ -89,6 +89,8 @@ export abstract class ElementView<M> extends Component {
 	private persistWaiters: Array<(ok: boolean) => void> = [];
 	/** Writes handed to host.replaceSource that have not settled yet (hasPendingWrite). */
 	private persistInFlight = 0;
+	/** GH #367: the body of the write started last (`unsavedBody` while it is in flight). */
+	private lastWritten: string | null = null;
 	/** The same writes as `persistInFlight`, as promises that resolve to the write's result (SC-519). */
 	private readonly writesInFlight = new Set<Promise<boolean>>();
 	/** SC-519: a form open is waiting for this view's write (a second request must not queue another). */
@@ -317,6 +319,12 @@ export abstract class ElementView<M> extends Component {
 		return this.persistScheduled || this.persistInFlight > 0;
 	}
 
+	/** GH #367: the block body with every edit of this view that is not settled on disk (waiting out its debounce, or being written); null when all are. */
+	unsavedBody(): string | null {
+		if (this.persistScheduled) return this.serialize!(this.model);
+		return this.persistInFlight > 0 ? this.lastWritten : null;
+	}
+
 	/**
 	 * SC-544: start the write of an edit that is waiting out its debounce NOW (no-op when nothing waits). A host calls it, through
 	 * ViewRegistry.flushPendingWrites, on every other view of the note just before it writes the note itself: that write makes Obsidian
@@ -446,6 +454,7 @@ export abstract class ElementView<M> extends Component {
 		// persist() only ever sets persistScheduled after confirming this.serialize is
 		// set, so it is guaranteed defined here.
 		const yaml = this.serialize!(this.model);
+		this.lastWritten = yaml;
 		this.persistInFlight++;
 		let settled = false;
 		const settle = (): void => {

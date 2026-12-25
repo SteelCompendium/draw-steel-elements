@@ -17,7 +17,7 @@
 import type { Plugin, MarkdownPostProcessorContext } from 'obsidian';
 import type { ElementRegistry } from './registry';
 import type { ElementPipeline } from './pipeline';
-import { ReadingModeBlockHost } from './host/ReadingModeBlockHost';
+import { ReadingModeBlockHost, drawnAt } from './host/ReadingModeBlockHost';
 import { registerHoverLinks } from './host/hoverLinks';
 import { PreviewScrollPin } from './host/previewScrollPin';
 import { LivePreviewScrollHold } from './host/livePreviewScrollHold';
@@ -79,6 +79,7 @@ export function registerFrameworkElements(
 	const registry = plugin.addChild(new ViewRegistry({ enabled: options.viewAdoption ?? false }));
 	// SC-481: redraws an element Obsidian reused for the next identical block (see remountReused.ts).
 	const remounter = new ReusedElementRemounter(plugin, framework, scrollPin, registry);
+	registry.redraw = (el, ctx, alias) => remounter.redraw(el, ctx, alias); // GH #367
 	// SC-545: after a plugin off/on, Live Preview keeps its callout and embed widgets with the OLD instance's cards (no processor runs for
 	// them, and their view is unloaded). The old instance left each card's context on its element (ViewRegistry.onunload); draw them
 	// again once the layout is ready, then rebuild any note that still holds an undrawn or unowned block (replugRemount.ts).
@@ -128,7 +129,7 @@ export function registerFrameworkElements(
 				alias,
 				(source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext) => {
 					// SC-340 §6.2: a rebuild caused by one of OUR writes adopts the live view.
-					const claimed = registry.claim(ctx.docId, ctx.sourcePath, source);
+					const claimed = registry.claim(ctx.docId, ctx.sourcePath, source, () => drawnAt(ctx, el, alias));
 					if (claimed) {
 						// SC-481: where the writer's view was drawn, read before adoption re-points its host.
 						const vacated = claimed.host.remountTarget();
@@ -154,6 +155,7 @@ export function registerFrameworkElements(
 					const host = new ReadingModeBlockHost(plugin, el, ctx, alias, scrollPin, registry);
 					// SC-343: the durable identity starts from the body this view is built from.
 					host.setMountedBody(source);
+				if (registry.adoptEdit(host)) return remounter.reconcile(ctx.sourcePath); // GH #367
 					// SC-481: a claim that missed (adoption off, an edit form's Save, a twin) can leave the writer's view in the
 					// element Obsidian reused for the twin; redraw it from the twin's own block.
 					return Promise.all([framework.pipeline.run(def, source, host), remounter.reconcile(ctx.sourcePath)]).then(() => undefined);

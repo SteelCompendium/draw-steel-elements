@@ -686,7 +686,8 @@ describe('SC-596: a card write in an embed or hover preview that cannot be pinne
 		expect(await cardWrite(host, 6)).toBe(true);
 		// the window is still the one drawn before the + (5); the second + comes now
 		host.notePersistIntent();
-		expect((host as unknown as { pendingPin: unknown }).pendingPin).toBeNull(); // no own fence in the stale window, not embedded: no pin
+		// #367: the stale window cannot place it, the first +'s own write can: the pin is where that write landed
+		expect((host as unknown as { pendingPin: unknown }).pendingPin).toEqual({ text: note(6).join('\n'), lineStart: 5 });
 		await settle();
 		section.current = win(6); // the redraw: the window is fresh by the time the debounced write runs
 		expect(await host.replaceSource(bodyOf(7), { fromView: true })).toBe(true);

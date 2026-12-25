@@ -490,6 +490,30 @@ export interface DrawnPosition {
 	body: string;
 }
 
+/** GH #367: where the element of a code-block processor call is drawn, when its context can tell (a Live Preview callout's cannot). */
+export function drawnAt(ctx: MarkdownPostProcessorContext, el: HTMLElement, alias: string): DrawnPosition | null {
+	const section = ctx.getSectionInfo(el);
+	const own = section && fenceOnElement(ctx, el, alias, splitLines, section);
+	return own ? { text: section.text, language: alias, lineStart: own.lineStart, lineEnd: own.lineEnd, body: own.body } : null;
+}
+
+/** GH #367: the note as a write left it, and the block it wrote. */
+interface Landed {
+	text: string;
+	lineStart: number;
+}
+
+/** GH #367: a write of a block that a section may not show yet. `result`: where it landed, null when it did not, undefined while it is on its way. */
+interface BeforeWrite {
+	landed: Promise<Landed | null>;
+	result: Landed | null | undefined;
+	/** Made by the view this card took the edits over from. */
+	taken: boolean;
+}
+
+/** The copy of the note a card belongs to: the innermost embed around it, else its pane or hover preview. */
+const scopeOf = (el: Element): Element | null => el.closest('.internal-embed, .markdown-embed') ?? el.closest('.workspace-leaf') ?? el.closest('.popover');
+
 export class ReadingModeBlockHost implements BlockHost {
 	readonly mode: RenderMode = 'reading';
 	private el: HTMLElement;
@@ -543,6 +567,17 @@ export class ReadingModeBlockHost implements BlockHost {
 
 	/** SC-340: this host's registry entry (set by ViewRegistry.own). */
 	private entry: ViewRegistryEntry | null = null;
+	/**
+	 * GH #367, about edits the drawn section does not show yet.
+	 * `edited`: where the card was drawn when its unsaved edits began (or when it took them over), and the pane or embed it is in.
+	 * `replaced`: the bodies this block had before the writes of those edits; a section drawn from a note without them still holds one of them.
+	 * `before`: the last write of this block by this host (or, `taken`, by the view whose edits this card took over), until a section shows it:
+	 * the note as that write left it, or null when it did not land. A later edit is placed from there, not from the section behind it.
+	 */
+	private edited: (DrawnPosition & { scope: Element | null; inEditor: boolean }) | null = null;
+	private replaced: string[] = [];
+	private before: BeforeWrite | null = null;
+	private lastLanded: Landed | null = null;
 	/** SC-340 fix round 1 (Important-1): true once the CURRENT render child has unloaded,
 	 *  even before a view exists to release — see onRenderChildUnload / makeRenderChild. */
 	private _renderChildGone = false;
@@ -637,6 +672,7 @@ export class ReadingModeBlockHost implements BlockHost {
 	/** GH #249 (BlockHost): the view's unconsumed claim ticket is for the body the host knows now. `knownBody` moves only when a write has been spliced
 	 *  into the note, so a write still on its way does not count. */
 	ownWriteAwaitingRedraw(): boolean {
+		if (this.takenOverBody !== null) return false; // GH #367: still only on its way
 		return this.knownBody !== null && this.entry !== null && this.registry !== null && this.registry.hasTicket(this.entry, this.knownBody);
 	}
 
@@ -658,6 +694,148 @@ export class ReadingModeBlockHost implements BlockHost {
 		this.renderChild = this.makeRenderChild(el, ctx);
 		this.readSection();
 		this.snapshotDrawn(true); // SC-607: drawn again
+		const now = this.settleSection();
+		if (now && this.edited && this.isOwnBody(now.body)) this.edited = { ...this.edited, ...now };
+	}
+
+	// -- GH #367: an edit outlives the card it was made on ------------------------------
+
+	/** Is `body` what this host knows its block holds, or what it held before a write of this host's that a drawn section may not show yet? */
+	private isOwnBody(body: string): boolean {
+		const wanted = normalizeBody(body);
+		return (this.knownBody !== null && normalizeBody(this.knownBody) === wanted) || this.replaced.some((b) => normalizeBody(b) === wanted);
+	}
+
+	/** Where the block is drawn now. A section that shows this host's last write, once that has settled, ends the record of it: nothing is behind it any more. */
+	private settleSection(): DrawnPosition | null {
+		const now = this.drawnPosition();
+		// After a write that did not land, what this host knows is what an identical twin holds too: only its own block's section counts then.
+		if (now && this.showsKnown(now) && this.before?.result !== undefined && (this.before.result !== null || this.isOnEditedBlock())) {
+			this.replaced = [];
+			this.before = null;
+			this.lastLanded = null;
+		}
+		return now;
+	}
+
+	private showsKnown(position: DrawnPosition): boolean {
+		return this.knownBody !== null && normalizeBody(position.body) === normalizeBody(this.knownBody);
+	}
+
+	/**
+	 * Called at the first edit after everything was settled on disk: where the block is. Its section says so when it shows what this host knows. Behind a
+	 * write of this block it can be an identical twin's by now (Obsidian moved the element), so the note as that write left it says it instead.
+	 */
+	private noteEdited(): void {
+		const now = this.settleSection();
+		if (this.before?.result === null && !this.isOnEditedBlock()) return; // the card still shows edits of a block it is not on: they stay that block's
+		const el = this.containerEl;
+		const landed = this.before?.result;
+		const fence = landed && this.fenceAt(landed.text, landed.lineStart);
+		const at = now && this.showsKnown(now) ? now : fence ? { text: landed.text, language: this.alias, ...fence } : null;
+		if (at) this.edited = { ...at, scope: scopeOf(el), inEditor: el.closest('.cm-content') !== null };
+		else if (!this.before) this.edited = null;
+	}
+
+	/**
+	 * Is the block drawn at `position` the one this host's unsaved edits are of? By place, never by its text alone: the note as it was when the edits
+	 * began, with nothing but this host's own writes applied, must map onto it, by the rule that places the write itself (`mapLine`, and among identical
+	 * twins `placedUniquely`).
+	 */
+	isEditedBlock(position: DrawnPosition): boolean {
+		const from = this.edited;
+		if (!from || position.language !== this.alias || !this.isOwnBody(position.body)) return false;
+		const text = replaceFenceBlock(from.text, from.lineStart, from.lineEnd, position.body);
+		if (text === null || mapLine(text, position.text, from.lineStart) !== position.lineStart) return false;
+		const language = this.knownLanguage ?? this.alias;
+		if (countByBody(text, language, position.body) < 2 && countByBody(position.text, language, position.body) < 2) return true;
+		return this.placedUniquely(position.text, { text, lineStart: from.lineStart }, position.lineStart);
+	}
+
+	/** Does the block at `position` read the same as another one, and is it not the one this host's edits are of? (A body the note holds once needs no place.) */
+	isTwin(position: DrawnPosition): boolean {
+		return this.edited !== null && countByBody(position.text, this.knownLanguage ?? this.alias, position.body) > 1 && !this.isEditedBlock(position);
+	}
+
+	/** Is this card still drawn, on the block at `position`? */
+	isOnOwnBlock(position: DrawnPosition): boolean {
+		return this.containerEl.isConnected && this.drawnPosition()?.lineStart === position.lineStart;
+	}
+
+	/** Is this card still drawn on the block its unsaved edits are of? True when the edits have no known place. */
+	isOnEditedBlock(): boolean {
+		if (!this.edited) return true;
+		const now = this.containerEl.isConnected ? this.drawnPosition() : null;
+		return now !== null && this.isEditedBlock(now);
+	}
+
+	/** Is `other` in the pane or embed the unsaved edits were made in? A Live Preview widget has a document id of its own, so there the element says it. */
+	sharesPaneWith(other: ReadingModeBlockHost): boolean {
+		if (other.docId === this.docId) return true;
+		const el = other.containerEl;
+		return this.edited !== null && this.edited.inEditor && el.isConnected && el.closest('.cm-content') !== null && scopeOf(el) === this.edited.scope;
+	}
+
+	/**
+	 * This card was mounted with `body`, the edits of `from`'s view that the drawn section (`position`) does not show. `from`'s view writes them, not this
+	 * card; `settled` is that write. This host then counts as the one that wrote: the redraw of that write is its own. If the write does not land, the
+	 * note still holds the body the section shows: a later edit made here goes over that one (and carries the lost edits with it), and a card without one
+	 * is drawn again from the note.
+	 */
+	continueFrom(from: ReadingModeBlockHost, body: string, position: DrawnPosition, settled: Promise<boolean>): void {
+		const el = this.containerEl;
+		this.replaced = [...from.replaced, ...(from.knownBody === null ? [] : [from.knownBody]), position.body];
+		this.knownBody = body;
+		this.knownLanguage ??= this.alias;
+		this.lastWriteLine = position.lineStart;
+		this.edited = { ...position, scope: scopeOf(el), inEditor: el.closest('.cm-content') !== null };
+		const landed = settled.then((ok) => (ok ? from.lastLanded : null));
+		const before: BeforeWrite = { landed, result: undefined, taken: true };
+		this.before = before;
+		void landed.then((at) => {
+			before.result = at;
+			if (at === null) {
+				this.knownBody = position.body;
+				this.replaced = [];
+				this.lostEdit = true;
+			}
+			this.dropLostEdit();
+		});
+	}
+
+	/**
+	 * The body of the block this card is on now, when its last write did not land and that block is another one than the edit's (an outside edit removed or
+	 * changed the block, and Obsidian moved the element to an identical twin): the card shows the twin with edits it never had. Null otherwise.
+	 */
+	twinBehindLostEdit(): string | null {
+		if (this.before?.result !== null || !this.edited || !this.containerEl.isConnected) return null;
+		const now = this.drawnPosition();
+		return now && !this.isEditedBlock(now) ? now.body : null;
+	}
+
+	/** Draw that twin. Asked when the write is refused; a card moved only after that is found by `ReusedElementRemounter.reconcile`. */
+	private leaveTwin(): void {
+		if (!this.entry || this.entry.released || (this.entry.view as { hasPendingWrite?: () => boolean }).hasPendingWrite?.()) return;
+		if (this.twinBehindLostEdit() === null) return;
+		this.registry?.release(this.entry, 'edit-not-saved');
+		this.registry?.redraw?.(this.el, this.ctx, this.alias);
+	}
+
+	/** The edits this card took over did not reach the note. */
+	lostEdit = false;
+
+	/** Draw the card again from the note when the edits it took over did not reach it (asked at that moment, and once the card has its view). */
+	dropLostEdit(): void {
+		if (!this.lostEdit || !this.entry || this.entry.released) return;
+		this.lostEdit = false;
+		if ((this.entry.view as { hasPendingWrite?: () => boolean }).hasPendingWrite?.()) return;
+		this.registry?.release(this.entry, 'edit-not-saved');
+		this.registry?.redraw?.(this.el, this.ctx, this.alias);
+	}
+
+	/** Has this card taken over edits that are not on disk yet? The body it was mounted with (the write of it is this card's own for `claim`). */
+	get takenOverBody(): string | null {
+		return this.before?.taken === true && this.before.result === undefined ? this.knownBody : null;
 	}
 
 	/**
@@ -726,7 +904,19 @@ export class ReadingModeBlockHost implements BlockHost {
 		section: { lineStart: number; lineEnd: number },
 	): { lineStart: number; lineEnd: number; language: string } | null {
 		const open = parseOpenFence(text, section.lineStart);
-		if (open && open.prefix === '') return { lineStart: section.lineStart, lineEnd: section.lineEnd, language: open.language };
+		// (GH #367: a bare fence line is no opening of this block. A Live Preview widget that is gone still answers with its old line numbers, and after lines
+		// were added above, that line can be the end of the block before.)
+		if (open && open.prefix === '' && open.language !== '') return { lineStart: section.lineStart, lineEnd: section.lineEnd, language: open.language };
+		// (In an embed or hover preview `takePin` has its own rule for that window: SC-584 r7.)
+		if (this.replaced.length > 0 && (this.before?.taken || this.containerEl.closest('.markdown-embed, .internal-embed') === null)) {
+			// GH #367: the section can be behind this host's own write, and then the only block holding the body it knows can be the identical twin
+			// beside it (both counted up once). The block's place in the callout says which one it is, while that one holds a body of this block's.
+			const lines = splitLines(text);
+			const own = locateInSectionLines(lines, section, this.alias, null, this.domOrdinal(), null);
+			if (own !== null && own !== 'ambiguous' && this.isOwnBody(blockBodyLines(lines, own.lineStart, own.lineEnd).join('\n'))) {
+				return { ...own, language: parseOpenFence(text, own.lineStart)?.language ?? this.alias };
+			}
+		}
 		const found = locateInSection(text, section, this.alias, this.knownBody, this.domOrdinal(), this.knownLineStart);
 		if (found === null || found === 'ambiguous') return null;
 		return { ...found, language: parseOpenFence(text, found.lineStart)?.language ?? this.alias };
@@ -806,6 +996,8 @@ export class ReadingModeBlockHost implements BlockHost {
 		// through that pin: another block's write, an outside edit or typing in the note can make Obsidian redraw the identical
 		// blocks meanwhile and hand this card's element to a twin, and the write would follow the element (SC-549). Later intents of
 		// the round do not re-pin: they come after such a redraw may have happened.
+		const tracked = this.entry?.view as { hasPendingWrite?: () => boolean } | undefined;
+		if (tracked?.hasPendingWrite?.() === false) this.noteEdited(); // GH #367
 		const pin = this.takePin();
 		if (pin && !this.pendingPin) this.pendingPin = pin;
 	}
@@ -950,6 +1142,40 @@ export class ReadingModeBlockHost implements BlockHost {
 	 * `rebaseCardPin` (the link, never a search for the body); one that cannot be pinned at all is a refusing pin (`refusingPins`).
 	 */
 	private takePin(): BlockPin | null {
+		if (this.before) this.settleSection();
+		const before = this.before;
+		let drawn = this.takePinFromSection();
+		// GH #367: the section is behind a write of this block. The pin is where that write lands; if it does not land, the section's own. A card in an
+		// embed or hover preview keeps SC-584's rule for its own write once that has landed (`lastWrite`, the link).
+		if (!before) return drawn;
+		const embedded = this.containerEl.closest('.markdown-embed, .internal-embed') !== null;
+		if (before.result !== undefined) {
+			if (embedded && !before.taken && before.result) return drawn;
+			if (!before.result && this.isOnEditedBlock()) return drawn;
+			if (before.result) return embedded ? this.strictIfPart({ ...before.result }) : { ...before.result };
+		}
+		// The section places it only while the element is on the edits' own block. On an identical twin (Obsidian moved the element) it would write this
+		// block's edits into the twin: no place then, and the write is refused.
+		if (!this.isOnEditedBlock()) drawn = null;
+		const pin = { text: '', lineStart: -1 };
+		partialPins.add(pin);
+		pinRebased.set(
+			pin,
+			before.landed.then(async (landed) => {
+				const from = landed ?? drawn;
+				if (!from) return;
+				if (!landed) await pinRebased.get(from);
+				pin.text = from.text;
+				pin.lineStart = from.lineStart;
+				if (landed || !partialPins.has(from)) partialPins.delete(pin);
+				if (landed && embedded) this.strictIfPart(pin);
+				else if (!landed && strictPins.has(from)) strictPins.add(pin);
+			}),
+		);
+		return pin;
+	}
+
+	private takePinFromSection(): BlockPin | null {
 		const section = this.readSection();
 		const embedded = this.containerEl.closest('.markdown-embed, .internal-embed') !== null;
 		if (!section) return embedded ? this.refusingPin() : null;
@@ -1351,7 +1577,35 @@ export class ReadingModeBlockHost implements BlockHost {
 		return countByBody(content, this.knownLanguage, other.body) === 0;
 	}
 
-	async replaceSource(newSource: string, options?: BlockWriteOptions): Promise<boolean> {
+	replaceSource(newSource: string, options?: BlockWriteOptions): Promise<boolean> {
+		if (options?.fromView !== true) return this.writeBlock(newSource, options);
+		// GH #367: `result` is set before the caller hears of the write, so an edit or a form right after it sees a settled one.
+		const before: BeforeWrite = { landed: Promise.resolve(null), result: undefined, taken: false };
+		const writing = this.writeBlock(newSource, options).then(
+			(ok) => {
+				before.result = ok ? this.lastLanded : null;
+				return ok;
+			},
+			(error: unknown) => {
+				before.result = null;
+				// The disk refused it: the note still holds the body this write was to replace. A later edit goes over that one and carries this one with it
+				// (known one write ahead of the disk, every later write of a card that stays was refused as "changed on disk first", SC-524).
+				if (this.knownBody === newSource && this.replaced.length > 0) this.knownBody = this.replaced.pop()!;
+				throw error;
+			},
+		);
+		before.landed = writing.then(
+			() => before.result ?? null,
+			() => null,
+		);
+		this.before = before;
+		void before.landed.then((at) => {
+			if (at === null) window.setTimeout(() => this.leaveTwin(), 0); // once the view knows too
+		});
+		return writing;
+	}
+
+	private async writeBlock(newSource: string, options?: BlockWriteOptions): Promise<boolean> {
 		this.reported = false;
 		if (options?.pin) await pinRebased.get(options.pin); // SC-556: a section pin is rebased onto the whole note first (rebaseCardPin)
 		// SC-552: the view's own write is placed through the pin its round's first click took (a form's Save brings its own).
@@ -1457,6 +1711,8 @@ export class ReadingModeBlockHost implements BlockHost {
 				// content the first call just wrote, sending the second write down the durable-
 				// locate path hunting for a body nobody has any more — a dropped write + a false
 				// Notice for two writes that both actually landed.
+				if (this.knownBody !== null) this.replaced.push(this.knownBody); // GH #367
+				this.lastLanded = { text: next, lineStart: target.lineStart };
 				this.knownBody = newSource;
 				this.lastWriteLine = target.lineStart; // SC-481
 				// SC-584: where this write put the block, in the note as it leaves (only a host drawn in an embed or hover preview needs it).

@@ -61,6 +61,7 @@ export class ReusedElementRemounter {
 			const host = new ReadingModeBlockHost(this.plugin, el, ctx, alias, this.scrollPin, this.registry);
 			// SC-343: the durable identity starts from the body this view is built from.
 			host.setMountedBody(body);
+			if (this.registry.adoptEdit(host)) return; // GH #367
 			await this.framework.pipeline.run(def, body, host);
 		} catch (error) {
 			console.error('Draw Steel Elements: redrawing a reused section failed.', error);
@@ -79,6 +80,23 @@ export class ReusedElementRemounter {
 		if (!fence) return Promise.resolve();
 		prevEl.replaceChildren();
 		return this.mount(prevEl, prevCtx, alias, fence.body);
+	}
+
+	/** GH #367: draw the block `el` is on now (its view is gone or moved away). Nothing when the element is on no block any more. */
+	redraw(el: HTMLElement, ctx: MarkdownPostProcessorContext, alias: string): void {
+		const now = el.isConnected ? new ReadingModeBlockHost(this.plugin, el, ctx, alias).drawnPosition() : null;
+		if (!now) return;
+		el.replaceChildren();
+		void this.mount(el, ctx, alias, now.body);
+	}
+
+	/**
+	 * GH #367: the body of the block `host`'s element is on, when that block's unsaved edits are another view's: Obsidian moved a card without edits onto
+	 * it, and the text is the same, so `reusedBlockBody` sees nothing. Drawn again, the block starts from the edits (`ViewRegistry.unsavedEdit`).
+	 */
+	private unsavedBlockBody(host: ReadingModeBlockHost): string | null {
+		const now = host.drawnPosition();
+		return now && !host.isEditedBlock(now) && this.registry.unsavedEdit(host, now) ? now.body : null;
 	}
 
 	/**
@@ -108,11 +126,12 @@ export class ReusedElementRemounter {
 				...newPassMemo(),
 			};
 		}
+		const stray = this.registry.hasStrayEdit(sourcePath); // GH #367
 		for (const entry of this.registry.liveEntries()) {
 			if (entry.released || entry.claiming) continue;
 			if (entry.host.sourcePath !== sourcePath) continue;
 			if (within && !within.dom.contains(entry.root)) continue;
-			const body = entry.host.reusedBlockBody(this.linesOf, scope);
+			const body = entry.host.reusedBlockBody(this.linesOf, scope) ?? entry.host.twinBehindLostEdit() ?? (stray ? this.unsavedBlockBody(entry.host) : null);
 			if (body === null) continue;
 			const { el, ctx, alias } = entry.host.remountTarget();
 			// Unloads the writer's view (its pending edit flushes first, through the body lookup that finds its own block).

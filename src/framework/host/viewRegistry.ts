@@ -13,10 +13,12 @@
 // section's code-block processor inside/just after it (B1, B2). The processor then asks
 // claim(docId, sourcePath, source) whether a live view wrote exactly this body.
 import { Component } from 'obsidian';
-import type { ReadingModeBlockHost } from './ReadingModeBlockHost';
+import type { MarkdownPostProcessorContext } from 'obsidian';
+import type { DrawnPosition, ReadingModeBlockHost } from './ReadingModeBlockHost';
 import { normalizeBody } from './ReadingModeBlockHost';
 import { stashForReplug } from './replugRemount';
 import { PressCarry } from './pressCarry';
+import { adoptView } from './adoptView';
 
 /** A write's claim ticket is valid this long (spec §6.2; the rebuild arrives ~5 ms after modify). */
 export const CLAIM_WINDOW_MS = 3000;
@@ -54,6 +56,15 @@ function findLastMatchingTicketIndex(tickets: Array<{ body: string; at: number }
 interface WriteTrackingView {
 	hasPendingWrite(): boolean;
 	flushPendingWrite(): void;
+	settlePendingWrite(): Promise<boolean>;
+	unsavedBody(): string | null;
+}
+const tracked = (entry: ViewRegistryEntry): Partial<WriteTrackingView> => entry.view as Partial<WriteTrackingView>;
+
+/** GH #367: an edit the next card of its block must start from: the view that made it, and the block body with that edit in it. */
+export interface UnsavedEdit {
+	entry: ViewRegistryEntry;
+	body: string;
 }
 
 export interface ViewRegistryStats {
@@ -72,6 +83,10 @@ export class ViewRegistry extends Component {
 	/** SC-544: set while `flushPendingWrites` runs, so a sibling's nested call returns at once (see there). */
 	private flushingPendingWrites = false;
 	private readonly now: () => number;
+	/** GH #367: released views whose last write has not settled yet, oldest first. */
+	private readonly leaving = new Set<ViewRegistryEntry>();
+	/** GH #367: draw the block an element is on now, in that element (`ReusedElementRemounter.redraw`; set by registerFrameworkElements). */
+	redraw: ((el: HTMLElement, ctx: MarkdownPostProcessorContext, alias: string) => void) | null = null;
 	/** GitHub #342 / #368: a mouse or Space press whose card is redrawn before it comes up (pressCarry.ts). */
 	readonly presses = new PressCarry(() => this.liveEntries());
 
@@ -130,6 +145,9 @@ export class ViewRegistry extends Component {
 		host.attachEntry(entry);
 		this.presses.watch(entry);
 		this.addChild(view);
+		// GH #367: a card that took over an edit: the write of it redraws the block for THIS card.
+		if (host.takenOverBody !== null) this.noteWrite(entry, host.takenOverBody);
+		if (host.lostEdit) host.dropLostEdit();
 		// SC-340 fix round 1 (Important-1): the host's render child can have unloaded WHILE
 		// this view was still being built (prepareModel's refs/validation await outlives the
 		// section it started under) — own() runs after that race is already lost, so check the
@@ -171,11 +189,12 @@ export class ViewRegistry extends Component {
 	 * SC-340 §6.2: the ONE live, unclaimed view in this rendered document (docId) and file
 	 * whose recent own write produced exactly `body`. Consumes that ticket and older ones.
 	 */
-	claim(docId: string, sourcePath: string, body: string): ViewRegistryEntry | null {
+	claim(docId: string, sourcePath: string, body: string, drawnAt: () => DrawnPosition | null = () => null): ViewRegistryEntry | null {
 		if (!this.enabled) return null;
 		const at = this.now();
 		const wanted = normalizeBody(body);
 		const hits: Array<{ entry: ViewRegistryEntry; index: number }> = [];
+		let position: DrawnPosition | null | undefined;
 		for (const entry of this.entries) {
 			if (entry.released || entry.claiming) continue;
 			if (!(entry.view as unknown as { _loaded: boolean })._loaded) continue;
@@ -190,6 +209,11 @@ export class ViewRegistry extends Component {
 			// adoption (including a coalesced A, B, A) always satisfies this — the ticket that
 			// matches is always the one that produced the view's current knownBody.
 			if (normalizeBody(entry.host.lastKnownBody ?? '') !== wanted) continue;
+			// GH #367: the section must be of the block this view wrote, not of an identical twin (two counters in one callout, both rebuilt, both now
+			// reading what this view wrote): the view would go on writing its own block from the twin's place, or take the place of the twin's own view.
+			// Where the section cannot tell, only a view without a newer edit is given it, as before.
+			position ??= drawnAt();
+			if (position ? entry.host.isTwin?.(position) : tracked(entry).hasPendingWrite?.()) continue;
 			// Fix round 1 (M-2): spec §6.2 — "the entry with the newest ticket wins". Tickets
 			// are oldest-first, so the LAST matching index is the newest matching ticket — a
 			// coalesced rebuild for writes A, B, A must match the SECOND A, not the first
@@ -243,6 +267,67 @@ export class ViewRegistry extends Component {
 		entry.claiming = false;
 	}
 
+	/**
+	 * GH #367: the edit, not settled on disk, of the block that is being drawn at `position` for `host` from a note without it. Another card's save (or
+	 * this block's own earlier one) made Obsidian draw the block again; the view that holds the edit was thrown away with its element, or left on an
+	 * identical twin's element. Null when no view of the same pane or embed holds one, or when the note cannot tell that it is the same block.
+	 */
+	unsavedEdit(host: ReadingModeBlockHost, position: DrawnPosition | null): UnsavedEdit | null {
+		if (!this.enabled || !position) return null;
+		let found: UnsavedEdit | null = null;
+		// Newest last: a card that took over an edit and then got one of its own comes after the view it took it from.
+		for (const entry of [...this.leaving, ...this.entries]) {
+			if (entry.host === host || entry.claiming || entry.host.sourcePath !== host.sourcePath) continue;
+			const body = tracked(entry).unsavedBody?.() ?? null;
+			if (body === null || normalizeBody(body) === normalizeBody(position.body)) continue;
+			if (!entry.host.isEditedBlock(position) || !entry.host.sharesPaneWith(host)) continue;
+			if (!entry.released && entry.host.isOnOwnBlock(position)) return null; // the view is still on the block: a second copy of it is being drawn
+			found = { entry, body };
+		}
+		return found;
+	}
+
+	/** GH #367: is there an edit of `sourcePath` whose view is gone, or drawn on another block than the edit's? (Usually asked of no view, or of one.) */
+	hasStrayEdit(sourcePath: string): boolean {
+		return [...this.leaving, ...this.entries].some((e) => e.host.sourcePath === sourcePath && tracked(e).hasPendingWrite?.() === true && (e.released || !e.host.isOnEditedBlock()));
+	}
+
+	/**
+	 * GH #367: a view with an unsaved edit of the block `host` was made for is still alive, but its element was dropped or handed to an identical twin:
+	 * move it here (SC-340's adoption), with its edit, its timer and its focus. The element it leaves is drawn again. True: nothing is left to build.
+	 */
+	adoptEdit(host: ReadingModeBlockHost): boolean {
+		const entry = this.unsavedEdit(host, host.drawnPosition())?.entry;
+		if (!entry || entry.released) return false;
+		const left = entry.host.remountTarget();
+		const { el, ctx } = host.remountTarget();
+		try {
+			adoptView(this, entry, el, ctx);
+		} catch (error) {
+			console.error('Draw Steel Elements: moving a card with an unsaved edit failed; rendering a fresh one.', error);
+			if (entry.root.parentElement === el) entry.root.remove();
+			this.release(entry, 'adopt-failed');
+			return false;
+		}
+		this.redraw?.(left.el, left.ctx, left.alias);
+		// Written now, not after the rest of its debounce: the redraw it caused is the moment the edit always was written (Obsidian threw the card away),
+		// and the section is behind the card until then, so an outside edit in between would cost the edit.
+		tracked(entry).flushPendingWrite?.();
+		return true;
+	}
+
+	/**
+	 * GH #367: `host`'s card, about to be built, takes over the unsaved edit of its block from a view that is gone (Live Preview throws the old card away
+	 * before it draws the new one): returns the body to build it from. That view is writing the edit already; this card never does.
+	 */
+	takeOverEdit(host: ReadingModeBlockHost): string | null {
+		const position = host.drawnPosition();
+		const edit = this.unsavedEdit(host, position);
+		if (!edit || !position || !edit.entry.released) return null;
+		host.continueFrom(edit.entry.host, edit.body, position, (edit.entry.view as unknown as WriteTrackingView).settlePendingWrite());
+		return edit.body;
+	}
+
 	/** SC-602: told of every release while the entry's root is still in place (livePreviewFocusCarry.ts). Must not throw. */
 	beforeRelease: ((entry: ViewRegistryEntry, reason: string) => void) | null = null;
 
@@ -260,6 +345,10 @@ export class ViewRegistry extends Component {
 		this.entries.delete(entry);
 		this.stats.releases++;
 		this.removeChild(entry.view);
+		if (tracked(entry).hasPendingWrite?.()) {
+			this.leaving.add(entry);
+			void tracked(entry).settlePendingWrite?.().then(() => this.leaving.delete(entry));
+		}
 	}
 
 	onunload(): void {
@@ -273,5 +362,6 @@ export class ViewRegistry extends Component {
 			entry.releasedBy = 'registry-unload';
 		}
 		this.entries.clear();
+		this.leaving.clear();
 	}
 }

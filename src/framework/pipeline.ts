@@ -552,12 +552,19 @@ export class ElementPipeline {
 			// catch below, which renders it via renderErrorCard exactly as the old inline
 			// early-return did (isValidationResult recognizes a raw ValidationResult however
 			// it arrives).
-			const prepared = await prepareModel(def, source, {
-				prefs,
-				refs: cx.refs,
-				validation,
-				sourcePath: host.sourcePath,
-			});
+			const prepare = (body: string): Promise<PreparedModel<M>> =>
+				prepareModel(def, body, { prefs, refs: cx.refs, validation, sourcePath: host.sourcePath });
+			let prepared = await prepare(source);
+			if (host instanceof ReadingModeBlockHost && host.registry) {
+				// GH #367: the block may have an edit that this redraw's note does not hold yet (another card's slow save): the card starts from it. Asked
+				// only now, after an await: the element is in the document by then, and a Live Preview one is placed through the document.
+				if (host.registry.adoptEdit(host)) {
+					root.remove();
+					return;
+				}
+				const edit = host.registry.takeOverEdit(host);
+				if (edit !== null) prepared = await prepare(edit);
+			}
 			const { model } = prepared;
 			// The reserved keys in force: those of the block as first read, until a sidebar refresh hands in newer ones (GH #251, below).
 			let reserved: ReservedKeys = prepared;
