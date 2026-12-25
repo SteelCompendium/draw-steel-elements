@@ -1,42 +1,43 @@
 // Plan 06 Task 2: initiative resolveRefs — bare-path `statblock` resolution on Framework v2.
 //
 // resolveInitiativeRefs(model, refs) reproduces the statblock handling Task 1's sync parse
-// split off the legacy async parseEncounterData, in three load-bearing phases:
-//   1. MERGE (EncounterData.ts:110-128 hero, :211-228 creature): resolve each string
+// split off the former async parseEncounterData (deleted in #358), in three load-bearing phases:
+//   1. MERGE: resolve each string
 //      `statblock` as a bare path (refs.resolveBarePath) and copy name / max_stamina
 //      (legacy `+` coercion) / image ONLY-IF-UNSET; the statblock string stays on the model;
 //      resolution errors re-throw the legacy "Failed to resolve … multiple instances …" hint.
 //   2. VALIDATE ALL entries (ref-bearing or not) with the exact legacy messages —
-//      hero name (:130), hero max_stamina (:133), creature name (:230), creature
-//      max_stamina (:240); then, for every squad group, the captain checks
+//      hero name, hero max_stamina, creature name, creature
+//      max_stamina; then, for every squad group, the captain checks
 //      (validateSquadCaptains, GH #129 / #297).
 //   3. Idempotently RE-APPLY the max_stamina-dependent fills parse skipped when max was
 //      statblock-sourced: hero current/temp stamina, per-instance current/temp stamina
 //      (regular + captain only), squad minion_stamina_pool (= max × amount).
 //
-// ORACLE: the legacy parseEncounterData runs against the SAME fake vault. GH #129 / #297
-// shares its captain checks (validateSquadCaptains) with the live path, so those are
-// pinned by literal messages and bindings instead. Otherwise resolveInitiativeRefs(parse(src)) must deep-equal the legacy
-// materialization for ref-bearing input, and error messages must byte-equal legacy's
-// wherever legacy behavior is preserved. (Deep-equality, not byte-equality: the merged
-// name/max_stamina/image keys are APPENDED to ref-bearing entries where legacy inserted
-// them before its own materialized keys — a value-neutral, ref-bearing-only key-order
-// divergence; ref-free models must remain BYTE-identical, pinned below.)
+// RECORDED RESULTS: the former parseEncounterData ran against the SAME vault notes, and what it produced is in
+// test/fixtures/initiative/recorded/ (that function was deleted in #358). GH #129 / #297 shared its captain checks
+// (validateSquadCaptains) with the live path, so those are also pinned by literal messages and bindings. Otherwise
+// resolveInitiativeRefs(parse(src)) must deep-equal the recorded materialization for ref-bearing input, and error
+// messages must byte-equal the recorded ones wherever the old behavior is preserved. (Deep-equality, not
+// byte-equality: the merged name/max_stamina/image keys are APPENDED to ref-bearing entries where the former parser
+// inserted them before its own materialized keys — a value-neutral, ref-bearing-only key-order divergence; ref-free
+// models must remain BYTE-identical, pinned below.)
 //
 // A DANGLING ref (file or ds-* block absent) throws from resolveBarePath with the legacy
 // resolvePath message, which the merge wraps in the "multiple instances" hint — byte-equal
-// to legacy. The ONE non-throwing miss is a ds-* block that parses to null: legacy
+// to the former parser. The ONE non-throwing miss is a ds-* block that parses to null: it
 // truth-tested the parsed data and silently skipped the merge, preserved here.
 //
 // SC-240 (deliberate contract update, BARE-PATH ONLY): the "multiple instances" hint is a
 // legacy-filesystem wart — nonsense for an `scc:`/`scc.vN:`-shaped ref, which names no
 // vault file at all. Every bare-path assertion above/below stays byte-identical to the
-// legacy oracle, UNCHANGED by this ticket. New assertions below (see the "SC-240" describe
+// recorded results, UNCHANGED by this ticket. New assertions below (see the "SC-240" describe
 // block) pin that an SCC-shaped ref's failure message drops that hint while keeping the
 // "Failed to resolve … at index N (<ref>):" lead-in and the failing provider's own message.
 import { parseYaml, App } from '../../mocks/obsidian';
-import { parseEncounterData } from '@drawSteelAdmonition/EncounterData';
 import type { EncounterData } from '@drawSteelAdmonition/EncounterData';
+import { recordedResults } from '../../_initiativeRecorded';
+import recordedFile from '../../fixtures/initiative/recorded/resolve-refs.json';
 import { DEFAULT_SETTINGS } from '@model/Settings';
 import { createReferenceService } from '../../../src/framework/seams/refs';
 import type { ReferenceService } from '../../../src/framework/seams/refs';
@@ -71,10 +72,12 @@ const parseLikePipeline = (source: string): EncounterData => parse(parseYaml(sou
 const resolveLikePipeline = (source: string, refs: ReferenceService): Promise<EncounterData> =>
 	resolveInitiativeRefs(parseLikePipeline(source), refs);
 
-/** The legacy materialization on the same vault, as an oracle. (GH #129 / #297 shares validateSquadCaptains with the live path, so
- *  for the captain checks the explicit messages and bindings asserted below are what pin the behaviour.) */
-const legacyMaterialize = (source: string, app: App): Promise<EncounterData> =>
-	parseEncounterData(source, app as any, DEFAULT_SETTINGS);
+const recorded = recordedResults(recordedFile);
+
+/** What the former async parser produced for this source on the same vault notes, as recorded; rejects with its
+ *  message. (GH #129 / #297 shares validateSquadCaptains with the live path, so for the captain checks the explicit
+ *  messages and bindings asserted below are what pin the behaviour.) */
+const recordedMaterialize = recorded.materialize;
 
 const errorMessageOf = async (p: Promise<unknown>): Promise<string> => {
 	try {
@@ -109,11 +112,11 @@ function seedStatblockNotes(app: App): void {
 }
 
 describe('T-2: statblock merge (only-if-unset, + coercion, statblock preserved)', () => {
-	test('ref fixture deep-equals the legacy parseEncounterData materialization on the same vault', async () => {
+	test('ref fixture deep-equals the recorded materialization on the same vault', async () => {
 		const { app, refs } = makeEnv();
 		seedStatblockNotes(app);
 		const model = await resolveLikePipeline(statblockRefs, refs);
-		expect(model).toEqual(await legacyMaterialize(statblockRefs, app));
+		expect(model).toEqual(await recordedMaterialize(statblockRefs));
 	});
 
 	test('merge pins: ref-sourced fields fill only-if-unset; explicit local values win', async () => {
@@ -152,7 +155,7 @@ describe('T-2: statblock merge (only-if-unset, + coercion, statblock preserved)'
 		expect(serialize(model)).toContain('statblock: Frodo Baggins');
 	});
 
-	test('@ and [[ ]] statblock spellings still resolve (legacy resolveReferences dispatch); oracle-equal', async () => {
+	test('@ and [[ ]] statblock spellings still resolve (the former dispatch); recorded-equal', async () => {
 		const { app, refs } = makeEnv();
 		seedStatblockNotes(app);
 		const src = [
@@ -162,7 +165,7 @@ describe('T-2: statblock merge (only-if-unset, + coercion, statblock preserved)'
 			'enemy_groups: []',
 		].join('\n');
 		const model = await resolveLikePipeline(src, refs);
-		expect(model).toEqual(await legacyMaterialize(src, app));
+		expect(model).toEqual(await recordedMaterialize(src));
 		expect(model.heroes[0].name).toBe('Frodo Baggins');
 		expect(model.heroes[1].max_stamina).toBe(40);
 	});
@@ -199,7 +202,7 @@ describe('T-2: post-merge materialization (the fills parse deferred)', () => {
 		expect(captain.instances![0]).toMatchObject({ id: 1, current_stamina: 44, temp_stamina: 0 });
 	});
 
-	test('pre-existing instances of a ref creature: explicit stamina kept, unset filled from merged max (oracle-equal)', async () => {
+	test('pre-existing instances of a ref creature: explicit stamina kept, unset filled from merged max (recorded-equal)', async () => {
 		const { app, refs } = makeEnv();
 		seedStatblockNotes(app);
 		const src = [
@@ -217,7 +220,7 @@ describe('T-2: post-merge materialization (the fills parse deferred)', () => {
 			'  value: 1',
 		].join('\n');
 		const model = await resolveLikePipeline(src, refs);
-		expect(model).toEqual(await legacyMaterialize(src, app));
+		expect(model).toEqual(await recordedMaterialize(src));
 		const orc = model.enemy_groups[0].creatures[0];
 		expect(orc.instances![0]).toMatchObject({ id: 1, current_stamina: 7, temp_stamina: 0 });
 		expect(orc.instances![1]).toMatchObject({ id: 2, current_stamina: 40, temp_stamina: 0 });
@@ -237,21 +240,21 @@ describe('T-2: post-merge materialization (the fills parse deferred)', () => {
 describe('T-2: deferred validations fire with the EXACT legacy messages (ALL entries)', () => {
 	test("hero name/max still unset after a merge that couldn't supply them (byte-equal to legacy)", async () => {
 		const { app, refs } = makeEnv();
-		// Block resolves but supplies no name -> the :130 message, byte-equal to legacy's.
+		// Block resolves but supplies no name -> the missing-name message, byte-equal to legacy's.
 		app.vault.setFile('Nameless.md', dsNote(['stamina: "10"']));
 		const noName = 'heroes:\n  - statblock: "Nameless"\nenemy_groups: []';
 		expect(await errorMessageOf(resolveLikePipeline(noName, refs))).toBe(
-			await errorMessageOf(legacyMaterialize(noName, app)),
+			await errorMessageOf(recordedMaterialize(noName)),
 		);
 		await expect(resolveLikePipeline(noName, refs)).rejects.toThrow(
 			"Hero at index 0 is missing the 'name' field.",
 		);
 
-		// Block resolves but supplies no stamina -> the :133 message.
+		// Block resolves but supplies no stamina -> the max_stamina message.
 		app.vault.setFile('Stub Hero.md', dsNote(['name: Stub Hero']));
 		const noMax = 'heroes:\n  - statblock: "Stub Hero"\nenemy_groups: []';
 		expect(await errorMessageOf(resolveLikePipeline(noMax, refs))).toBe(
-			await errorMessageOf(legacyMaterialize(noMax, app)),
+			await errorMessageOf(recordedMaterialize(noMax)),
 		);
 		await expect(resolveLikePipeline(noMax, refs)).rejects.toThrow(
 			"Hero 'Stub Hero' is missing or has an invalid 'max_stamina' field.",
@@ -267,7 +270,7 @@ describe('T-2: deferred validations fire with the EXACT legacy messages (ALL ent
 
 		const noName = creatureSrc('Nameless');
 		expect(await errorMessageOf(resolveLikePipeline(noName, refs))).toBe(
-			await errorMessageOf(legacyMaterialize(noName, app)),
+			await errorMessageOf(recordedMaterialize(noName)),
 		);
 		await expect(resolveLikePipeline(noName, refs)).rejects.toThrow(
 			"Creature at index 0 in group 'G' is missing the 'name' field.",
@@ -275,7 +278,7 @@ describe('T-2: deferred validations fire with the EXACT legacy messages (ALL ent
 
 		const noMax = creatureSrc('Stub Orc');
 		expect(await errorMessageOf(resolveLikePipeline(noMax, refs))).toBe(
-			await errorMessageOf(legacyMaterialize(noMax, app)),
+			await errorMessageOf(recordedMaterialize(noMax)),
 		);
 		await expect(resolveLikePipeline(noMax, refs)).rejects.toThrow(
 			"Creature 'Stub Orc' in group 'G' is missing or has an invalid 'max_stamina' field.",
@@ -292,7 +295,7 @@ describe('T-2: deferred validations fire with the EXACT legacy messages (ALL ent
 		];
 		for (const src of cases) {
 			expect(await errorMessageOf(resolveLikePipeline(src, refs))).toBe(
-				await errorMessageOf(legacyMaterialize(src, app)),
+				await errorMessageOf(recordedMaterialize(src)),
 			);
 		}
 	});
@@ -311,7 +314,7 @@ describe('T-2: resolution errors re-throw the legacy multi-line hint', () => {
 		app.vault.setFile('Bad Note.md', dsNote(['foo: [1,']));
 		const src = 'heroes:\n  - statblock: "Bad Note"\nenemy_groups: []';
 		const message = await errorMessageOf(resolveLikePipeline(src, refs));
-		expect(message).toBe(await errorMessageOf(legacyMaterialize(src, app)));
+		expect(message).toBe(await errorMessageOf(recordedMaterialize(src)));
 		expect(message).toContain('Failed to resolve hero statblock reference at index 0 (Bad Note):');
 		expect(message).toContain('Failed to parse YAML in Bad Note.md:');
 		expect(message).toContain(
@@ -331,7 +334,7 @@ describe('T-2: resolution errors re-throw the legacy multi-line hint', () => {
 			'        amount: 1',
 		].join('\n');
 		const message = await errorMessageOf(resolveLikePipeline(src, refs));
-		expect(message).toBe(await errorMessageOf(legacyMaterialize(src, app)));
+		expect(message).toBe(await errorMessageOf(recordedMaterialize(src)));
 		expect(message).toContain('Failed to resolve creature statblock reference at index 0 (Bad Note):');
 	});
 
@@ -339,7 +342,7 @@ describe('T-2: resolution errors re-throw the legacy multi-line hint', () => {
 		const { app, refs } = makeEnv();
 		const src = 'heroes:\n  - statblock: "Nope"\nenemy_groups: []';
 		const message = await errorMessageOf(resolveLikePipeline(src, refs));
-		expect(message).toBe(await errorMessageOf(legacyMaterialize(src, app)));
+		expect(message).toBe(await errorMessageOf(recordedMaterialize(src)));
 		expect(message).toContain('Failed to resolve hero statblock reference at index 0 (Nope):');
 		expect(message).toContain('Reference file (Nope) not found in root, DS Compendium, or when searching the cache');
 		expect(message).toContain(
@@ -356,7 +359,7 @@ describe('T-2: resolution errors re-throw the legacy multi-line hint', () => {
 		app.vault.setFile('Plain Note.md', '# no ds block here');
 		const src = 'heroes:\n  - statblock: "Plain Note"\nenemy_groups: []';
 		const message = await errorMessageOf(resolveLikePipeline(src, refs));
-		expect(message).toBe(await errorMessageOf(legacyMaterialize(src, app)));
+		expect(message).toBe(await errorMessageOf(recordedMaterialize(src)));
 		expect(message).toContain('Failed to resolve hero statblock reference at index 0 (Plain Note):');
 		expect(message).toContain(
 			'No Draw Steel Elements code block (ds-*) found in Plain Note.md. If this is a compendium file, re-sync the compendium to get the latest format.',
@@ -365,12 +368,12 @@ describe('T-2: resolution errors re-throw the legacy multi-line hint', () => {
 
 	test('block that parses to NULL: merge skipped WITHOUT the hint; validation reports the field (byte-equal to legacy)', async () => {
 		const { app, refs } = makeEnv();
-		// Legacy truth-tested the parsed data (`if (resolved)`, EncounterData.ts:114): a
+		// The former parser truth-tested the parsed data (`if (resolved)`): a
 		// null-parsing block skips the merge silently, then the normal name validation fires.
 		app.vault.setFile('Hollow.md', dsNote(['# comments only, parses to null']));
 		const src = 'heroes:\n  - statblock: "Hollow"\nenemy_groups: []';
 		const message = await errorMessageOf(resolveLikePipeline(src, refs));
-		expect(message).toBe(await errorMessageOf(legacyMaterialize(src, app)));
+		expect(message).toBe(await errorMessageOf(recordedMaterialize(src)));
 		expect(message).toBe("Hero at index 0 is missing the 'name' field.");
 		expect(message).not.toContain('Failed to resolve');
 	});
@@ -510,7 +513,7 @@ describe('T-2: idempotency — ref-free models are BYTE-unchanged', () => {
 // ReferenceService's resolve()/resolveBarePath() (stubbed to a no-op success so nothing
 // throws) and asserts which one a given `statblock` string reaches — the dispatch itself,
 // not the resolution outcome (that's covered elsewhere: the DOM round-trip tests in
-// test/dom/elements/encounter.test.ts, and this file's bare-path/oracle tests above).
+// test/dom/elements/encounter.test.ts, and this file's bare-path/recorded-result tests above).
 describe('T-2 / SC-134 M5: resolveStatblockRef routing predicate — scc:/scc.vN: only', () => {
 	function spyRefs(): { refs: ReferenceService; resolveSpy: jest.SpyInstance; bareSpy: jest.SpyInstance } {
 		const { refs } = makeEnv();
@@ -568,7 +571,7 @@ describe('T-2 / SC-134 M5: resolveStatblockRef routing predicate — scc:/scc.vN
 // raw "With Captain" grid-cell string, copied at BOTH merge sites (hero + creature) in
 // lockstep with name/max_stamina/image. New coverage lives in its own vault (not
 // `seedStatblockNotes`) so the existing byte/deep-equal-to-legacy tests above stay
-// untouched: the legacy oracle never reads this field at all (that gap is the whole
+// untouched: the former parser never read this field at all (that gap is the whole
 // point of SC-195), so any note this suite's shared fixtures use must NOT grow it.
 describe('T-2 / SC-195: with_captain merges only-if-unset, hero and creature alike', () => {
 	const dsNote = (lines: string[]): string => ['```ds-statblock', ...lines, '```'].join('\n');
@@ -791,9 +794,9 @@ describe('GH #129 / #297: captain_of may name a minion whose name comes from its
 		expect(captainOfSquad(group, minion)).toBe(captain);
 		expect(minionPoolOf(group, minion)).toBe(78); // (9 + 4) x 6
 		expect(minion.captain_bonus_active).toBe(true);
-		// The legacy oracle never adds the bonus to a pool, so it is compared on the binding only: it accepts the block too.
-		const legacy = await legacyMaterialize(src, app);
-		expect(captainOfSquad(legacy.enemy_groups[0], legacy.enemy_groups[0].creatures[0])).toBe(legacy.enemy_groups[0].creatures[1]);
+		// The former parser never added the bonus to a pool, so it is compared on the binding only: it accepted the block too.
+		const old = (await recordedMaterialize(src)).enemy_groups[0];
+		expect(captainOfSquad(group, minion)!.name).toBe(captainOfSquad(old, old.creatures[0])!.name);
 	});
 
 	test('one squad with its own max_stamina: parse waits for the name before it builds the pool, so the bonus is not lost', async () => {
@@ -807,8 +810,8 @@ describe('GH #129 / #297: captain_of may name a minion whose name comes from its
 		const group = model.enemy_groups[0];
 		expect(minionPoolOf(group, group.creatures[0])).toBe(78);
 		expect(group.creatures[0].captain_bonus_active).toBe(true);
-		const legacy = (await legacyMaterialize(src, app)).enemy_groups[0];
-		expect(captainOfSquad(legacy, legacy.creatures[0])).toBe(legacy.creatures[1]);
+		const old = (await recordedMaterialize(src)).enemy_groups[0];
+		expect(captainOfSquad(group, group.creatures[0])!.name).toBe(captainOfSquad(old, old.creatures[0])!.name);
 	});
 
 	test('two captains with no captain_of are still refused at parse while a name is pending', () => {
@@ -835,7 +838,7 @@ describe('GH #129 / #297: captain_of may name a minion whose name comes from its
 		const src = squadSource(recruit, captainOf('Nobody'));
 		const expected = "Captain 'Captain' in squad 'G' names a 'captain_of' minion ('Nobody') that is not in this group.";
 		expect(await errorMessageOf(resolveLikePipeline(src, refs))).toBe(expected);
-		expect(await errorMessageOf(legacyMaterialize(src, app))).toBe(expected);
+		expect(await errorMessageOf(recordedMaterialize(src))).toBe(expected);
 	});
 
 	test('two captains naming the same statblock-named squad are still refused once the names are known', async () => {
@@ -844,15 +847,15 @@ describe('GH #129 / #297: captain_of may name a minion whose name comes from its
 		const src = squadSource(recruit, [...captainOf('Hobgoblin Recruit'), ...captainOf('Hobgoblin Recruit', 'Second')]);
 		const expected = "Squad 'G' can have at most one captain per minion squad ('Hobgoblin Recruit' has 2).";
 		expect(await errorMessageOf(resolveLikePipeline(src, refs))).toBe(expected);
-		expect(await errorMessageOf(legacyMaterialize(src, app))).toBe(expected);
+		expect(await errorMessageOf(recordedMaterialize(src))).toBe(expected);
 	});
 });
 
-// SC-393: the legacy oracle (EncounterData.ts) and the live path read Stamina through the same helpers, so a statblock whose
+// SC-393: the former parser and the live path read Stamina through the same helpers, so a statblock whose
 // `stamina` is TEXT (a companion's `= yours`, a minion's `17 | 17`), an entry with a hand-typed 0, a quoted "60" and a `.nan` the old bug
-// wrote must materialize identically in both. (The "Stamina not set" and "refused" records live in WeakMaps, not on the model, so
+// wrote must materialize as recorded. (The "Stamina not set" and "refused" records live in WeakMaps, not on the model, so
 // deep-equality compares exactly the numbers the note would carry.)
-describe('SC-393: text-stamina ref fixture: live path deep-equals the legacy oracle', () => {
+describe('SC-393: text-stamina ref fixture: live path deep-equals the recorded results', () => {
 	const textStaminaRefs = `heroes:
   - statblock: Wolf
   - name: Zero
@@ -888,7 +891,7 @@ enemy_groups:
 		const { app, refs } = makeEnv();
 		seed(app);
 		const live = await resolveLikePipeline(textStaminaRefs, refs);
-		expect(live).toEqual(await legacyMaterialize(textStaminaRefs, app));
+		expect(live).toEqual(await recordedMaterialize(textStaminaRefs));
 		// And the numbers are the ruled ones: text is not a number, a pipe is N per minion, an explicit value wins, 0 is unset.
 		expect(live.heroes.map((h) => h.max_stamina)).toEqual([undefined, undefined, 60, 4]);
 		expect(live.heroes[2].current_stamina).toBe(60);
@@ -902,6 +905,6 @@ enemy_groups:
 		const { app, refs } = makeEnv();
 		seed(app);
 		const missing = 'heroes:\n  - name: Nobody\nenemy_groups: []\n';
-		expect(await errorMessageOf(resolveLikePipeline(missing, refs))).toBe(await errorMessageOf(legacyMaterialize(missing, app)));
+		expect(await errorMessageOf(resolveLikePipeline(missing, refs))).toBe(await errorMessageOf(recordedMaterialize(missing)));
 	});
 });

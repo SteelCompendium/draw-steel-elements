@@ -1,0 +1,614 @@
+{
+	"recordedFrom": "parseEncounterData at bc8497dd; that function was deleted by #358. Not regenerated: a new case gets a hand-written expectation.",
+	"suite": "test/unit/model/initiative-serialize.test.ts",
+	"cases": [
+		{
+			"tests": [
+				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) quick-start: parse deep-equals legacy parse; fully-authored bytes are stable; untouched adds nothing",
+				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) serialized shape pins (hand-checked, non-tautological)"
+			],
+			"source": "heroes:\n  - name: \"Frodo Baggins\"\n    max_stamina: 80\n    image: \"images/frodo.png\"\n  - name: \"Samwise Gamgee\"\n    max_stamina: 90\n    image: \"images/sam.png\"\nenemy_groups:\n  - name: \"Mordor Forces\"\n    creatures:\n      - name: \"Orc\"\n        max_stamina: 40\n        amount: 4\n        image: \"images/orc.png\"\n      - name: \"Troll\"\n        max_stamina: 150\n        amount: 1\n        image: \"images/troll.png\"\nmalice:\n  value: 5\n",
+			"model": {
+				"heroes": [
+					{
+						"name": "Frodo Baggins",
+						"max_stamina": 80,
+						"image": "images/frodo.png",
+						"conditions": [],
+						"isHero": true,
+						"has_taken_turn": false,
+						"current_stamina": 80,
+						"temp_stamina": 0
+					},
+					{
+						"name": "Samwise Gamgee",
+						"max_stamina": 90,
+						"image": "images/sam.png",
+						"conditions": [],
+						"isHero": true,
+						"has_taken_turn": false,
+						"current_stamina": 90,
+						"temp_stamina": 0
+					}
+				],
+				"enemy_groups": [
+					{
+						"name": "Mordor Forces",
+						"creatures": [
+							{
+								"name": "Orc",
+								"max_stamina": 40,
+								"amount": 4,
+								"image": "images/orc.png",
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 40,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"current_stamina": 40,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 3,
+										"current_stamina": 40,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 4,
+										"current_stamina": 40,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							},
+							{
+								"name": "Troll",
+								"max_stamina": 150,
+								"amount": 1,
+								"image": "images/troll.png",
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 150,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"is_squad": false
+					}
+				],
+				"malice": {
+					"value": 5
+				}
+			},
+			"bytes": "heroes:\n  - name: Frodo Baggins\n    max_stamina: 80\n    image: images/frodo.png\n    conditions: []\n    isHero: true\n    has_taken_turn: false\n    current_stamina: 80\n    temp_stamina: 0\n  - name: Samwise Gamgee\n    max_stamina: 90\n    image: images/sam.png\n    conditions: []\n    isHero: true\n    has_taken_turn: false\n    current_stamina: 90\n    temp_stamina: 0\nenemy_groups:\n  - name: Mordor Forces\n    creatures:\n      - name: Orc\n        max_stamina: 40\n        amount: 4\n        image: images/orc.png\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 40\n            temp_stamina: 0\n            conditions: []\n          - id: 2\n            current_stamina: 40\n            temp_stamina: 0\n            conditions: []\n          - id: 3\n            current_stamina: 40\n            temp_stamina: 0\n            conditions: []\n          - id: 4\n            current_stamina: 40\n            temp_stamina: 0\n            conditions: []\n      - name: Troll\n        max_stamina: 150\n        amount: 1\n        image: images/troll.png\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 150\n            temp_stamina: 0\n            conditions: []\n    has_taken_turn: false\n    is_squad: false\nmalice:\n  value: 5"
+		},
+		{
+			"tests": [
+				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) squad: parse deep-equals legacy parse; fully-authored bytes are stable; untouched adds nothing",
+				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) serialized shape pins (hand-checked, non-tautological)",
+				"SC-195: byte-compat — the new fields never appear on an ordinary squad squad.yaml (no With Captain bonus anywhere) never grows minion_stamina_pool_max / captain_bonus_active / with_captain*"
+			],
+			"source": "heroes:\n  - name: \"Aragorn\"\n    max_stamina: 120\n    conditions:\n      - grabbed\n      - key: bleeding\n        color: crimson\nenemy_groups:\n  - name: \"Goblin Squad\"\n    is_squad: true\n    creatures:\n      - name: \"Goblin\"\n        max_stamina: 4\n        amount: 5\n        squad_role: minion\n      - name: \"Goblin Captain\"\n        max_stamina: 40\n        amount: 1\n        squad_role: captain\n",
+			"model": {
+				"heroes": [
+					{
+						"name": "Aragorn",
+						"max_stamina": 120,
+						"conditions": [
+							{
+								"key": "grabbed"
+							},
+							{
+								"key": "bleeding",
+								"color": "crimson"
+							}
+						],
+						"isHero": true,
+						"has_taken_turn": false,
+						"current_stamina": 120,
+						"temp_stamina": 0
+					}
+				],
+				"enemy_groups": [
+					{
+						"name": "Goblin Squad",
+						"is_squad": true,
+						"creatures": [
+							{
+								"name": "Goblin",
+								"max_stamina": 4,
+								"amount": 5,
+								"squad_role": "minion",
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"conditions": []
+									},
+									{
+										"id": 3,
+										"conditions": []
+									},
+									{
+										"id": 4,
+										"conditions": []
+									},
+									{
+										"id": 5,
+										"conditions": []
+									}
+								]
+							},
+							{
+								"name": "Goblin Captain",
+								"max_stamina": 40,
+								"amount": 1,
+								"squad_role": "captain",
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 40,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"minion_stamina_pool": 20
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes:\n  - name: Aragorn\n    max_stamina: 120\n    conditions:\n      - key: grabbed\n      - key: bleeding\n        color: crimson\n    isHero: true\n    has_taken_turn: false\n    current_stamina: 120\n    temp_stamina: 0\nenemy_groups:\n  - name: Goblin Squad\n    is_squad: true\n    creatures:\n      - name: Goblin\n        max_stamina: 4\n        amount: 5\n        squad_role: minion\n        isHero: false\n        instances:\n          - id: 1\n            conditions: []\n          - id: 2\n            conditions: []\n          - id: 3\n            conditions: []\n          - id: 4\n            conditions: []\n          - id: 5\n            conditions: []\n      - name: Goblin Captain\n        max_stamina: 40\n        amount: 1\n        squad_role: captain\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 40\n            temp_stamina: 0\n            conditions: []\n    has_taken_turn: false\n    minion_stamina_pool: 20\nmalice:\n  value: 0"
+		},
+		{
+			"tests": [
+				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) mid-encounter (pre-existing instances): same oracle"
+			],
+			"source": "heroes:\n  - name: Frodo\n    max_stamina: 80\n    current_stamina: 33\n    temp_stamina: 2\n    has_taken_turn: true\n    conditions:\n      - dazed\nenemy_groups:\n  - name: Pack\n    has_taken_turn: true\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 2\n        instances:\n          - id: 1\n            current_stamina: 7\n            conditions:\n              - bleeding\n          - id: 2\nmalice:\n  value: 3",
+			"model": {
+				"heroes": [
+					{
+						"name": "Frodo",
+						"max_stamina": 80,
+						"current_stamina": 33,
+						"temp_stamina": 2,
+						"has_taken_turn": true,
+						"conditions": [
+							{
+								"key": "dazed"
+							}
+						],
+						"isHero": true
+					}
+				],
+				"enemy_groups": [
+					{
+						"name": "Pack",
+						"has_taken_turn": true,
+						"creatures": [
+							{
+								"name": "Wolf",
+								"max_stamina": 20,
+								"amount": 2,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 7,
+										"conditions": [
+											{
+												"key": "bleeding"
+											}
+										],
+										"temp_stamina": 0
+									},
+									{
+										"id": 2,
+										"current_stamina": 20,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								],
+								"isHero": false
+							}
+						],
+						"is_squad": false
+					}
+				],
+				"malice": {
+					"value": 3
+				}
+			},
+			"bytes": "heroes:\n  - name: Frodo\n    max_stamina: 80\n    current_stamina: 33\n    temp_stamina: 2\n    has_taken_turn: true\n    conditions:\n      - key: dazed\n    isHero: true\nenemy_groups:\n  - name: Pack\n    has_taken_turn: true\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 2\n        instances:\n          - id: 1\n            current_stamina: 7\n            conditions:\n              - key: bleeding\n            temp_stamina: 0\n          - id: 2\n            current_stamina: 20\n            temp_stamina: 0\n            conditions: []\n        isHero: false\n    is_squad: false\nmalice:\n  value: 3"
+		},
+		{
+			"tests": [
+				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) SC-186: a hand-authored duration field round-trips through parse+serialize AND matches the legacy oracle"
+			],
+			"source": "heroes:\n  - name: Frodo\n    max_stamina: 80\n    conditions:\n      - key: bleeding\n        duration: save-ends\n        effect: glow\nenemy_groups: []\nmalice:\n  value: 0",
+			"model": {
+				"heroes": [
+					{
+						"name": "Frodo",
+						"max_stamina": 80,
+						"conditions": [
+							{
+								"key": "bleeding",
+								"effect": "glow",
+								"duration": "save-ends"
+							}
+						],
+						"isHero": true,
+						"has_taken_turn": false,
+						"current_stamina": 80,
+						"temp_stamina": 0
+					}
+				],
+				"enemy_groups": [],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes:\n  - name: Frodo\n    max_stamina: 80\n    conditions:\n      - key: bleeding\n        effect: glow\n        duration: save-ends\n    isHero: true\n    has_taken_turn: false\n    current_stamina: 80\n    temp_stamina: 0\nenemy_groups: []\nmalice:\n  value: 0"
+		},
+		{
+			"tests": [
+				"T-1: merge-independent error surface still fires SYNCHRONOUSLY from parse a missing amount defaults to 1 and stays out of the written block"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - {name: Orc, max_stamina: 10}",
+			"model": {
+				"heroes": [],
+				"enemy_groups": [
+					{
+						"name": "G",
+						"creatures": [
+							{
+								"name": "Orc",
+								"max_stamina": 10,
+								"amount": 1,
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 10,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"is_squad": false
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - name: Orc\n        max_stamina: 10\n        amount: 1\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 10\n            temp_stamina: 0\n            conditions: []\n    has_taken_turn: false\n    is_squad: false\nmalice:\n  value: 0"
+		},
+		{
+			"tests": [
+				"T-1: merge-independent error surface still fires SYNCHRONOUSLY from parse a missing amount on a squad minion defaults to 1 as well"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: Squad\n    is_squad: true\n    creatures:\n      - {name: Rat, max_stamina: 4, squad_role: minion}",
+			"model": {
+				"heroes": [],
+				"enemy_groups": [
+					{
+						"name": "Squad",
+						"is_squad": true,
+						"creatures": [
+							{
+								"name": "Rat",
+								"max_stamina": 4,
+								"squad_role": "minion",
+								"amount": 1,
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"minion_stamina_pool": 4
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes: []\nenemy_groups:\n  - name: Squad\n    is_squad: true\n    creatures:\n      - name: Rat\n        max_stamina: 4\n        squad_role: minion\n        amount: 1\n        isHero: false\n        instances:\n          - id: 1\n            conditions: []\n    has_taken_turn: false\n    minion_stamina_pool: 4\nmalice:\n  value: 0"
+		},
+		{
+			"tests": [
+				"T-1: merge-independent error surface still fires SYNCHRONOUSLY from parse a bare `amount:` (null) gets the default and is written back filled in"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - name: Orc\n        max_stamina: 10\n        amount:",
+			"model": {
+				"heroes": [],
+				"enemy_groups": [
+					{
+						"name": "G",
+						"creatures": [
+							{
+								"name": "Orc",
+								"max_stamina": 10,
+								"amount": 1,
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 10,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"is_squad": false
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - name: Orc\n        max_stamina: 10\n        amount: 1\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 10\n            temp_stamina: 0\n            conditions: []\n    has_taken_turn: false\n    is_squad: false\nmalice:\n  value: 0"
+		},
+		{
+			"tests": [
+				"T-1: merge-independent error surface still fires SYNCHRONOUSLY from parse a missing amount with an instances list keeps every tracked creature"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        instances:\n          - id: 1\n            current_stamina: 7\n          - id: 2\n            current_stamina: 12",
+			"model": {
+				"heroes": [],
+				"enemy_groups": [
+					{
+						"name": "Pack",
+						"creatures": [
+							{
+								"name": "Wolf",
+								"max_stamina": 20,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 7,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"current_stamina": 12,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								],
+								"amount": 2,
+								"isHero": false
+							}
+						],
+						"has_taken_turn": false,
+						"is_squad": false
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        instances:\n          - id: 1\n            current_stamina: 7\n            temp_stamina: 0\n            conditions: []\n          - id: 2\n            current_stamina: 12\n            temp_stamina: 0\n            conditions: []\n        amount: 2\n        isHero: false\n    has_taken_turn: false\n    is_squad: false\nmalice:\n  value: 0"
+		},
+		{
+			"tests": [
+				"SC-277: hero, regular creature and minion icon overrides survive both initiative parsers"
+			],
+			"source": "heroes:\n  - name: Frodo\n    max_stamina: 80\n    current_stamina: 33\n    temp_stamina: 2\n    has_taken_turn: true\n    conditions:\n      - &a1\n        key: hexed\n        icon: sparkles\n        duration: save-ends\nenemy_groups:\n  - name: Pack\n    has_taken_turn: true\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 2\n        instances:\n          - id: 1\n            current_stamina: 7\n            conditions:\n              - *a1\n          - id: 2\n            conditions:\n              - *a1\nmalice:\n  value: 3",
+			"model": {
+				"heroes": [
+					{
+						"name": "Frodo",
+						"max_stamina": 80,
+						"current_stamina": 33,
+						"temp_stamina": 2,
+						"has_taken_turn": true,
+						"conditions": [
+							{
+								"key": "hexed",
+								"icon": "sparkles",
+								"duration": "save-ends"
+							}
+						],
+						"isHero": true
+					}
+				],
+				"enemy_groups": [
+					{
+						"name": "Pack",
+						"has_taken_turn": true,
+						"creatures": [
+							{
+								"name": "Wolf",
+								"max_stamina": 20,
+								"amount": 2,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 7,
+										"conditions": [
+											{
+												"key": "hexed",
+												"icon": "sparkles",
+												"duration": "save-ends"
+											}
+										],
+										"temp_stamina": 0
+									},
+									{
+										"id": 2,
+										"conditions": [
+											{
+												"key": "hexed",
+												"icon": "sparkles",
+												"duration": "save-ends"
+											}
+										],
+										"current_stamina": 20,
+										"temp_stamina": 0
+									}
+								],
+								"isHero": false
+							}
+						],
+						"is_squad": false
+					}
+				],
+				"malice": {
+					"value": 3
+				}
+			},
+			"bytes": "heroes:\n  - name: Frodo\n    max_stamina: 80\n    current_stamina: 33\n    temp_stamina: 2\n    has_taken_turn: true\n    conditions:\n      - key: hexed\n        icon: sparkles\n        duration: save-ends\n    isHero: true\nenemy_groups:\n  - name: Pack\n    has_taken_turn: true\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 2\n        instances:\n          - id: 1\n            current_stamina: 7\n            conditions:\n              - key: hexed\n                icon: sparkles\n                duration: save-ends\n            temp_stamina: 0\n          - id: 2\n            conditions:\n              - key: hexed\n                icon: sparkles\n                duration: save-ends\n            current_stamina: 20\n            temp_stamina: 0\n        isHero: false\n    is_squad: false\nmalice:\n  value: 3"
+		},
+		{
+			"tests": [
+				"SC-277: hero, regular creature and minion icon overrides survive both initiative parsers"
+			],
+			"source": "heroes:\n  - name: Aragorn\n    max_stamina: 120\n    conditions:\n      - &a1\n        key: hexed\n        icon: sparkles\n        duration: save-ends\nenemy_groups:\n  - name: Goblin Squad\n    is_squad: true\n    creatures:\n      - name: Goblin\n        max_stamina: 4\n        amount: 5\n        squad_role: minion\n        instances:\n          - id: 1\n            conditions:\n              - *a1\n          - id: 2\n            conditions:\n              - *a1\n          - id: 3\n            conditions:\n              - *a1\n          - id: 4\n            conditions:\n              - *a1\n          - id: 5\n            conditions:\n              - *a1\n      - name: Goblin Captain\n        max_stamina: 40\n        amount: 1\n        squad_role: captain\n        instances:\n          - id: 1\n            current_stamina: 40\n            temp_stamina: 0\n            conditions:\n              - *a1",
+			"model": {
+				"heroes": [
+					{
+						"name": "Aragorn",
+						"max_stamina": 120,
+						"conditions": [
+							{
+								"key": "hexed",
+								"icon": "sparkles",
+								"duration": "save-ends"
+							}
+						],
+						"isHero": true,
+						"has_taken_turn": false,
+						"current_stamina": 120,
+						"temp_stamina": 0
+					}
+				],
+				"enemy_groups": [
+					{
+						"name": "Goblin Squad",
+						"is_squad": true,
+						"creatures": [
+							{
+								"name": "Goblin",
+								"max_stamina": 4,
+								"amount": 5,
+								"squad_role": "minion",
+								"instances": [
+									{
+										"id": 1,
+										"conditions": [
+											{
+												"key": "hexed",
+												"icon": "sparkles",
+												"duration": "save-ends"
+											}
+										]
+									},
+									{
+										"id": 2,
+										"conditions": [
+											{
+												"key": "hexed",
+												"icon": "sparkles",
+												"duration": "save-ends"
+											}
+										]
+									},
+									{
+										"id": 3,
+										"conditions": [
+											{
+												"key": "hexed",
+												"icon": "sparkles",
+												"duration": "save-ends"
+											}
+										]
+									},
+									{
+										"id": 4,
+										"conditions": [
+											{
+												"key": "hexed",
+												"icon": "sparkles",
+												"duration": "save-ends"
+											}
+										]
+									},
+									{
+										"id": 5,
+										"conditions": [
+											{
+												"key": "hexed",
+												"icon": "sparkles",
+												"duration": "save-ends"
+											}
+										]
+									}
+								],
+								"isHero": false
+							},
+							{
+								"name": "Goblin Captain",
+								"max_stamina": 40,
+								"amount": 1,
+								"squad_role": "captain",
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 40,
+										"temp_stamina": 0,
+										"conditions": [
+											{
+												"key": "hexed",
+												"icon": "sparkles",
+												"duration": "save-ends"
+											}
+										]
+									}
+								],
+								"isHero": false
+							}
+						],
+						"has_taken_turn": false,
+						"minion_stamina_pool": 20
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes:\n  - name: Aragorn\n    max_stamina: 120\n    conditions:\n      - key: hexed\n        icon: sparkles\n        duration: save-ends\n    isHero: true\n    has_taken_turn: false\n    current_stamina: 120\n    temp_stamina: 0\nenemy_groups:\n  - name: Goblin Squad\n    is_squad: true\n    creatures:\n      - name: Goblin\n        max_stamina: 4\n        amount: 5\n        squad_role: minion\n        instances:\n          - id: 1\n            conditions:\n              - key: hexed\n                icon: sparkles\n                duration: save-ends\n          - id: 2\n            conditions:\n              - key: hexed\n                icon: sparkles\n                duration: save-ends\n          - id: 3\n            conditions:\n              - key: hexed\n                icon: sparkles\n                duration: save-ends\n          - id: 4\n            conditions:\n              - key: hexed\n                icon: sparkles\n                duration: save-ends\n          - id: 5\n            conditions:\n              - key: hexed\n                icon: sparkles\n                duration: save-ends\n        isHero: false\n      - name: Goblin Captain\n        max_stamina: 40\n        amount: 1\n        squad_role: captain\n        instances:\n          - id: 1\n            current_stamina: 40\n            temp_stamina: 0\n            conditions:\n              - key: hexed\n                icon: sparkles\n                duration: save-ends\n        isHero: false\n    has_taken_turn: false\n    minion_stamina_pool: 20\nmalice:\n  value: 0"
+		}
+	]
+}

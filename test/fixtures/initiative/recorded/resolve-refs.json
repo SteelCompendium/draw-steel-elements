@@ -1,0 +1,596 @@
+{
+	"recordedFrom": "parseEncounterData at bc8497dd; that function was deleted by #358. Not regenerated: a new case gets a hand-written expectation.",
+	"suite": "test/unit/model/initiative-resolve-refs.test.ts",
+	"cases": [
+		{
+			"tests": [
+				"T-2: statblock merge (only-if-unset, + coercion, statblock preserved) ref fixture deep-equals the legacy parseEncounterData materialization on the same vault"
+			],
+			"source": "heroes:\n  - statblock: \"Frodo Baggins\"\n  - statblock: \"Samwise Gamgee\"\n    name: \"Sam\"\nenemy_groups:\n  - name: \"Mordor Forces\"\n    creatures:\n      - statblock: \"Orc Warrior\"\n        amount: 4\n  - name: \"Goblin Squad\"\n    is_squad: true\n    creatures:\n      - statblock: \"Goblin\"\n        amount: 5\n        squad_role: minion\n      - statblock: \"Goblin Captain\"\n        amount: 1\n        squad_role: captain\n        max_stamina: 44\nmalice:\n  value: 2\n",
+			"model": {
+				"heroes": [
+					{
+						"statblock": "Frodo Baggins",
+						"name": "Frodo Baggins",
+						"max_stamina": 80,
+						"image": "images/frodo.png",
+						"conditions": [],
+						"isHero": true,
+						"has_taken_turn": false,
+						"current_stamina": 80,
+						"temp_stamina": 0
+					},
+					{
+						"statblock": "Samwise Gamgee",
+						"name": "Sam",
+						"max_stamina": 90,
+						"image": "images/sam.png",
+						"conditions": [],
+						"isHero": true,
+						"has_taken_turn": false,
+						"current_stamina": 90,
+						"temp_stamina": 0
+					}
+				],
+				"enemy_groups": [
+					{
+						"name": "Mordor Forces",
+						"creatures": [
+							{
+								"statblock": "Orc Warrior",
+								"amount": 4,
+								"name": "Orc Warrior",
+								"max_stamina": 40,
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 40,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"current_stamina": 40,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 3,
+										"current_stamina": 40,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 4,
+										"current_stamina": 40,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"is_squad": false
+					},
+					{
+						"name": "Goblin Squad",
+						"is_squad": true,
+						"creatures": [
+							{
+								"statblock": "Goblin",
+								"amount": 5,
+								"squad_role": "minion",
+								"name": "Goblin",
+								"max_stamina": 4,
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"conditions": []
+									},
+									{
+										"id": 3,
+										"conditions": []
+									},
+									{
+										"id": 4,
+										"conditions": []
+									},
+									{
+										"id": 5,
+										"conditions": []
+									}
+								]
+							},
+							{
+								"statblock": "Goblin Captain",
+								"amount": 1,
+								"squad_role": "captain",
+								"max_stamina": 44,
+								"name": "Goblin Captain",
+								"image": "images/captain.png",
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 44,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"minion_stamina_pool": 20
+					}
+				],
+				"malice": {
+					"value": 2
+				}
+			},
+			"bytes": "heroes:\n  - statblock: Frodo Baggins\n    name: Frodo Baggins\n    max_stamina: 80\n    image: images/frodo.png\n    conditions: []\n    isHero: true\n    has_taken_turn: false\n    current_stamina: 80\n    temp_stamina: 0\n  - statblock: Samwise Gamgee\n    name: Sam\n    max_stamina: 90\n    image: images/sam.png\n    conditions: []\n    isHero: true\n    has_taken_turn: false\n    current_stamina: 90\n    temp_stamina: 0\nenemy_groups:\n  - name: Mordor Forces\n    creatures:\n      - statblock: Orc Warrior\n        amount: 4\n        name: Orc Warrior\n        max_stamina: 40\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 40\n            temp_stamina: 0\n            conditions: []\n          - id: 2\n            current_stamina: 40\n            temp_stamina: 0\n            conditions: []\n          - id: 3\n            current_stamina: 40\n            temp_stamina: 0\n            conditions: []\n          - id: 4\n            current_stamina: 40\n            temp_stamina: 0\n            conditions: []\n    has_taken_turn: false\n    is_squad: false\n  - name: Goblin Squad\n    is_squad: true\n    creatures:\n      - statblock: Goblin\n        amount: 5\n        squad_role: minion\n        name: Goblin\n        max_stamina: 4\n        isHero: false\n        instances:\n          - id: 1\n            conditions: []\n          - id: 2\n            conditions: []\n          - id: 3\n            conditions: []\n          - id: 4\n            conditions: []\n          - id: 5\n            conditions: []\n      - statblock: Goblin Captain\n        amount: 1\n        squad_role: captain\n        max_stamina: 44\n        name: Goblin Captain\n        image: images/captain.png\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 44\n            temp_stamina: 0\n            conditions: []\n    has_taken_turn: false\n    minion_stamina_pool: 20\nmalice:\n  value: 2"
+		},
+		{
+			"tests": [
+				"T-2: statblock merge (only-if-unset, + coercion, statblock preserved) @ and [[ ]] statblock spellings still resolve (legacy resolveReferences dispatch); oracle-equal"
+			],
+			"source": "heroes:\n  - statblock: \"@Frodo Baggins\"\n  - statblock: \"[[Goblin Captain]]\"\nenemy_groups: []",
+			"model": {
+				"heroes": [
+					{
+						"statblock": "@Frodo Baggins",
+						"name": "Frodo Baggins",
+						"max_stamina": 80,
+						"image": "images/frodo.png",
+						"conditions": [],
+						"isHero": true,
+						"has_taken_turn": false,
+						"current_stamina": 80,
+						"temp_stamina": 0
+					},
+					{
+						"statblock": "[[Goblin Captain]]",
+						"name": "Goblin Captain",
+						"max_stamina": 40,
+						"image": "images/captain.png",
+						"conditions": [],
+						"isHero": true,
+						"has_taken_turn": false,
+						"current_stamina": 40,
+						"temp_stamina": 0
+					}
+				],
+				"enemy_groups": [],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes:\n  - statblock: \"@Frodo Baggins\"\n    name: Frodo Baggins\n    max_stamina: 80\n    image: images/frodo.png\n    conditions: []\n    isHero: true\n    has_taken_turn: false\n    current_stamina: 80\n    temp_stamina: 0\n  - statblock: \"[[Goblin Captain]]\"\n    name: Goblin Captain\n    max_stamina: 40\n    image: images/captain.png\n    conditions: []\n    isHero: true\n    has_taken_turn: false\n    current_stamina: 40\n    temp_stamina: 0\nenemy_groups: []\nmalice:\n  value: 0"
+		},
+		{
+			"tests": [
+				"T-2: post-merge materialization (the fills parse deferred) pre-existing instances of a ref creature: explicit stamina kept, unset filled from merged max (oracle-equal)"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - statblock: \"Orc Warrior\"\n        amount: 2\n        instances:\n          - id: 1\n            current_stamina: 7\n          - id: 2\nmalice:\n  value: 1",
+			"model": {
+				"heroes": [],
+				"enemy_groups": [
+					{
+						"name": "Pack",
+						"creatures": [
+							{
+								"statblock": "Orc Warrior",
+								"amount": 2,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 7,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"current_stamina": 40,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								],
+								"name": "Orc Warrior",
+								"max_stamina": 40,
+								"isHero": false
+							}
+						],
+						"has_taken_turn": false,
+						"is_squad": false
+					}
+				],
+				"malice": {
+					"value": 1
+				}
+			},
+			"bytes": "heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - statblock: Orc Warrior\n        amount: 2\n        instances:\n          - id: 1\n            current_stamina: 7\n            temp_stamina: 0\n            conditions: []\n          - id: 2\n            current_stamina: 40\n            temp_stamina: 0\n            conditions: []\n        name: Orc Warrior\n        max_stamina: 40\n        isHero: false\n    has_taken_turn: false\n    is_squad: false\nmalice:\n  value: 1"
+		},
+		{
+			"tests": [
+				"T-2: deferred validations fire with the EXACT legacy messages (ALL entries) hero name/max still unset after a merge that couldn't supply them (byte-equal to legacy)"
+			],
+			"source": "heroes:\n  - statblock: \"Nameless\"\nenemy_groups: []",
+			"error": "Hero at index 0 is missing the 'name' field."
+		},
+		{
+			"tests": [
+				"T-2: deferred validations fire with the EXACT legacy messages (ALL entries) hero name/max still unset after a merge that couldn't supply them (byte-equal to legacy)"
+			],
+			"source": "heroes:\n  - statblock: \"Stub Hero\"\nenemy_groups: []",
+			"error": "Hero 'Stub Hero' is missing or has an invalid 'max_stamina' field."
+		},
+		{
+			"tests": [
+				"T-2: deferred validations fire with the EXACT legacy messages (ALL entries) creature name/max still unset after the merge (byte-equal to legacy)"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - statblock: \"Nameless\"\n        amount: 1",
+			"error": "Creature at index 0 in group 'G' is missing the 'name' field."
+		},
+		{
+			"tests": [
+				"T-2: deferred validations fire with the EXACT legacy messages (ALL entries) creature name/max still unset after the merge (byte-equal to legacy)"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - statblock: \"Stub Orc\"\n        amount: 1",
+			"error": "Creature 'Stub Orc' in group 'G' is missing or has an invalid 'max_stamina' field."
+		},
+		{
+			"tests": [
+				"T-2: deferred validations fire with the EXACT legacy messages (ALL entries) ref-FREE entries are validated too (the deferred checks moved here, byte-equal to legacy)"
+			],
+			"source": "heroes:\n  - max_stamina: 10\nenemy_groups: []",
+			"error": "Hero at index 0 is missing the 'name' field."
+		},
+		{
+			"tests": [
+				"T-2: deferred validations fire with the EXACT legacy messages (ALL entries) ref-FREE entries are validated too (the deferred checks moved here, byte-equal to legacy)"
+			],
+			"source": "heroes:\n  - name: Frodo\nenemy_groups: []",
+			"error": "Hero 'Frodo' is missing or has an invalid 'max_stamina' field."
+		},
+		{
+			"tests": [
+				"T-2: deferred validations fire with the EXACT legacy messages (ALL entries) ref-FREE entries are validated too (the deferred checks moved here, byte-equal to legacy)"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - {max_stamina: 10, amount: 1}",
+			"error": "Creature at index 0 in group 'G' is missing the 'name' field."
+		},
+		{
+			"tests": [
+				"T-2: deferred validations fire with the EXACT legacy messages (ALL entries) ref-FREE entries are validated too (the deferred checks moved here, byte-equal to legacy)"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - {name: Orc, amount: 1}",
+			"error": "Creature 'Orc' in group 'G' is missing or has an invalid 'max_stamina' field."
+		},
+		{
+			"tests": [
+				"T-2: resolution errors re-throw the legacy multi-line hint hero: malformed block YAML -> wrapped hint byte-equal to legacy"
+			],
+			"source": "heroes:\n  - statblock: \"Bad Note\"\nenemy_groups: []",
+			"error": "\nFailed to resolve hero statblock reference at index 0 (Bad Note):\n    Failed to parse YAML in Bad Note.md: Flow sequence in block collection must be sufficiently indented and end with a ] at line 1, column 9:\n\nfoo: [1,\n        ^\n\n\nAre there multiple instances of the 'Bad Note' file in your vault? If so, please specify the full path.\n"
+		},
+		{
+			"tests": [
+				"T-2: resolution errors re-throw the legacy multi-line hint creature: malformed block YAML -> wrapped hint byte-equal to legacy"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - statblock: \"Bad Note\"\n        amount: 1",
+			"error": "\nFailed to resolve creature statblock reference at index 0 (Bad Note):\n    Failed to parse YAML in Bad Note.md: Flow sequence in block collection must be sufficiently indented and end with a ] at line 1, column 9:\n\nfoo: [1,\n        ^\n\n\nAre there multiple instances of the 'Bad Note' file in your vault? If so, please specify the full path.\n"
+		},
+		{
+			"tests": [
+				"T-2: resolution errors re-throw the legacy multi-line hint DANGLING ref (file not found) -> not-found error wrapped in the hint, byte-equal to legacy"
+			],
+			"source": "heroes:\n  - statblock: \"Nope\"\nenemy_groups: []",
+			"error": "\nFailed to resolve hero statblock reference at index 0 (Nope):\n    Reference file (Nope) not found in root, DS Compendium, or when searching the cache\n\nAre there multiple instances of the 'Nope' file in your vault? If so, please specify the full path.\n"
+		},
+		{
+			"tests": [
+				"T-2: resolution errors re-throw the legacy multi-line hint DANGLING ref (file exists, no ds-* block) -> no-block error wrapped in the hint, byte-equal to legacy"
+			],
+			"source": "heroes:\n  - statblock: \"Plain Note\"\nenemy_groups: []",
+			"error": "\nFailed to resolve hero statblock reference at index 0 (Plain Note):\n    No Draw Steel Elements code block (ds-*) found in Plain Note.md. If this is a compendium file, re-sync the compendium to get the latest format.\n\nAre there multiple instances of the 'Plain Note' file in your vault? If so, please specify the full path.\n"
+		},
+		{
+			"tests": [
+				"T-2: resolution errors re-throw the legacy multi-line hint block that parses to NULL: merge skipped WITHOUT the hint; validation reports the field (byte-equal to legacy)"
+			],
+			"source": "heroes:\n  - statblock: \"Hollow\"\nenemy_groups: []",
+			"error": "Hero at index 0 is missing the 'name' field."
+		},
+		{
+			"tests": [
+				"GH #129 / #297: captain_of may name a minion whose name comes from its statblock one squad: the captain binds and the pool gets its \"With Captain\" bonus"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: G\n    is_squad: true\n    creatures:\n      - statblock: \"Hobgoblin Recruit\"\n        amount: 6\n        squad_role: minion\n      - name: Captain\n        max_stamina: 30\n        amount: 1\n        squad_role: captain\n        captain_of: Hobgoblin Recruit\nmalice:\n  value: 0",
+			"model": {
+				"heroes": [],
+				"enemy_groups": [
+					{
+						"name": "G",
+						"is_squad": true,
+						"creatures": [
+							{
+								"statblock": "Hobgoblin Recruit",
+								"amount": 6,
+								"squad_role": "minion",
+								"name": "Hobgoblin Recruit",
+								"max_stamina": 9,
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"conditions": []
+									},
+									{
+										"id": 3,
+										"conditions": []
+									},
+									{
+										"id": 4,
+										"conditions": []
+									},
+									{
+										"id": 5,
+										"conditions": []
+									},
+									{
+										"id": 6,
+										"conditions": []
+									}
+								]
+							},
+							{
+								"name": "Captain",
+								"max_stamina": 30,
+								"amount": 1,
+								"squad_role": "captain",
+								"captain_of": "Hobgoblin Recruit",
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 30,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"minion_stamina_pool": 54
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes: []\nenemy_groups:\n  - name: G\n    is_squad: true\n    creatures:\n      - statblock: Hobgoblin Recruit\n        amount: 6\n        squad_role: minion\n        name: Hobgoblin Recruit\n        max_stamina: 9\n        isHero: false\n        instances:\n          - id: 1\n            conditions: []\n          - id: 2\n            conditions: []\n          - id: 3\n            conditions: []\n          - id: 4\n            conditions: []\n          - id: 5\n            conditions: []\n          - id: 6\n            conditions: []\n      - name: Captain\n        max_stamina: 30\n        amount: 1\n        squad_role: captain\n        captain_of: Hobgoblin Recruit\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 30\n            temp_stamina: 0\n            conditions: []\n    has_taken_turn: false\n    minion_stamina_pool: 54\nmalice:\n  value: 0"
+		},
+		{
+			"tests": [
+				"GH #129 / #297: captain_of may name a minion whose name comes from its statblock one squad with its own max_stamina: parse waits for the name before it builds the pool, so the bonus is not lost"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: G\n    is_squad: true\n    creatures:\n      - statblock: \"Hobgoblin Recruit\"\n        amount: 6\n        squad_role: minion\n        max_stamina: 9\n      - name: Captain\n        max_stamina: 30\n        amount: 1\n        squad_role: captain\n        captain_of: Hobgoblin Recruit\nmalice:\n  value: 0",
+			"model": {
+				"heroes": [],
+				"enemy_groups": [
+					{
+						"name": "G",
+						"is_squad": true,
+						"creatures": [
+							{
+								"statblock": "Hobgoblin Recruit",
+								"amount": 6,
+								"squad_role": "minion",
+								"max_stamina": 9,
+								"name": "Hobgoblin Recruit",
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"conditions": []
+									},
+									{
+										"id": 3,
+										"conditions": []
+									},
+									{
+										"id": 4,
+										"conditions": []
+									},
+									{
+										"id": 5,
+										"conditions": []
+									},
+									{
+										"id": 6,
+										"conditions": []
+									}
+								]
+							},
+							{
+								"name": "Captain",
+								"max_stamina": 30,
+								"amount": 1,
+								"squad_role": "captain",
+								"captain_of": "Hobgoblin Recruit",
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 30,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"minion_stamina_pool": 54
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes: []\nenemy_groups:\n  - name: G\n    is_squad: true\n    creatures:\n      - statblock: Hobgoblin Recruit\n        amount: 6\n        squad_role: minion\n        max_stamina: 9\n        name: Hobgoblin Recruit\n        isHero: false\n        instances:\n          - id: 1\n            conditions: []\n          - id: 2\n            conditions: []\n          - id: 3\n            conditions: []\n          - id: 4\n            conditions: []\n          - id: 5\n            conditions: []\n          - id: 6\n            conditions: []\n      - name: Captain\n        max_stamina: 30\n        amount: 1\n        squad_role: captain\n        captain_of: Hobgoblin Recruit\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 30\n            temp_stamina: 0\n            conditions: []\n    has_taken_turn: false\n    minion_stamina_pool: 54\nmalice:\n  value: 0"
+		},
+		{
+			"tests": [
+				"GH #129 / #297: captain_of may name a minion whose name comes from its statblock a captain_of that matches no minion is still refused once the names are known, with the same message"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: G\n    is_squad: true\n    creatures:\n      - statblock: \"Hobgoblin Recruit\"\n        amount: 6\n        squad_role: minion\n      - name: Captain\n        max_stamina: 30\n        amount: 1\n        squad_role: captain\n        captain_of: Nobody\nmalice:\n  value: 0",
+			"error": "Captain 'Captain' in squad 'G' names a 'captain_of' minion ('Nobody') that is not in this group."
+		},
+		{
+			"tests": [
+				"GH #129 / #297: captain_of may name a minion whose name comes from its statblock two captains naming the same statblock-named squad are still refused once the names are known"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: G\n    is_squad: true\n    creatures:\n      - statblock: \"Hobgoblin Recruit\"\n        amount: 6\n        squad_role: minion\n      - name: Captain\n        max_stamina: 30\n        amount: 1\n        squad_role: captain\n        captain_of: Hobgoblin Recruit\n      - name: Second\n        max_stamina: 30\n        amount: 1\n        squad_role: captain\n        captain_of: Hobgoblin Recruit\nmalice:\n  value: 0",
+			"error": "Squad 'G' can have at most one captain per minion squad ('Hobgoblin Recruit' has 2)."
+		},
+		{
+			"tests": [
+				"SC-393: text-stamina ref fixture: live path deep-equals the legacy oracle the same models, and the same numbers"
+			],
+			"source": "heroes:\n  - statblock: Wolf\n  - name: Zero\n    max_stamina: 0\n  - name: Quoted\n    max_stamina: \"60\"\n    current_stamina: .nan\n  - statblock: Goblin\n    max_stamina: 0\nenemy_groups:\n  - name: Pack\n    is_squad: true\n    minion_stamina_pool: .nan\n    creatures:\n      - statblock: Gorrre\n        amount: 2\n        squad_role: minion\n  - name: Odd\n    creatures:\n      - statblock: Wolf\n        amount: 2\n        max_stamina: 9\n      - statblock: Goblin\n        amount: 1",
+			"model": {
+				"heroes": [
+					{
+						"statblock": "Wolf",
+						"name": "Wolf",
+						"conditions": [],
+						"isHero": true,
+						"has_taken_turn": false,
+						"temp_stamina": 0
+					},
+					{
+						"name": "Zero",
+						"conditions": [],
+						"isHero": true,
+						"has_taken_turn": false,
+						"temp_stamina": 0
+					},
+					{
+						"name": "Quoted",
+						"max_stamina": 60,
+						"current_stamina": 60,
+						"conditions": [],
+						"isHero": true,
+						"has_taken_turn": false,
+						"temp_stamina": 0
+					},
+					{
+						"statblock": "Goblin",
+						"max_stamina": 4,
+						"name": "Goblin",
+						"conditions": [],
+						"isHero": true,
+						"has_taken_turn": false,
+						"current_stamina": 4,
+						"temp_stamina": 0
+					}
+				],
+				"enemy_groups": [
+					{
+						"name": "Pack",
+						"is_squad": true,
+						"minion_stamina_pool": 34,
+						"creatures": [
+							{
+								"statblock": "Gorrre",
+								"amount": 2,
+								"squad_role": "minion",
+								"name": "Gorrre",
+								"max_stamina": 17,
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false
+					},
+					{
+						"name": "Odd",
+						"creatures": [
+							{
+								"statblock": "Wolf",
+								"amount": 2,
+								"max_stamina": 9,
+								"name": "Wolf",
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 9,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"current_stamina": 9,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							},
+							{
+								"statblock": "Goblin",
+								"amount": 1,
+								"name": "Goblin",
+								"max_stamina": 4,
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 4,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"is_squad": false
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes:\n  - statblock: Wolf\n    name: Wolf\n    conditions: []\n    isHero: true\n    has_taken_turn: false\n    temp_stamina: 0\n  - name: Zero\n    conditions: []\n    isHero: true\n    has_taken_turn: false\n    temp_stamina: 0\n  - name: Quoted\n    max_stamina: 60\n    current_stamina: 60\n    conditions: []\n    isHero: true\n    has_taken_turn: false\n    temp_stamina: 0\n  - statblock: Goblin\n    max_stamina: 4\n    name: Goblin\n    conditions: []\n    isHero: true\n    has_taken_turn: false\n    current_stamina: 4\n    temp_stamina: 0\nenemy_groups:\n  - name: Pack\n    is_squad: true\n    minion_stamina_pool: 34\n    creatures:\n      - statblock: Gorrre\n        amount: 2\n        squad_role: minion\n        name: Gorrre\n        max_stamina: 17\n        isHero: false\n        instances:\n          - id: 1\n            conditions: []\n          - id: 2\n            conditions: []\n    has_taken_turn: false\n  - name: Odd\n    creatures:\n      - statblock: Wolf\n        amount: 2\n        max_stamina: 9\n        name: Wolf\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 9\n            temp_stamina: 0\n            conditions: []\n          - id: 2\n            current_stamina: 9\n            temp_stamina: 0\n            conditions: []\n      - statblock: Goblin\n        amount: 1\n        name: Goblin\n        max_stamina: 4\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 4\n            temp_stamina: 0\n            conditions: []\n    has_taken_turn: false\n    is_squad: false\nmalice:\n  value: 0"
+		},
+		{
+			"tests": [
+				"SC-393: text-stamina ref fixture: live path deep-equals the legacy oracle both paths accept a hero with no maximum when it is \"not set\" by design, and both still reject one that is simply missing"
+			],
+			"source": "heroes:\n  - name: Nobody\nenemy_groups: []\n",
+			"error": "Hero 'Nobody' is missing or has an invalid 'max_stamina' field."
+		}
+	]
+}

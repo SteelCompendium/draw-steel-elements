@@ -3,15 +3,16 @@
 // growing a group of 3 to 4 reset every creature's conditions and stamina on the next save. Now: grow
 // appends fresh instances at the END, shrink drops from the END, kept instances are validated as ever.
 // A squad's shared stamina pool is not touched by this change.
-import { parseYaml, App } from '../../mocks/obsidian';
-import { parseEncounterData } from '@drawSteelAdmonition/EncounterData';
+import { parseYaml } from '../../mocks/obsidian';
 import type { CreatureInstance, EncounterData } from '@drawSteelAdmonition/EncounterData';
-import { DEFAULT_SETTINGS } from '@model/Settings';
+import { recordedResults } from '../../_initiativeRecorded';
+import recordedFile from '../../fixtures/initiative/recorded/amount-adjust.json';
 import { parse, serialize } from '../../../src/elements/initiative/model';
 
 const parseLike = (source: string): EncounterData => parse(parseYaml(source), source);
-const legacy = (source: string): Promise<EncounterData> =>
-	parseEncounterData(source, new App() as any, DEFAULT_SETTINGS);
+const recorded = recordedResults(recordedFile);
+/** The former async parser's materialization for this source, as recorded. */
+const recordedMaterialize = recorded.materialize;
 
 /** Wolf pack: instance 1 bleeding at 7, instance 2 dazed (save ends) at 5 with temp 3, instance 3 untouched. */
 const wolfBlock = (amount: number, instances: string[] = defaultWolfInstances): string =>
@@ -126,18 +127,18 @@ describe('SC-600: regular creatures — amount edited, instances kept', () => {
 		expect(wolfOf(parseLike(wolfBlock(0))).instances).toEqual([]);
 	});
 
-	test('instances missing: a fresh list, deep-equal to the legacy materialization (unchanged)', async () => {
+	test('instances missing: a fresh list, deep-equal to the recorded materialization (unchanged)', async () => {
 		const src = ['heroes: []', 'enemy_groups:', '  - name: Pack', '    creatures:', '      - name: Wolf', '        max_stamina: 20', '        amount: 3'].join('\n');
 		const model = parseLike(src);
 		expect(idsOf(model)).toEqual([1, 2, 3]);
 		expect(wolfOf(model).instances![2]).toEqual({ id: 3, current_stamina: 20, temp_stamina: 0, conditions: [] });
-		expect(model).toEqual(await legacy(src));
+		expect(model).toEqual(await recordedMaterialize(src));
 		expect(serialize(model)).toBe(serialize(parseLike(src))); // and writes nothing it was not given
 		expect(parseYaml(serialize(model))).toEqual(parseYaml(src));
 	});
 
-	test('instances the right length: unchanged (deep-equal to the legacy materialization)', async () => {
-		expect(parseLike(wolfBlock(3))).toEqual(await legacy(wolfBlock(3)));
+	test('instances the right length: unchanged (deep-equal to the recorded materialization)', async () => {
+		expect(parseLike(wolfBlock(3))).toEqual(await recordedMaterialize(wolfBlock(3)));
 	});
 
 	test('a captain (regular path inside a squad) grows and shrinks the same way', () => {

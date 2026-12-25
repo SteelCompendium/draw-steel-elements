@@ -1,0 +1,111 @@
+{
+	"recordedFrom": "parseEncounterData at bc8497dd; that function was deleted by #358. Not regenerated: a new case gets a hand-written expectation.",
+	"suite": "test/unit/model/initiative-amount-adjust.test.ts",
+	"cases": [
+		{
+			"tests": [
+				"SC-600: regular creatures — amount edited, instances kept instances missing: a fresh list, deep-equal to the legacy materialization (unchanged)"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 3",
+			"model": {
+				"heroes": [],
+				"enemy_groups": [
+					{
+						"name": "Pack",
+						"creatures": [
+							{
+								"name": "Wolf",
+								"max_stamina": 20,
+								"amount": 3,
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 20,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"current_stamina": 20,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 3,
+										"current_stamina": 20,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"is_squad": false
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 3\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 20\n            temp_stamina: 0\n            conditions: []\n          - id: 2\n            current_stamina: 20\n            temp_stamina: 0\n            conditions: []\n          - id: 3\n            current_stamina: 20\n            temp_stamina: 0\n            conditions: []\n    has_taken_turn: false\n    is_squad: false\nmalice:\n  value: 0"
+		},
+		{
+			"tests": [
+				"SC-600: regular creatures — amount edited, instances kept instances the right length: unchanged (deep-equal to the legacy materialization)"
+			],
+			"source": "heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 3\n        instances:\n          - id: 1\n            current_stamina: 7\n            temp_stamina: 0\n            conditions:\n              - bleeding\n          - id: 2\n            current_stamina: 5\n            temp_stamina: 3\n            conditions:\n              - key: dazed\n                duration: save-ends\n          - id: 3\n            current_stamina: 20\n            temp_stamina: 0\n            conditions: []\nmalice:\n  value: 0",
+			"model": {
+				"heroes": [],
+				"enemy_groups": [
+					{
+						"name": "Pack",
+						"creatures": [
+							{
+								"name": "Wolf",
+								"max_stamina": 20,
+								"amount": 3,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 7,
+										"temp_stamina": 0,
+										"conditions": [
+											{
+												"key": "bleeding"
+											}
+										]
+									},
+									{
+										"id": 2,
+										"current_stamina": 5,
+										"temp_stamina": 3,
+										"conditions": [
+											{
+												"key": "dazed",
+												"duration": "save-ends"
+											}
+										]
+									},
+									{
+										"id": 3,
+										"current_stamina": 20,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								],
+								"isHero": false
+							}
+						],
+						"has_taken_turn": false,
+						"is_squad": false
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 3\n        instances:\n          - id: 1\n            current_stamina: 7\n            temp_stamina: 0\n            conditions:\n              - key: bleeding\n          - id: 2\n            current_stamina: 5\n            temp_stamina: 3\n            conditions:\n              - key: dazed\n                duration: save-ends\n          - id: 3\n            current_stamina: 20\n            temp_stamina: 0\n            conditions: []\n        isHero: false\n    has_taken_turn: false\n    is_squad: false\nmalice:\n  value: 0"
+		}
+	]
+}

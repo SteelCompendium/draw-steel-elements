@@ -1,33 +1,30 @@
-// Plan 06 Task 1: initiative element model — the SYNC parse (split from the legacy async
-// parseEncounterData) + BYTE-COMPAT serialize.
+// Plan 06 Task 1: initiative element model — the SYNC parse (split from the former async
+// parseEncounterData, deleted in #358) + BYTE-COMPAT serialize.
 //
-// ORACLE (re-based by SC-485). The legacy writer (the former CodeBlocks.updateInitiativeTracker ->
-// updateCodeBlock -> updateMarkdownCodeBlock, src/utils/CodeBlocks.ts — deleted in SC-454) did exactly
-// `stringifyYaml(data).trim()` on the WHOLE materialized EncounterData, so it wrote every key parse had
-// filled in. serialize no longer does that for a key the source left absent (SC-466 / SC-482 contract), so
-// the byte-equality pin is split in two. The fixtures (quick-start.yaml, squad.yaml) and the mid-encounter
-// source below are REF-FREE (no `statblock` strings), so the legacy async parseEncounterData never touches
-// its resolver on them:
-//   - parse(src) must deep-equal the legacy materialization (unchanged model);
-//   - FULLY AUTHORED: with L = the legacy writer's bytes for src (every filled key now present),
+// RECORDED RESULTS (re-based by SC-485, recorded by #358). The former writer did exactly `stringifyYaml(data).trim()`
+// on the WHOLE materialized EncounterData, so it wrote every key parse had filled in. serialize does not do that for a
+// key the source left absent (SC-466 / SC-482 contract), so the byte-equality pin is split in two. The fixtures
+// (quick-start.yaml, squad.yaml) and the mid-encounter source below are REF-FREE (no `statblock` strings):
+//   - parse(src) must deep-equal the recorded materialization (unchanged model);
+//   - FULLY AUTHORED: with L = the recorded writer bytes for src (every filled key now present),
 //     serialize(parse(L)) === L, byte for byte;
 //   - MINIMAL UNTOUCHED: parseYaml(serialize(parse(src))) deep-equals parseYaml(src) - an untouched
 //     serialize adds nothing (SC-592: a condition written as a plain name stays a plain name; before it
 //     came back as {key: grabbed}).
-// The legacy function is called as-is as an independent oracle (its own parseYaml + materialization
-// code path, though it shares helpers with the split parse, e.g. validateSquad and the GH #27
-// defaultAmount); the structural pins are hand-checked so the suite is not tautological.
+// The recorded results come from the former async parseEncounterData, deleted in #358
+// (test/fixtures/initiative/recorded/README.md); the structural pins are hand-checked so the suite is not
+// tautological.
 //
-// SPLIT PINS (the subtle part of Plan 06 T-1): parse() must NOT run the validations legacy
-// ran only AFTER its inline statblock merge — hero name (EncounterData.ts:130) /
-// hero max_stamina (:133) / creature name (:230) / creature max_stamina (:240) — those move
-// to Task 2's resolveRefs, which fills statblock-sourced values first. Everything
+// SPLIT PINS (the subtle part of Plan 06 T-1): parse() must NOT run the validations the former
+// parser ran only AFTER its inline statblock merge — hero name / hero max_stamina / creature
+// name / creature max_stamina — those move to Task 2's resolveRefs, which fills
+// statblock-sourced values first. Everything
 // merge-independent (shape errors, squad-role errors, amount, malice, condition format,
 // instance ids) must still throw SYNCHRONOUSLY from parse.
-import { parseYaml, stringifyYaml, App } from '../../mocks/obsidian';
-import { parseEncounterData } from '@drawSteelAdmonition/EncounterData';
+import { parseYaml } from '../../mocks/obsidian';
 import type { EncounterData } from '@drawSteelAdmonition/EncounterData';
-import { DEFAULT_SETTINGS } from '@model/Settings';
+import { recordedResults } from '../../_initiativeRecorded';
+import recordedFile from '../../fixtures/initiative/recorded/serialize.json';
 import { parse, serialize, resetEncounter } from '../../../src/elements/initiative/model';
 import quickStart from '../../fixtures/initiative/quick-start.yaml';
 import squad from '../../fixtures/initiative/squad.yaml';
@@ -35,17 +32,17 @@ import squad from '../../fixtures/initiative/squad.yaml';
 /** Runs the model exactly the way the pipeline does: def.parse(parseYaml(source), source). */
 const parseLikePipeline = (source: string): EncounterData => parse(parseYaml(source), source);
 
-/** The legacy materialization — the async function, called as-is, as an independent oracle. */
-const legacyMaterialize = (source: string): Promise<EncounterData> =>
-	parseEncounterData(source, new App() as any, DEFAULT_SETTINGS);
+const recorded = recordedResults(recordedFile);
 
-/** The exact bytes the LEGACY writer would put back into the note for this source. */
-const legacyWriterBytes = async (source: string): Promise<string> =>
-	stringifyYaml(await legacyMaterialize(source)).trim();
+/** The former async parser's materialization for this source, as recorded. */
+const recordedMaterialize = recorded.materialize;
+
+/** The exact bytes the former writer would have put back into the note for this source, as recorded. */
+const recordedWriterBytes = recorded.bytes;
 
 // Mid-encounter state: explicit hero stamina/turn/conditions + PRE-EXISTING creature
 // instances (instances.length === amount), exercising the validate-existing-instances
-// branch (EncounterData.ts:310-343) that the fresh fixtures never reach.
+// branch that the fresh fixtures never reach.
 const midEncounter = [
 	'heroes:',
 	'  - name: Frodo',
@@ -72,28 +69,28 @@ const midEncounter = [
 	'  value: 3',
 ].join('\n');
 
-/** Oracle pin (1) + (2) for one ref-free source. */
-async function expectOracle(source: string): Promise<void> {
+/** Recorded pin (1) + (2) for one ref-free source. */
+async function expectRecorded(source: string): Promise<void> {
 	const model = parseLikePipeline(source);
-	expect(model).toEqual(await legacyMaterialize(source));
-	// (1) fully authored: every key the legacy writer fills is present, so it is all written back.
-	const authored = await legacyWriterBytes(source);
+	expect(model).toEqual(await recordedMaterialize(source));
+	// (1) fully authored: every key the former writer filled is present, so it is all written back.
+	const authored = recordedWriterBytes(source);
 	expect(serialize(parseLikePipeline(authored))).toBe(authored);
 	// (2) minimal untouched: nothing the source never wrote comes back.
 	expect(parseYaml(serialize(model))).toEqual(parseYaml(source));
 }
 
-describe('T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle)', () => {
-	test('quick-start: parse deep-equals legacy parse; fully-authored bytes are stable; untouched adds nothing', async () => {
-		await expectOracle(quickStart);
+describe('T-1: serialize(parse(src)) against the recorded results (SC-485)', () => {
+	test('quick-start: parse deep-equals the recorded model; fully-authored bytes are stable; untouched adds nothing', async () => {
+		await expectRecorded(quickStart);
 	});
 
-	test('squad: parse deep-equals legacy parse; fully-authored bytes are stable; untouched adds nothing', async () => {
-		await expectOracle(squad);
+	test('squad: parse deep-equals the recorded model; fully-authored bytes are stable; untouched adds nothing', async () => {
+		await expectRecorded(squad);
 	});
 
-	test('mid-encounter (pre-existing instances): same oracle', async () => {
-		await expectOracle(midEncounter);
+	test('mid-encounter (pre-existing instances): same recorded pins', async () => {
+		await expectRecorded(midEncounter);
 		const model = parseLikePipeline(midEncounter);
 		// Hand-checked pins for the validate-existing-instances branch:
 		const wolf = model.enemy_groups[0].creatures[0];
@@ -106,7 +103,7 @@ describe('T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle)',
 		expect(model.heroes[0].has_taken_turn).toBe(true);
 	});
 
-	test('SC-186: a hand-authored duration field round-trips through parse+serialize AND matches the legacy oracle', async () => {
+	test('SC-186: a hand-authored duration field round-trips through parse+serialize AND matches the recorded results', async () => {
 		const src = [
 			'heroes:',
 			'  - name: Frodo',
@@ -122,7 +119,7 @@ describe('T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle)',
 
 		const model = parseLikePipeline(src);
 		expect(model.heroes[0].conditions).toEqual([{ key: 'bleeding', duration: 'save-ends', effect: 'glow' }]);
-		await expectOracle(src);
+		await expectRecorded(src);
 	});
 
 	test('output is trimmed (no trailing newline), matching legacy writer + replaceSource', () => {
@@ -145,7 +142,7 @@ describe('T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle)',
 			expect(quickOut).not.toContain(filled);
 		}
 		// ...but are, once the source has them (the legacy first-write bytes, now authored).
-		const authored = await legacyWriterBytes(quickStart);
+		const authored = recordedWriterBytes(quickStart);
 		expect(authored).toContain('has_taken_turn: false');
 		expect(authored).toContain('current_stamina: 80');
 		expect(authored).toContain('temp_stamina: 0');
@@ -160,7 +157,7 @@ describe('T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle)',
 		expect(squadOut).toMatch(/conditions:\n\s+- grabbed\n\s+- key: bleeding\n\s+color: crimson/);
 		expect(squadOut).not.toContain('effect:');
 		expect(squadOut).not.toContain('color: null');
-		expect(await legacyWriterBytes(squad)).toContain('minion_stamina_pool: 20');
+		expect(recordedWriterBytes(squad)).toContain('minion_stamina_pool: 20');
 	});
 });
 
@@ -231,8 +228,8 @@ describe('T-1: split boundary — ref-dependent validation is DEFERRED to resolv
 		const data = parseLikePipeline('heroes:\n  - statblock: "Heroes/Frodo.md"\nenemy_groups: []');
 		const hero = data.heroes[0];
 		expect(hero.statblock).toBe('Heroes/Frodo.md'); // NOT resolved here
-		expect(hero.name).toBeUndefined(); // legacy :130 check deferred
-		expect(hero.max_stamina).toBeUndefined(); // legacy :133 check deferred
+		expect(hero.name).toBeUndefined(); // the name check is deferred
+		expect(hero.max_stamina).toBeUndefined(); // the max_stamina check is deferred
 		expect(hero.current_stamina).toBeUndefined(); // ?? max_stamina had nothing to fill
 		expect(hero.temp_stamina).toBe(0);
 		expect(hero.has_taken_turn).toBe(false);
@@ -257,8 +254,8 @@ describe('T-1: split boundary — ref-dependent validation is DEFERRED to resolv
 		].join('\n');
 		const creature = parseLikePipeline(yaml).enemy_groups[0].creatures[0];
 		expect(creature.statblock).toBe('Monsters/Orc.md');
-		expect(creature.name).toBeUndefined(); // legacy :230 check deferred
-		expect(creature.max_stamina).toBeUndefined(); // legacy :240 check deferred
+		expect(creature.name).toBeUndefined(); // the name check is deferred
+		expect(creature.max_stamina).toBeUndefined(); // the max_stamina check is deferred
 		expect(creature.isHero).toBe(false);
 		expect(creature.instances!.map((i) => i.id)).toEqual([1, 2]);
 		expect(creature.instances![0].current_stamina).toBeUndefined(); // Task 2 fills post-merge
@@ -326,7 +323,7 @@ describe('T-1: merge-independent error surface still fires SYNCHRONOUSLY from pa
 		// SC-183 r3 / GH #67 removed two of the five checks this suite used to assert,
 		// because supporting multiple squads in one group IS the issue: the "at most two
 		// creatures" and "only one minion creature type" caps are gone (their inversions
-		// are pinned in encounter-data.test.ts, against the async oracle). What is left is
+		// are pinned in encounter-data.test.ts). What is left is
 		// what still has meaning, and it fires synchronously from the split exactly as it
 		// always did.
 		expect(() => parseLikePipeline(squadYaml('      - {name: A, max_stamina: 4, amount: 1}'))).toThrow(
@@ -363,7 +360,7 @@ describe('T-1: merge-independent error surface still fires SYNCHRONOUSLY from pa
 		expect(model.enemy_groups[0].creatures[0].amount).toBe(1);
 		expect(model.enemy_groups[0].creatures[0].instances).toHaveLength(1);
 		expect(parseYaml(serialize(model)).enemy_groups[0].creatures[0]).not.toHaveProperty('amount');
-		await expectOracle(yaml);
+		await expectRecorded(yaml);
 	});
 
 	test('a missing amount on a squad minion defaults to 1 as well', async () => {
@@ -378,16 +375,16 @@ describe('T-1: merge-independent error surface still fires SYNCHRONOUSLY from pa
 		const model = parseLikePipeline(yaml);
 		expect(model.enemy_groups[0].creatures[0].amount).toBe(1);
 		expect(model.enemy_groups[0].minion_stamina_pool).toBe(4);
-		await expectOracle(yaml);
+		await expectRecorded(yaml);
 	});
 
 	// A bare `amount:` is a declared key, so (like an empty `temp_stamina:`) it gets the default and is written
-	// back filled in. expectOracle's minimal-untouched pin does not apply: the source holds null, the write 1.
+	// back filled in. expectRecorded's minimal-untouched pin does not apply: the source holds null, the write 1.
 	test('a bare `amount:` (null) gets the default and is written back filled in', async () => {
 		const yaml = 'heroes: []\nenemy_groups:\n  - name: G\n    creatures:\n      - name: Orc\n        max_stamina: 10\n        amount:';
 		const model = parseLikePipeline(yaml);
 		expect(model.enemy_groups[0].creatures[0].amount).toBe(1);
-		expect(model).toEqual(await legacyMaterialize(yaml));
+		expect(model).toEqual(await recordedMaterialize(yaml));
 		expect(parseYaml(serialize(model)).enemy_groups[0].creatures[0].amount).toBe(1);
 	});
 
@@ -409,7 +406,7 @@ describe('T-1: merge-independent error surface still fires SYNCHRONOUSLY from pa
 		const wolf = model.enemy_groups[0].creatures[0];
 		expect(wolf.amount).toBe(2);
 		expect(wolf.instances?.map((i) => i.current_stamina)).toEqual([7, 12]);
-		await expectOracle(yaml);
+		await expectRecorded(yaml);
 		// A real write (one wolf takes damage) still leaves the filled-in 2 out of the note.
 		wolf.instances![0].current_stamina = 3;
 		const written = parseYaml(serialize(model)).enemy_groups[0].creatures[0];
@@ -481,7 +478,7 @@ describe('SC-195: byte-compat — the new fields never appear on an ordinary squ
 		expect(out).not.toContain('captain_bonus_n'); // fix round: the persisted-N field
 		expect(out).not.toContain('with_captain');
 		// Fully authored (the legacy writer's bytes), SC-195 added nothing observable either.
-		const authored = await legacyWriterBytes(squad);
+		const authored = recordedWriterBytes(squad);
 		expect(authored).not.toContain('captain_bonus');
 		expect(serialize(parseLikePipeline(authored))).toBe(authored);
 	});
@@ -530,7 +527,7 @@ describe('SC-195: byte-compat — the new fields never appear on an ordinary squ
 });
 
 
-test('SC-277: hero, regular creature and minion icon overrides survive both initiative parsers', async () => {
+test('SC-277: hero, regular creature and minion icon overrides survive serialize and parse', async () => {
 	for (const fixture of [midEncounter, squad]) {
 		const model = parseLikePipeline(fixture);
 		const customized = { key: 'hexed', icon: 'sparkles', duration: 'save-ends' as const };
@@ -541,12 +538,12 @@ test('SC-277: hero, regular creature and minion icon overrides survive both init
 			}
 		}
 		const source = serialize(model);
-		for (const restored of [parseLikePipeline(source), await legacyMaterialize(source)]) {
-			expect(restored.heroes[0].conditions?.[0]).toMatchObject(customized);
-			for (const group of restored.enemy_groups) {
-				for (const creature of group.creatures) {
-					for (const instance of creature.instances ?? []) expect(instance.conditions?.[0]).toMatchObject(customized);
-				}
+		const restored = parseLikePipeline(source);
+		expect(restored).toEqual(await recordedMaterialize(source));
+		expect(restored.heroes[0].conditions?.[0]).toMatchObject(customized);
+		for (const group of restored.enemy_groups) {
+			for (const creature of group.creatures) {
+				for (const instance of creature.instances ?? []) expect(instance.conditions?.[0]).toMatchObject(customized);
 			}
 		}
 	}

@@ -25,7 +25,8 @@ import { initiativeElement } from '../../../src/elements/initiative/definition';
 import { parse, serialize } from '../../../src/elements/initiative/model';
 import type { EncounterData } from '../../../src/elements/initiative/model';
 import { resolveInitiativeRefs } from '../../../src/elements/initiative/resolveRefs';
-import { parseEncounterData } from '@drawSteelAdmonition/EncounterData';
+import { recordedResults } from '../../_initiativeRecorded';
+import recordedFile from '../../fixtures/initiative/recorded/default-keys.json';
 import squad from '../../fixtures/initiative/squad.yaml';
 import statblockRefs from '../../fixtures/initiative/statblock-refs.yaml';
 
@@ -153,9 +154,8 @@ enemy_groups:
         max_stamina: 10
         amount: 2`;
 
-/** The legacy writer's bytes for a ref-free source: every key parse fills in, now present ("fully authored"). */
-const legacyBytes = async (src: string): Promise<string> =>
-	stringifyYaml(await parseEncounterData(src, new App() as any, DEFAULT_SETTINGS)).trim();
+/** The former writer's bytes for a ref-free source, as recorded: every key parse fills in, now present ("fully authored"). */
+const recordedBytes = recordedResults(recordedFile).bytes;
 
 beforeEach(() => {
 	jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
@@ -268,7 +268,7 @@ describe('SC-485: a write adds no default key the user never wrote', () => {
 	});
 
 	test('a fully-authored block (the legacy writer\'s bytes) keeps every key: only the touched line changes', async () => {
-		const authored = await legacyBytes(REPRO);
+		const authored = recordedBytes(REPRO);
 		expect(authored).toContain('isHero: true');
 		const { writes } = await drive(authored, heroTurn);
 		expect(lastWrite(writes)).toBe(authored.replace('has_taken_turn: false', 'has_taken_turn: true'));

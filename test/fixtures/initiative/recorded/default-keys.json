@@ -1,0 +1,58 @@
+{
+	"recordedFrom": "parseEncounterData at bc8497dd; that function was deleted by #358. Not regenerated: a new case gets a hand-written expectation.",
+	"suite": "test/dom/elements/initiative-default-keys.test.ts",
+	"cases": [
+		{
+			"tests": [
+				"SC-485: a write adds no default key the user never wrote a fully-authored block (the legacy writer's bytes) keeps every key: only the touched line changes"
+			],
+			"source": "heroes:\n  - name: Ash\n    max_stamina: 20\nenemy_groups:\n  - name: Goblins\n    creatures:\n      - name: Goblin\n        max_stamina: 10\n        amount: 2",
+			"model": {
+				"heroes": [
+					{
+						"name": "Ash",
+						"max_stamina": 20,
+						"conditions": [],
+						"isHero": true,
+						"has_taken_turn": false,
+						"current_stamina": 20,
+						"temp_stamina": 0
+					}
+				],
+				"enemy_groups": [
+					{
+						"name": "Goblins",
+						"creatures": [
+							{
+								"name": "Goblin",
+								"max_stamina": 10,
+								"amount": 2,
+								"isHero": false,
+								"instances": [
+									{
+										"id": 1,
+										"current_stamina": 10,
+										"temp_stamina": 0,
+										"conditions": []
+									},
+									{
+										"id": 2,
+										"current_stamina": 10,
+										"temp_stamina": 0,
+										"conditions": []
+									}
+								]
+							}
+						],
+						"has_taken_turn": false,
+						"is_squad": false
+					}
+				],
+				"malice": {
+					"value": 0
+				}
+			},
+			"bytes": "heroes:\n  - name: Ash\n    max_stamina: 20\n    conditions: []\n    isHero: true\n    has_taken_turn: false\n    current_stamina: 20\n    temp_stamina: 0\nenemy_groups:\n  - name: Goblins\n    creatures:\n      - name: Goblin\n        max_stamina: 10\n        amount: 2\n        isHero: false\n        instances:\n          - id: 1\n            current_stamina: 10\n            temp_stamina: 0\n            conditions: []\n          - id: 2\n            current_stamina: 10\n            temp_stamina: 0\n            conditions: []\n    has_taken_turn: false\n    is_squad: false\nmalice:\n  value: 0"
+		}
+	]
+}
