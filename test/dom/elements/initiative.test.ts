@@ -7,11 +7,8 @@
 // (cells tagged data-instance-key so the targeted refresh hits the RIGHT cell).
 // Driven through the REAL ElementPipeline (the Plan 06 harness, selectors migrated).
 //
-// BYTE-COMPAT oracle (UNCHANGED from Plan 06): the legacy writer
-// (the former CodeBlocks.updateInitiativeTracker, deleted in SC-454) did exactly
-// `stringifyYaml(<the live materialized EncounterData>).trim()` — so expected bytes are
-// always `serialize(parse(parseYaml(src)) + the same mutation)`, the same expression on
-// the same object shape (pinned against legacy by initiative-serialize.test.ts).
+// EXPECTED BYTES: the live `serialize` of a fresh parse of the source plus the same mutation.
+// initiative-serialize.test.ts compares parse and serialize with the recorded results.
 // Every interaction must persist EXACTLY ONCE per user action (debounced write-behind).
 import * as fs from 'fs';
 import * as path from 'path';
@@ -47,9 +44,8 @@ import { buttonsOutsideChrome } from '../_chromeTestUtils';
 
 const IT_ALIASES = ['ds-it', 'ds-init', 'ds-initiative', 'ds-initiative-tracker'] as const;
 
-/** The exact bytes the LEGACY writer would put back into the note for this (ref-free)
- *  source after `mutate` — the byte-compat oracle. */
-function legacyBytes(source: string, mutate?: (m: EncounterData) => void): string {
+/** The bytes `serialize` gives for this (ref-free) source after `mutate`. */
+function expectedBytes(source: string, mutate?: (m: EncounterData) => void): string {
 	const model = parse(parseYaml(source), source);
 	mutate?.(model);
 	return serialize(model);
@@ -518,7 +514,7 @@ describe('T-9: kit DOM through the REAL ElementPipeline (quick-start fixture)', 
 	});
 });
 
-describe('T-9: persisted mutations — exactly ONE debounced write each, byte-compatible with the legacy writer', () => {
+describe('T-9: persisted mutations — exactly ONE debounced write each, with the bytes serialize gives', () => {
 	test('hero turn indicator: in-place aria-pressed/[data-taken]/check toggle, then one write with has_taken_turn: true', async () => {
 		jest.useFakeTimers();
 		const { root, host } = await renderInit(quickStart);
@@ -536,7 +532,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, byte-co
 
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(quickStart, (m) => {
+			expectedBytes(quickStart, (m) => {
 				m.heroes[0].has_taken_turn = true;
 			}),
 		);
@@ -557,7 +553,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, byte-co
 
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(quickStart, (m) => {
+			expectedBytes(quickStart, (m) => {
 				m.enemy_groups[0].has_taken_turn = true;
 			}),
 		);
@@ -584,7 +580,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, byte-co
 
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(quickStart, (m) => {
+			expectedBytes(quickStart, (m) => {
 				m.malice.value = 6;
 			}),
 		);
@@ -609,7 +605,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, byte-co
 
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(quickStart, (m) => {
+			expectedBytes(quickStart, (m) => {
 				m.heroes[0].current_stamina = 50;
 			}),
 		);
@@ -637,7 +633,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, byte-co
 
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(quickStart, (m) => {
+			expectedBytes(quickStart, (m) => {
 				m.enemy_groups[0].creatures[0].instances![0].current_stamina = 10;
 			}),
 		);
@@ -671,7 +667,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, byte-co
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 		expect(host.replaceSource).toHaveBeenCalledTimes(2);
 		expect(host.replaceSource.mock.calls[1][0]).toBe(
-			legacyBytes(quickStart, (m) => {
+			expectedBytes(quickStart, (m) => {
 				m.enemy_groups[0].selectedInstanceKey = '1-1';
 				m.enemy_groups[0].creatures[1].instances![0].current_stamina = 100;
 			}),
@@ -698,7 +694,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, byte-co
 
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(quickStart, (m) => {
+			expectedBytes(quickStart, (m) => {
 				m.enemy_groups[0].selectedInstanceKey = '0-2';
 			}),
 		);
@@ -765,7 +761,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, byte-co
 
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(quickStart, (m) => {
+			expectedBytes(quickStart, (m) => {
 				m.enemy_groups[0].creatures[0].instances![1].current_stamina = 25;
 			}),
 		);
@@ -794,7 +790,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, byte-co
 
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(quickStart, (m) => {
+			expectedBytes(quickStart, (m) => {
 				(m.heroes[0].conditions as Condition[]).push({ key: 'bleeding' } as Condition);
 			}),
 		);
@@ -814,7 +810,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, byte-co
 
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(squad, (m) => {
+			expectedBytes(squad, (m) => {
 				m.heroes[0].conditions = (m.heroes[0].conditions as Condition[]).slice(1);
 			}),
 		);
@@ -893,7 +889,7 @@ describe('T-9: minion stamina pool — the Task-3 decoupled modal through the vi
 
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(squad, (m) => {
+			expectedBytes(squad, (m) => {
 				m.enemy_groups[0].minion_stamina_pool = 16;
 				m.enemy_groups[0].creatures[0].instances![0].isDead = true;
 			}),
@@ -919,7 +915,7 @@ describe('T-9: minion stamina pool — the Task-3 decoupled modal through the vi
 		// … and saved exactly once.
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(squad, (m) => {
+			expectedBytes(squad, (m) => {
 				m.enemy_groups[0].minion_stamina_pool = 17;
 			}),
 		);
@@ -958,7 +954,7 @@ describe('T-9: reset flows — model mutation -> framework update() rebuild -> p
 		expect(root.querySelector('.dse-init__malice-value')!.textContent).toBe('Malice: 5');
 		// Write #2 = every has_taken_turn false — byte-identical to a fresh parse.
 		expect(host.replaceSource).toHaveBeenCalledTimes(2);
-		expect(host.replaceSource.mock.calls[1][0]).toBe(legacyBytes(quickStart));
+		expect(host.replaceSource.mock.calls[1][0]).toBe(expectedBytes(quickStart));
 	});
 
 	test('SC-377: Reset turns (chrome item) reports itself with a Notice and needs no confirm — no modal opens', async () => {
@@ -989,11 +985,10 @@ describe('T-9: reset flows — model mutation -> framework update() rebuild -> p
 		expect(root.querySelector('.dse-init__malice-value')!.textContent).toBe('Malice: 0');
 		expect(root.querySelectorAll('.dse-init__group--heroes .dse-init__entry')).toHaveLength(2);
 
-		// The write is the reset model's bytes — exactly what legacy wrote (legacy
-		// serialized the reset data directly; re-materialization only ever happened on
-		// the next parse).
+		// The write is the reset model's bytes: the reset data is serialized directly;
+		// re-materialization only happens on the next parse.
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
-		expect(host.replaceSource.mock.calls[0][0]).toBe(legacyBytes(quickStart, resetEncounter));
+		expect(host.replaceSource.mock.calls[0][0]).toBe(expectedBytes(quickStart, resetEncounter));
 	});
 
 	test('canceling the Reset Encounter modal changes nothing and writes nothing', async () => {
@@ -1244,7 +1239,7 @@ describe('T-9: statblock refs end-to-end through the pipeline reference stage (T
 });
 
 describe('T-9: persisted write path through a REAL ReadingModeBlockHost + FakeVault (F1 §3.4/§4.2)', () => {
-	test('turn toggle inside a ```ds-it block -> exactly one Vault write; alias + surrounding note intact; body = legacy writer bytes', async () => {
+	test('turn toggle inside a ```ds-it block -> exactly one Vault write; alias + surrounding note intact; body = the bytes serialize gives', async () => {
 		jest.useFakeTimers();
 		const app = new App();
 		app.vault.setFile('Media/token_1.png', '');
@@ -1295,7 +1290,7 @@ describe('T-9: persisted write path through a REAL ReadingModeBlockHost + FakeVa
 		expect(updated.endsWith('\n```\n\nAfter text.')).toBe(true);
 		const body = updated.match(/```ds-it\n([\s\S]*?)\n```/)?.[1];
 		expect(body).toBe(
-			legacyBytes(quickStart, (m) => {
+			expectedBytes(quickStart, (m) => {
 				m.heroes[0].has_taken_turn = true;
 			}),
 		);
@@ -1388,7 +1383,7 @@ malice:
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 		expect(host.replaceSource).toHaveBeenCalledTimes(1);
 		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			legacyBytes(quickStart, (m) => {
+			expectedBytes(quickStart, (m) => {
 				m.heroes[0].current_stamina = 30;
 			}),
 		);
@@ -1888,7 +1883,7 @@ describe('SC-183 round 3: the portrait is the turn control', () => {
 			await Promise.resolve();
 			expect(host.replaceSource).toHaveBeenCalledTimes(1);
 			expect(host.replaceSource.mock.calls[0][0]).toBe(
-				legacyBytes(quickStart, (m) => {
+				expectedBytes(quickStart, (m) => {
 					m.heroes[0].has_taken_turn = true;
 				}),
 			);
@@ -1935,7 +1930,7 @@ describe('SC-183 round 3: the portrait is the turn control', () => {
 	});
 
 	test('SC-423: a portrait rendered acted drops data-pressed when un-toggled in place (the reverse path)', async () => {
-		const actedSource = legacyBytes(quickStart, (m) => {
+		const actedSource = expectedBytes(quickStart, (m) => {
 			m.heroes[0].has_taken_turn = true;
 		});
 		const { root } = await renderInit(actedSource);
@@ -2556,14 +2551,14 @@ describe('SC-183 round 3 / GH #67: several minion squads in one group, and chang
 		expect(minionCell.querySelector('button')).toBeNull();
 	});
 
-	test('BACK-COMPAT: a pre-#67 one-squad block round-trips byte-identically', async () => {
+	test('BACK-COMPAT: a pre-#67 one-squad block round-trips with nothing added', async () => {
 		// The whole point of the two-homed pool. The historical block keeps its pool on
 		// the GROUP and never grows a per-creature key.
 		const model = parse(parseYaml(squad), squad);
 		const group = model.enemy_groups[0];
 		expect(group.minion_stamina_pool).toBe(20);
 		expect(group.creatures[0].minion_stamina_pool).toBeUndefined();
-		expect(serialize(model)).toBe(legacyBytes(squad));
+		expect(parseYaml(serialize(model))).toEqual(parseYaml(squad));
 		// And the pre-#67 unattached captain still leads the group's only squad.
 		const { captainOfSquad, minionCreatures } = await import('../../../src/elements/initiative/model');
 		expect(captainOfSquad(group, minionCreatures(group)[0])).toBe(group.creatures[1]);

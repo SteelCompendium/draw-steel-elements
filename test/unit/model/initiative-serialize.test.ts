@@ -21,7 +21,7 @@
 // statblock-sourced values first. Everything
 // merge-independent (shape errors, squad-role errors, amount, malice, condition format,
 // instance ids) must still throw SYNCHRONOUSLY from parse.
-import { parseYaml } from '../../mocks/obsidian';
+import { parseYaml, stringifyYaml } from '../../mocks/obsidian';
 import type { EncounterData } from '@drawSteelAdmonition/EncounterData';
 import { recordedResults } from '../../_initiativeRecorded';
 import recordedFile from '../../fixtures/initiative/recorded/serialize.json';
@@ -69,10 +69,13 @@ const midEncounter = [
 	'  value: 3',
 ].join('\n');
 
-/** Recorded pin (1) + (2) for one ref-free source. */
-async function expectRecorded(source: string): Promise<void> {
+/** Recorded pin (1) + (2) for one ref-free source. `keyOrder: 'authored'` skips the key order check, for a source
+ *  whose condition keys the live parser keeps in the order the author wrote them. */
+async function expectRecorded(source: string, { keyOrder }: { keyOrder: 'recorded' | 'authored' } = { keyOrder: 'recorded' }): Promise<void> {
 	const model = parseLikePipeline(source);
 	expect(model).toEqual(await recordedMaterialize(source));
+	// toEqual ignores key order, which is the written YAML's order: compare the bytes too.
+	if (keyOrder === 'recorded') expect(stringifyYaml(model).trim()).toBe(recordedWriterBytes(source));
 	// (1) fully authored: every key the former writer filled is present, so it is all written back.
 	const authored = recordedWriterBytes(source);
 	expect(serialize(parseLikePipeline(authored))).toBe(authored);
@@ -119,7 +122,9 @@ describe('T-1: serialize(parse(src)) against the recorded results (SC-485)', () 
 
 		const model = parseLikePipeline(src);
 		expect(model.heroes[0].conditions).toEqual([{ key: 'bleeding', duration: 'save-ends', effect: 'glow' }]);
-		await expectRecorded(src);
+		// SC-592 keeps the author's key order (`duration`, then `effect`); the former parser rebuilt the object with
+		// `effect` first, so the recorded bytes differ in that order on purpose.
+		await expectRecorded(src, { keyOrder: 'authored' });
 	});
 
 	test('output is trimmed (no trailing newline), matching legacy writer + replaceSource', () => {

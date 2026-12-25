@@ -587,7 +587,7 @@
 		},
 		{
 			"tests": [
-				"SC-393: text-stamina ref fixture: live path deep-equals the recorded results both paths accept a hero with no maximum when it is \"not set\" by design, and both still reject one that is simply missing"
+				"SC-393: text-stamina ref fixture: live path deep-equals the recorded results a hero that is simply missing a maximum is still rejected, with the recorded message"
 			],
 			"source": "heroes:\n  - name: Nobody\nenemy_groups: []\n",
 			"error": "Hero 'Nobody' is missing or has an invalid 'max_stamina' field."

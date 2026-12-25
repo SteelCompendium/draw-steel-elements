@@ -73,7 +73,7 @@ describe('T-6: a ds-stamina block, schema then model', () => {
 // dropped unknown top-level keys on parse -> serialize, so a sidebar-sent block's
 // anchor line was lost the first time the block was persisted.
 describe('FOLLOWUPS #26: _dse_anchor passthrough', () => {
-	test('a block carrying the sidebar anchor passes the schema', async () => {
+	test('a block carrying the sidebar anchor is accepted and keeps it', async () => {
 		expect((await load(basic + '\n_dse_anchor: 4c19ff'))._dse_anchor).toBe('4c19ff');
 	});
 

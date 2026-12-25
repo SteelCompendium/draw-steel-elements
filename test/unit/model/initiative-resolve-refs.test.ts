@@ -146,6 +146,25 @@ describe('T-2: statblock merge (only-if-unset, + coercion, statblock preserved)'
 		expect(captain.image).toBe('images/captain.png');
 	});
 
+	test("a creature's own name and image win over the statblock's", async () => {
+		const { app, refs } = makeEnv();
+		seedStatblockNotes(app); // Goblin Captain's note carries a name, a Stamina and an image
+		const src = [
+			'heroes: []',
+			'enemy_groups:',
+			'  - name: G',
+			'    creatures:',
+			'      - statblock: "Goblin Captain"',
+			'        name: Boss',
+			'        image: images/boss.png',
+			'        amount: 1',
+		].join('\n');
+		const creature = (await resolveLikePipeline(src, refs)).enemy_groups[0].creatures[0];
+		expect(creature.name).toBe('Boss');
+		expect(creature.image).toBe('images/boss.png');
+		expect(creature.max_stamina).toBe(40); // the merge did run
+	});
+
 	test('statblock strings are preserved on the model (they serialize back into the block)', async () => {
 		const { app, refs } = makeEnv();
 		seedStatblockNotes(app);
@@ -900,7 +919,7 @@ enemy_groups:
 		expect(odd.creatures.map((c) => c.max_stamina)).toEqual([9, 4]);
 	});
 
-	test('both paths accept a hero with no maximum when it is "not set" by design, and both still reject one that is simply missing', async () => {
+	test('a hero that is simply missing a maximum is still rejected, with the recorded message', async () => {
 		const { app, refs } = makeEnv();
 		seed(app);
 		const missing = 'heroes:\n  - name: Nobody\nenemy_groups: []\n';
