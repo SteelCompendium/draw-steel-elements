@@ -25,22 +25,30 @@ const SIGNATURE = /^(aria-|data-dse-|role$|href$)/;
 
 const scopeOf = (el: Element): Element | null => el.closest(EMBED) ?? el.closest('.workspace-leaf') ?? el.closest('.popover');
 /**
- * What the card shows. A card with no edit of its own on the way is compared with its bare numbers masked: another pane's + on the same counter changes
+ * What the card shows, and what is filled into its boxes (`draftsOf`). A card with no edit of its own on the way is compared with its bare numbers masked: another pane's + on the same counter changes
  * the number, not which counter it is. A card that has one is compared exactly: when its save's redraw overtakes a later edit, the card drawn first shows
  * the block BEFORE that edit, and a click on it would write over the edit; the redraw that follows shows it.
  */
 function shownOn(root: HTMLElement, exact: boolean): string {
-	if (exact) return [root.textContent ?? '', ...Array.from(root.querySelectorAll('input'), (i) => i.value)].join('\n');
-	// Only a text run that is nothing but a number is a value; a number beside a word or a # is a name ("Goblin 2", "Ogre #2") and must read the same.
-	// What this cannot tell apart: rows named by nothing but a number that carry no key below (hero rows named "1" and "2"), and rows that read and are
-	// keyed exactly alike.
+	if (exact) return [root.textContent ?? '', ...Array.from(root.querySelectorAll('input'), (i) => i.value), draftsOf(root)].join('\n');
+	// Only a text run that is nothing but a number is a value; a number beside a word, a symbol or a # is a name ("Goblin 2", "🐉 2", "Ogre #2") and
+	// must read the same. What this cannot tell apart: rows named by nothing but a number (punctuation aside) that carry no key below (hero rows named
+	// "1" and "2"), and rows that read and are keyed exactly alike.
 	const runs: string[] = [];
 	const walk = root.ownerDocument.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
 	for (let n = walk.nextNode(); n; n = walk.nextNode()) {
 		const run = n.nodeValue ?? '';
-		runs.push(/[\p{L}#]/u.test(run) ? run : run.replace(/\d+/g, '0'));
+		runs.push(/[\p{L}\p{So}#]/u.test(run) ? run : run.replace(/\d+/g, '0'));
 	}
-	return runs.join('\n');
+	return [...runs, draftsOf(root)].join('\n');
+}
+
+/**
+ * What the user typed or ticked in the card that no write carries (the party's "Victories to award", the project's roll form): a card drawn anew has these
+ * boxes as they start, and the pressed button would act on that. A stepper's box is left out: it shows a value of the note, which another pane may change.
+ */
+function draftsOf(root: HTMLElement): string {
+	return Array.from(root.querySelectorAll<HTMLInputElement>('input, textarea'), (i) => (i.closest('.dse-stepper') ? '' : `${i.checked} ${i.value}`)).join('\n');
 }
 
 /**

@@ -6,6 +6,8 @@ import { ElementPipeline } from '../../../src/framework/pipeline';
 import { createElementRegistry } from '../../../src/framework/registry';
 import { counterElement } from '../../../src/elements/counter/definition';
 import { initiativeElement } from '../../../src/elements/initiative/definition';
+import { partyElement } from '../../../src/elements/party/definition';
+import { projectElement } from '../../../src/elements/project/definition';
 import { ReadingModeBlockHost } from '../../../src/framework/host/ReadingModeBlockHost';
 import { REDRAW_WAIT_MS } from '../../../src/framework/host/pressCarry';
 import { CHROME_HOLD_ATTR, holdChromeReveal } from '../../../src/framework/host/adoptView';
@@ -71,6 +73,8 @@ async function setup(note: string) {
 	const elements = createElementRegistry();
 	elements.register(counterElement);
 	elements.register(initiativeElement);
+	elements.register(partyElement);
+	elements.register(projectElement);
 	const alias = /^```(ds-[\w-]+)$/m.exec(note)![1];
 	const registry = registerFrameworkElements(plugin as any, { registry: elements, pipeline: new ElementPipeline(deps) }, { viewAdoption: true });
 	const newLeaf = (): HTMLElement => document.body.appendChild(Object.assign(document.createElement('div'), { className: 'workspace-leaf' }));
@@ -689,9 +693,14 @@ describe('#342: never the control of another row', () => {
 		expect(added).toHaveLength(0);
 	});
 
-	test('"Hero 1" pressed, "Hero 2" there now (swapped from outside): no click', async () => {
+	test.each([
+		['Hero 1', 'Hero 2'],
+		['🐉 1', '🐉 2'],
+	])('"%s" pressed, "%s" there now (swapped from outside): no click', async (one, two) => {
 		const creatures = ogre([1, 2]);
-		const { a, next } = await pressAcross(TRACKER(creatures), TRACKER(creatures, hero('Hero 2') + hero('Hero 1')), HERO_ADD);
+		const rows = (first: string, second: string): string => hero(`"${first}"`) + hero(`"${second}"`);
+		const { a, b, next } = await pressAcross(TRACKER(creatures, rows(one, two)), TRACKER(creatures, rows(two, one)), HERO_ADD);
+		expect([a.root, b.root].map((r) => r.querySelector('.dse-init__row .dse-init__name')!.textContent)).toEqual([one, two]);
 		expect(a.root.querySelector(HERO_ADD)!.getAttribute('aria-label')).toBe(next.getAttribute('aria-label')); // the button itself cannot tell
 		expect(added).toHaveLength(0);
 	});
@@ -744,6 +753,88 @@ describe('#342: never the control of another row', () => {
 		const { a, b, next } = await pressAcross(TRACKER(creatures), after, HERO_ADD);
 		expect(a.root.textContent).not.toBe(b.root.textContent); // the number is on screen
 		expect(added.map((e) => e.target)).toEqual([next]);
+	});
+});
+
+describe('#342: never a button whose typed boxes the redraw has reset', () => {
+	const PARTY = NOTE('```ds-party\nmembers:\n  - name: Kira\n    victories: 1\n  - name: Doran\n    victories: 1\n```');
+	const PROJECT = NOTE('```ds-project\ngoal_name: Platform\ngoal_points: 1500\naccrued: 340\ncurrent_respite: 1\n```');
+	const box = <T extends HTMLInputElement>(root: HTMLElement, label: string): T => root.querySelector<T>(`input[aria-label="${label}"]`)!;
+	const button = (root: HTMLElement, label: string): HTMLButtonElement => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+	const AWARD = 'Award victories to the party';
+	const ADD = 'Add project roll';
+
+	/** Fill the boxes, press `label`, draw the card anew, release on the same button of the new card. */
+	async function pressAcross(note: string, label: string, fill: (root: HTMLElement) => void) {
+		const k = await setup(note);
+		const a = await k.draw();
+		fill(a.root);
+		press(button(a.root, label));
+		const b = await k.replace(a);
+		under = button(b.root, label);
+		release();
+		await settle(REDRAW_WAIT_MS);
+		await saved();
+		return { k, b };
+	}
+
+	test.each<[string, string, string, (root: HTMLElement) => void, number]>([
+		['the party, a typed award: no click', PARTY, AWARD, (r) => (box(r, 'Victories to award').value = '5'), 0],
+		['the party, the award box as it was drawn: one click', PARTY, AWARD, () => undefined, 1],
+		['the project, a typed roll and points: no click', PROJECT, ADD, (r) => ((box(r, 'Roll (natural 2d10 total)').value = '15'), (box(r, 'Points earned').value = '17')), 0],
+		['the project, only the breakthrough box ticked: no click', PROJECT, ADD, (r) => (box(r, 'Breakthrough (natural 19-20)').checked = true), 0],
+		['the project, untouched boxes: one click', PROJECT, ADD, () => undefined, 1],
+	])('%s', async (_what, note, label, fill, clicks) => {
+		const { k } = await pressAcross(note, label, fill);
+		expect(added).toHaveLength(clicks);
+		if (!clicks) expect(k.app.vault.getContent('Note.md')).toBe(note); // nothing written
+	});
+
+	test('a stepper’s box showing what another pane changed is no typed box: one click', async () => {
+		const k = await setup(PARTY);
+		const a = await k.draw();
+		press(button(a.root, AWARD));
+		k.edit('victories: 1', 'victories: 4');
+		const b = await k.replace(a);
+		under = button(b.root, AWARD);
+		release();
+		await settle();
+		await saved();
+		expect(added).toHaveLength(1);
+		expect([...k.app.vault.getContent('Note.md')!.matchAll(/victories: (\d+)/g)].map((m) => Number(m[1]))).toEqual([5, 2]);
+	});
+
+	test.each([
+		['a ticked box the redraw unticks: no click', true, 0],
+		['no box ticked: one click', false, 1],
+	])('a card with an edit of its own pending, %s', async (_what, tick, clicks) => {
+		const k = await setup(PROJECT);
+		const a = await k.draw();
+		button(a.root, 'Log respite').click(); // not written yet
+		await settle(); // the card rebuilds itself on the click
+		added = [];
+		box(a.root, 'Breakthrough (natural 19-20)').checked = tick;
+		press(button(a.root, ADD));
+		await saved(); // the pressed card writes its respite
+		const b = await k.replace(a);
+		under = button(b.root, ADD);
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(clicks);
+	});
+
+	test('a textarea holds what was typed too', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		const area = (root: HTMLElement): HTMLTextAreaElement => root.appendChild(document.createElement('textarea'));
+		area(a.root).value = 'typed';
+		press(a.plus);
+		const b = await k.replace(a);
+		area(b.root);
+		under = b.plus;
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
 	});
 });
 
