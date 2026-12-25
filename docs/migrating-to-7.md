@@ -82,6 +82,8 @@ layout"*. Before anything happens it tells you:
   called;
 - how many can't be moved because something already sits at the new path;
 - how many have no 7.0.0 counterpart at all;
+- how many are already at their 7.0.0 path, if any (there is nothing to do for
+  them);
 - a handful of real `old path → new path` examples;
 
 …and then three buttons:
@@ -103,7 +105,9 @@ layout"*. Before anything happens it tells you:
 
 While it runs you get a progress line and a **Stop** button. Stopping is safe
 at any point: each file's move is complete on its own, so the ones already moved
-stay moved. Finish the rest with the command below **before** you sync.
+stay moved. Finish the rest with the command below **before** you sync. The run
+that finishes counts the files already moved; it does not list them as left
+behind.
 
 **Running it yourself.** The command **Migrate compendium from the pre-7.0.0
 layout** does exactly the same thing, any time. Use it if you chose *Not now*,
@@ -113,8 +117,9 @@ a backup. Running it when there is nothing to do just says so.
 **Afterwards you get a report note.** The migration writes a note into your
 vault — *Draw Steel Elements migration report &lt;date&gt;* — listing, by path,
 every file it moved but flagged, every file it couldn't move, and every file it
-left alone. Counts are in the dialog; the actual filenames are in that note, and
-it stays there until you delete it.
+left alone because it has no 7.0.0 counterpart. Files already at their 7.0.0
+path are only counted. Counts are in the dialog; the actual filenames are in that
+note, and it stays there until you delete it.
 If *Automatically update internal links* was off when the move started, or the
 plugin could not read it, the note also says how to fix a link Obsidian did not
 update, and lists the old and new path of every file that run moved. A stopped

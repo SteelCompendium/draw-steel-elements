@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **Finishing a stopped compendium migration no longer lists the files already moved as having no 7.0.0 counterpart** (#353).
+  Before: after you pressed Stop and ran the migration again, the files the first run had moved were counted and listed with the files that have no 7.0.0 counterpart, as if they had been left behind.
+  Now: the window and the report note say how many files are already at their 7.0.0 path, and do not list them.
+
 - [FIX] **Rival statblocks are labelled "Monster", not "Summon"** (#360).
   Before: a rival's statblock card said "Summon". Gorrre, Razor and Violent, the Devil Detective's summons, said "Retainer", and Source of Earth said "Monster".
   Now: rivals say "Monster", and all four of those say "Summon".
