@@ -3,7 +3,7 @@
 // the Notice waits for the write. Negotiation/basic.md: Interest 3 / Patience 3 (both initial).
 import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
-import { BASIC, blockOf, interestOf, NEGO, openMenu, patienceOf, patienceSeal, resetFromKeyboard, TABS } from '../../driver/negotiation';
+import { BASIC, blockOf, interestOf, NEGO, patienceOf, patienceSeal, resetFromKeyboard, TABS } from '../../driver/negotiation';
 import { eventsSince, mark } from '../../driver/recorders';
 
 const RESET = 'Negotiation reset to initial state';
