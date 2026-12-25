@@ -11,8 +11,8 @@ function makeService(): { app: App; service: ReferenceService } {
 	return { app, service };
 }
 
-// F1 §3.7: ReferenceService generalizes ReferenceResolver into a provider chain.
-// Built-ins: at-path (@path) and wikilink ([[...]]) port the legacy 5-step findFile
+// F1 §3.7: ReferenceService is a provider chain (it generalized the former ReferenceResolver).
+// Built-ins: at-path (@path) and wikilink ([[...]]) keep its 5-step findFile
 // fallback + first-ds-block extraction. The "scc" slot is reserved for F2.
 describe('T-3 (Plan 02): ReferenceService (F1 §3.7)', () => {
 	describe('built-in providers resolve to the first ds-block payload', () => {
@@ -198,12 +198,10 @@ describe('T-3 (Plan 02): ReferenceService (F1 §3.7)', () => {
 	});
 
 	// Plan 06 T-2: resolveBarePath — additive method for initiative's bare-path `statblock`
-	// refs. Reproduces the LEGACY statblock resolution (ReferenceResolver.resolveReferences'
-	// string dispatch -> resolvePath -> 5-step findFile) with the legacy hardcoded
-	// sourcePath "" (ReferenceResolver.ts:89). Like resolvePath it THROWS the legacy
-	// messages when the file is not found, has no ds-* block, or the block YAML is
-	// malformed; it returns null ONLY when the block parses to null (legacy's
-	// `if (resolved)` skipped the merge for that without erroring). NOT a provider — the
+	// refs. It keeps the former statblock resolution (string dispatch -> path -> 5-step findFile)
+	// with a hardcoded sourcePath "". It THROWS when the file is not found, has no ds-* block, or
+	// the block YAML is malformed; it returns null ONLY when the block parses to null (the merge
+	// is then skipped without an error). NOT a provider — the
 	// chain is untouched.
 	describe('T-2 (Plan 06): resolveBarePath — bare statblock paths (additive, no provider)', () => {
 		test('resolves a bare name via findFile step 5 (metadata cache) to the first ds-* block', async () => {
@@ -238,11 +236,9 @@ describe('T-3 (Plan 02): ReferenceService (F1 §3.7)', () => {
 			});
 		});
 
-		test('strips @ and [[ ]] wrappers exactly like legacy resolveReferences string dispatch', async () => {
-			// Legacy initiative passed raw `statblock` strings through
-			// ReferenceResolver.resolveReferences, which stripped "@" / "[[...]]" before
-			// resolvePath (ReferenceResolver.ts:14-21) — so all three spellings must keep
-			// working for statblock refs.
+		test('strips @ and [[ ]] wrappers exactly like the legacy string dispatch', async () => {
+			// The former initiative parser stripped "@" / "[[...]]" from a raw `statblock` string
+			// before resolving it, so all three spellings must keep working for statblock refs.
 			const { app, service } = makeService();
 			app.vault.setFile('Goblin.md', GOBLIN_NOTE);
 			await expect(service.resolveBarePath('@Goblin')).resolves.toMatchObject({
@@ -253,7 +249,7 @@ describe('T-3 (Plan 02): ReferenceService (F1 §3.7)', () => {
 			});
 		});
 
-		test('uses sourcePath "" for the metadata-cache step (byte-exact legacy ReferenceResolver.ts:89)', async () => {
+		test('uses sourcePath "" for the metadata-cache step (byte-exact legacy)', async () => {
 			const { app, service } = makeService();
 			app.vault.setFile('Deep/Thorn Dragon.md', GOBLIN_NOTE);
 			const spy = jest.spyOn(app.metadataCache, 'getFirstLinkpathDest');

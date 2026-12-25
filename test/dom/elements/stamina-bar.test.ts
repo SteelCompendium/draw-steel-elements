@@ -8,7 +8,7 @@
 // Carries forward D1 Task 3's persistence nets unchanged in SUBSTANCE: the write path
 // through a REAL ReadingModeBlockHost + FakeVault ("exactly one replaceSource,
 // fence/alias preserved") and BYTE-COMPAT of `serialize` against the legacy
-// `stringifyYaml(StaminaBar.parseYaml)` — the compatibility bar for this task is that
+// `stringifyYaml(StaminaBar.parse(parseYaml(...)))` — the compatibility bar for this task is that
 // the DOM/CSS redesign changes NOTHING about the persisted YAML.
 // SC-466 narrowed that bar: a key the SOURCE never declared is no longer written (see the
 // byte-compat describe below); every key the source declared still is, byte-for-byte.

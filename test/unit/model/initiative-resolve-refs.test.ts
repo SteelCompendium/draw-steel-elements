@@ -351,10 +351,9 @@ describe('T-2: resolution errors re-throw the legacy multi-line hint', () => {
 	});
 
 	test('DANGLING ref (file exists, no ds-* block) -> no-block error wrapped in the hint, byte-equal to legacy', async () => {
-		// Byte-equal as of Task 7 (F2 §4.4): refs.ts's resolveBarePath now shares
-		// ReferenceResolver.ts's extractFirstDsBlock (via resolveByPath) instead of
-		// carrying its own inlined ds-block error, so the frontmatter-type-aware
-		// re-sync hint (added in Task 6) is identical on both paths.
+		// Byte-equal as of Task 7 (F2 §4.4): refs.ts's resolveBarePath shares
+		// extractFirstDsBlock (via resolveByPath) instead of carrying its own inlined
+		// ds-block error, so it gives the frontmatter-type-aware re-sync hint.
 		const { app, refs } = makeEnv();
 		app.vault.setFile('Plain Note.md', '# no ds block here');
 		const src = 'heroes:\n  - statblock: "Plain Note"\nenemy_groups: []';

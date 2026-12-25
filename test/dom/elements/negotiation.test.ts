@@ -1096,7 +1096,7 @@ describe('T-7: persisted write path through a REAL ReadingModeBlockHost + FakeVa
 	});
 });
 
-describe('T-7: registered EXACTLY ONCE — framework registry owns ds-nt*, RegisterElements.ts does not', () => {
+describe('T-7: registered EXACTLY ONCE — framework registry owns ds-nt*', () => {
 	test('registerFrameworkElementDefinitions registers negotiation; every alias resolves to it', () => {
 		const registry = createElementRegistry();
 		registerFrameworkElementDefinitions(registry);

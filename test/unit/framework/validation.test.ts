@@ -15,8 +15,7 @@ describe('T-1 (Plan 02): ValidationService (F1 §5)', () => {
 
 	beforeEach(() => {
 		service = createValidationService();
-		// main.ts registers this dependency schema at plugin startup (mirrors
-		// JsonSchemaValidator.initializeSchemaRegistry usage in stamina-bar.test.ts);
+		// main.ts registers this dependency schema at plugin startup;
 		// StaminaBarSchema $refs it via allOf.
 		service.addDependencySchema(COMPONENT_WRAPPER_ID, componentWrapperSchema);
 	});

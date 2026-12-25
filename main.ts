@@ -14,14 +14,9 @@ import { FRAMEWORK_V2_DEPENDENCY_SCHEMAS } from '@/framework/dependencySchemas';
 import type { DependencySchema } from '@/framework/dependencySchemas';
 import "./styles-source.css";
 
-// F1 (Plan 02, Task 10) — Element Framework v2 wiring. ADDITIVE alongside the legacy
-// schema/registration paths above: the framework's ElementRegistry + its own
-// registerMarkdownCodeBlockProcessor wiring (registerFrameworkElements, D1 Task 1)
-// coexist with the legacy registerElements(this) path below — Obsidian's markdown
-// code-block processors are owned by BOTH paths at once, one alias at a time, as each
-// element migrates (F1 §2.3 "incremental migration switch"). Horizontal Rule is the
-// first migrated element (D1 Task 1, F1 §6 step 1): its ds-hr/ds-horizontal-rule
-// aliases are removed from RegisterElements.ts and registered here instead.
+// F1 (Plan 02, Task 10) — Element Framework v2 wiring. The framework's ElementRegistry and its
+// registerMarkdownCodeBlockProcessor wiring (registerFrameworkElements, D1 Task 1) own every
+// `ds-*` code-block processor.
 import { createValidationService } from '@/framework/validation';
 import type { ValidationService } from '@/framework/validation';
 import { createSessionStore } from '@/framework/session';
@@ -121,14 +116,9 @@ export interface ElementFrameworkV2 {
  * degrades gracefully (console.warn + a user-visible `Notice`) instead of throwing,
  * and every other schema / the rest of the bundle is unaffected.
  *
- * **Coexistence:** this function itself registers NO elements — the returned `registry`
- * is always empty here; `onload()` populates it separately
- * (`registerFrameworkElementDefinitions`) and wires it into Obsidian
- * (`registerFrameworkElements`) as its own explicit steps, right after calling this
- * factory. `RegisterElements.ts` / `registerElements(plugin)` remains the owner of every
- * `registerMarkdownCodeBlockProcessor` call for elements NOT YET migrated (F1 §2.3's
- * "incremental migration switch" — `registerFrameworkElementDefinitions` below is the
- * single source of truth for which elements HAVE migrated).
+ * This function itself registers NO elements: the returned `registry` is always empty here.
+ * `onload()` populates it (`registerFrameworkElementDefinitions`) and wires it into Obsidian
+ * (`registerFrameworkElements`) as its own explicit steps, right after calling this factory.
  */
 /** F1's original in-memory PrefsStorage stub — still the DEFAULT for
  *  initializeElementFrameworkV2 so tests/harnesses that don't care about
@@ -273,10 +263,9 @@ export function initializeElementFrameworkV2(
  * Counter/CounterView); Plan 07 Task 5 appends Values Row + Characteristics (F1 §6
  * step 2, retiring ValuesRowProcessor + CharacteristicsProcessor — their Views stay,
  * reused by the element views). With those two, the D-wave element migration is
- * COMPLETE: all 11 migrated elements are registered here and `RegisterElements.ts`
- * registers nothing. Plan 14 Task 5 appends Roll (D5 §5) — the 12th element and the
- * first NEW element born on the framework (not a migration); RegisterElements.ts still
- * registers nothing. D6 Task 6 (plan 16, spec §2) appends the first three
+ * COMPLETE: all 11 migrated elements are registered here. Plan 14 Task 5 appends Roll
+ * (D5 §5) — the 12th element and the first NEW element born on the framework (not a
+ * migration). D6 Task 6 (plan 16, spec §2) appends the first three
  * `displayFamily()` instances — Kit/Condition/Treasure — the 13th-15th elements and the
  * first reference-capable (`withReference`-wrapped) display-family elements.
  * SC-149 (2026-08-10) then REPLACED those ten typed display registrations with a single
@@ -439,8 +428,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
         // alongside the rest of the wiring that depends on frameworkV2/syncService.
         this.compendiumIndex = createCompendiumIndex(this.app, this.sccResolver);
 
-        // F1 (Plan 02, Task 10): construct the framework v2 bundle alongside the
-        // legacy path above. Coexistence, not replacement — see the function doc.
+        // F1 (Plan 02, Task 10): construct the framework v2 bundle — see the function doc.
         this.prefsStorage = createSaveDataPrefsStorage(this);
         const frameworkV2 = initializeElementFrameworkV2(
             this.app,
@@ -497,11 +485,8 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
         registerSccLinkClickHandling(this, this.app.workspace, this.sccResolver, sccClickActions);
         this.registerEditorExtension(createSccLinkCm6Extension(this.sccResolver, sccClickActions));
 
-        // D1 Task 1 (F1 §2.3 "incremental migration switch"): populate the framework
-        // registry with migrated element definitions, then wire Obsidian's
-        // registerMarkdownCodeBlockProcessor for each of their aliases. ADDITIVE — the
-        // legacy registerElements(this) call above still owns every not-yet-migrated
-        // element.
+        // D1 Task 1 (F1 §2.3): populate the framework registry with the element definitions,
+        // then wire Obsidian's registerMarkdownCodeBlockProcessor for each of their aliases.
         registerFrameworkElementDefinitions(frameworkV2.registry);
         this.viewRegistry = registerFrameworkElements(this, frameworkV2, {
             viewAdoption: this.settings.viewAdoption !== false,

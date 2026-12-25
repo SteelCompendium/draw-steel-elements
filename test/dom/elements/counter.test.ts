@@ -603,7 +603,7 @@ describe('Plan 07 Task 4: persisted write path through a REAL ReadingModeBlockHo
 	});
 });
 
-describe('Plan 07 Task 4: registered EXACTLY ONCE — framework registry owns ds-ct/ds-counter, RegisterElements.ts does not', () => {
+describe('Plan 07 Task 4: registered EXACTLY ONCE — framework registry owns ds-ct/ds-counter', () => {
 	test('registerFrameworkElementDefinitions registers counter; every alias resolves to it', () => {
 		const registry = createElementRegistry();
 		registerFrameworkElementDefinitions(registry);

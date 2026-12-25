@@ -388,7 +388,7 @@ describe('T-8: canPersist=false — read-only renders WITHOUT write affordances,
 	});
 });
 
-describe('T-8: registered EXACTLY ONCE — framework registry owns ds-party, RegisterElements.ts does not', () => {
+describe('T-8: registered EXACTLY ONCE — framework registry owns ds-party', () => {
 	test('registerFrameworkElementDefinitions registers party; the alias resolves to it', () => {
 		const registry = createElementRegistry();
 		registerFrameworkElementDefinitions(registry);

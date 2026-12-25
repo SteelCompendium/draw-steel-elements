@@ -308,7 +308,7 @@ describe('Plan 09 Task 1: values-row rendered through the REAL ElementPipeline (
 	});
 });
 
-describe('T-5: registered EXACTLY ONCE — framework registry owns ds-vr*, RegisterElements.ts does not', () => {
+describe('T-5: registered EXACTLY ONCE — framework registry owns ds-vr*', () => {
 	test('registerFrameworkElementDefinitions registers values-row; every alias resolves to it', () => {
 		const registry = createElementRegistry();
 		registerFrameworkElementDefinitions(registry);

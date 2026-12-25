@@ -287,7 +287,7 @@ describe('SC-152 round 3: characteristics rendered through the REAL ElementPipel
 	});
 });
 
-describe('T-5: registered EXACTLY ONCE — framework registry owns ds-char*, RegisterElements.ts does not', () => {
+describe('T-5: registered EXACTLY ONCE — framework registry owns ds-char*', () => {
 	test('registerFrameworkElementDefinitions registers characteristics; every alias resolves to it', () => {
 		const registry = createElementRegistry();
 		registerFrameworkElementDefinitions(registry);

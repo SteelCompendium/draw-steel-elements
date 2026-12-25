@@ -2,9 +2,9 @@
 //
 // BlockHost is the single boundary between "a rendered DSE element" and "where it is
 // mounted" (reading-mode note, Live Preview editor, or — additively, D8 — a sidebar
-// panel). F1 ships ReadingModeBlockHost only; LivePreviewBlockHost is a declared,
-// documented, unimplemented drop-in (spec §9 Non-goals) so the seam is visibly
-// two-sided from day one.
+// panel). ReadingModeBlockHost mounts note blocks, in reading view and in Live Preview;
+// SidebarBlockHost mounts the sidebar panel. The edit form and the settings tab build
+// their own preview hosts.
 import type { Component } from 'obsidian';
 
 /**

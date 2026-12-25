@@ -1,15 +1,12 @@
-// D1 Task 1 (Plan 03) — the framework -> Obsidian wiring loop (F1 §2.3 "incremental
-// migration switch").
+// D1 Task 1 (Plan 03) — the framework -> Obsidian wiring loop (F1 §2.3).
 //
 // ElementRegistry (registry.ts, Task 8) is deliberately Obsidian-decoupled — a pure
 // id/alias -> ElementDefinition lookup with no `Plugin` coupling, so it stays
 // unit-testable without a real Plugin (see that file's header comment). This module is the
 // piece registry.ts's header explicitly deferred: "Wiring a registry's definitions into
 // Obsidian's registerMarkdownCodeBlockProcessor is ... main.ts's job (Task 10)" — main.ts
-// (D1 Task 1) calls this once, after populating the registry, right alongside the still-live
-// legacy `registerElements(plugin)` call. Both paths coexist (ADDITIVE): this only ever
-// registers processors for whatever `framework.registry` currently holds; every
-// not-yet-migrated element keeps rendering through RegisterElements.ts untouched.
+// (D1 Task 1) calls this once, after populating the registry. It registers processors for
+// whatever `framework.registry` currently holds.
 //
 // Per-alias wiring recipe mirrors F1 §2.3 item 2 / §6 step-1 table exactly:
 //   plugin.registerMarkdownCodeBlockProcessor(alias, (source, el, ctx) =>

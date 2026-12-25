@@ -1,6 +1,6 @@
 // SC-393 — the ONE reader of a Stamina value that is not already a clean number. The initiative tracker
-// (`resolveRefs.ts`, `model.ts`), its legacy oracle (`EncounterData.ts`) and the encounter builder
-// (`encounter/view.ts`) all read Stamina through this file, so the three cannot drift apart again.
+// (`resolveRefs.ts`, `model.ts`) and the encounter builder (`encounter/view.ts`) both read Stamina
+// through this file, so the two cannot drift apart again.
 //
 // What the data holds (data-unified md-dse, 527 statblocks): a number (`"40"`), a minion squad's
 // `N | N[ | N]` (one cell per minion a cost summons, every cell the same integer), a beastheart
@@ -106,7 +106,7 @@ export function normalizeAuthoredMax(holder: { max_stamina?: unknown }): Authore
 }
 
 /**
- * The statblock-merge step the tracker and its legacy oracle share (SC-393): an entry whose own `max_stamina` is unset (`== null`, not
+ * The tracker's statblock-merge step (SC-393): an entry whose own `max_stamina` is unset (`== null`, not
  * falsy: an explicit value always wins) takes the statblock's. Returns what the statblock said when it said TEXT (`= yours`, `SPECIAL`,
  * `5 | 6`) so the caller can show "Stamina not set"; `null` when the entry kept its own number, or the statblock has no Stamina.
  */

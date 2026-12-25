@@ -1518,7 +1518,7 @@ describe('T-6: persisted write path through a REAL ReadingModeBlockHost + FakeVa
 	});
 });
 
-describe('T-6: registered EXACTLY ONCE — framework registry owns ds-montage, RegisterElements.ts does not', () => {
+describe('T-6: registered EXACTLY ONCE — framework registry owns ds-montage', () => {
 	test('registerFrameworkElementDefinitions registers montage; the alias resolves to it', () => {
 		const registry = createElementRegistry();
 		registerFrameworkElementDefinitions(registry);

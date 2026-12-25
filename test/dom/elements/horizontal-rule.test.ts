@@ -3,7 +3,7 @@
 // validate(skipped, no schema) -> createView -> mount end-to-end through the REAL
 // ElementPipeline (same pattern as test/dom/framework/pipeline.test.ts's makeDeps()),
 // and that HorizontalRuleView.onMount renders the kit `divider` (`.dse-hr` + fade
-// lines + ◆ diamond — Plan 08's DOM/CSS) instead of the legacy
+// lines + ◆ diamond — Plan 08's DOM/CSS) instead of the former
 // Common/horizontalRuleProcessor (retired in Plan 09 Task 10, once Task 6 moved its
 // last consumers — Statblock/Featureblock — onto the kit grammar).
 import { ElementPipeline } from '../../../src/framework/pipeline';

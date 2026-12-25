@@ -1207,7 +1207,7 @@ describe('Plan 09 Task 5: reusable-renderer + CSS hygiene (the grammar Task 6 co
 	});
 });
 
-describe('T-5: registered EXACTLY ONCE — framework registry owns ds-ft*, RegisterElements.ts does not', () => {
+describe('T-5: registered EXACTLY ONCE — framework registry owns ds-ft*', () => {
 	test('registerFrameworkElementDefinitions registers feature; every alias resolves to it', () => {
 		const registry = createElementRegistry();
 		registerFrameworkElementDefinitions(registry);

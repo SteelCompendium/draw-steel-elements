@@ -3,7 +3,7 @@
 // Deliberately self-contained: depends only on the jest obsidian mock's `App`/`TFile`/
 // `TFolder` classes (via moduleNameMapper `^obsidian$` -> test/mocks/obsidian.ts), not on
 // the internals of the mock's own `FakeVault`/`FakeMetadataCache` (test/mocks/obsidian-core.ts)
-// — that fake is shaped for the existing ReferenceResolver/vault-write test suites and lacks
+// — that fake is shaped for the reference-resolution and vault-write test suites and lacks
 // `getMarkdownFiles()`, binary content, an `adapter`, and implicit-folder tracking, all of
 // which Tasks 4/6/7/9 need here. Exported names are the shared contract — refs/data tests
 // import from this module, not from test/mocks directly.

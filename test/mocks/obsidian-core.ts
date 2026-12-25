@@ -290,7 +290,7 @@ export class FakeMetadataCache {
 	}
 
 	// Resolves "Thorn Dragon" → any vault file whose basename matches
-	// (ReferenceResolver.findFile step 5).
+	// (step 5 of the reference file fallback, framework/seams/refs.ts).
 	getFirstLinkpathDest(linkpath: string, _sourcePath: string): TFile | null {
 		const wanted = linkpath.replace(/\.md$/, '');
 		for (const file of this.vault.allFiles()) {
@@ -301,7 +301,7 @@ export class FakeMetadataCache {
 
 	// T-6: parses the file's YAML frontmatter block on demand (real Obsidian caches
 	// this; re-parsing per call is fine at test scale). Used by
-	// ReferenceResolver.extractFirstDsBlock's miss-error path (names frontmatter `type`).
+	// extractFirstDsBlock's miss-error path (names frontmatter `type`).
 	getFileCache(file: TFile): { frontmatter?: Record<string, any> } | null {
 		const content = this.vault.getContent(file.path);
 		if (content == null) return null;

@@ -1,18 +1,17 @@
 // Plan 06 Task 1 — initiative element model: the SYNC parse split + byte-compat serialize.
 //
-// parse(data, raw) is the sync body of the legacy async parseEncounterData
-// (src/drawSteelAdmonition/EncounterData.ts:82) — which is async ONLY because it resolves
-// `statblock` references inline — MINUS exactly three things:
+// parse(data, raw) is the sync body of the former async parseEncounterData (deleted in #358;
+// it was async ONLY because it resolved `statblock` references inline) — MINUS exactly three
+// things:
 //   1. its own parseYaml + "Invalid YAML format" wrapper: the pipeline YAML-parses the block
 //      source before calling def.parse (pipeline.ts step 2), so `data` is already parsed;
-//   2. the two `await resolver.resolveReferences(...)` statblock-merge blocks
-//      (EncounterData.ts:110-128 hero, :211-228 creature) — Task 2's resolveRefs;
+//   2. the two statblock-merge blocks (hero and creature) — Task 2's resolveRefs;
 //   3. the four validations that consume MERGED statblock values and therefore ran only
-//      after the merge: hero name (:130), hero max_stamina (:133), creature name (:230),
-//      creature max_stamina (:240). Deferred to Task 2 so a statblock-sourced name /
-//      max_stamina is filled before it is validated.
-// Exception (SC-600): instance materialization deliberately differs from the oracle at
-// EncounterData.ts:836 / :882 - see `adjustInstances`: a changed `amount` keeps the instances it can.
+//      after the merge: hero name, hero max_stamina, creature name, creature max_stamina.
+//      Deferred to Task 2 so a statblock-sourced name / max_stamina is filled before it is
+//      validated.
+// Exception (SC-600): instance materialization deliberately differs from the former parser -
+// see `adjustInstances`: a changed `amount` keeps the instances it can.
 // Everything else is transcribed VERBATIM and in the same statement order — key INSERTION
 // order is the serialized YAML key order, so reordering assignments would break byte-compat.
 // `statblock` strings are left in place (legacy kept them on the object after merging too);
@@ -50,7 +49,7 @@
 // serialize walks a nested DTO. `.trim()` is still required by ReadingModeBlockHost.replaceSource,
 // which does `newSource.split('\n')` — an untrimmed trailing "\n" would splice a spurious blank
 // line before the closing fence. Pinned by test/unit/model/initiative-serialize.test.ts (parse
-// against the unchanged legacy parseEncounterData; the legacy writer's bytes on a fully-authored
+// against the results recorded from the former parser, and its writer's bytes on a fully-authored
 // source) and test/dom/elements/initiative-default-keys.test.ts (the writes through the pipeline).
 import { stringifyYaml } from 'obsidian';
 import type { TFile } from 'obsidian';
@@ -140,15 +139,12 @@ const bornPlain = new WeakSet<object>();
 
 /**
  * Legacy condition normalization: strings become {key} and objects are re-built as
- * key/color/effect/duration. Transcribed once — the three legacy inline copies
- * (EncounterData.ts:137-154 hero, :276-295 minion instance, :321-340 regular instance)
- * differ only in the throw message, injected here as a lazy closure. SC-186: `duration`
- * is additive and passed through the same way as `color`/`effect` (present-or-undefined,
- * never fabricated) — both EncounterData.ts's three legacy copies and this one carry it
- * so the async oracle (`parseEncounterData`) and this sync split stay byte-compat for every
- * condition the legacy shape can hold (key/icon/color/effect/duration).
- * SC-592: they now differ, on purpose, for an authored object carrying other keys: the oracle drops them,
- * this keeps them. An authored object keeps the keys the plugin does not know (`source: trap`) and the order the
+ * key/color/effect/duration. The former parser had three inline copies of this (hero, minion
+ * instance, regular instance) that differed only in the throw message, injected here as a lazy
+ * closure. SC-186: `duration` is additive and passed through the same way as `color`/`effect`
+ * (present-or-undefined, never fabricated).
+ * SC-592: this differs from the former parser, on purpose, for an authored object carrying other keys: the
+ * former parser dropped them, this keeps them. An authored object keeps the keys the plugin does not know (`source: trap`) and the order the
  * user wrote its keys in (the spread comes first, so known keys already present keep their place and
  * absent ones are appended as `undefined`, which yaml omits); and the holder's plain-string conditions
  * are recorded (see `plainConditions`).
@@ -473,7 +469,7 @@ export function snapshotFilledDefaults(model: EncounterData): void {
 }
 
 export function parse(input: unknown, _raw: string): EncounterData {
-	// Validate that data is an object (EncounterData.ts:95-107).
+	// Validate that data is an object.
 	if (typeof input !== 'object' || input === null) {
 		throw new Error('The input must be a YAML object.');
 	}
@@ -498,7 +494,7 @@ export function parse(input: unknown, _raw: string): EncounterData {
 		throw new Error("Invalid data: 'enemy_groups' field is missing or is not a list.");
 	}
 
-	// Initialize heroes (:109-160, minus the statblock merge and the name/max_stamina
+	// Initialize heroes (minus the statblock merge and the name/max_stamina
 	// checks — see header). A statblock-sourced max_stamina is still unset here, so
 	// `current_stamina ?? max_stamina` may leave current_stamina undefined; resolveRefs
 	// (Task 2) re-applies the same ?? fill once max_stamina is known.
@@ -520,7 +516,7 @@ export function parse(input: unknown, _raw: string): EncounterData {
 		hero.temp_stamina = hero.temp_stamina ?? 0;
 	}
 
-	// Initialize enemy groups and creatures (:162-345, minus merge + name/max checks).
+	// Initialize enemy groups and creatures (minus merge + name/max checks).
 	for (const [groupIndex, group] of data.enemy_groups.entries()) {
 		if (!group.name) {
 			throw new Error(`Enemy group at index ${groupIndex} is missing the 'name' field.`);
@@ -535,12 +531,12 @@ export function parse(input: unknown, _raw: string): EncounterData {
 		group.is_squad = group.is_squad ?? false;
 
 		if (group.is_squad) {
-			// Squad-specific validation (:174-208) — merge-independent (squad_role is never
+			// Squad-specific validation — merge-independent (squad_role is never
 			// statblock-sourced) and, exactly like legacy, it runs BEFORE the creature loop
 			// (i.e. before the merge even in legacy), so its creature.name interpolation
 			// matches legacy byte-for-byte too. SC-183 r3 / GH #67 lifted the two-creature
-			// and one-minion-type caps; the surviving rules live in `validateSquad`, shared
-			// verbatim with the async oracle so the split cannot drift from it. GH #129 / #297:
+			// and one-minion-type caps; the surviving rules live in `validateSquad`
+			// (EncounterData.ts). GH #129 / #297:
 			// the captain_of checks read the minions' names, so they wait for resolveRefs phase 2
 			// while a minion's name is still to come from its statblock (squadMinionNamesPending).
 			validateSquad(group);
@@ -572,7 +568,7 @@ export function parse(input: unknown, _raw: string): EncounterData {
 			// the fill, so an absent amount is never written back, while a declared one is (SC-466).
 			noteAbsent(creature, CREATURE_KEYS);
 			creature.amount = creature.amount ?? defaultAmount(creature);
-			// (Statblock merge :211-228 and the name :230 / max_stamina :240 checks are
+			// (The statblock merge and the name / max_stamina checks are
 			// deferred to resolveRefs — Task 2.) The amount check STAYS: `amount` is never
 			// statblock-sourced, so its predicate is merge-independent, and the instance
 			// materialization below depends on it being numeric. (Known edge: a creature
@@ -588,10 +584,10 @@ export function parse(input: unknown, _raw: string): EncounterData {
 			repairNonFinite(creature, ['minion_stamina_pool', 'minion_stamina_pool_max']);
 			creature.isHero = false;
 
-			// Initialize instances (:249-343).
+			// Initialize instances.
 			if (group.is_squad && creature.squad_role === 'minion') {
 				// Minions in a squad share a stamina pool. GUARD (new in the split): legacy
-				// could never reach this line with a non-number max_stamina (its :240 check
+				// could never reach this line with a non-number max_stamina (its max_stamina check
 				// threw first). After the split a statblock-sourced max_stamina is still
 				// unset here, and `undefined * amount` would poison the pool with NaN —
 				// defeating the `== null` re-init check forever. Leaving the pool unset

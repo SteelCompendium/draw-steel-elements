@@ -4,7 +4,7 @@
 	"cases": [
 		{
 			"tests": [
-				"SC-600: regular creatures — amount edited, instances kept instances missing: a fresh list, deep-equal to the legacy materialization (unchanged)"
+				"SC-600: regular creatures — amount edited, instances kept instances missing: a fresh list, deep-equal to the recorded materialization (unchanged)"
 			],
 			"source": "heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 3",
 			"model": {
@@ -52,7 +52,7 @@
 		},
 		{
 			"tests": [
-				"SC-600: regular creatures — amount edited, instances kept instances the right length: unchanged (deep-equal to the legacy materialization)"
+				"SC-600: regular creatures — amount edited, instances kept instances the right length: unchanged (deep-equal to the recorded materialization)"
 			],
 			"source": "heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 3\n        instances:\n          - id: 1\n            current_stamina: 7\n            temp_stamina: 0\n            conditions:\n              - bleeding\n          - id: 2\n            current_stamina: 5\n            temp_stamina: 3\n            conditions:\n              - key: dazed\n                duration: save-ends\n          - id: 3\n            current_stamina: 20\n            temp_stamina: 0\n            conditions: []\nmalice:\n  value: 0",
 			"model": {

@@ -1,6 +1,6 @@
 // Plan 07 Task 5 / F1 §6 step 2 — Characteristics: one of the final two elements of the
 // D-wave migration (paired with Values Row; they share one CSS block), retiring the legacy
-// CharacteristicsProcessor. After this pair, RegisterElements.ts registers nothing.
+// CharacteristicsProcessor.
 //
 // Trivial static: no schema (the model's own parse is the validator, same as legacy), no
 // serialize (nothing persists), no ref resolution (autoResolveRefs stays false — the block

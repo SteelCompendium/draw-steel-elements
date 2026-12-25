@@ -666,7 +666,7 @@ describe('Plan 09 Task 6a: source + CSS hygiene', () => {
 	});
 });
 
-describe('T-5: registered EXACTLY ONCE — framework registry owns ds-fb*, RegisterElements.ts does not', () => {
+describe('T-5: registered EXACTLY ONCE — framework registry owns ds-fb*', () => {
 	test('registerFrameworkElementDefinitions registers featureblock; every alias resolves to it', () => {
 		const registry = createElementRegistry();
 		registerFrameworkElementDefinitions(registry);

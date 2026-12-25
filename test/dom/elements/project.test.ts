@@ -550,7 +550,7 @@ describe('T-7: optional D6 resolution — goal_code resolves goal_name/goal_poin
 	});
 });
 
-describe('T-7: registered EXACTLY ONCE — framework registry owns ds-project, RegisterElements.ts does not', () => {
+describe('T-7: registered EXACTLY ONCE — framework registry owns ds-project', () => {
 	test('registerFrameworkElementDefinitions registers project; the alias resolves to it', () => {
 		const registry = createElementRegistry();
 		registerFrameworkElementDefinitions(registry);

@@ -1,7 +1,7 @@
-// F1 §3.7 — ReferenceService: generalizes `src/utils/ReferenceResolver.ts` into a
-// provider chain.
+// F1 §3.7 — ReferenceService: a provider chain for references. It generalized the former
+// ReferenceResolver class (deleted in #358).
 //
-// F1 ships two built-in providers, porting the legacy behavior verbatim:
+// F1 ships two built-in providers, which keep that class's behavior:
 //   - "at-path"  ("@Creatures/Goblin")
 //   - "wikilink" ("[[Thorn Dragon]]")
 // plus a RESERVED "scc" slot: a built-in placeholder that recognizes the `scc:` /
@@ -11,25 +11,19 @@
 // built-ins (override order, F1 §3.7), F2's provider transparently takes over the
 // "scc" kind the moment it registers — no change needed here.
 //
-// Both built-in providers share `resolveByPath`, which ports `ReferenceResolver`'s
+// Both built-in providers share `resolveByPath`: a
 // 5-step `findFile` fallback (exact path → `+.md` → compendium-dir prefix → prefix
 // `+.md` → `metadataCache.getFirstLinkpathDest`) and first-`ds-*`-block extraction.
 //
-// Plan 06 amends F1 §3.7 with one ADDITIVE method, `resolveBarePath` — the legacy bare
+// Plan 06 amends F1 §3.7 with one ADDITIVE method, `resolveBarePath` — the bare
 // `statblock` resolution for the initiative element. It is a direct method, NOT a
 // provider, so the resolve()/resolveDeep() chain (and every other element) is unaffected.
-//
-// Do NOT modify src/utils/ReferenceResolver.ts — it stays live for legacy elements
-// until they migrate (Plan 02 migrates no element).
 import { App, TFile } from 'obsidian';
 import type { DSESettings } from '@model/Settings';
 import { compendiumFolderPath } from '@model/CompendiumDestination';
-// Task 7: the ds-* block extraction (findFile's tail) is shared with
-// ReferenceResolver.ts/SccRefProvider.ts via this helper, rather than carrying a
-// private copy here — this file used to inline its own DS_BLOCK_RE + miss error,
-// which had drifted from the shared one (no frontmatter-type hint). Reunifying means
-// resolveByPath (the at-path/wikilink providers) AND resolveBarePath (initiative) now
-// emit byte-identical miss errors to legacy's ReferenceResolver.
+// The ds-* block extraction (findFile's tail) is shared with SccRefProvider through this
+// helper, so resolveByPath (the at-path/wikilink providers), resolveBarePath (initiative)
+// and `scc:` refs emit the same miss errors.
 import { extractFirstDsBlock } from '@utils/firstDsBlock';
 
 export type RefKind = 'at-path' | 'wikilink' | 'scc' | (string & {});
@@ -65,20 +59,17 @@ export interface ReferenceService {
 	register(provider: RefProvider): () => void;
 	resolve(raw: string, sourcePath: string): Promise<ResolvedRef>;
 	/** Deep-walk arbitrary parsed-YAML data, replacing every resolvable string with its
-	 *  ResolvedRef.data (today's ReferenceResolver.resolveReferences, generalized). */
+	 *  ResolvedRef.data. */
 	resolveDeep(data: unknown, sourcePath: string): Promise<unknown>;
 	/** Plan 06 (initiative `statblock` refs) — F1 §3.7 additive amendment. Resolve a BARE
-	 *  path/name ("Thorn Dragon") exactly like the legacy statblock resolution
-	 *  (ReferenceResolver.resolveReferences string dispatch → resolvePath): strip a leading
-	 *  "@" or a "[[...]]" wrapper, run the 5-step findFile with the legacy hardcoded
-	 *  sourcePath "" (ReferenceResolver.ts:89 — global first match, NOT note-relative like
-	 *  the providers), then extract+parse the first ds-* block. Throws the legacy messages
-	 *  when the file is not found or has no ds-* block, and when the block YAML is
-	 *  malformed (ReferenceResolver.resolvePath threw all three; the initiative merge wraps
-	 *  them in its hint). Returns null ONLY when the block parses to null/undefined —
-	 *  legacy's `if (resolved)` skipped the merge for that without erroring. Deliberately a
-	 *  DIRECT method, not a provider: bare strings must keep passing through
-	 *  resolve()/resolveDeep() untouched for every other element. */
+	 *  path/name ("Thorn Dragon"): strip a leading "@" or a "[[...]]" wrapper, run the 5-step
+	 *  findFile with a hardcoded sourcePath "" (a global first match, NOT note-relative like
+	 *  the providers), then extract+parse the first ds-* block. Throws when the file is not
+	 *  found or has no ds-* block, and when the block YAML is malformed (the initiative merge
+	 *  wraps all three in its hint). Returns null ONLY when the block parses to
+	 *  null/undefined, so the merge is skipped without an error. Deliberately a DIRECT
+	 *  method, not a provider: bare strings must keep passing through resolve()/resolveDeep()
+	 *  untouched for every other element. */
 	resolveBarePath(path: string): Promise<ResolvedRef | null>;
 }
 
@@ -89,9 +80,8 @@ function unresolvableReferenceError(raw: string): Error {
 	return new Error(`Unresolvable reference: "${raw}" (no provider could resolve this reference)`);
 }
 
-// Legacy ReferenceResolver.findFile, 5-step fallback, generalized to take the
-// requesting note's sourcePath (used by step 5, metadataCache.getFirstLinkpathDest)
-// instead of the legacy hardcoded "".
+// The 5-step file fallback. It takes the requesting note's sourcePath, used by step 5
+// (metadataCache.getFirstLinkpathDest).
 function findFile(app: App, settings: DSESettings, path: string, sourcePath: string): TFile | null {
 	// 1. Try exact path from root
 	let file = app.vault.getAbstractFileByPath(path);
@@ -128,7 +118,7 @@ function findFile(app: App, settings: DSESettings, path: string, sourcePath: str
 	return null;
 }
 
-// Legacy ReferenceResolver.resolvePath: resolve `path` to a file, then extract and
+// Resolve `path` to a file, then extract and
 // parse the first ds-* fenced block (via the shared extractFirstDsBlock, which throws
 // the miss/parse errors). Shared by the at-path and wikilink providers, and by
 // resolveBarePath below.
@@ -221,16 +211,12 @@ class DseReferenceService implements ReferenceService {
 		return provider.resolve({ raw, kind: provider.kind, sourcePath });
 	}
 
-	// Plan 06 (initiative): legacy bare-path statblock resolution — see the interface doc.
-	// Reproduces ReferenceResolver.resolveReferences' string dispatch (:14-21) + resolvePath
-	// (:38-63) via resolveByPath, which throws the byte-exact legacy messages on a missing
-	// file or missing ds-* block and on malformed block YAML (the initiative merge wraps
-	// them in its "multiple instances/full path" hint, matching legacy). The ONE
-	// non-throwing miss is a block that parses to null/undefined: legacy truth-tested the
-	// parsed data (`if (resolved)`, EncounterData.ts:114) and silently skipped the merge —
-	// surfaced here as a null return. sourcePath is hardcoded "" in the findFile step-5
-	// metadata-cache lookup, byte-exact with legacy (ReferenceResolver.ts:89) — NOT the
-	// note-relative sourcePath the providers use.
+	// Plan 06 (initiative): bare-path statblock resolution — see the interface doc.
+	// resolveByPath throws on a missing file or missing ds-* block and on malformed block
+	// YAML (the initiative merge wraps those in its "multiple instances/full path" hint).
+	// The ONE non-throwing miss is a block that parses to null/undefined, surfaced here as
+	// a null return. sourcePath is hardcoded "" in the findFile step-5 metadata-cache
+	// lookup — NOT the note-relative sourcePath the providers use.
 	async resolveBarePath(path: string): Promise<ResolvedRef | null> {
 		let bare = path;
 		if (bare.startsWith('@')) {

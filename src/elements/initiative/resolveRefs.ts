@@ -1,7 +1,7 @@
 // Plan 06 Task 2 — initiative resolveRefs: bare-path `statblock` resolution + the
-// merge-dependent tail of the legacy parseEncounterData that Task 1's sync parse split off
-// (src/drawSteelAdmonition/EncounterData.ts:110-128 hero merge, :211-228 creature merge,
-// :130/:133/:230/:240 validations, and the max_stamina-derived fills).
+// merge-dependent tail of the former parseEncounterData (deleted in #358) that Task 1's sync
+// parse split off (hero merge, creature merge, the name / max_stamina validations, and the
+// max_stamina-derived fills).
 //
 // Task 4 wires this as the initiative ElementDefinition's `resolveRefs`, so these errors
 // surface from pipeline stage `reference` (error card) instead of legacy's sync throw —
@@ -16,7 +16,7 @@
 //      after merging, so it serializes back into the block byte-identically. Resolution
 //      errors on a BARE-PATH ref — file not found, no ds-* block, malformed block YAML —
 //      re-throw the legacy multi-line "Failed to resolve … multiple instances …" hint
-//      verbatim (EncounterData.ts:119-127). SC-240: a `scc:`/`scc.vN:`-shaped ref (routed
+//      verbatim. SC-240: a `scc:`/`scc.vN:`-shaped ref (routed
 //      through refs.resolve(), see resolveStatblockRef below) drops that hint — it names a
 //      "file in your vault", which is nonsense for an SCC code — and keeps only the
 //      lead-in + the failing provider's own message. A block that parses to NULL is the
@@ -73,7 +73,7 @@ interface StatblockFields {
 // claim (src/framework/seams/refs.ts's SCC_PREFIX_RE, src/refs/SccRefProvider.ts's
 // SCC_PREFIX) — a local mirror, not an import, following this codebase's existing
 // convention of a per-file copy of this exact regex (also duplicated in
-// ReferenceResolver.ts and rewriteSccAnchors.ts) rather than a shared export.
+// rewriteSccAnchors.ts) rather than a shared export.
 const SCC_PREFIX_RE = /^scc(\.v\d+)?:/;
 
 /** SC-240: the SAME scc:/scc.vN: shape predicate resolveStatblockRef dispatches on,
@@ -133,7 +133,7 @@ export async function resolveInitiativeRefs(
 	model: EncounterData,
 	refs: ReferenceService,
 ): Promise<EncounterData> {
-	// ---- Phase 1: merge statblock refs (EncounterData.ts:110-128 / :211-228) ----
+	// ---- Phase 1: merge statblock refs ----
 	for (const [index, hero] of model.heroes.entries()) {
 		if (typeof hero.statblock === 'string') {
 			try {
@@ -154,7 +154,7 @@ export async function resolveInitiativeRefs(
 					if (!hero.with_captain && data.with_captain) hero.with_captain = data.with_captain as string;
 				}
 			} catch (e) {
-				// Legacy hint VERBATIM (EncounterData.ts:120-125), incl. the leading/trailing
+				// Legacy hint VERBATIM, incl. the leading/trailing
 				// newlines and the 4-space indent before the inner message — BARE-PATH refs
 				// only. SC-240: a `scc:`/`scc.vN:`-shaped ref drops the "multiple instances"
 				// hint (nonsense for an SCC code — there is no "file" to have duplicates of)
@@ -214,7 +214,7 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
 		}
 	}
 
-	// ---- Phase 2: deferred validations, ALL entries (legacy :130/:133/:230/:240) ----
+	// ---- Phase 2: deferred validations, ALL entries ----
 	for (const [index, hero] of model.heroes.entries()) {
 		if (!hero.name) {
 			throw new Error(`Hero at index ${index} is missing the 'name' field.`);
@@ -244,8 +244,7 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
 	}
 
 	// ---- Phase 3: finish the stamina fills after the statblock merge ----
-	// (EncounterData.ts:158 hero current, :159 hero temp, :318-319 existing instances,
-	// :305-306 fresh instances, :252-255 minion pool.)
+	// (hero current and temp stamina, existing and fresh instances, the minion pool.)
 	for (const hero of model.heroes) {
 		hero.current_stamina = hero.current_stamina ?? hero.max_stamina;
 		hero.temp_stamina = hero.temp_stamina ?? 0;
@@ -268,7 +267,7 @@ Are there multiple instances of the '${creature.statblock}' file in your vault? 
 				// the captain leaving the group through a non-badge route. No-op when the
 				// flag is false or a captain is still bound (down or not).
 				reconcileOrphanedCaptainBonus(group, creature);
-				// Squad-minion instances carry no per-instance stamina (legacy :256-264).
+				// Squad-minion instances carry no per-instance stamina.
 			} else {
 				for (const instance of creature.instances ?? []) {
 					instance.current_stamina = instance.current_stamina ?? creature.max_stamina;

@@ -1,5 +1,5 @@
-// T-10 (Plan 02, FINAL task of F1 core): wire the framework into main.ts alongside the
-// UNTOUCHED legacy registration, + the F1 §8 OD-8 import-boundary lint rule.
+// T-10 (Plan 02, FINAL task of F1 core): wire the framework into main.ts, + the F1 §8 OD-8
+// import-boundary lint rule.
 //
 // Proves (F1 §2.3 registry wiring, §5 dependency-schema registration, §8 OD-8):
 //  - constructing + loading the plugin (fake App/Plugin) runs the new framework v2
@@ -9,9 +9,7 @@
 //    authored this file the registry was asserted EMPTY, and each migration task appended
 //    its element) plus Roll, the first framework-born element (Plan 14 Task 5), plus
 //    Kit/Condition/Treasure, the first three displayFamily() instances (D6 Task 6);
-//  - the legacy `registerElements`/RegisterElements.ts path still runs alongside it but
-//    now registers ZERO markdown code-block processors (Plan 07 Task 5 migrated the last
-//    two, Values Row + Characteristics) — every handler comes from the framework;
+//  - every markdown code-block processor the plugin registers comes from the framework;
 //  - a malformed dependency schema does NOT crash the whole plugin `onload` — the
 //    `ValidationService.addDependencySchema` call is wrapped in try/catch and degrades
 //    gracefully (console.warn + Notice) instead of throwing (Task-1 review requirement);
@@ -32,9 +30,7 @@ import * as path from 'path';
 
 // The COMPLETE Framework v2 registry, in registration order
 // (registerFrameworkElementDefinitions in main.ts). As of Plan 07 Task 5 (Values Row +
-// Characteristics, the last two), ALL 11 migrated elements live here and the legacy
-// RegisterElements.ts path registers nothing — there are no legacy aliases left to
-// sample (this file's original LEGACY_ALIASES coexistence constant is retired with them).
+// Characteristics, the last two), ALL 11 migrated elements live here.
 // Plan 14 Task 5 appends Roll (ds-roll) — the 12th element, born on the framework.
 // D6 Task 6 (plan 16, spec §2) appended Kit/Condition/Treasure (ds-kit/ds-condition/
 // ds-treasure) — the 13th-15th elements, the first `displayFamily()` instances — and Task
@@ -247,7 +243,7 @@ describe('T-10: main.ts framework v2 wiring (F1 §2.3 / §5)', () => {
 });
 
 describe('D1 Task 1: Horizontal Rule wiring through onload() (F1 §2.3 / §6 step 1)', () => {
-	test('ds-hr and ds-horizontal-rule are registered, and route to the framework registry\'s def (not RegisterElements.ts)', async () => {
+	test('ds-hr and ds-horizontal-rule are registered, and route to the framework registry\'s def', async () => {
 		const app = new App();
 		const plugin = makePlugin(DrawSteelAdmonitionPlugin, app);
 
@@ -295,7 +291,7 @@ describe('D1 Task 1: Horizontal Rule wiring through onload() (F1 §2.3 / §6 ste
 });
 
 describe('D1 Task 2: Skills wiring through onload() (F1 §2.3 / §6 step 3)', () => {
-	test('ds-skills is registered, and routes to the framework registry\'s def (not RegisterElements.ts)', async () => {
+	test('ds-skills is registered, and routes to the framework registry\'s def', async () => {
 		const app = new App();
 		const plugin = makePlugin(DrawSteelAdmonitionPlugin, app);
 
@@ -337,7 +333,7 @@ describe('D1 Task 2: Skills wiring through onload() (F1 §2.3 / §6 step 3)', ()
 });
 
 describe('D1 Task 3: Stamina Bar wiring through onload() (F1 §2.3 / §6 step 4)', () => {
-	test('ds-stam, ds-stamina, and ds-stamina-bar are registered, and route to the framework registry\'s def (not RegisterElements.ts)', async () => {
+	test('ds-stam, ds-stamina, and ds-stamina-bar are registered, and route to the framework registry\'s def', async () => {
 		const app = new App();
 		const plugin = makePlugin(DrawSteelAdmonitionPlugin, app);
 

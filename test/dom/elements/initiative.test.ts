@@ -186,7 +186,7 @@ describe('T-4: initiative ElementDefinition', () => {
 
 });
 
-describe('T-5: registered EXACTLY ONCE — framework registry owns ds-it*, RegisterElements.ts does not', () => {
+describe('T-5: registered EXACTLY ONCE — framework registry owns ds-it*', () => {
 	test('registerFrameworkElementDefinitions registers initiative; every alias resolves to it', () => {
 		const registry = createElementRegistry();
 		registerFrameworkElementDefinitions(registry);

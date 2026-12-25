@@ -4,7 +4,7 @@
 	"cases": [
 		{
 			"tests": [
-				"T-2: statblock merge (only-if-unset, + coercion, statblock preserved) ref fixture deep-equals the legacy parseEncounterData materialization on the same vault"
+				"T-2: statblock merge (only-if-unset, + coercion, statblock preserved) ref fixture deep-equals the recorded materialization on the same vault"
 			],
 			"source": "heroes:\n  - statblock: \"Frodo Baggins\"\n  - statblock: \"Samwise Gamgee\"\n    name: \"Sam\"\nenemy_groups:\n  - name: \"Mordor Forces\"\n    creatures:\n      - statblock: \"Orc Warrior\"\n        amount: 4\n  - name: \"Goblin Squad\"\n    is_squad: true\n    creatures:\n      - statblock: \"Goblin\"\n        amount: 5\n        squad_role: minion\n      - statblock: \"Goblin Captain\"\n        amount: 1\n        squad_role: captain\n        max_stamina: 44\nmalice:\n  value: 2\n",
 			"model": {
@@ -137,7 +137,7 @@
 		},
 		{
 			"tests": [
-				"T-2: statblock merge (only-if-unset, + coercion, statblock preserved) @ and [[ ]] statblock spellings still resolve (legacy resolveReferences dispatch); oracle-equal"
+				"T-2: statblock merge (only-if-unset, + coercion, statblock preserved) @ and [[ ]] statblock spellings still resolve (the former dispatch); recorded-equal"
 			],
 			"source": "heroes:\n  - statblock: \"@Frodo Baggins\"\n  - statblock: \"[[Goblin Captain]]\"\nenemy_groups: []",
 			"model": {
@@ -174,7 +174,7 @@
 		},
 		{
 			"tests": [
-				"T-2: post-merge materialization (the fills parse deferred) pre-existing instances of a ref creature: explicit stamina kept, unset filled from merged max (oracle-equal)"
+				"T-2: post-merge materialization (the fills parse deferred) pre-existing instances of a ref creature: explicit stamina kept, unset filled from merged max (recorded-equal)"
 			],
 			"source": "heroes: []\nenemy_groups:\n  - name: Pack\n    creatures:\n      - statblock: \"Orc Warrior\"\n        amount: 2\n        instances:\n          - id: 1\n            current_stamina: 7\n          - id: 2\nmalice:\n  value: 1",
 			"model": {
@@ -468,7 +468,7 @@
 		},
 		{
 			"tests": [
-				"SC-393: text-stamina ref fixture: live path deep-equals the legacy oracle the same models, and the same numbers"
+				"SC-393: text-stamina ref fixture: live path deep-equals the recorded results the same models, and the same numbers"
 			],
 			"source": "heroes:\n  - statblock: Wolf\n  - name: Zero\n    max_stamina: 0\n  - name: Quoted\n    max_stamina: \"60\"\n    current_stamina: .nan\n  - statblock: Goblin\n    max_stamina: 0\nenemy_groups:\n  - name: Pack\n    is_squad: true\n    minion_stamina_pool: .nan\n    creatures:\n      - statblock: Gorrre\n        amount: 2\n        squad_role: minion\n  - name: Odd\n    creatures:\n      - statblock: Wolf\n        amount: 2\n        max_stamina: 9\n      - statblock: Goblin\n        amount: 1",
 			"model": {
@@ -587,7 +587,7 @@
 		},
 		{
 			"tests": [
-				"SC-393: text-stamina ref fixture: live path deep-equals the legacy oracle both paths accept a hero with no maximum when it is \"not set\" by design, and both still reject one that is simply missing"
+				"SC-393: text-stamina ref fixture: live path deep-equals the recorded results both paths accept a hero with no maximum when it is \"not set\" by design, and both still reject one that is simply missing"
 			],
 			"source": "heroes:\n  - name: Nobody\nenemy_groups: []\n",
 			"error": "Hero 'Nobody' is missing or has an invalid 'max_stamina' field."

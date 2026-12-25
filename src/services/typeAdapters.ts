@@ -17,7 +17,7 @@ import { FeatureblockConfig } from "@model/FeatureblockConfig";
 /**
  * First `ds-*` fenced block's RAW TEXT (no YAML parse) -- the ds-block-family SDK readers
  * (StatblockConfig/FeatureConfig/FeatureblockConfig `.readYaml`) parse text, not a
- * pre-parsed object, unlike `extractFirstDsBlock` (ReferenceResolver.ts) which returns
+ * pre-parsed object, unlike `extractFirstDsBlock` (utils/firstDsBlock.ts) which returns
  * parsed YAML for the F1 reference-resolution seam. Mirrors that function's blockRegex so
  * the two never drift, but throws nothing -- callers treat a miss as "no model available."
  */

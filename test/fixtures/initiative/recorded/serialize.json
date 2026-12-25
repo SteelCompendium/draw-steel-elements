@@ -4,8 +4,8 @@
 	"cases": [
 		{
 			"tests": [
-				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) quick-start: parse deep-equals legacy parse; fully-authored bytes are stable; untouched adds nothing",
-				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) serialized shape pins (hand-checked, non-tautological)"
+				"T-1: serialize(parse(src)) against the recorded results (SC-485) quick-start: parse deep-equals the recorded model; fully-authored bytes are stable; untouched adds nothing",
+				"T-1: serialize(parse(src)) against the recorded results (SC-485) serialized shape pins (hand-checked, non-tautological)"
 			],
 			"source": "heroes:\n  - name: \"Frodo Baggins\"\n    max_stamina: 80\n    image: \"images/frodo.png\"\n  - name: \"Samwise Gamgee\"\n    max_stamina: 90\n    image: \"images/sam.png\"\nenemy_groups:\n  - name: \"Mordor Forces\"\n    creatures:\n      - name: \"Orc\"\n        max_stamina: 40\n        amount: 4\n        image: \"images/orc.png\"\n      - name: \"Troll\"\n        max_stamina: 150\n        amount: 1\n        image: \"images/troll.png\"\nmalice:\n  value: 5\n",
 			"model": {
@@ -96,8 +96,8 @@
 		},
 		{
 			"tests": [
-				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) squad: parse deep-equals legacy parse; fully-authored bytes are stable; untouched adds nothing",
-				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) serialized shape pins (hand-checked, non-tautological)",
+				"T-1: serialize(parse(src)) against the recorded results (SC-485) squad: parse deep-equals the recorded model; fully-authored bytes are stable; untouched adds nothing",
+				"T-1: serialize(parse(src)) against the recorded results (SC-485) serialized shape pins (hand-checked, non-tautological)",
 				"SC-195: byte-compat — the new fields never appear on an ordinary squad squad.yaml (no With Captain bonus anywhere) never grows minion_stamina_pool_max / captain_bonus_active / with_captain*"
 			],
 			"source": "heroes:\n  - name: \"Aragorn\"\n    max_stamina: 120\n    conditions:\n      - grabbed\n      - key: bleeding\n        color: crimson\nenemy_groups:\n  - name: \"Goblin Squad\"\n    is_squad: true\n    creatures:\n      - name: \"Goblin\"\n        max_stamina: 4\n        amount: 5\n        squad_role: minion\n      - name: \"Goblin Captain\"\n        max_stamina: 40\n        amount: 1\n        squad_role: captain\n",
@@ -183,7 +183,7 @@
 		},
 		{
 			"tests": [
-				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) mid-encounter (pre-existing instances): same oracle"
+				"T-1: serialize(parse(src)) against the recorded results (SC-485) mid-encounter (pre-existing instances): same recorded pins"
 			],
 			"source": "heroes:\n  - name: Frodo\n    max_stamina: 80\n    current_stamina: 33\n    temp_stamina: 2\n    has_taken_turn: true\n    conditions:\n      - dazed\nenemy_groups:\n  - name: Pack\n    has_taken_turn: true\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 2\n        instances:\n          - id: 1\n            current_stamina: 7\n            conditions:\n              - bleeding\n          - id: 2\nmalice:\n  value: 3",
 			"model": {
@@ -243,7 +243,7 @@
 		},
 		{
 			"tests": [
-				"T-1: serialize(parse(src)) against the legacy writer (SC-485 oracle) SC-186: a hand-authored duration field round-trips through parse+serialize AND matches the legacy oracle"
+				"T-1: serialize(parse(src)) against the recorded results (SC-485) SC-186: a hand-authored duration field round-trips through parse+serialize AND matches the recorded results"
 			],
 			"source": "heroes:\n  - name: Frodo\n    max_stamina: 80\n    conditions:\n      - key: bleeding\n        duration: save-ends\n        effect: glow\nenemy_groups: []\nmalice:\n  value: 0",
 			"model": {
@@ -423,7 +423,7 @@
 		},
 		{
 			"tests": [
-				"SC-277: hero, regular creature and minion icon overrides survive both initiative parsers"
+				"SC-277: hero, regular creature and minion icon overrides survive serialize and parse"
 			],
 			"source": "heroes:\n  - name: Frodo\n    max_stamina: 80\n    current_stamina: 33\n    temp_stamina: 2\n    has_taken_turn: true\n    conditions:\n      - &a1\n        key: hexed\n        icon: sparkles\n        duration: save-ends\nenemy_groups:\n  - name: Pack\n    has_taken_turn: true\n    creatures:\n      - name: Wolf\n        max_stamina: 20\n        amount: 2\n        instances:\n          - id: 1\n            current_stamina: 7\n            conditions:\n              - *a1\n          - id: 2\n            conditions:\n              - *a1\nmalice:\n  value: 3",
 			"model": {
@@ -493,7 +493,7 @@
 		},
 		{
 			"tests": [
-				"SC-277: hero, regular creature and minion icon overrides survive both initiative parsers"
+				"SC-277: hero, regular creature and minion icon overrides survive serialize and parse"
 			],
 			"source": "heroes:\n  - name: Aragorn\n    max_stamina: 120\n    conditions:\n      - &a1\n        key: hexed\n        icon: sparkles\n        duration: save-ends\nenemy_groups:\n  - name: Goblin Squad\n    is_squad: true\n    creatures:\n      - name: Goblin\n        max_stamina: 4\n        amount: 5\n        squad_role: minion\n        instances:\n          - id: 1\n            conditions:\n              - *a1\n          - id: 2\n            conditions:\n              - *a1\n          - id: 3\n            conditions:\n              - *a1\n          - id: 4\n            conditions:\n              - *a1\n          - id: 5\n            conditions:\n              - *a1\n      - name: Goblin Captain\n        max_stamina: 40\n        amount: 1\n        squad_role: captain\n        instances:\n          - id: 1\n            current_stamina: 40\n            temp_stamina: 0\n            conditions:\n              - *a1",
 			"model": {

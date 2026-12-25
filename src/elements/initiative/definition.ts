@@ -1,7 +1,7 @@
 // Plan 06 (F1 §6 step 9) — the Initiative Tracker ElementDefinition on Framework v2,
 // retiring the legacy InitiativeProcessor. Registered via
 // registerFrameworkElementDefinitions (main.ts) since Task 5, which also deleted
-// initiativeProcessor.ts and its RegisterElements.ts ds-it* wiring.
+// initiativeProcessor.ts.
 import type { ElementDefinition } from '@/framework/registry';
 import type { ElementChrome } from '@/framework/chrome/types';
 import type { EncounterData } from './model';
@@ -33,7 +33,7 @@ export const initiativeElement: ElementDefinition<EncounterData> = {
 	name: 'Initiative tracker',
 	aliases: ['ds-it', 'ds-init', 'ds-initiative', 'ds-initiative-tracker'],
 	shape: 'persisted',
-	// Deliberately NO `schema`: the legacy element never had one (parseEncounterData did its
+	// Deliberately NO `schema`: the legacy element never had one (it did its
 	// own imperative validation, ported into parse/resolveRefs) — do not invent one here. That
 	// holds for `def.schema`, which validates and drives the form editor and scaffold. SC-707:
 	// `authoring.suggestSchema` below is a different thing — a suggestions-only list of the keys
