@@ -331,13 +331,15 @@ export class NegotiationView extends ElementView<NegotiationData> {
 	 *  the card held it (a mouse press on the button moves no focus, so a seal can be the one). Handed back BEFORE persist(): in Live Preview the write
 	 *  redraws the widget, and the SC-602 carry hands on whatever holds focus at that moment.
 	 *
-	 *  GH #249: "reset" is said only once the note has it. A write that is dropped has the host's own "not saved" Notice. */
+	 *  GH #249: "reset" is said only once the write reports success, and only while the card still holds the model that was reset (the pinned sidebar can replace
+	 *  it meanwhile). A failed write says nothing here: the host may show "not saved" (rate limited per note), or only log the error. */
 	private async resetNegotiation(focusAtOpen: ControlFocus | null): Promise<void> {
-		this.model.resetData();
+		const model = this.model;
+		model.resetData();
 		try {
 			await this.update(this.model);
 			if (focusAtOpen) restoreControlFocus(this.rootEl, { family: RESET_LANDING, nth: 0, ring: focusAtOpen.ring }, {}, NEGOTIATION_FOCUS_FALLBACKS);
-			if (await this.persist()) new Notice('Negotiation reset to initial state');
+			if ((await this.persist()) && !this.undoIsStale(model)) new Notice('Negotiation reset to initial state');
 		} catch (error) {
 			console.error('Draw Steel Elements: negotiation reset failed', error);
 		}

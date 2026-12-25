@@ -10,6 +10,8 @@ import { registerFrameworkElements } from '../../../src/framework/registerFramew
 import { createElementRegistry } from '../../../src/framework/registry';
 import { PERSIST_DEBOUNCE_MS } from '../../../src/framework/view';
 import { negotiationElement } from '../../../src/elements/negotiation/definition';
+import type { NegotiationView } from '../../../src/elements/negotiation/view';
+import { parseNegotiationData } from '@model/NegotiationData';
 import { makeEnv } from '../framework/_adoptionEnv';
 import { Menu, Notice, makeFakeContext, parseYaml } from '../../mocks/obsidian';
 
@@ -64,15 +66,16 @@ async function card() {
 async function fakeCard(replaceSource: () => Promise<boolean>) {
 	const { deps } = makeEnv();
 	const containerEl = document.body.appendChild(document.createElement('div'));
+	const views: NegotiationView[] = [];
 	const host = {
 		mode: 'reading', sourcePath: 'Note.md', containerEl, canPersist: true,
-		addChild: (child: any) => (child.load(), child),
+		addChild: (child: any) => (child.load(), views.push(child), child),
 		getBlockInfo: () => null,
 		replaceSource: jest.fn(replaceSource),
 		blockKey: () => 'Note.md::ds-nt::0',
 	};
 	await new ElementPipeline(deps).run(negotiationElement, BODY, host as unknown as BlockHost);
-	return { root: containerEl.firstElementChild as HTMLElement, host };
+	return { root: containerEl.firstElementChild as HTMLElement, host, view: views[0] };
 }
 
 beforeEach(() => {
@@ -230,5 +233,16 @@ describe('GH #249: "Negotiation reset to initial state" is said only once the no
 		await flush();
 		expect(c.note()).toBe(reset);
 		expect(Notice.notices).toEqual([RESET]);
+	});
+
+	test('[OM15] the pinned sidebar replaces the model before the write reports success: "not saved", and no reset Notice', async () => {
+		let land!: (ok: boolean) => void;
+		const c = await fakeCard(() => new Promise<boolean>((resolve) => (land = resolve)));
+		choose(openMenu(c.root));
+		await flush();
+		await c.view.refreshFromOutside(parseNegotiationData(BODY.replace('initial_interest: 3', 'initial_interest: 2')));
+		land(true);
+		await flush();
+		expect(Notice.notices).toEqual([lost('Note.md')]);
 	});
 });

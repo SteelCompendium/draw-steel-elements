@@ -366,6 +366,7 @@ export abstract class ElementView<M> extends Component {
 	 * dropped-write Notice, when the pinned sidebar has replaced this view's model since (`refreshFromOutside`). Its Undo would mutate and
 	 * redraw a model nobody serializes (the card then shows numbers that are not in the note) and `persist()` would write nothing. A Reading-view
 	 * card in the same spot has its Undo refused by the host with this same Notice, so the two surfaces agree.
+	 * GH #249: negotiation's Reset also asks, once its write has reported success, before it says "reset".
 	 */
 	protected undoIsStale(model: unknown): boolean {
 		if (model === this.model) return false;
