@@ -486,7 +486,7 @@ describe('round values out of range', () => {
 		['rounds: 2\ncurrent_round: 4', 3], // the rounds lowered in the note below the round in play
 		['rounds: -1\ncurrent_round: 99', 1],
 		['rounds: 0\ncurrent_round: 0', 1],
-	])('Reopen on %j gives a live round %p of %p, in the card and in the note', (source, round) => {
+	])('Reopen on %j gives live round %p, the last one, in the card and in the note', (source, round) => {
 		const model = parseLikePipeline(source);
 		expect(montageReopenable(model)).toBe(true);
 		addMontageRound(model);
