@@ -147,7 +147,7 @@ export class ViewRegistry extends Component {
 		this.addChild(view);
 		// GH #367: a card that took over an edit: the write of it redraws the block for THIS card.
 		if (host.takenOverBody !== null) this.noteWrite(entry, host.takenOverBody);
-		if (host.lostEdit) host.dropLostEdit();
+		host.dropLostEdit();
 		// SC-340 fix round 1 (Important-1): the host's render child can have unloaded WHILE
 		// this view was still being built (prepareModel's refs/validation await outlives the
 		// section it started under) — own() runs after that race is already lost, so check the
@@ -275,9 +275,8 @@ export class ViewRegistry extends Component {
 	unsavedEdit(host: ReadingModeBlockHost, position: DrawnPosition | null): UnsavedEdit | null {
 		if (!this.enabled || !position) return null;
 		let found: UnsavedEdit | null = null;
-		// Newest last: a card that took over an edit and then got one of its own comes after the view it took it from.
-		for (const entry of [...this.leaving, ...this.entries]) {
-			if (entry.host === host || entry.claiming || entry.host.sourcePath !== host.sourcePath) continue;
+		for (const entry of this.editing(host.sourcePath)) {
+			if (entry.host === host || entry.claiming) continue;
 			const body = tracked(entry).unsavedBody?.() ?? null;
 			if (body === null || normalizeBody(body) === normalizeBody(position.body)) continue;
 			if (!entry.host.isEditedBlock(position) || !entry.host.sharesPaneWith(host)) continue;
@@ -287,9 +286,17 @@ export class ViewRegistry extends Component {
 		return found;
 	}
 
-	/** GH #367: is there an edit of `sourcePath` whose view is gone, or drawn on another block than the edit's? (Usually asked of no view, or of one.) */
+	/**
+	 * GH #367: the views of `sourcePath` with an edit not settled on disk, gone ones first and oldest first (a card that took over an edit and then got
+	 * one of its own comes after the view it took it from). Usually empty: asked first, so that no block position is read for nothing.
+	 */
+	private editing(sourcePath: string): ViewRegistryEntry[] {
+		return [...this.leaving, ...this.entries].filter((e) => e.host.sourcePath === sourcePath && tracked(e).hasPendingWrite?.() === true);
+	}
+
+	/** GH #367: is there an edit of `sourcePath` whose view is gone, or drawn on another block than the edit's? */
 	hasStrayEdit(sourcePath: string): boolean {
-		return [...this.leaving, ...this.entries].some((e) => e.host.sourcePath === sourcePath && tracked(e).hasPendingWrite?.() === true && (e.released || !e.host.isOnEditedBlock()));
+		return this.editing(sourcePath).some((e) => e.released || !e.host.isOnEditedBlock());
 	}
 
 	/**
@@ -297,6 +304,7 @@ export class ViewRegistry extends Component {
 	 * move it here (SC-340's adoption), with its edit, its timer and its focus. The element it leaves is drawn again. True: nothing is left to build.
 	 */
 	adoptEdit(host: ReadingModeBlockHost): boolean {
+		if (this.editing(host.sourcePath).length === 0) return false;
 		const entry = this.unsavedEdit(host, host.drawnPosition())?.entry;
 		if (!entry || entry.released) return false;
 		const left = entry.host.remountTarget();
@@ -321,6 +329,7 @@ export class ViewRegistry extends Component {
 	 * before it draws the new one): returns the body to build it from. That view is writing the edit already; this card never does.
 	 */
 	takeOverEdit(host: ReadingModeBlockHost): string | null {
+		if (this.editing(host.sourcePath).length === 0) return null;
 		const position = host.drawnPosition();
 		const edit = this.unsavedEdit(host, position);
 		if (!edit || !position || !edit.entry.released) return null;

@@ -155,7 +155,8 @@ export function registerFrameworkElements(
 					const host = new ReadingModeBlockHost(plugin, el, ctx, alias, scrollPin, registry);
 					// SC-343: the durable identity starts from the body this view is built from.
 					host.setMountedBody(source);
-				if (registry.adoptEdit(host)) return remounter.reconcile(ctx.sourcePath); // GH #367
+					// GH #367: a view with an unsaved edit of this block moves here instead.
+					if (registry.adoptEdit(host)) return remounter.reconcile(ctx.sourcePath);
 					// SC-481: a claim that missed (adoption off, an edit form's Save, a twin) can leave the writer's view in the
 					// element Obsidian reused for the twin; redraw it from the twin's own block.
 					return Promise.all([framework.pipeline.run(def, source, host), remounter.reconcile(ctx.sourcePath)]).then(() => undefined);

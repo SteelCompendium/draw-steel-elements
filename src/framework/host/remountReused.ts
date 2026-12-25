@@ -82,9 +82,14 @@ export class ReusedElementRemounter {
 		return this.mount(prevEl, prevCtx, alias, fence.body);
 	}
 
-	/** GH #367: draw the block `el` is on now (its view is gone or moved away). Nothing when the element is on no block any more. */
+	/**
+	 * GH #367: draw the block `el` is on now (its view is gone or moved away). Nothing when the element is on no block any more. An element off the page
+	 * is drawn too (Reading view keeps scrolled-away sections and puts them back), but not a Live Preview widget: a destroyed one still answers with
+	 * its old section.
+	 */
 	redraw(el: HTMLElement, ctx: MarkdownPostProcessorContext, alias: string): void {
-		const now = el.isConnected ? new ReadingModeBlockHost(this.plugin, el, ctx, alias).drawnPosition() : null;
+		if (!el.isConnected && el.closest('.cm-embed-block')) return;
+		const now = new ReadingModeBlockHost(this.plugin, el, ctx, alias).drawnPosition();
 		if (!now) return;
 		el.replaceChildren();
 		void this.mount(el, ctx, alias, now.body);
