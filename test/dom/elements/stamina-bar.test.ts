@@ -29,9 +29,7 @@ import { createValidationService } from '../../../src/framework/validation';
 import { createSessionStore } from '../../../src/framework/session';
 import { DEFAULT_SETTINGS } from '@model/Settings';
 import { StaminaBar } from '@model/StaminaBar';
-import { initializeSchemaRegistry, resetSchemaRegistry } from '@utils/JsonSchemaValidator';
-import componentWrapperSchemaLegacy from '@model/schemas/ComponentWrapperSchema.yaml';
-import { App, Plugin, Scope, stringifyYaml, makeFakeContext } from '../../mocks/obsidian';
+import { App, Plugin, Scope, parseYaml, stringifyYaml, makeFakeContext } from '../../mocks/obsidian';
 import { staminaBarElement } from '../../../src/elements/stamina-bar/definition';
 import { StaminaBarView } from '../../../src/elements/stamina-bar/view';
 import { serialize as frameworkSerialize } from '../../../src/elements/stamina-bar/model';
@@ -617,18 +615,7 @@ describe('D1 Task 3: persisted write path through a REAL ReadingModeBlockHost + 
 	});
 });
 
-describe('D1 Task 3: byte-compat — serialize(parse(yaml)) === legacy stringifyYaml(StaminaBar.parseYaml(yaml)).trim() (F1 §6)', () => {
-	// StaminaBar.parseYaml (the LEGACY path, kept alive for this comparison only) validates
-	// via the separate legacy JsonSchemaValidator registry, not the framework's
-	// ValidationService — same beforeAll/afterAll convention as
-	// test/unit/model/stamina-bar.test.ts.
-	beforeAll(() => {
-		initializeSchemaRegistry([
-			{ id: 'https://steelcompendium.io/schemas/component-wrapper-1.0.0', schema: componentWrapperSchemaLegacy },
-		]);
-	});
-	afterAll(() => resetSchemaRegistry());
-
+describe('D1 Task 3: byte-compat — serialize(parse(yaml)) === legacy stringifyYaml(StaminaBar.parse(parseYaml(yaml))).trim() (F1 §6)', () => {
 	// SC-466: byte-compat with the legacy writer now holds for every key the SOURCE declared. A
 	// default key the source omitted is not written (the legacy writer leaked it), so the
 	// framework output is the legacy output minus exactly those lines.
@@ -639,7 +626,7 @@ describe('D1 Task 3: byte-compat — serialize(parse(yaml)) === legacy stringify
 			.join('\n');
 
 	test('the documented example block (SC-466: the four keys it never declared are not written)', () => {
-		const legacy = stringifyYaml(StaminaBar.parseYaml(BASIC_YAML)).trim();
+		const legacy = stringifyYaml(StaminaBar.parse(parseYaml(BASIC_YAML))).trim();
 		const model = staminaBarElement.parse(
 			{ max_stamina: 20, current_stamina: 15, temp_stamina: 5 },
 			BASIC_YAML,
@@ -664,7 +651,7 @@ describe('D1 Task 3: byte-compat — serialize(parse(yaml)) === legacy stringify
 			'height: 1',
 			'style: default',
 		].join('\n');
-		const legacy = stringifyYaml(StaminaBar.parseYaml(yaml)).trim();
+		const legacy = stringifyYaml(StaminaBar.parse(parseYaml(yaml))).trim();
 		const model = staminaBarElement.parse(
 			{ collapsible: true, collapse_default: false, max_stamina: 20, current_stamina: 15, temp_stamina: 5, height: 1, style: 'default' },
 			yaml,
@@ -675,7 +662,7 @@ describe('D1 Task 3: byte-compat — serialize(parse(yaml)) === legacy stringify
 
 	test('with collapsible/collapse_default/style explicitly set (current/temp_stamina never declared: not written)', () => {
 		const yaml = 'max_stamina: 12\ncollapsible: false\ncollapse_default: true\nstyle: sheet\nheight: 2';
-		const legacy = stringifyYaml(StaminaBar.parseYaml(yaml)).trim();
+		const legacy = stringifyYaml(StaminaBar.parse(parseYaml(yaml))).trim();
 		const model = staminaBarElement.parse(
 			{ max_stamina: 12, collapsible: false, collapse_default: true, style: 'sheet', height: 2 },
 			yaml,

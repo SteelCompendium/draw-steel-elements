@@ -13,7 +13,7 @@
 // Persistence is UNTOUCHED (F1 §6 byte-compat bar): the write path still drives a REAL
 // ReadingModeBlockHost + FakeVault ("exactly one replaceSource, fence/alias preserved"),
 // and `serialize` stays byte-identical to the legacy
-// `stringifyYaml(Counter.parseYaml(...)).trim()` (the former CodeBlocks.updateCounter ->
+// `stringifyYaml(Counter.parse(parseYaml(...))).trim()` (the former CodeBlocks.updateCounter ->
 // updateMarkdownCodeBlock, deleted in SC-454, did exactly `stringifyYaml(data).trim()`).
 import * as fs from 'fs';
 import * as path from 'path';
@@ -650,9 +650,9 @@ describe('Plan 07 Task 4: registered EXACTLY ONCE — framework registry owns ds
 
 // SC-482: the legacy whole-instance writer is still the oracle for every key the source DECLARED;
 // the only difference is the parser defaults the source omitted, which are no longer written.
-describe('Plan 07 Task 4: byte-compat — serialize(parse(data)) === legacy stringifyYaml(Counter.parseYaml(yaml)).trim() (F1 §6), minus undeclared defaults (SC-482)', () => {
+describe('Plan 07 Task 4: byte-compat — serialize(parse(data)) === legacy stringifyYaml(Counter.parse(parseYaml(yaml))).trim() (F1 §6), minus undeclared defaults (SC-482)', () => {
 	test('the health fixture', () => {
-		const legacy = stringifyYaml(Counter.parseYaml(counterYaml)).trim();
+		const legacy = stringifyYaml(Counter.parse(parseYaml(counterYaml))).trim();
 		const model = counterElement.parse(parseYaml(counterYaml), counterYaml);
 		expect(frameworkSerialize(model)).toBe(healthSerialized(10));
 		expect(legacy).toBe(healthSerialized(10) + HEALTH_UNDECLARED_DEFAULTS);
@@ -661,13 +661,13 @@ describe('Plan 07 Task 4: byte-compat — serialize(parse(data)) === legacy stri
 	test('a fully-declared block is byte-identical to the legacy writer', () => {
 		const yaml = counterYaml.trimEnd() + '\nvalue_height: 3\nname_height: 1';
 		const model = counterElement.parse(parseYaml(yaml), yaml);
-		expect(frameworkSerialize(model)).toBe(stringifyYaml(Counter.parseYaml(yaml)).trim());
+		expect(frameworkSerialize(model)).toBe(stringifyYaml(Counter.parse(parseYaml(yaml))).trim());
 		expect(frameworkSerialize(model)).toBe(healthSerialized(10) + HEALTH_UNDECLARED_DEFAULTS);
 	});
 
 	test('minimal block: undeclared defaults are not written; undefined max_value is OMITTED, not null', () => {
 		const yaml = 'name: Deaths';
-		const legacy = stringifyYaml(Counter.parseYaml(yaml)).trim();
+		const legacy = stringifyYaml(Counter.parse(parseYaml(yaml))).trim();
 		const model = counterElement.parse(parseYaml(yaml), yaml);
 		expect(frameworkSerialize(model)).toBe('name: Deaths');
 		expect(legacy).toBe(

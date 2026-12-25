@@ -1,9 +1,8 @@
 // Plan 07 Task 4 (F1 §6 step 7) — counter model.ts: parse(data, raw) wraps the existing
 // @model/Counter class VERBATIM (same convention as elements/stamina-bar/model.ts and
 // elements/skills/model.ts). The pipeline has already YAML-parsed the block source
-// (pipeline.ts step 2: `parseYaml(source)`) before calling this, so Counter.parse(data)
-// is exactly what the legacy Counter.parseYaml(source) did after its own parseYaml — one
-// parse, same defaults materialization (current_value ?: 0, min_value ?: 0,
+// (pipeline.ts step 2: `parseYaml(source)`) before calling this: one parse, then
+// Counter.parse's defaults materialization (current_value ?: 0, min_value ?: 0,
 // value_height ?: 3, name_height ?: 1; max_value stays undefined when absent). `raw` is
 // unused: Counter has no SDK reader that needs the original source text.
 //

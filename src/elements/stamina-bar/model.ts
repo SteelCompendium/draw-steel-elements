@@ -2,8 +2,7 @@
 // existing @model/StaminaBar class VERBATIM (F3 "keep, renderer-agnostic" — same convention
 // as elements/skills/model.ts). The pipeline already validated `data` against
 // StaminaBarSchema.yaml (def.schema, F1 §2.4 step 3) before calling this, so
-// StaminaBar.parse can construct the typed model directly — no re-validation, matching the
-// legacy StaminaBar.parseYaml's post-validate parse step, now centralized in the pipeline.
+// StaminaBar.parse can construct the typed model directly — no re-validation.
 // `raw` (the block's original source text) is unused: StaminaBar has no SDK reader that
 // needs it.
 //

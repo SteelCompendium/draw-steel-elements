@@ -1,5 +1,3 @@
-import {parseYaml} from "obsidian";
-
 /** Raw YAML shape for a `ds-counter` block — every field optional, matching the
  *  pre-existing truthy-check/default pattern at each call site in `parse` below (no
  *  new runtime coercions introduced; the interface only documents what was
@@ -47,16 +45,6 @@ export class Counter {
 	 *  when the block never declared `_dse_anchor:` — never coerced, so a block
 	 *  without one round-trips through serialize() without the key materializing. */
 	_dse_anchor?: string;
-
-	public static parseYaml(source: string) {
-		let data: unknown;
-		try {
-			data = parseYaml(source);
-		} catch (error: unknown) {
-			throw new Error("Invalid YAML format: " + (error instanceof Error ? error.message : String(error)));
-		}
-		return Counter.parse(data);
-	}
 
 	public static parse(data: unknown): Counter {
 		// A block that is text, a number, a boolean, a list, or a value an explicit YAML tag turns into an object (`!!timestamp` a Date, `!!binary`

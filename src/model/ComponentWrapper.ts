@@ -1,5 +1,3 @@
-import {parseYaml} from "obsidian";
-
 /** Raw YAML shape read by ComponentWrapper.parse — every field optional, matching
  *  the pre-existing `?? true`/`?? false` default pattern in the constructor (no new
  *  runtime checks or coercions introduced). */
@@ -22,16 +20,6 @@ interface RawComponentWrapperData {
 export class ComponentWrapper {
     collapsible: boolean;
     collapse_default: boolean;
-
-    public static parseYaml(source: string) {
-        let data: unknown;
-        try {
-            data = parseYaml(source);
-        } catch (error: unknown) {
-            throw new Error("Invalid YAML format: " + (error instanceof Error ? error.message : String(error)));
-        }
-        return ComponentWrapper.parse(data);
-    }
 
     public static parse(data: unknown): ComponentWrapper {
         const raw = data as RawComponentWrapperData;

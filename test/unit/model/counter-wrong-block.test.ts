@@ -3,12 +3,16 @@
 //    would replace the user's text, so there must be no counter to write from);
 //  - an empty block (nothing, blank lines, only comments, a bare `null` or `~`, or `undefined`) is a fresh counter, exactly the one a `{}`
 //    block is;
-//  - a block that is a map is read as before, and a bad YAML text still says "Invalid YAML format".
+//  - a block that is a map is read as before.
+// A bad YAML text is the pipeline's "parse" error card (test/dom/elements/counter.test.ts).
 import { Counter } from '@model/Counter';
 import { parseYaml } from '../../mocks/obsidian';
 import { parse as parseElement, serialize } from '../../../src/elements/counter/model';
 
 const MESSAGE = 'Invalid data: the block must be a map of keys.';
+
+/** The model for a block's source text. */
+const fromText = (source: string): Counter => Counter.parse(parseYaml(source));
 
 describe('a counter block that is not a map of keys', () => {
 	test.each([
@@ -22,9 +26,8 @@ describe('a counter block that is not a map of keys', () => {
 		['a flow list', '[1, 2]'],
 		['a nested list', '- - a\n  - b'],
 		['an empty-looking quoted string', "''"],
-	])('%s is refused with a plain message, from the source text and from the parsed data', (_name, source) => {
-		expect(() => Counter.parseYaml(source)).toThrow(MESSAGE);
-		expect(() => Counter.parse(parseYaml(source))).toThrow(MESSAGE);
+	])('%s is refused with a plain message, by the model and by the element', (_name, source) => {
+		expect(() => fromText(source)).toThrow(MESSAGE);
 		expect(() => parseElement(parseYaml(source), source)).toThrow(MESSAGE);
 	});
 
@@ -32,7 +35,7 @@ describe('a counter block that is not a map of keys', () => {
 		for (const source of ['hello', '5', 'true', '- a', '[]']) {
 			let message = '';
 			try {
-				Counter.parseYaml(source);
+				parseElement(parseYaml(source), source);
 			} catch (e) {
 				message = (e as Error).message;
 			}
@@ -53,17 +56,16 @@ describe('a counter block that is not a map of keys', () => {
 		['!!binary', '!!binary aGVsbG8=', '[object Uint8Array]'],
 		['!!set', '!!set\n? a\n? b', '[object Set]'],
 		['!!omap', '!!omap\n- a: 1', '[object Map]'],
-	])('a block tagged %s is refused with the same plain message, from the source text and from the parsed data', (_name, source, shape) => {
+	])('a block tagged %s is refused with the same plain message, by the model and by the element', (_name, source, shape) => {
 		expect(Object.prototype.toString.call(parseYaml(source))).toBe(shape); // the real parse hands over the non-map object this test is about
-		expect(() => Counter.parseYaml(source)).toThrow(MESSAGE);
-		expect(() => Counter.parse(parseYaml(source))).toThrow(MESSAGE);
+		expect(() => fromText(source)).toThrow(MESSAGE);
 		expect(() => parseElement(parseYaml(source), source)).toThrow(MESSAGE);
 	});
 
 	test('a tagged map (`!!map {}`) and a plain `{}` are still maps: fresh counters', () => {
-		expect(Counter.parseYaml('!!map {}')).toEqual(Counter.parse({}));
-		expect(Counter.parseYaml('{}')).toEqual(Counter.parse({}));
-		expect(Counter.parseYaml('!!map\nname: Torches\ncurrent_value: 2').name).toBe('Torches');
+		expect(fromText('!!map {}')).toEqual(Counter.parse({}));
+		expect(fromText('{}')).toEqual(Counter.parse({}));
+		expect(fromText('!!map\nname: Torches\ncurrent_value: 2').name).toBe('Torches');
 	});
 
 	test('a Date, a Set, a Map and a typed array handed to parse() directly are refused too', () => {
@@ -71,10 +73,6 @@ describe('a counter block that is not a map of keys', () => {
 			expect(() => Counter.parse(data)).toThrow(MESSAGE);
 		}
 		expect(Counter.parse(Object.create(null)).current_value).toBe(0); // a map with no prototype is still a map
-	});
-
-	test('a YAML text that does not parse keeps its own message', () => {
-		expect(() => Counter.parseYaml('a: [1')).toThrow(/^Invalid YAML format: /);
 	});
 });
 
@@ -97,8 +95,7 @@ describe('an empty counter block is a fresh counter, the one a `{}` block is', (
 		['a bare null', 'null'],
 		['a bare tilde', '~'],
 	])('%s: the same model as `{}`', (_name, source) => {
-		expect(Counter.parseYaml(source)).toEqual(fresh);
-		expect(Counter.parse(parseYaml(source))).toEqual(fresh);
+		expect(fromText(source)).toEqual(fresh);
 	});
 
 	test.each([
@@ -123,13 +120,13 @@ describe('an empty counter block is a fresh counter, the one a `{}` block is', (
 
 describe('a counter block that is a map is read as before', () => {
 	test('every key is read; a missing one takes its default', () => {
-		const model = Counter.parseYaml('name: Health\ncurrent_value: 4\nmax_value: 10\nmin_value: 1\nvalue_height: 2\nname_height: 1.5');
+		const model = fromText('name: Health\ncurrent_value: 4\nmax_value: 10\nmin_value: 1\nvalue_height: 2\nname_height: 1.5');
 		expect([model.name, model.current_value, model.max_value, model.min_value, model.value_height, model.name_height]).toEqual(['Health', 4, 10, 1, 2, 1.5]);
-		const partial = Counter.parseYaml('name: Torches');
+		const partial = fromText('name: Torches');
 		expect([partial.name, partial.current_value, partial.max_value, partial.min_value]).toEqual(['Torches', 0, undefined, 0]);
 	});
 
 	test('a map with only unknown keys is a map: it parses', () => {
-		expect(Counter.parseYaml('table_notes: keep me').current_value).toBe(0);
+		expect(fromText('table_notes: keep me').current_value).toBe(0);
 	});
 });

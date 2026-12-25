@@ -1,22 +1,41 @@
 import { StaminaBar, catchBreathBlockedReason, zeroHealReason } from '@model/StaminaBar';
 import { Hero } from '@drawSteelAdmonition/EncounterData';
-import { stringifyYaml } from '../../mocks/obsidian';
-import { initializeSchemaRegistry, resetSchemaRegistry } from '@utils/JsonSchemaValidator';
-import componentWrapperSchema from '@model/schemas/ComponentWrapperSchema.yaml';
+import { App, parseYaml, stringifyYaml } from '../../mocks/obsidian';
+import { DEFAULT_SETTINGS } from '@model/Settings';
+import { staminaBarElement } from '../../../src/elements/stamina-bar/definition';
+import { prepareModel } from '../../../src/framework/pipeline';
+import { FRAMEWORK_V2_DEPENDENCY_SCHEMAS } from '../../../src/framework/dependencySchemas';
+import { createPreferenceStore } from '../../../src/framework/seams/prefs';
+import { createReferenceService } from '../../../src/framework/seams/refs';
+import { createValidationService } from '../../../src/framework/validation';
+import type { ValidationResult } from '../../../src/framework/validation';
 import basic from '../../fixtures/stamina/basic.yaml';
 
-// main.ts registers this dependency schema at plugin startup; StaminaBarSchema
-// $refs it, so the test must register it too.
-beforeAll(() => {
-	initializeSchemaRegistry([
-		{ id: 'https://steelcompendium.io/schemas/component-wrapper-1.0.0', schema: componentWrapperSchema },
-	]);
-});
-afterAll(() => resetSchemaRegistry());
+/** The model the pipeline builds for a `ds-stamina` block body: YAML, then the schema, then parse. */
+async function load(source: string): Promise<StaminaBar> {
+	const validation = createValidationService();
+	for (const { id, schema } of FRAMEWORK_V2_DEPENDENCY_SCHEMAS) validation.addDependencySchema(id, schema);
+	const prefs = createPreferenceStore({ get: async () => undefined, set: async () => {} });
+	const refs = createReferenceService(new App() as any, DEFAULT_SETTINGS);
+	return (await prepareModel(staminaBarElement, source, { prefs, refs, validation, sourcePath: 'Test.md' })).model;
+}
 
-describe('T-6: StaminaBar.parseYaml', () => {
-	test('valid input parses with all fields', () => {
-		const bar = StaminaBar.parseYaml(basic);
+/** The `path: message` lines the schema error card lists for a refused block. */
+async function refusal(source: string): Promise<string> {
+	try {
+		await load(source);
+	} catch (e) {
+		return (e as ValidationResult).errors.map((error) => `${error.path}: ${error.message}`).join(', ');
+	}
+	throw new Error('the block was accepted');
+}
+
+/** The model alone, as the byte checks below read it. */
+const fromText = (source: string): StaminaBar => StaminaBar.parse(parseYaml(source));
+
+describe('T-6: a ds-stamina block, schema then model', () => {
+	test('valid input parses with all fields', async () => {
+		const bar = await load(basic);
 		expect(bar.max_stamina).toBe(20);
 		expect(bar.current_stamina).toBe(15);
 		expect(bar.temp_stamina).toBe(5);
@@ -24,28 +43,25 @@ describe('T-6: StaminaBar.parseYaml', () => {
 		expect(bar.style).toBe('default');
 	});
 
-	test('missing max_stamina throws the composed schema error', () => {
-		expect(() => StaminaBar.parseYaml('current_stamina: 5')).toThrow(/max_stamina is required/);
-		expect(() => StaminaBar.parseYaml('current_stamina: 5')).toThrow(/^Invalid YAML format: /);
+	test('missing max_stamina is refused with the schema\'s own message', async () => {
+		expect(await refusal('current_stamina: 5')).toMatch(/max_stamina is required/);
 	});
 
-	test('non-integer max_stamina throws its custom errorMessage', () => {
-		expect(() => StaminaBar.parseYaml('max_stamina: "a lot"')).toThrow(
-			/max_stamina must be a whole, positive number/,
-		);
+	test('non-integer max_stamina is refused with its custom errorMessage', async () => {
+		expect(await refusal('max_stamina: "a lot"')).toMatch(/max_stamina must be a whole, positive number/);
 	});
 
-	test('invalid style enum is rejected', () => {
-		expect(() => StaminaBar.parseYaml('max_stamina: 10\nstyle: neon')).toThrow(/Schema validation failed/);
+	test('invalid style enum is rejected', async () => {
+		expect(await refusal('max_stamina: 10\nstyle: neon')).toMatch(/^style: /);
 	});
 
 	// CB-15 (F3 §2.1, "suspected — verify intent"): a standalone bar with
 	// current_stamina omitted defaults to 0 (an empty bar) — INCONSISTENT with
-	// the initiative tracker's default-to-max (EncounterData.ts:158). Pinned
+	// the initiative tracker's default-to-max (elements/initiative/model.ts). Pinned
 	// here as today's behavior; if CB-15 is resolved as "default to max",
 	// update this expectation in the same commit as the fix.
-	test('CB-15 pinned: omitted current_stamina defaults to 0, not max', () => {
-		const bar = StaminaBar.parseYaml('max_stamina: 30');
+	test('CB-15 pinned: omitted current_stamina defaults to 0, not max', async () => {
+		const bar = await load('max_stamina: 30');
 		expect(bar.current_stamina).toBe(0);
 		expect(bar.temp_stamina).toBe(0);
 		expect(bar.height).toBe(1);
@@ -57,8 +73,12 @@ describe('T-6: StaminaBar.parseYaml', () => {
 // dropped unknown top-level keys on parse -> serialize, so a sidebar-sent block's
 // anchor line was lost the first time the block was persisted.
 describe('FOLLOWUPS #26: _dse_anchor passthrough', () => {
+	test('a block carrying the sidebar anchor passes the schema', async () => {
+		expect((await load(basic + '\n_dse_anchor: 4c19ff'))._dse_anchor).toBe('4c19ff');
+	});
+
 	test('parse -> mutate -> serialize preserves an existing anchor byte-stable, emitted LAST', () => {
-		const bar = StaminaBar.parseYaml(basic + '\n_dse_anchor: 4c19ff');
+		const bar = fromText(basic + '\n_dse_anchor: 4c19ff');
 		expect(bar._dse_anchor).toBe('4c19ff');
 
 		bar.current_stamina = 20;
@@ -68,7 +88,7 @@ describe('FOLLOWUPS #26: _dse_anchor passthrough', () => {
 	});
 
 	test('no anchor in the source: serialize never materializes the key', () => {
-		const bar = StaminaBar.parseYaml(basic);
+		const bar = fromText(basic);
 		expect(bar._dse_anchor).toBeUndefined();
 		expect(stringifyYaml(bar).trim()).not.toMatch(/_dse_anchor/);
 	});

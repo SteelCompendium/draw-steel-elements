@@ -11,8 +11,6 @@ import {MigrationStateStore} from "@/data/migrationState";
 import {CompendiumMigrationModal} from "@views/CompendiumMigrationModal";
 import {ManifestStore} from "@/data/manifest";
 import { registerElements } from '@/utils/RegisterElements';
-import { initializeSchemaRegistry, resetSchemaRegistry } from '@utils/JsonSchemaValidator';
-import componentWrapperSchemaYaml from '@model/schemas/ComponentWrapperSchema.yaml';
 import { FRAMEWORK_V2_DEPENDENCY_SCHEMAS } from '@/framework/dependencySchemas';
 import type { DependencySchema } from '@/framework/dependencySchemas';
 import "./styles-source.css";
@@ -413,9 +411,6 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
     private settingTab!: DseSettingTab;
 
     async onload() {
-        // Initialize schema registry with all common schemas
-        this.initializeSchemas();
-
         await this.loadSettings();
         // SC-406: the 7.0.0 release gate — `"experimental": true` in data.json (absent =
         // off), read ONCE here and queried everywhere else through framework/experimental.ts.
@@ -637,27 +632,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
         return FRAMEWORK_V2_DEPENDENCY_SCHEMAS;
     }
 
-    /**
-     * Initialize all JSON schemas for validation
-     * This registers only dependency schemas that other schemas reference
-     */
-    private initializeSchemas() {
-        const dependencySchemas = [
-            {
-                id: "https://steelcompendium.io/schemas/component-wrapper-1.0.0",
-                schema: componentWrapperSchemaYaml
-            }
-            // Add more dependency schemas here as needed
-            // Note: Don't register main schemas that are being validated directly
-        ];
-        
-        initializeSchemaRegistry(dependencySchemas);
-    }
-
     onunload() {
-        // Reset schema registry to clean up global state
-        resetSchemaRegistry();
-
         // F1 §4.5 cleanup semantics: SessionStore is the only framework v2 service
         // with explicit unload-time state to clear (plugin-scoped Map, "cleared when
         // the plugin unloads"). The rest (ValidationService/ThemeService/

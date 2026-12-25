@@ -17,8 +17,7 @@ export interface DependencySchema {
 
 /**
  * F1 §5 — the shared `component-wrapper` dependency schema (`collapsible` /
- * `collapse_default`), registered once at load; element schemas `$ref` it, same as the
- * legacy `initializeSchemaRegistry` call registers it for the legacy validator.
+ * `collapse_default`), registered once at load; element schemas `$ref` it.
  * Exported (not inlined) so tests can pass a deliberately malformed substitute to
  * `initializeElementFrameworkV2` without needing to fake the real schema file, and so
  * `DsSchemaSuggest` can resolve `$ref`s against the same data (D9 Task 4).

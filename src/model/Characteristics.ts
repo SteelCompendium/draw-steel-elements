@@ -1,5 +1,3 @@
-import {parseYaml} from "obsidian";
-
 /** Raw YAML shape for a `Characteristics` block — parsed YAML is inherently untyped;
  *  every field is read with a truthy-check/default below, same as before this file
  *  was typed. */
@@ -21,16 +19,6 @@ export class Characteristics {
 	presence: number;
 	value_height: number;
 	name_height: number;
-
-	public static parseYaml(source: string) {
-		let data: unknown;
-		try {
-			data = parseYaml(source);
-		} catch (error: unknown) {
-			throw new Error("Invalid YAML format: " + (error instanceof Error ? error.message : String(error)));
-		}
-		return Characteristics.parse(data);
-	}
 
 	public static parse(data: unknown): Characteristics {
 		const raw = data as RawCharacteristicsData;

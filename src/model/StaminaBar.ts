@@ -1,11 +1,8 @@
-import {parseYaml} from "obsidian";
 import {Creature, CreatureInstance, Hero} from "@drawSteelAdmonition/EncounterData";
 import { ComponentWrapper } from "@model/ComponentWrapper";
-import { validateYamlWithYamlSchema, ValidationError } from "@utils/JsonSchemaValidator";
-import staminaBarSchemaYaml from "@model/schemas/StaminaBarSchema.yaml";
 
-/** Raw YAML shape after AJV validation against StaminaBarSchema.yaml (see parseYaml
- *  below) — every field stays optional here and is still read with a truthy-check/
+/** Raw YAML shape after AJV validation against StaminaBarSchema.yaml (the pipeline
+ *  validates before `parse`) — every field stays optional here and is still read with a truthy-check/
  *  default (or passed straight through) below, same as the pre-existing `any`-typed
  *  code. */
 export interface RawStaminaBarData {
@@ -44,25 +41,6 @@ export class StaminaBar extends ComponentWrapper{
 	 *  `_dse_anchor:` — never coerced, so a block without one round-trips through
 	 *  serialize() without the key materializing. */
 	_dse_anchor?: string;
-
-	public static parseYaml(source: string) {
-		try {
-			// Validate YAML content against YAML schema (all dependencies pre-registered)
-			const validation = validateYamlWithYamlSchema(source, staminaBarSchemaYaml);
-			if (!validation.valid) {
-				const errorMessages = validation.errors.map((error: ValidationError) => 
-					`${error.path}: ${error.message}`
-				).join(', ');
-				throw new Error("Schema validation failed: " + errorMessages);
-			}
-
-			// Parse the YAML after validation
-			const data: unknown = parseYaml(source);
-			return StaminaBar.parse(data);
-		} catch (error: unknown) {
-			throw new Error("Invalid YAML format: " + (error instanceof Error ? error.message : String(error)));
-		}
-	}
 
 	public static parse(data: unknown): StaminaBar {
 		const raw = data as RawStaminaBarData;
