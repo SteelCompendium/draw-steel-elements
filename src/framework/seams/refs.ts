@@ -30,7 +30,7 @@ import { compendiumFolderPath } from '@model/CompendiumDestination';
 // which had drifted from the shared one (no frontmatter-type hint). Reunifying means
 // resolveByPath (the at-path/wikilink providers) AND resolveBarePath (initiative) now
 // emit byte-identical miss errors to legacy's ReferenceResolver.
-import { extractFirstDsBlock } from '@utils/ReferenceResolver';
+import { extractFirstDsBlock } from '@utils/firstDsBlock';
 
 export type RefKind = 'at-path' | 'wikilink' | 'scc' | (string & {});
 

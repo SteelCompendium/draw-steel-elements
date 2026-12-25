@@ -53,7 +53,9 @@ describe('T-3 (Plan 02): ReferenceService (F1 §3.7)', () => {
 			const app = new App();
 			const service = createReferenceService(app as any, { ...DEFAULT_SETTINGS, compendiumDestinationDirectory: '/' });
 			app.vault.setFile('DS Compendium/Bestiary/Goblin.md', GOBLIN_NOTE);
+			app.vault.setFile('Plain.md', GOBLIN_NOTE);
 			const lookups = jest.spyOn(app.vault, 'getAbstractFileByPath');
+			await expect(service.resolve('@Plain', 'Notes/Source.md')).resolves.toMatchObject({ data: { name: 'Goblin' } });
 			await expect(service.resolve('@Bestiary/Goblin', 'Notes/Source.md')).rejects.toThrow(
 				'Reference file (Bestiary/Goblin) not found',
 			);
@@ -73,6 +75,13 @@ describe('T-3 (Plan 02): ReferenceService (F1 §3.7)', () => {
 			app.vault.setFile('Two.md', note);
 			const resolved = await service.resolve('@Two', 'Notes/Source.md');
 			expect(resolved.data).toEqual({ name: 'First' });
+		});
+
+		test('~~~ fences are matched too', async () => {
+			const { app, service } = makeService();
+			app.vault.setFile('Tilde.md', ['~~~ds-sb', 'name: Orc', '~~~'].join('\n'));
+			const resolved = await service.resolve('@Tilde', 'Notes/Source.md');
+			expect(resolved.data).toEqual({ name: 'Orc' });
 		});
 
 		test('missing file rejects naming the searched locations', async () => {

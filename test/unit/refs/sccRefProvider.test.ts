@@ -17,10 +17,10 @@ organization: Horde
 `;
 
 function setup() {
-    const { app, vault } = makeFakeApp();
+    const { app, vault, metadataCache } = makeFakeApp();
     const settings = { ...DEFAULT_SETTINGS };
     const provider = new SccRefProvider(app, new SccResolver(app, settings));
-    return { app, vault, provider };
+    return { app, vault, metadataCache, provider };
 }
 
 describe("SccRefProvider (F1 §3.7 seam, F2 §4.4)", () => {
@@ -42,6 +42,23 @@ describe("SccRefProvider (F1 §3.7 seam, F2 §4.4)", () => {
         expect((resolved.data as any).name).toBe("Goblin Stinker");
         expect(resolved.file?.path).toBe("DS Compendium/monster/goblin/statblock/goblin-stinker.md");
         expect(resolved.scc).toBe(GOBLIN_CODE); // bare identity — prefix is reference form, not identity
+    });
+
+    test("bare scc: prefix resolves the same file", async () => {
+        const { vault, provider } = setup();
+        vault.setText("DS Compendium/monster/goblin/statblock/goblin-stinker.md", DS_SB_FILE);
+        const resolved = await provider.resolve({ raw: `scc:${GOBLIN_CODE}`, kind: "scc", sourcePath: "x.md" });
+        expect((resolved.data as any).name).toBe("Goblin Stinker");
+    });
+
+    test("target file without a ds-* block names the file and its frontmatter type", async () => {
+        const { vault, metadataCache, provider } = setup();
+        // A file from a sync that predates ds-* blocks: frontmatter (with `type`) and plain markdown.
+        const path = "DS Compendium/monster/goblin/statblock/goblin-stinker.md";
+        vault.setText(path, `---\nscc: ${GOBLIN_CODE}\ntype: statblock\n---\n\nGoblin Stinker (no ds-sb block).\n`);
+        metadataCache.frontmatter.set(path, { scc: GOBLIN_CODE, type: "statblock" });
+        await expect(provider.resolve({ raw: `scc.v1:${GOBLIN_CODE}`, kind: "scc", sourcePath: "x.md" }))
+            .rejects.toThrow(/goblin-stinker\.md.*frontmatter type: statblock/);
     });
 
     test("non-vault resolutions throw (error card message upstream)", async () => {

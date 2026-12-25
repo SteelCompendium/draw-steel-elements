@@ -1,7 +1,7 @@
 import { App } from "obsidian";
 import type { RefProvider, RefRequest, ResolvedRef } from "@/framework/seams/refs";
 import { SccResolver, normalizeSccTarget } from "./SccResolver";
-import { extractFirstDsBlock } from "@utils/ReferenceResolver";
+import { extractFirstDsBlock } from "@utils/firstDsBlock";
 
 const SCC_PREFIX = /^scc(\.v\d+)?:/;
 
