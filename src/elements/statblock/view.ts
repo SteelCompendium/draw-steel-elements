@@ -186,13 +186,13 @@ export function statblockHeaderParts(statblock: Statblock): {
 
 /**
  * SC-232 round 8b item 4 (W4): the statblock family's kind-noun, ported from
- * steel-etl's `statblockKindNoun` (`statblock_page.go:245-261`) — reads the by-SCC
- * sync's own `metadata.scc` (e.g. `mcdm.monsters.v1/monster.human.statblock/…`),
- * cuts at the first `/` then takes the segment up to the next `/` (the SCC "type
- * path", e.g. `monster.human.statblock`), and buckets it by substring: `companion` ->
- * "Companion", `retainer` -> "Retainer", `summoner`/`rival` -> "Summon", everything
- * else (incl. no `metadata.scc` at all, e.g. a hand-authored fixture) -> "Monster" —
- * the site's own default, matching every real monster statblock.
+ * steel-etl's `statblockKindNoun` — reads the by-SCC sync's own `metadata.scc` (e.g.
+ * `mcdm.monsters.v1/monster.human.statblock/…`), cuts at the first `/` then takes the
+ * segment up to the next `/` (the SCC "type path", e.g. `monster.human.statblock`), and
+ * buckets it by substring, in this order: `companion` -> "Companion", `summoner` or
+ * `monster.summon.` -> "Summon", `retainer` -> "Retainer", everything else (incl. rivals,
+ * and no `metadata.scc` at all, e.g. a hand-authored fixture) -> "Monster" — the site's
+ * own default.
  */
 function statblockKindNoun(metadata: Record<string, unknown> | undefined): string {
 	const scc = metadata?.scc;
@@ -201,8 +201,9 @@ function statblockKindNoun(metadata: Record<string, unknown> | undefined): strin
 	if (!afterFirstSlash) return 'Monster';
 	const typePath = afterFirstSlash.split('/')[0];
 	if (typePath.includes('companion')) return 'Companion';
+	// Before `retainer`: the Devil Detective's summons are `monster.retainer.summoner.minion`.
+	if (typePath.includes('summoner') || typePath.includes('monster.summon.')) return 'Summon';
 	if (typePath.includes('retainer')) return 'Retainer';
-	if (typePath.includes('summoner') || typePath.includes('rival')) return 'Summon';
 	return 'Monster';
 }
 

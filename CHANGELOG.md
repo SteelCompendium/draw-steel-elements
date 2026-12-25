@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **Rival statblocks are labelled "Monster", not "Summon"** (#360).
+  Before: a rival's statblock card said "Summon". Gorrre, Razor and Violent, the Devil Detective's summons, said "Retainer", and Source of Earth said "Monster".
+  Now: rivals say "Monster", and all four of those say "Summon".
+
 - [FIX] **Statblocks with the old `roles:` key show both words when "Retainer", "Companion" or "Champion" is listed with a role** (#352).
   Before: in a statblock written with the pre-7.0.0 `roles:` key, the card's header showed only the last of the two: `Retainer` then `Harrier` showed "Harrier".
   Now: it shows "Retainer Harrier", in either order.

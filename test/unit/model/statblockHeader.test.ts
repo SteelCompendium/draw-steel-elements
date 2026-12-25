@@ -81,19 +81,23 @@ describe('SDK 3.x statblock fields (F2 §2.1 B1)', () => {
 				'Monster',
 			);
 		});
-		test('a companion SCC -> "Companion"', () => {
-			expect(kindNounFor('mcdm.beastheart.v1/monster.companion.bear/bear')).toBe('Companion');
-		});
-		test('a retainer SCC -> "Retainer"', () => {
-			expect(kindNounFor('mcdm.heroes.v1/monster.retainer.role/some-role')).toBe('Retainer');
-		});
-		test('a summoner SCC -> "Summon"', () => {
-			expect(kindNounFor('mcdm.summoner.v1/monster.summoner.fixture/some-fixture')).toBe(
+		// Real registry codes. The Devil Detective's three summons have both `retainer` and
+		// `summoner` in their type path, and Source of Earth has `monster.summon.` only.
+		test.each([
+			['mcdm.monsters.v1/monster.rival.1st-echelon.statblock/rival-fury', 'Monster'],
+			['mcdm.summoner.v1/monster.rival.1st-echelon.statblock/rival-summoner', 'Monster'],
+			[
+				'mcdm.summoner.v1/monster.rival.1st-echelon.summoner.minion.statblock/skeleton',
 				'Summon',
-			);
-		});
-		test('a rival SCC -> "Summon"', () => {
-			expect(kindNounFor('mcdm.summoner.v1/monster.rival/some-rival')).toBe('Summon');
+			],
+			['mcdm.summoner.v1/monster.minion.summoner.undead.statblock/husk', 'Summon'],
+			['mcdm.summoner.v1/monster.retainer.summoner.minion.statblock/gorrre', 'Summon'],
+			['mcdm.summoner.v1/monster.retainer.statblock/devil-detective', 'Retainer'],
+			['mcdm.monsters.v1/monster.retainer.statblock/goblin-guide', 'Retainer'],
+			['mcdm.heroes.v1/monster.summon.elementalist.statblock/source-of-earth', 'Summon'],
+			['mcdm.beastheart.v1/monster.companion.beastheart.statblock/bear', 'Companion'],
+		])('%s -> "%s"', (scc, noun) => {
+			expect(kindNounFor(scc)).toBe(noun);
 		});
 		test('no metadata.scc at all -> "Monster" (the site\'s own default)', () => {
 			expect(statblockHeaderParts(StatblockConfig.readYaml('name: X').statblock).leftEyebrow).toBe(
