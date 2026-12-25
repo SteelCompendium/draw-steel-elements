@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **Quick clicks on one card are no longer lost while another card is still saving** (#367).
+  Before: with two identical counters in a note, two cards in one callout, or a single card in Live Preview, a card could be redrawn before your clicks on it were saved. It then showed an older number, and your next click saved over the earlier ones.
+  Now: the card keeps your unsaved clicks and shows them after the redraw. Edits made to the note from outside still win.
+
 - [FIX] **A Recoveries pool typed as `.inf` no longer crashes Obsidian** (#379).
   Before: with `recoveries_max: .inf` in a stamina bar or a hero sheet, the Obsidian tab crashed as soon as it showed the note.
   Now: the block is an error card that says "recoveries_max must be a whole, non-negative number". A hero sheet says the same for a negative number.
