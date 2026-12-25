@@ -217,6 +217,7 @@ export class PressCarry {
 			// Asked at the release: the control's own key handler runs after this capture listener.
 			acted: () => down.defaultPrevented,
 			cancels: [
+				// Another key, or Space afresh (its release was never seen: that press starts over). A repeat of the Space that is held is this press.
 				['keydown', (e) => { const key = e as KeyboardEvent; return !MODIFIER_KEY.test(key.key) && !(key.key === ' ' && key.repeat); }],
 				['pointerdown', () => true],
 				['blur', (e) => e.target === win],
