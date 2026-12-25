@@ -3527,8 +3527,9 @@ body.theme-light [data-dse-theme='steel']:not([data-dse-print="on"]) .dse-condal
    THE FOLD WIDTH must not be narrower than what five cells need, or the fifth drops to a line of its own (4 + 1). The
    need is text (`em`, times the Small text size when that is above 100%) plus `rem` gaps, padding and boxes, and it
    differs per characteristics preference pair, hence one width each. It covers long values too (a companion's "= yours"
-   and "1 + M"), so an ordinary stat row folds a little before it has to. Knowingly left: 10-17px bands of 4 + 1 at Large
-   text 120%, and Stamina "SPECIAL" up to a 426px card; nothing is cut off there.
+   and "1 + M"), so an ordinary stat row folds a little before it has to. Knowingly left as 4 + 1, nothing cut off:
+   10-17px bands at Large text 120%, a 1px step for companions at a 12px and a 20px note font, and Stamina "SPECIAL"
+   (up to a 426px card at 16px, wider with a larger font).
    Statblock only: `ds-char` and the hero sheet share `.dse-sb__chars` and keep their sideways scroll (#98).
    Screen only: print and the print preview are unchanged. -- */
 @media screen {
