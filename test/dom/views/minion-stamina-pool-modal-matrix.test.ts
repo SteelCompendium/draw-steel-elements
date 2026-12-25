@@ -1145,7 +1145,7 @@ describe('condition icons: a custom condition shows the tracker\'s fallback icon
 		expect(document.activeElement).toBe(ctl(content, 'pool.condition', 1));
 	});
 
-	// Strings reach the modal only when a caller bypasses parsing (both parsers turn every plain-text condition into a
+	// Strings reach the modal only when a caller bypasses parsing (the parser turns every plain-text condition into a
 	// fresh `{ key }` object), so the position-based removal below is a defensive guard, not a fix for a user-visible bug.
 	test('SC-574 (b): one click on a duplicated string condition removes one copy', async () => {
 		const { content, minion } = await open({ conditions: { 0: ['grabbed', 'grabbed', 'dazed'] } });

@@ -48,7 +48,7 @@ describe('dom-setup: HTMLElement prototype extensions', () => {
 		expect(el.hasClass('flag')).toBe(false);
 	});
 
-	test('global createEl exists (CounterView.ts:107 uses it bare)', () => {
+	test('global createEl exists', () => {
 		const el = (globalThis as any).createEl('div', { cls: 'floating' });
 		expect(el.parentElement).toBeNull();
 		expect(el.className).toBe('floating');

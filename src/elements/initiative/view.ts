@@ -161,7 +161,6 @@ const QUICKADD_AMOUNT = 'init.malice.quickadd.amount';
 const QUICKADD_LABEL = 'init.malice.quickadd.label';
 
 export class InitiativeView extends ElementView<EncounterData> {
-	/** Same construction site as the legacy processor's constructor (:31). */
 	private readonly conditionManager = new ConditionManager();
 
 	/** The currently OPEN modal from the most recent open, or null once it closes.
@@ -1949,8 +1948,8 @@ export class InitiativeView extends ElementView<EncounterData> {
 		// Detailed Creature Row Container
 		const detailRowContainer = groupEl.createDiv({ cls: 'dse-init__detail' });
 
-		// Determine the selected creature instance (legacy :232 — verbatim, but the
-		// creature INDEX is tracked so the detail row knows its data-instance-key).
+		// Determine the selected creature instance. The creature INDEX is tracked so the
+		// detail row knows its data-instance-key.
 		let selectedInstance: { creature: Creature; instance: CreatureInstance; key: string } | null =
 			null;
 		if (group.selectedInstanceKey != null) {
@@ -1994,7 +1993,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 			);
 		}
 
-		// If the enemy group contains a single creature, no need for a grid (:271).
+		// If the enemy group contains a single creature, no need for a grid.
 		const live = liveCreatures(group);
 		if (live.length === 1 && live[0].amount === 1) {
 			return;
@@ -2084,7 +2083,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 					cellHandles.push({ handle, label });
 					cellEl = handle.buttonEl;
 
-					// Double-click: edit STAMINA (legacy :321).
+					// Double-click: edit STAMINA.
 					owner.registerDomEvent(cellEl, 'dblclick', () => {
 						if (staminaNotSetOf(creature)) return; // SC-393: no maximum, no Stamina window
 						if (group.is_squad && creature.squad_role === 'minion') {

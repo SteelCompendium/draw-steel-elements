@@ -390,7 +390,7 @@ export function applyCaptainBonusTransition(group: EnemyGroup, minion: Creature)
  *  than the promote/relieve controls or the captain-Stamina modal (both of which call
  *  `applyCaptainBonusTransition` directly) — e.g. a GM hand-edits the block to delete the
  *  captain's creature entry, or changes its `squad_role`/`captain_of`, then reloads. Call
- *  once per squad at parse time (the phase-3 pool pass of model.ts and resolveRefs.ts), for EVERY squad,
+ *  once per squad at parse time (model.ts `parse` and the phase-3 pool pass of resolveRefs.ts), for EVERY squad,
  *  not only newly-initialized ones.
  *
  *  Fires ONLY when `captain_bonus_active` is true AND the squad has NO bound captain at
