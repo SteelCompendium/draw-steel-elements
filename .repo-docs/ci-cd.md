@@ -39,8 +39,8 @@ Runs the full `npm run e2e -- --shards=4` in a real Obsidian on `ubuntu-24.04`, 
 `visual-harness/freeze/baseline.sha256`). One job because the PNGs are about 270 MB. Measured on
 GitHub: 9m55s to 11m30s. The sweep runs on the vendored fonts in `visual-harness/fonts/`, so the bytes
 equal the maintainer's (656 of 656 PNGs identical on two different runner VMs). Before the sweep the job puts the lifecycle-pinned Obsidian
-app asar (25 MB, fetched with obsidian-launcher) in `~/.config/obsidian/`, because strict mode fails when the
-host-copy pin has nothing to compare against. Cache: `visual-harness/dist/obsidian-1.13.7.asar.gz` and
+app asar (25 MB, fetched with obsidian-launcher) in `~/.config/obsidian/`: the host-copy pin compares with
+exactly that version, and strict mode fails when it has nothing to compare against. Cache: `visual-harness/dist/obsidian-1.13.7.asar.gz` and
 `visual-harness/dist/emoji-font/NotoColorEmoji.ttf` under `shots-pinned-downloads-<hash of the two pin files>`
 (both are sha256-verified whatever the cache holds). On failure it uploads `shots-freeze-out-<run attempt>` (14 days):
 `shots.log`, any `--ERROR.png`, and the PNGs that changed with `freeze-lines.txt`.

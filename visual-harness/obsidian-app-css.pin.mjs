@@ -8,9 +8,9 @@
 //
 // NAMED DIFFERENTLY FROM `obsidian-host-pin.mjs` (SC-205) ON PURPOSE — the two pin DIFFERENT
 // things and answer different questions:
-//   * `obsidian-host-pin.mjs`'s `PINNED_OBSIDIAN` is a version FLOOR for a hand-maintained
-//     MODEL (`OBSIDIAN_HOST_BUTTON_CSS` in shoot.mjs) of six button-reaching rules — "don't
-//     compare the model against anything older than this."
+//   * `obsidian-host-pin.mjs` checks a hand-maintained MODEL (`OBSIDIAN_HOST_BUTTON_CSS` in
+//     shoot.mjs) of six button-reaching rules against the lifecycle-pinned Obsidian
+//     (`obsidian-lifecycle.pin.mjs`); its `PINNED_OBSIDIAN` is the version the model came from.
 //   * This file is an exact CONTENT pin (one specific version's app.css, by hash) for the
 //     REAL sheet the five `assert*HostLeak` sweeps inject wholesale — "fetch exactly this."
 // A single merged pin would force both concerns to move together for no reason; item 7 of

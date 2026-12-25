@@ -64,8 +64,8 @@
 // in obsidian-app-css.pin.mjs (OBSIDIAN_APP_CSS_PIN), so it regenerates only when THAT pin
 // moves: bump the pin, run `npm run host-css` to refetch, THEN `npm run gen-light-island`,
 // then commit the pin and the regenerated block together — never move the app.css pin
-// without regenerating the block. PINNED_OBSIDIAN in obsidian-host-pin.mjs (the floor for
-// the hand-maintained button-rule model in shoot.mjs) is an INDEPENDENT pin: it moves on its
+// without regenerating the block. PINNED_OBSIDIAN in obsidian-host-pin.mjs (the version the
+// hand-maintained button-rule model in shoot.mjs came from) is an INDEPENDENT pin: it moves on its
 // own schedule (SC-202, SC-497 bumped it without touching the app.css pin) and does not
 // require a regeneration here. The app.css pin's bump carries its own sanctioned rebaseline.
 

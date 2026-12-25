@@ -12,11 +12,11 @@
 // rotted the same way; `assertHostCopyPinnedToObsidian` now pins that listing too.
 //
 // A model nothing checks rots silently, and a rotted model makes the gate report a
-// leak-free plugin. So this module reads the app.css out of the Obsidian that is actually
-// installed and hands `shoot.mjs` two things to compare against its copy: the button-
-// REACHING rules (text) and the token VALUES those rules read (resolved in a browser by
-// the caller). Drift is a loud gate failure naming what differs; no Obsidian on the
-// machine is a loud SKIP, never a silent pass.
+// leak-free plugin. So `shoot.mjs` compares its copy with the app.css of the PINNED Obsidian
+// (`LIFECYCLE_OBSIDIAN.app`, the one CI has): the button-REACHING rules (text) and the token
+// VALUES those rules read (resolved in a browser by the caller). A difference fails the run;
+// no readable pinned asar is a printed PARTIAL, never a silent pass. A newer installed
+// Obsidian is compared too, but only reported.
 //
 // It reads the asar directly rather than shelling out to `npx asar` so the gate has no
 // network/toolchain dependency: the asar format is an 8-byte pickle header, a JSON index,
@@ -25,14 +25,12 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { LIFECYCLE_OBSIDIAN } from './obsidian-lifecycle.pin.mjs';
 
 /**
- * The Obsidian version OBSIDIAN_HOST_BUTTON_CSS was extracted from. The pin will not compare
- * against anything OLDER than this (SC-205 round 3 / MEDIUM-4): a stale asar's reaching set
- * genuinely differs, so comparing against one produces a DRIFT failure whose remedy — "fix
- * the copy, re-extract" — would replace the pinned model with an older one for everyone.
- * That is the exact rot this module exists to prevent, arrived at from the other direction.
- * Bump it in the same commit that re-extracts the copy.
+ * The Obsidian version OBSIDIAN_HOST_BUTTON_CSS was extracted from. Bump it in the same commit
+ * that re-extracts the copy. The pinned Obsidian the copy is compared with
+ * (`LIFECYCLE_OBSIDIAN.app`) must not be older than this (jest checks it).
  *
  * SC-202 pin-bump round (2026-09-02): 1.13.7 -> 1.14.0. The machine this pin is maintained
  * on self-updated mid-session; 1.14.0's base `button` rule gained exactly one new
@@ -70,17 +68,11 @@ export function compareVersions(a, b) {
 }
 
 /**
- * Where the app.css that is actually RUNNING lives. Obsidian self-updates by dropping a
- * versioned `obsidian-<x.y.z>.asar` into its config dir and preferring the newest one over
- * the (frequently years-older) asar the system package installed — SC-203's copy went stale
- * for exactly this reason. So the config dir wins, newest version first.
+ * The NEWEST installed Obsidian, i.e. the app.css that is actually running: Obsidian self-updates
+ * by dropping `obsidian-<x.y.z>.asar` into its config dir and prefers the newest one over the
+ * (often years older) installer asar in /opt, which carries no version in its name.
  *
- * `/opt/Obsidian/resources/obsidian.asar` is reported but flagged `usable: false`: it carries
- * no version in its name, so the caller cannot prove it is not older than PINNED_OBSIDIAN,
- * and on this machine it is in fact a Mar-2023 build whose button rules really are different.
- * An unusable find is a loud SKIP at the call site, never a drift failure (SC-205 R3).
- *
- * @returns {{ path: string, version: string, usable: boolean, why?: string } | null}
+ * @returns {{ path: string, version: string } | null}
  */
 export function findObsidianAsar() {
 	const configDir = path.join(os.homedir(), '.config', 'obsidian');
@@ -96,30 +88,34 @@ export function findObsidianAsar() {
 		.sort((a, b) => +a[1] - +b[1] || +a[2] - +b[2] || +a[3] - +b[3]);
 	if (versioned.length) {
 		const newest = versioned[versioned.length - 1];
-		const version = `${newest[1]}.${newest[2]}.${newest[3]}`;
-		const cmp = compareVersions(version, PINNED_OBSIDIAN);
-		return {
-			path: path.join(configDir, newest[0]),
-			version,
-			usable: cmp !== null && cmp >= 0,
-			why:
-				cmp !== null && cmp < 0
-					? `the newest Obsidian installed here is ${version}, OLDER than the ${PINNED_OBSIDIAN} the host copy was extracted from`
-					: undefined,
-		};
+		return { path: path.join(configDir, newest[0]), version: `${newest[1]}.${newest[2]}.${newest[3]}` };
 	}
 	const installed = '/opt/Obsidian/resources/obsidian.asar';
-	if (fs.existsSync(installed))
-		return {
-			path: installed,
-			version: '(unversioned installer asar)',
-			usable: false,
-			why:
-				`the only Obsidian here is the installer asar at ${installed}, whose filename carries no ` +
-				`version — it cannot be shown to be at least ${PINNED_OBSIDIAN}, and an installer copy is ` +
-				`routinely years older than the self-updated one Obsidian actually runs`,
-		};
+	if (fs.existsSync(installed)) return { path: installed, version: '(unversioned installer asar)' };
 	return null;
+}
+
+/** The download cache `npm run e2e` and `npm run obsidian-lifecycle` use for Obsidian. */
+export function obsidianCacheDir(env = process.env, home = os.homedir()) {
+	return path.resolve(env.OBSIDIAN_CACHE ?? path.join(env.XDG_CACHE_HOME ?? path.join(home, '.cache'), 'dse-e2e-obsidian'));
+}
+
+/**
+ * The app asar of the pinned Obsidian: the config dir first, then the download cache. A copy
+ * whose app.css cannot be read falls through to the next place. Nothing is downloaded.
+ *
+ * @returns {{ version: string, path: string | null, css: string | null, lookedAt: string[], cacheDir: string }}
+ *   `path` and `css` are null when neither place holds a readable one
+ */
+export function findPinnedObsidianAsar({ home = os.homedir(), env = process.env, version = LIFECYCLE_OBSIDIAN.app } = {}) {
+	const file = `obsidian-${version}.asar`;
+	const cacheDir = obsidianCacheDir(env, home);
+	const lookedAt = [path.join(home, '.config', 'obsidian', file), path.join(cacheDir, 'obsidian-app', file)];
+	for (const candidate of lookedAt) {
+		const css = readAsarFile(candidate, 'app.css');
+		if (css) return { version, path: candidate, css, lookedAt, cacheDir };
+	}
+	return { version, path: null, css: null, lookedAt, cacheDir };
 }
 
 /**
@@ -431,6 +427,46 @@ export function partitionButtonRules(css) {
  */
 export function extractReachingButtonRules(css) {
 	return partitionButtonRules(css).reaching;
+}
+
+/**
+ * The rules of a real app.css against the hand-kept model, as one line per difference.
+ * A selector the parser cannot classify is a difference too (SC-205 R4-M2): otherwise a rule
+ * would leave both halves of the partition and never be compared.
+ *
+ * @param {string} css Obsidian's app.css
+ * @param {{ctx,sel,decls}[]} model `extractReachingButtonRules` of the hand-kept copy
+ * @returns {{ drift: string[], excluded: number }}
+ */
+export function diffButtonRules(css, model) {
+	const drift = [];
+	const { reaching: real, excluded, unaccounted } = partitionButtonRules(css);
+	for (const u of unaccounted)
+		drift.push(`unclassifiable selector in Obsidian's app.css: "${u.fragment}" (in \`${u.sel}\`) — ${u.why}`);
+	for (let i = 0; i < Math.max(real.length, model.length); i += 1) {
+		const r = real[i];
+		const m = model[i];
+		const name = (x) => (x ? `${x.ctx ? `${x.ctx} { ` : ''}${x.sel}${x.ctx ? ' }' : ''}` : '(nothing)');
+		if (!m) drift.push(`Obsidian has a rule the copy does not model: ${name(r)} { ${r.decls} }`);
+		else if (!r) drift.push(`the copy models a rule Obsidian no longer has: ${name(m)} { ${m.decls} }`);
+		else if (r.ctx !== m.ctx || r.sel !== m.sel)
+			drift.push(`rule #${i + 1} is ${name(r)} in Obsidian but ${name(m)} in the copy`);
+		else if (r.decls !== m.decls)
+			drift.push(`${name(r)} declares\n      "${r.decls}"\n    in Obsidian but\n      "${m.decls}"\n    in the copy`);
+	}
+	return { drift, excluded: excluded.length };
+}
+
+/** What `shoot.mjs` prints when a newer installed Obsidian differs from the model. Strict mode
+ *  greps the run's output, so this must not contain its `SKIPPED` / `host-copy pin` phrases. */
+export function newerObsidianNotice({ version, path: asarPath, pinnedVersion, drift }) {
+	return (
+		`\nOBSIDIAN HOST COPY NOTICE: the installed Obsidian ${version} (${asarPath}) is newer than the ` +
+		`pinned ${pinnedVersion} and differs from the button host model:\n` +
+		drift.map((d) => `  ${d}`).join('\n') +
+		`\nThis does not fail the run. The model is compared with the pinned Obsidian, and is refreshed ` +
+		`when the pin (visual-harness/obsidian-lifecycle.pin.mjs) moves.`
+	);
 }
 
 /**

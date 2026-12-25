@@ -248,15 +248,26 @@ It fails (exit 1, with a `shots strict: FAIL (...)` line) on:
 - the pinned emoji font being unavailable (the message names `npm run emoji-font`);
 - any sweep that printed `SKIPPED`;
 - running anywhere but Linux (the PNG bytes cannot be the frozen ones there);
-- the host-copy pin printing `PARTIAL`: no `~/.config/obsidian/obsidian-<x.y.z>.asar` at 1.15.0 or newer, so the button host
-  model was never compared with Obsidian. The run stops there and the message names what to provide.
+- the host-copy pin printing `PARTIAL`: no readable app asar of the pinned Obsidian (see "Button host-copy pin"), so the
+  button host model was never compared with Obsidian. The run stops there and the message names what to provide.
 
 What CI provides so that none of these trips: network access for the two pinned downloads (cached with `actions/cache`, and sha256-verified whatever the cache holds), and the
 app asar the lifecycle gate is pinned to, fetched with obsidian-launcher into `~/.config/obsidian/`. A full strict run ends with one
 line, `shots strict: OK (0 skipped gates; app.css pinned-cache; emoji font pinned-cache; host-copy pin OK)`.
 The last field says what happened to the host-copy pin: `host-copy pin OK`, or `not run (narrowed run: --element=<id>)`
 (the pin only runs in a sweep without `--element`), or `not run (no OK line was printed by an unnarrowed run)`.
-A local run without such an asar still passes with `PARTIAL` unless strict is on.
+A local run without that asar still passes with `PARTIAL` unless strict is on.
+
+## Button host-copy pin (SC-205, #349)
+
+`shoot.mjs` keeps a hand-made copy of the button rules and tokens in Obsidian's `app.css`. Every run without `--element`
+compares it with the **pinned** Obsidian, the app version in `obsidian-lifecycle.pin.mjs` (the one CI has), not the newest
+one installed. It reads `~/.config/obsidian/obsidian-<pin>.asar`, else the `e2e`/`obsidian-lifecycle` cache
+(`$OBSIDIAN_CACHE`, default `~/.cache/dse-e2e-obsidian`, under `obsidian-app/`), and downloads nothing.
+
+- A difference fails the run: `HOST COPY DRIFTED`.
+- Neither file readable: `host-copy pin PARTIAL`, with the command that fetches it.
+- A **newer** installed Obsidian that differs from the copy is only reported (`OBSIDIAN HOST COPY NOTICE`).
 
 ## v1 limits (spec §"Out of scope")
 
@@ -315,8 +326,7 @@ installed" while still claiming to test the pin.
 
 **Offline fallback, decoupled from SC-205's own version floor.** If the fetch is genuinely
 unreachable and no cache exists, the recipe looks for ANY real, parseable-version installed
-Obsidian (independent of SC-205's `PINNED_OBSIDIAN` floor, which answers a different
-question — see `fetch-obsidian-app-css.mjs`'s `isEligibleInstalledAsar`). If that installed
+Obsidian (see `fetch-obsidian-app-css.mjs`'s `isEligibleInstalledAsar`). If that installed
 version happens to equal the pin, its `app.css` is verified against the pin and used as a
 REAL gate (`source: "installed-pinned"` — an offline dev running exactly the pinned Obsidian
 does not lose the gate). Otherwise it falls back to whatever IS installed with a clear

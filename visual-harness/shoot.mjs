@@ -14,15 +14,17 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'url';
-// SC-205: the drift pin for OBSIDIAN_HOST_BUTTON_CSS — reads the installed Obsidian's own
+// SC-205: the drift pin for OBSIDIAN_HOST_BUTTON_CSS — reads the pinned Obsidian's own
 // app.css so the host model below cannot go stale unnoticed.
 import {
 	findObsidianAsar,
+	findPinnedObsidianAsar,
 	readAsarFile,
 	extractReachingButtonRules,
-	partitionButtonRules,
+	diffButtonRules,
+	newerObsidianNotice,
+	compareVersions,
 	iterRules,
-	PINNED_OBSIDIAN,
 	PINNED_TOKENS,
 	normalizeTokenValue,
 } from './obsidian-host-pin.mjs';
@@ -1697,8 +1699,8 @@ function pinnedColumnProblems(m, stage, expectedCount, expectOn) {
 // Still UNRELATED to `OBSIDIAN_APP_CSS_PIN` (`obsidian-app-css.pin.mjs`, a separate pin).
 //
 // DO NOT hand-edit this from memory: `assertHostCopyPinnedToObsidian` below re-extracts the
-// same rules and tokens from the installed Obsidian on every `npm run shots` and fails loudly
-// on any drift, so an edit that is not what Obsidian ships will be caught, not absorbed.
+// same rules and tokens from the pinned Obsidian (obsidian-lifecycle.pin.mjs) on every
+// `npm run shots` and fails loudly on any drift, so an edit that is not what it ships is caught.
 //
 // It runs on its own navigations and captures nothing, so no shot's bytes depend on it.
 const OBSIDIAN_HOST_BUTTON_CSS = `
@@ -1816,13 +1818,43 @@ async function readHostTokens(page, css, scheme, tokens = PINNED_TOKENS) {
 	);
 }
 
+/** Rules and tokens of one Obsidian app.css against the host model, one line per difference. */
+async function compareWithObsidian(page, css, model) {
+	const { drift, excluded } = diffButtonRules(css, model);
+	for (const scheme of ['dark', 'light']) {
+		const realTokens = await readHostTokens(page, css, scheme);
+		const modelTokens = await readHostTokens(page, OBSIDIAN_HOST_BUTTON_CSS, scheme);
+		for (const t of PINNED_TOKENS) {
+			const a = normalizeTokenValue(realTokens[t]);
+			const b = normalizeTokenValue(modelTokens[t]);
+			if (a !== b) drift.push(`${scheme}: ${t} is "${a}" in Obsidian but "${b}" in the copy`);
+		}
+	}
+	return { drift, excluded };
+}
+
+/** The early warning: a newer installed Obsidian that differs from the copy is reported.
+ *  It never fails or throws. */
+async function noteNewerObsidian(page, model, pinnedVersion) {
+	try {
+		const newest = findObsidianAsar();
+		if (!newest || !(compareVersions(newest.version, pinnedVersion) > 0)) return;
+		const css = readAsarFile(newest.path, 'app.css');
+		if (!css) return;
+		const { drift } = await compareWithObsidian(page, css, model);
+		if (drift.length) console.log(newerObsidianNotice({ ...newest, pinnedVersion, drift }));
+	} catch (e) {
+		console.log(`\nOBSIDIAN HOST COPY NOTICE: the newer installed Obsidian was not compared: ${String(e)}`);
+	}
+}
+
 /** SC-205 — THE DRIFT PIN for OBSIDIAN_HOST_BUTTON_CSS.
  *
  *  Everything `assertBtnHostLeak` concludes rests on that copy being what Obsidian ships,
  *  and twice now it has not been (SC-189's two-of-five transcription; SC-203's
  *  `@media`-blind styleSheets walk, which deleted `button:hover` from the model). A model
  *  nothing checks rots into a gate that certifies a leak-free plugin, so this re-derives
- *  both halves from the installed Obsidian on every run:
+ *  both halves from the pinned Obsidian (`findPinnedObsidianAsar`) on every run:
  *
  *    RULES — the whole set of rules in the real app.css that reach a plain plugin button,
  *      compared as normalized text, in order. This catches a rule Obsidian ADDS just as
@@ -1837,14 +1869,14 @@ async function readHostTokens(page, css, scheme, tokens = PINNED_TOKENS) {
  *      the comparison honest — `--button-radius` is `var(--input-radius)` in app.css and a
  *      literal `5px` in the copy, and both must resolve to the same thing.
  *
- *  No Obsidian on the machine (CI, a headless build box) is a printed SKIP and exit 0 —
- *  loud, never a silent pass. The sweep itself still runs: the copy is checked in, so it
- *  models a host whether or not this machine can prove the model current. */
+ *  No readable pinned asar is a printed PARTIAL, never a silent pass (strict mode fails on it).
+ *  The sweep itself still runs: the copy is checked in, so it models a host whether or not
+ *  this machine can prove the model current. */
 /** SC-205 R5 / R4-M1 + R4-INFO — the sheet's [SC205-HOST-RULES] listing vs the in-code model.
  *
  *  BOTH OPERANDS ARE IN THE REPO, so this needs no Obsidian and runs on every machine. R3 put
  *  it after the asar gate's early returns, which pinned the sheet's copy on exactly one class
- *  of machine — one running Obsidian >= PINNED_OBSIDIAN. On CI, a headless box, or a fresh dev
+ *  of machine — one with a usable asar. On CI, a headless box, or a fresh dev
  *  machine (the environments the SKIP path exists FOR) the second copy of the model was
  *  unchecked again: proven by pointing the pin at a 1.9.0-only home with a rule deleted from
  *  the fence and watching `npm run shots` exit 0 in silence. That is the precise condition
@@ -1930,99 +1962,45 @@ async function assertHostCopyPinnedToObsidian(page) {
 		process.exit(1);
 	}
 
-	const found = findObsidianAsar();
-	const skip = (why) => {
+	const pinned = findPinnedObsidianAsar();
+	if (!pinned.path) {
 		console.log(
 			`\nhost-copy pin PARTIAL — the styles-source.css [SC205-HOST-RULES] listing agrees with ` +
-				`the model (checked; that needs no Obsidian), but the model could not be compared ` +
-				`against Obsidian itself: ${why}. OBSIDIAN_HOST_BUTTON_CSS (extracted from Obsidian ` +
-				`${PINNED_OBSIDIAN}) is UNVERIFIED on this machine; it is NOT known to be wrong. Run ` +
-				`\`npm run shots\` on a machine running Obsidian ${PINNED_OBSIDIAN} or newer before ` +
-				`trusting the button host-leak result below, and do NOT re-extract the copy from an ` +
-				`older asar — that would replace the pinned model with a staler one for everyone.`,
+				`the model (checked; that needs no Obsidian), but the model was not compared with ` +
+				`Obsidian itself: no readable app asar of the pinned Obsidian ${pinned.version} at ` +
+				`${pinned.lookedAt.join(' or ')}. OBSIDIAN_HOST_BUTTON_CSS is UNVERIFIED on this machine; ` +
+				`it is NOT known to be wrong. To fetch it, run this in the plugin folder (delete an ` +
+				`unreadable copy in the cache first):\n  node node_modules/obsidian-launcher/dist/cli.js ` +
+				`download app -v ${pinned.version} -c "${pinned.cacheDir}"`,
 		);
-	};
-	if (!found) {
-		skip(
-			`no installed Obsidian found (looked for ~/.config/obsidian/obsidian-<version>.asar and ` +
-				`/opt/Obsidian/resources/obsidian.asar)`,
-		);
-		return;
-	}
-	// SC-205 R3 / MEDIUM-4. Never compare against an asar older than the modelled version, and
-	// never against one whose version cannot be established. Round 1 fell back to the
-	// version-less /opt installer copy — a Mar-2023 build here — whose button rules genuinely
-	// differ, so on any box without a config-dir asar the pin reported DRIFT against the branch
-	// under test and instructed a re-extract that would have downgraded the shared model.
-	if (!found.usable) {
-		skip(found.why);
-		return;
-	}
-	const css = readAsarFile(found.path, 'app.css');
-	if (!css) {
-		skip(
-			`${found.path} could not be read as an asar containing app.css (a partial download, or a ` +
-				`format change)`,
-		);
-		return;
-	}
-
-	const drift = [];
-	const { reaching: real, excluded, unaccounted } = partitionButtonRules(css);
-	// SC-205 R5 / R4-M2 — the partition must be EXHAUSTIVE. A selector shape the parser cannot
-	// classify used to leave both halves silently, which is how a comma inside `:is()` hid a
-	// rule that ships today; the audit that called the partition complete used the same broken
-	// split, so it agreed with the bug. A blind spot now fails the gate rather than shrinking
-	// the printed boundary.
-	for (const u of unaccounted)
-		drift.push(`unclassifiable selector in Obsidian's app.css: "${u.fragment}" (in \`${u.sel}\`) — ${u.why}`);
-	for (let i = 0; i < Math.max(real.length, model.length); i += 1) {
-		const r = real[i];
-		const m = model[i];
-		const name = (x) => (x ? `${x.ctx ? `${x.ctx} { ` : ''}${x.sel}${x.ctx ? ' }' : ''}` : '(nothing)');
-		if (!m) drift.push(`Obsidian has a rule the copy does not model: ${name(r)} { ${r.decls} }`);
-		else if (!r) drift.push(`the copy models a rule Obsidian no longer has: ${name(m)} { ${m.decls} }`);
-		else if (r.ctx !== m.ctx || r.sel !== m.sel)
-			drift.push(`rule #${i + 1} is ${name(r)} in Obsidian but ${name(m)} in the copy`);
-		else if (r.decls !== m.decls)
-			drift.push(`${name(r)} declares\n      "${r.decls}"\n    in Obsidian but\n      "${m.decls}"\n    in the copy`);
-	}
-
-	for (const scheme of ['dark', 'light']) {
-		const realTokens = await readHostTokens(page, css, scheme);
-		const modelTokens = await readHostTokens(page, OBSIDIAN_HOST_BUTTON_CSS, scheme);
-		for (const t of PINNED_TOKENS) {
-			const a = normalizeTokenValue(realTokens[t]);
-			const b = normalizeTokenValue(modelTokens[t]);
-			if (a !== b) drift.push(`${scheme}: ${t} is "${a}" in Obsidian but "${b}" in the copy`);
+	} else {
+		const { drift, excluded } = await compareWithObsidian(page, pinned.css, model);
+		if (drift.length) {
+			// SC-205 R5 / R4-L1 — the remedy has to match the drift. Everything reaching this point
+			// IS an Obsidian-vs-model disagreement (the in-repo sheet listing is checked above).
+			console.error(
+				`\nHOST COPY DRIFTED — the host model in visual-harness/shoot.mjs does not match the ` +
+					`app.css of the pinned Obsidian ${pinned.version} (${pinned.path}):\n` +
+					drift.map((d) => `  ${d}`).join('\n') +
+					`\nThe button host-leak sweep below is only as true as that copy, so fix this FIRST. ` +
+					`The pin only moves when someone bumps visual-harness/obsidian-lifecycle.pin.mjs, so ` +
+					`either the copy was edited (correct it) or the pin was bumped (re-extract from THIS ` +
+					`asar, set PINNED_OBSIDIAN and the provenance comment). Keep the styles-source.css ` +
+					`[SC205-HOST-RULES] listing in step, then re-run: the sweep may have real new leaks to ` +
+					`close. (An unclassifiable-selector line means obsidian-host-pin.mjs cannot parse a ` +
+					`selector Obsidian ships: teach the parser, do not re-extract around it.)`,
+			);
+			process.exit(1);
 		}
-	}
-
-	if (drift.length) {
-		// SC-205 R5 / R4-L1 — the remedy has to match the drift. Everything reaching this point
-		// IS an Obsidian-vs-model disagreement (the in-repo sheet listing is checked separately,
-		// above, and prints its own in-repo remedy), so re-extracting is the right instruction
-		// here and only here.
-		console.error(
-			`\nHOST COPY DRIFTED — the host model in visual-harness/shoot.mjs no longer matches the ` +
-				`app.css of the Obsidian installed here (${found.path}, version ${found.version}):\n` +
-				drift.map((d) => `  ${d}`).join('\n') +
-				`\nThe button host-leak sweep below is only as true as that copy, so fix the copy ` +
-				`FIRST — re-extract from THIS asar (it is ${found.version}, at or newer than the pinned ` +
-				`${PINNED_OBSIDIAN}), bump PINNED_OBSIDIAN and the provenance comment, keep the ` +
-				`styles-source.css [SC205-HOST-RULES] listing in step, and then re-run: the sweep may ` +
-				`have real new leaks to close. (An unclassifiable-selector line means the opposite: ` +
-				`Obsidian shipped a selector shape obsidian-host-pin.mjs cannot parse — teach the ` +
-				`parser, do not re-extract around it.)`,
+		console.log(
+			`\nhost-copy pin OK (${model.length} button-reaching rules + ${PINNED_TOKENS.length} tokens ` +
+				`× dark/light + the styles-source.css listing: the host model matches the pinned Obsidian ` +
+				`${pinned.version}, read from ${pinned.path}; ${excluded} further rules whose subject is a ` +
+				`plain button were excluded by documented ancestor scope, 0 unclassifiable — see ` +
+				`EXCLUDED_ANCESTOR_SCOPES)`,
 		);
-		process.exit(1);
 	}
-	console.log(
-		`\nhost-copy pin OK (${model.length} button-reaching rules + ${PINNED_TOKENS.length} tokens ` +
-			`× dark/light + the styles-source.css listing: the host model is verbatim Obsidian ` +
-			`${found.version}; ${excluded.length} further rules whose subject is a plain button were ` +
-			`excluded by documented ancestor scope, 0 unclassifiable — see EXCLUDED_ANCESTOR_SCOPES)`,
-	);
+	await noteNewerObsidian(page, model, pinned.version);
 }
 
 // SC-127 r7 (owner ruling, "light island" generator) — guard (b) is completeness +
@@ -2281,7 +2259,7 @@ async function readPixels(page, buf, points) {
 // finally matches reality. The `injectHostCss`/`OBSIDIAN_HOST_BUTTON_CSS` host mechanism
 // itself is UNCHANGED — that hand-modeled overlay is still what "host" means here, still
 // independent of the real sheet, still drift-pinned by `assertHostCopyPinnedToObsidian`
-// against the live installed Obsidian.
+// against the pinned Obsidian.
 async function assertChromeHostLeak(page) {
 	const problems = [];
 	let checked = 0;
@@ -2888,7 +2866,7 @@ async function probeButtonsInState(page, state, count, props) {
 // sweep's own can-fail power, proven below), while the DOM/box model finally matches
 // reality. `injectHostCss`/`OBSIDIAN_HOST_BUTTON_CSS` (the hand-modeled, drift-pinned
 // subject SC-203/SC-205 own) is UNCHANGED as the "host" mechanism — unrelated to
-// `dist/obsidian-app.css`, still cross-checked against the live installed Obsidian by
+// `dist/obsidian-app.css`, still cross-checked against the pinned Obsidian by
 // `assertHostCopyPinnedToObsidian`. Can-fail re-proven under this formulation:
 // `sc202-r6bfix-canfail-button.log`.
 async function assertBtnHostLeak(page) {
@@ -7572,10 +7550,9 @@ function readOneTaggedTlcbMatchingChecked({ props, pseudo }) {
 // `FETCH UNAVAILABLE`, nothing resolved: bytes that are NOT the pinned ones) — refused right after
 // the sheet is resolved, before ten minutes of capture — (b) the pinned emoji font not being
 // available (the review shots would draw boxes), (c) any sweep that prints `SKIPPED`, and (d) the
-// host-copy pin printing `PARTIAL` (no `obsidian-<x.y.z>.asar` at or above PINNED_OBSIDIAN in
-// `~/.config/obsidian/`, so the button host model was never compared with Obsidian); (c) is judged
-// at the end, (d) the moment it is printed. Off by default: a local run without such an asar still
-// passes with PARTIAL.
+// host-copy pin printing `PARTIAL` (no readable app asar of the pinned Obsidian, so the button host
+// model was never compared with Obsidian); (c) is judged at the end, (d) the moment it is printed.
+// Off by default: a local run without that asar still passes with PARTIAL.
 const STRICT = process.env.DSE_SHOTS_STRICT === '1';
 const strictSeen = { skipped: [], hostCopyPartial: false, hostCopyOk: false };
 if (STRICT) {
@@ -7593,9 +7570,8 @@ if (STRICT) {
 			// (d): the pin runs once, in the middle of a full sweep; stop there instead of ten minutes later.
 			if (strictSeen.hostCopyPartial) {
 				orig(
-					`\nshots strict: FAIL (host-copy pin PARTIAL: the button host model was not compared with Obsidian itself. Provide ` +
-						`~/.config/obsidian/obsidian-<x.y.z>.asar at ${PINNED_OBSIDIAN} or newer: CI fetches the lifecycle-pinned app asar into it, ` +
-						`locally run Obsidian once or copy that file there)`,
+					`\nshots strict: FAIL (host-copy pin PARTIAL: the button host model was not compared with Obsidian itself. ` +
+						`Provide the pinned Obsidian's app asar: the line above names where it is looked for and the command that fetches it)`,
 				);
 				process.exit(1);
 			}
@@ -7880,14 +7856,14 @@ try {
 		// captures nothing" shape, so it is skipped on a narrowed run for the same reason.
 		await assertChromeHostLeak(page);
 		// SC-205 — before asking what the host does to the plugin, prove the host model is
-		// still what Obsidian ships. It runs FIRST so a drifted copy reports as drift rather
+		// what the pinned Obsidian ships. It runs FIRST so a drifted copy reports as drift rather
 		// than as a mystery leak (or, worse, as a clean sweep of the wrong host).
 		await assertHostCopyPinnedToObsidian(page);
 		// SC-127 r3 — beside the host-copy pin on purpose: the SAME "a pin bump can silently
 		// leave a hand-copy stale" failure mode, for the print preview's dark-vault light
 		// island instead of the button rules. Needs only the PINNED sheet (cached by
-		// `ensurePinnedObsidianAppCss()` at startup), not a locally installed Obsidian, so it
-		// self-gates on that rather than on `findObsidianAsar()`.
+		// `ensurePinnedObsidianAppCss()` at startup), not an Obsidian app asar, so it
+		// self-gates on that rather than on `findPinnedObsidianAsar()`.
 		{
 			const pinnedHost = loadLocalObsidianAppCss();
 			if (!pinnedHost) console.log('\nSC-127 light island check SKIPPED (no resolved Obsidian app.css sheet)');

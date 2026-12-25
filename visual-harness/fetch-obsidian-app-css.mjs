@@ -31,9 +31,7 @@
 //   3. No cache, the fetch itself THROWS (DNS failure, connection refused/reset, timeout —
 //      a genuinely unreachable network) — falls back to the INSTALLED Obsidian's own asar
 //      (SC-205's `findObsidianAsar`/`readAsarFile`, reused not forked; ELIGIBILITY is a
-//      parseable x.y.z version, independent of SC-205's own `PINNED_OBSIDIAN` floor — fix
-//      round MED-3, see `isEligibleInstalledAsar`'s own comment for why that floor is the
-//      wrong question here). If the installed version happens to equal the pin's, its
+//      parseable x.y.z version — see `isEligibleInstalledAsar`). If the installed version happens to equal the pin's, its
 //      `app.css` is verified against `appCssSha256` and recorded as `installed-pinned` — a
 //      REAL verified gate, not a fallback (an offline dev running exactly the pinned
 //      Obsidian should not lose the gate). Otherwise it's `installed-fallback`: a
@@ -136,12 +134,8 @@ export function readVerifiedSheet({ pin = OBSIDIAN_APP_CSS_PIN, distDir = DEFAUL
 
 /**
  * Fix round MED-3: is this a candidate this RECIPE may treat as an offline stand-in for
- * (or a drift comparison against) the pin? `findObsidianAsar`'s own `usable` flag answers a
- * DIFFERENT question — "is this new enough to validate SC-205's hand-copied button-rule
- * MODEL", gated by that module's own `PINNED_OBSIDIAN` floor (1.14.0 when this was written; 1.15.0 as of SC-497).
- * This recipe's pin is 1.13.7: an installed 1.13.7 (or, generally, any real x.y.z Obsidian,
- * older or newer than SC-205's floor) is a perfectly good candidate for OUR purposes even
- * though `usable` would say no. The one thing still excluded is the unversioned
+ * (or a drift comparison against) the pin? Any real x.y.z Obsidian is, older or newer than the
+ * one the button host model is compared with. The one thing excluded is the unversioned
  * `/opt/.../obsidian.asar` installer copy (`found.version` stays the literal string
  * `'(unversioned installer asar)'` in that case) — its version cannot be compared against
  * anything, pin or floor alike.
@@ -270,7 +264,7 @@ export async function resolvePinnedObsidianAppCss({
 				if (found.version === pin.obsidianVersion && cssSha === pin.appCssSha256) {
 					// MED-3's "Better": the installed copy genuinely IS the pin — a real verified
 					// gate, not a labelled-uncertain fallback. An offline dev running exactly the
-					// pinned Obsidian keeps a real gate instead of losing it to SC-205's floor.
+					// pinned Obsidian keeps a real gate.
 					console.warn(
 						`\nOBSIDIAN APP.CSS FETCH UNAVAILABLE (${reason}), no cached copy — but the installed ` +
 							`Obsidian IS the pinned version and its app.css verifies against the pin: Obsidian ` +

@@ -324,11 +324,11 @@ jobs:
             visual-harness/dist/emoji-font/NotoColorEmoji.ttf
           key: shots-pinned-downloads-${{ hashFiles('visual-harness/obsidian-app-css.pin.mjs', 'visual-harness/emoji-font.pin.mjs') }}
 
-      # The host-copy pin inside `npm run shots` compares the button host model with a real Obsidian
-      # app.css: it reads ~/.config/obsidian/obsidian-<x.y.z>.asar (>= 1.15.0) and, with none, prints
+      # The host-copy pin inside `npm run shots` compares the button host model with the app.css of the
+      # Obsidian the lifecycle gate is pinned to (visual-harness/obsidian-lifecycle.pin.mjs). It reads that
+      # app asar from ~/.config/obsidian/ or the launcher cache and, with neither, prints
       # `host-copy pin PARTIAL`, which strict mode turns into a failure. A runner has no Obsidian, so place
-      # the app asar the lifecycle gate is pinned to (visual-harness/obsidian-lifecycle.pin.mjs; the public
-      # release, app only, ~25 MB, so no cache step) where the pin looks. Not the installer: only app.css is read.
+      # it there (the public release, app only, ~25 MB, so no cache step). Not the installer: only app.css is read.
       - name: Fetch the pinned Obsidian app asar for the host-copy pin
         shell: bash
         run: |

@@ -73,7 +73,7 @@ describe('SC-202 r6a: visual-harness/obsidian-app-css.pin.mjs parses and has the
 	});
 });
 
-describe('SC-202 r6a: the app.css content pin vs. SC-205\'s button-model version floor', () => {
+describe('SC-202 r6a: the app.css content pin vs. the version of SC-205\'s button model', () => {
 	// Item 8 of the r6a brief: "the version matches PINNED_OBSIDIAN (or documents why they
 	// may differ)". They pin DIFFERENT things (see obsidian-app-css.pin.mjs's header
 	// comment) and are allowed to differ — this test codifies the relationship so a future
@@ -95,8 +95,8 @@ describe('SC-202 r6a: the app.css content pin vs. SC-205\'s button-model version
 	it('is allowed to differ from PINNED_OBSIDIAN — they gate different things', () => {
 		// Not a general "any relationship goes" — this pins the SPECIFIC, documented
 		// relationship as of r6a: the content pin (an exact version) currently sits at or
-		// behind SC-205's floor (the oldest version its hand-maintained button-rule model
-		// may be compared against). A future PINNED_OBSIDIAN bump moving this to `1` would
+		// behind the version SC-205's hand-maintained button-rule model was extracted
+		// from. A future PINNED_OBSIDIAN bump moving this to `1` would
 		// mean the content pin is now NEWER than the floor — still fine, but worth a human
 		// glance at why, which is exactly what a red test here provides.
 		expect(result.cmp).not.toBeNull();

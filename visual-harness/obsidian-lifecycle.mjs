@@ -286,6 +286,7 @@ import { CdpOwnershipError, clearStaleReport, portInUse, proveCdpOwned, servesBr
 import { displayRange, startOwnedXvfb, XvfbSpawnError } from '../scripts/xvfb-owned.mjs';
 import { CAPTURE_TIMEOUT_MS, createCommandGate, createFailList, createFailShots, judgeNow, writeFailShots } from './lifecycle-fail-shots.mjs';
 import { checkParts, formatPartTable, LIFECYCLE_PARTS, parseLifecycleArgs } from './lifecycle-parts.mjs';
+import { obsidianCacheDir } from './obsidian-host-pin.mjs';
 import { LIFECYCLE_OBSIDIAN } from './obsidian-lifecycle.pin.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -10123,7 +10124,7 @@ function semverCmp(a, b) {
 // ---------------------------------------------------------------------------- which Obsidian (GitHub #323, SC-719)
 /** Where the pinned Obsidian lives: the same cache dir `npm run e2e` uses (obsidian-launcher's layout, Linux). */
 function pinnedFiles() {
-	const cache = path.resolve(process.env.OBSIDIAN_CACHE ?? path.join(process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), '.cache'), 'dse-e2e-obsidian'));
+	const cache = obsidianCacheDir();
 	const { app, installer } = LIFECYCLE_OBSIDIAN;
 	return {
 		cache,

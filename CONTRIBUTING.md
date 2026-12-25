@@ -105,6 +105,10 @@ of the red `lifecycle-part (N)` check. See
     `npm run host-css` and `npm run emoji-font` fetch them ahead of time, while you are online.
     `shots` draws text with the fonts in `visual-harness/fonts/`, not your machine's, so the
     PNG bytes are the same on any Linux machine.
+  - `npm run shots` also checks its copy of Obsidian's button CSS against the pinned public
+    Obsidian (1.15.1), whatever newer one you have installed. It does not download it: it reads the
+    app file from `~/.config/obsidian/` or the `obsidian-lifecycle` cache. With neither, the run
+    prints `host-copy pin PARTIAL` with the command that fetches it, and still passes.
 - **Disk**: `shots` leaves about 273 MB of PNGs in `visual-harness/shots/`.
 
 `npm run freeze` compares the print PNGs from the last `npm run shots` with
