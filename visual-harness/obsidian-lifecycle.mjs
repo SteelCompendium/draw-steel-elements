@@ -1585,9 +1585,10 @@ async function gs77Trial(t, { SRC, HOST, mode, plus, from = 'Twin', to = 'Edited
  * here (no sidebar clicks). `authoringControls` must be on or there is no pencil. The popover instance is at `view.previewMode.hoverPopover`
  * (Reading view) or `view.hoverPopover` (Live Preview), so cleanup looks in both.
  * A card's own + is written 400 ms after the press, and Obsidian then redraws the section: in a preview and in a Reading pane the SAME card root is moved
- * into it (a Live Preview pane rebuilds the card). A moved element loses `:hover`, and a panel above the card cannot get it back from a pointer resting on
- * it: before #332 the panel vanished there for good. How late the redraw came decided the outcome (85 to 250 ms late was red), so `restThroughRedraw` fixes
- * the order: rest on the pencil, then the redraw, then the press. A held write must be released within the registry's 3 s claim window.
+ * into it (a Live Preview pane rebuilds the card: a new root). Neither a moved element nor a new one is `:hover`, and a panel above the card cannot get that
+ * back from a pointer resting on it: before #332 (a moved card) and #334 (a rebuilt one) the panel vanished there for good. How late the redraw came decided
+ * the outcome (85 to 250 ms late was red), so `restThroughRedraw` fixes the order: rest on the pencil, then the redraw, then the press. A held write must be
+ * released within the registry's 3 s claim window.
  */
 function gs83Kit(t) {
 	const J = JSON.stringify;
@@ -1642,8 +1643,9 @@ function gs83Kit(t) {
 	/**
 	 * + on a counter card, then its pencil, in the worst order: the + write is held until the pointer rests on the pencil, so the redraw it causes comes under a resting pointer. The pencil must
 	 * still be there with no mouse event at all; then the press. Returns the outcome line's words for it. `entries`: page expression for the live registry entries of the card's note where the card is shown.
+	 * `rebuilt`: a Live Preview pane, where the redraw is a NEW root (no claim), not the same root moved.
 	 */
-	const restThroughRedraw = async (entries, src, label) => {
+	const restThroughRedraw = async (entries, src, label, rebuilt = false) => {
 		const REG = `app.plugins.plugins['draw-steel-elements'].viewRegistry`;
 		const ROOT = `(${entries})[0]?.root`;
 		const pencil = `(${ROOT}?.querySelector('.dse-chrome button[data-dse-chrome-item="edit"], button[aria-label^="Edit "]'))`;
@@ -1651,11 +1653,13 @@ function gs83Kit(t) {
 		try {
 			await t.ev(`(() => { const v = app.vault; const own = Object.hasOwn(v, 'process'); const orig = v.process; const h = { restore: () => { if (own) v.process = orig; else delete v.process; } }; const gate = new Promise((r) => { h.open = r; }); v.process = function (file, ...rest) { return file?.path === ${J(src)} ? gate.then(() => orig.call(this, file, ...rest)) : orig.call(this, file, ...rest); }; window.__gs83hold = h; return true; })()`);
 			const claims = await t.ev(`${REG}.stats.claims`);
+			await t.ev(`(() => { const root = ${ROOT}; root.__gs83before = true; return true; })()`);
+			const redrawn = rebuilt ? `!!e && !e.root.__gs83before && !!e.root.querySelector('button[aria-label^="Edit "]')` : `reg.stats.claims > ${claims} && !!e && !e.claiming`;
 			await click(`${ROOT}.querySelector('button[aria-label^="Increase"]')`);
 			const p = await reveal(pencil, `${label} after +`);
-			t.expect((await t.ev(`${REG}.stats.claims`)) === claims, `${label}: the card was redrawn before the pointer rested on the pencil: the held + write got through, so this trial did not test the order it is for`);
+			t.expect(await t.ev(rebuilt ? `!!${ROOT}?.__gs83before` : `${REG}.stats.claims === ${claims}`), `${label}: the card was redrawn before the pointer rested on the pencil: the held + write got through, so this trial did not test the order it is for`);
 			await releaseWrite();
-			await t.waitFor(`(() => { const reg = ${REG}; const e = (${entries})[0]; return reg.stats.claims > ${claims} && !reg.pendingWrites().some((x) => x.host.sourcePath === ${J(src)}) && !!e && !e.claiming && e.root.isConnected; })()`, `${label}: the + was written and the card moved into its redrawn section`, 8000);
+			await t.waitFor(`(() => { const reg = ${REG}; const e = (${entries})[0]; return ${redrawn} && !reg.pendingWrites().some((x) => x.host.sourcePath === ${J(src)}) && e.root.isConnected; })()`, `${label}: the + was written and the card ${rebuilt ? 'was rebuilt in' : 'moved into'} its redrawn section`, 8000);
 			await t.ev(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`); // the redraw is on screen
 			const t0 = Date.now();
 			while (!(await t.ev(HITS(pencil, p)))) {
@@ -1781,20 +1785,25 @@ async function gs83FormTrial(t, mode) {
 	return rec;
 }
 
-/** GitHub #332 (G-S83): + then the pencil on the card in a plain Reading pane, no preview: the same move of the card, the same resting pointer. Not a Live Preview pane: it rebuilds the card (#334). */
-async function gs83PaneTrial(t) {
+/** GitHub #332 / #334 (G-S83): + then the pencil on the card in a plain pane, no preview, the same resting pointer: a Reading pane moves the card ('rv'), a Live Preview pane ('lp', the caret out of the block) rebuilds it. */
+async function gs83PaneTrial(t, mode) {
 	const K = gs83Kit(t);
 	const SRC = 'Lifecycle/gs83-src.md';
-	const ENTRIES = `app.plugins.plugins['draw-steel-elements'].viewRegistry.liveEntries().filter((e) => e.host.sourcePath === ${K.J(SRC)} && e.root.isConnected && !e.root.closest('.hover-popover') && e.root.getClientRects().length > 0)`;
+	const lp = mode === 'lp';
+	const ENTRIES = `app.plugins.plugins['draw-steel-elements'].viewRegistry.liveEntries().filter((e) => e.host.sourcePath === ${K.J(SRC)} && e.root.isConnected && !e.root.closest('.hover-popover') && ${lp ? `!!e.root.closest('.cm-content') && ` : ''}e.root.getClientRects().length > 0)`;
 	const rec = {};
 	try {
 		await t.reset(SRC);
-		await t.open(SRC);
-		await t.waitFor(`(${ENTRIES}).length > 0`, 'pane rv: the card is drawn', 10000);
+		if (lp) {
+			await t.open('Lifecycle/other.md');
+			await t.ev(`(async () => { const leaf = app.workspace.getMostRecentLeaf(); await leaf.setViewState({ type: 'markdown', state: { file: ${K.J(SRC)}, mode: 'source', source: false }, active: true }); app.workspace.setActiveLeaf(leaf, { focus: true }); leaf.view.editor.setCursor({ line: 0, ch: 0 }); return true; })()`);
+		} else await t.open(SRC);
+		await t.waitFor(`(${ENTRIES}).length > 0`, `pane ${mode}: the card is drawn`, 10000);
+		await t.sleep(lp ? 800 : 0);
 		await K.moveTo(`(${ENTRIES})[0].root`);
 		await t.sleep(250);
-		rec.redraw = await K.restThroughRedraw(ENTRIES, SRC, 'form pane rv');
-		await t.waitFor(`!!${K.FORM}`, 'pane rv: the edit form opened', 10000);
+		rec.redraw = await K.restThroughRedraw(ENTRIES, SRC, `form pane ${mode}`, lp);
+		await t.waitFor(`!!${K.FORM}`, `pane ${mode}: the edit form opened`, 10000);
 		await t.sleep(300);
 		rec.opened = await K.state();
 		await t.key('Escape', 'Escape', 27);
@@ -8727,7 +8736,7 @@ const SCENARIOS = [
 		// tracker's Conditions modal opened from a preview stay open under a real click on their title and close on Escape. Obsidian's page-preview popover hides itself on any click that
 		// reaches its window and is not inside it; a DseModal opened from a preview now stops its own clicks at its document (and puts its keymap scope back on top). It sits before G-S56,
 		// which runs last. The form, the stamina modal and the Conditions modal are each tried in Reading view and Live Preview; the stamina modal is also opened by a press on the bar's number text (Obsidian then waits 150 ms before it pushes its keymap scope) and closed by Escape 450 ms later.
-		// GitHub #332: the first opening of each form, and a cell on a plain Reading pane (form pane rv), hold the + write until the pointer rests on the pencil: the redraw it causes must leave the pencil under the pointer with no mouse event, and the press must open the form.
+		// GitHub #332 / #334: the first opening of each form, and a cell on a plain pane in Reading view and in Live Preview (form pane rv / lp), hold the + write until the pointer rests on the pencil: the redraw it causes must leave the pencil under the pointer with no mouse event, and the press must open the form.
 		id: 'G-S83',
 		async run(t) {
 			const m = await t.mark();
@@ -8760,10 +8769,12 @@ const SCENARIOS = [
 					if (bad.length) problems.push(`${label}: ${bad.join('; ')}`);
 					else outcomes.push(`${label} (${r.hover}): ${r.redraw}, press+release in the raw box left preview and form open, typed text kept, Save landed (no Notice, preview shown), Escape closed a new form and Cancel another (preview shown both times), a click outside closed the preview`);
 				}
-				const pane = await gs83PaneTrial(t);
-				if (pane.error) problems.push(`form pane rv: error: ${pane.error}`);
-				else if (!pane.opened.modal || pane.afterEscape.modal) problems.push(`form pane rv: the press must open the form and Escape close it ${J(pane)}`);
-				else outcomes.push(`form pane rv: ${pane.redraw}, the press opened the form, Escape closed it`);
+				for (const mode of ['rv', 'lp']) {
+					const pane = await gs83PaneTrial(t, mode);
+					if (pane.error) problems.push(`form pane ${mode}: error: ${pane.error}`);
+					else if (!pane.opened.modal || pane.afterEscape.modal) problems.push(`form pane ${mode}: the press must open the form and Escape close it ${J(pane)}`);
+					else outcomes.push(`form pane ${mode}: ${pane.redraw}, the press opened the form, Escape closed it`);
+				}
 				for (const [mode, kind] of [['rv', 'stamina'], ['lp', 'stamina'], ['rv', 'stamtext'], ['rv', 'conditions'], ['lp', 'conditions']]) {
 					const r = await gs83ModalTrial(t, mode, kind);
 					const label = `${kind} modal ${mode}`;
