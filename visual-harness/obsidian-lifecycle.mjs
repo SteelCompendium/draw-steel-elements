@@ -255,6 +255,11 @@
 // has the focus): counted once, by one click. One negative per mode: the focus moved to the - button before the key comes up, nothing changes. Without the Space
 // half of pressCarry.ts both positives per mode are lost.
 //
+// GitHub #367 appends G-S367 (67 scenarios in all; it sits after G-S342 and before G-S56, which stays last, and runs in the seventh `--only` part): the first + write of a note is held (its `fsPromises.writeFile`
+// promise), a second counter is clicked three times, the write is let go, and once Obsidian has drawn the cards again that counter is clicked twice more while its own write is held. Every click is in the note.
+// Gates only, no timing: a cell fails if the write was not held or no redraw came between the clicks. Two identical counters, three, and two different counters in one callout, in Reading view and Live
+// Preview, and one counter alone in Live Preview. Before the fix the redrawn card starts from the note without the unsaved clicks, and they are lost.
+//
 // SC-480 appends G-S73 (53 scenarios before G-S77; it sits after G-S49 and before G-S56, which stays last, and runs in the fifth `--only` part with G-S59 and G-S49): a card write whose pin
 // cannot be placed because its block was DELETED from outside is never written into an identical twin. Click + on one of two identical counters (Reading view and Live Preview),
 // delete that block from outside at once, then leave the note (the unload flush) or wait out the 400 ms debounce: nothing is written, the note stays as the outside edit left it, and
@@ -263,7 +268,7 @@
 // SC-480 r6: swap-solo (a twin-free block swapped with a different block by the outside edit): the click lands in it, no Notice.
 // Controls: the same deletion with no twin (one Notice, as before), and the race (the outside edit only MOVES the clicked block, the twin above or below it): the + lands in the clicked block.
 //
-// Usage: npm run obsidian-lifecycle   (builds the plugin first; all 66 scenarios, about 35 min)
+// Usage: npm run obsidian-lifecycle   (builds the plugin first; all 67 scenarios, about 35 min)
 //        npm run obsidian-lifecycle -- --part=3/7        (one of the seven parts in visual-harness/lifecycle-parts.mjs; CI runs one per job)
 //        npm run obsidian-lifecycle -- --only=G-S7a,G-S6a   (named scenarios; every argument needs its `=`, a bare `--only` is a usage error)
 //        npm run obsidian-lifecycle -- --check-parts     (prints the part table and checks it against SCENARIOS; launches nothing)
@@ -3039,6 +3044,70 @@ async function gs340Cell(t, { id, kind, mode, steps }, judge) {
 		rethrow();
 	}
 	return rec;
+}
+
+// ---- G-S367 (GitHub #367) fixtures and cell ----
+// card 0 is the one whose write is held; `b` is the card with the unsaved clicks (card 0 itself when it is alone)
+const GS367_NOTE = (...blocks) => `# gs367\n\nTOP\n\n${blocks.map((x, i) => `${x}\n\nM${i + 1}\n`).join('\n')}\nBOTTOM\n`;
+const GS367_LAYOUTS = {
+	two: { start: [5, 5], b: 1, note: GS367_NOTE(COUNTER(5, 'Twin'), COUNTER(5, 'Twin')) },
+	three: { start: [5, 5, 5], b: 1, note: GS367_NOTE(COUNTER(5, 'Twin'), COUNTER(5, 'Twin'), COUNTER(5, 'Twin')) },
+	callout: { start: [5, 3], b: 1, note: GS367_NOTE(QUOTED_XY(['[!note] Camp'])) },
+	one: { start: [5], b: 0, note: GS367_NOTE(COUNTER(5, 'Solo')) },
+};
+const GS367_CELLS = [['two', 'rv'], ['two', 'lp'], ['three', 'rv'], ['three', 'lp'], ['callout', 'rv'], ['callout', 'lp'], ['one', 'lp']];
+for (const [id, mode] of GS367_CELLS) FIXTURES[`Lifecycle/gs367-${id}-${mode}.md`] = GS367_LAYOUTS[id].note;
+
+/** Page side: from now on every write of the note is done, but its `writeFile` promise settles only when released. */
+const gs367Hold = (rel) => `(() => { const fsp = app.vault.adapter.fsPromises; const orig = fsp.writeFile; const g = (window.__gs367w = { held: [], open: false, restore: () => { fsp.writeFile = orig; } }); fsp.writeFile = function (...a) { const p = orig.apply(this, a); if (g.open || !String(a[0]).endsWith(${JSON.stringify(rel.split('/').pop())})) return p; return p.then((v) => new Promise((r) => g.held.push(() => r(v)))); }; return true; })()`;
+const GS367_OPEN_ALL = `(() => { const g = window.__gs367w; g.open = true; g.held.splice(0).forEach((f) => f()); return true; })()`;
+const GS367_CLEAN = `(() => { const g = window.__gs367w; if (g) { g.open = true; g.held.splice(0).forEach((f) => f()); g.restore(); } delete window.__gs367w; delete window.__gs367at; return true; })()`;
+
+/**
+ * + once on card 0 (its write is held), + three times on card `b`, let the write go, wait until Obsidian has drawn card 0 again, + twice more on card `b`
+ * while its own write is held, then let everything go. Returns what was seen; it throws when the write was not held or no redraw came between the clicks.
+ */
+async function gs367Cell(t, { id, mode }) {
+	const J = JSON.stringify;
+	const { start, b } = GS367_LAYOUTS[id];
+	const rel = `Lifecycle/gs367-${id}-${mode}.md`;
+	const SCOPE = `app.workspace.getMostRecentLeaf().view.containerEl.querySelector(${J(mode === 'lp' ? '.markdown-source-view' : '.markdown-reading-view')})`;
+	const CARDS = `Array.from((${SCOPE}).querySelectorAll('[data-dse-element="counter"]')).filter((r) => r.isConnected && r.getClientRects().length > 0)`;
+	const shown = () => t.ev(`(${CARDS}).map((r) => Number(r.querySelector('input.dse-counter__value')?.value))`);
+	const mouse = (type, p, extra = {}) => t.cdp.call('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, ...extra });
+	const click = async (k) => {
+		const p = await t.ev(`(() => { const btn = (${CARDS})[${k}]?.querySelector('button[aria-label^="Increase"]'); if (!btn) return null; const r = btn.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+		t.expect(p, `${rel}: no + button on card ${k}`);
+		await mouse('mouseMoved', p);
+		await mouse('mousePressed', p, { button: 'left', buttons: 1, clickCount: 1 });
+		await mouse('mouseReleased', p, { button: 'left', buttons: 0, clickCount: 1 });
+	};
+	const held = (what) => t.waitFor('window.__gs367w.held.length === 1', `${what} is held`, 5000);
+	await mouse('mouseMoved', { x: 5, y: 5 });
+	await t.reset(rel);
+	try {
+		await t.ev(`(async () => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); const leaf = app.workspace.getLeavesOfType('markdown')[0] ?? app.workspace.getMostRecentLeaf(); await leaf.setViewState({ type: 'markdown', state: { file: 'Lifecycle/other.md', mode: 'preview' }, active: true }); await leaf.setViewState({ type: 'markdown', state: { file: ${J(rel)}, mode: ${J(mode === 'lp' ? 'source' : 'preview')}, source: false }, active: true }); if (${J(mode)} === 'lp') leaf.view.editor.setCursor({ line: 0, ch: 0 }); })()`);
+		await t.waitFor(`(${CARDS}).length === ${start.length}`, `${start.length} card(s) drawn`, 15000);
+		await t.sleep(900);
+		const mk = await t.mark();
+		await t.ev(gs367Hold(rel));
+		await click(0);
+		await held('the first write');
+		for (let i = 0; i < 3; i++) await click(b);
+		await t.ev(`(() => { window.__gs367at = (${CARDS})[0].parentElement; window.__gs367w.held.shift()(); return true; })()`);
+		await t.waitFor(`(${CARDS}).length === ${start.length} && (${CARDS})[0].parentElement !== window.__gs367at`, 'card 0 drawn again after its write', 5000);
+		await t.ev('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))');
+		const redrawn = await shown();
+		await held(`after the redraw, the write of card ${b}'s three clicks`);
+		for (let i = 0; i < 2; i++) await click(b);
+		await t.ev(GS367_OPEN_ALL);
+		await t.sleep(900); // the 400 ms save debounce of the last clicks
+		await t.waitFor(`${t.reg}.pendingWrites().length === 0`, 'write idle', 5000);
+		await t.sleep(400);
+		return { redrawn, shown: await shown(), values: t.counterValues(rel), notices: (await t.noticesSince(mk)).filter((x) => /Draw Steel Elements/.test(x)) };
+	} finally {
+		await t.ev(GS367_CLEAN);
+	}
 }
 
 const SCENARIOS = [
@@ -9898,6 +9967,47 @@ const SCENARIOS = [
 				await t.reset(PLAIN);
 				await t.reset(TWINS);
 				await t.reset('Lifecycle/gs342-init.md');
+				await t.open('Lifecycle/other.md');
+			}
+			t.expect(problems.length === 0, `${problems.join(' | ')} -- passed: ${outcomes.join('; ')}`);
+			t.expect((await t.errorsSince(m)).length === 0, `page errors ${J(await t.errorsSince(m))}`);
+			return outcomes.join('; ');
+		},
+	},
+	{
+		// G-S367 (GitHub #367): the clicks on a counter are kept when another counter's save, held, makes Obsidian draw the cards again before they are saved. See
+		// gs367Cell. Before G-S56, which runs last.
+		id: 'G-S367',
+		async run(t) {
+			const m = await t.mark();
+			const J = JSON.stringify;
+			const problems = [];
+			const outcomes = [];
+			await t.ev(`(() => { if (!document.getElementById('lc-gs367-notice')) { const st = document.createElement('style'); st.id = 'lc-gs367-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
+			try {
+				for (const [id, mode] of GS367_CELLS) {
+					const { start, b } = GS367_LAYOUTS[id];
+					// card 0 gets one +; card `b` three before the redraw and two after it (all six on the card that is alone)
+					const want = start.map((v, i) => v + (i === 0 ? 1 : 0) + (i === b ? 5 : 0));
+					const onRedraw = start[b] + 3 + (b === 0 ? 1 : 0);
+					let r;
+					try {
+						r = await gs367Cell(t, { id, mode });
+					} catch (e) {
+						problems.push(`(${id} ${mode}) ${e.message}`);
+						continue;
+					}
+					const bad = [];
+					if (r.redrawn[b] !== onRedraw) bad.push(`right after the redraw card ${b} shows ${r.redrawn[b]}, want ${onRedraw} (cards ${J(r.redrawn)})`);
+					if (J(r.values) !== J(want)) bad.push(`note values ${J(r.values)}, want ${J(want)}`);
+					if (J(r.shown) !== J(want)) bad.push(`the cards show ${J(r.shown)}, want ${J(want)}`);
+					if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+					if (bad.length) problems.push(`(${id} ${mode}) ${bad.join('; ')}`);
+					else outcomes.push(`(${id} ${mode}) note and cards ${J(r.values)}`);
+				}
+			} finally {
+				await t.ev(`document.getElementById('lc-gs367-notice')?.remove()`);
+				for (const [id, mode] of GS367_CELLS) await t.reset(`Lifecycle/gs367-${id}-${mode}.md`);
 				await t.open('Lifecycle/other.md');
 			}
 			t.expect(problems.length === 0, `${problems.join(' | ')} -- passed: ${outcomes.join('; ')}`);
