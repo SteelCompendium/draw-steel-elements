@@ -7,6 +7,7 @@ import { ElementPipeline } from '../../../src/framework/pipeline';
 import { createElementRegistry } from '../../../src/framework/registry';
 import { counterElement } from '../../../src/elements/counter/definition';
 import { initiativeElement } from '../../../src/elements/initiative/definition';
+import { negotiationElement } from '../../../src/elements/negotiation/definition';
 import { partyElement } from '../../../src/elements/party/definition';
 import { projectElement } from '../../../src/elements/project/definition';
 import { ReadingModeBlockHost } from '../../../src/framework/host/ReadingModeBlockHost';
@@ -74,6 +75,7 @@ async function setup(note: string) {
 	const elements = createElementRegistry();
 	elements.register(counterElement);
 	elements.register(initiativeElement);
+	elements.register(negotiationElement);
 	elements.register(partyElement);
 	elements.register(projectElement);
 	const alias = /^```(ds-[\w-]+)$/m.exec(note)![1];
@@ -1233,6 +1235,19 @@ describe('#368: Space on a card that is redrawn before the key comes up', () => 
 		expect(added).toHaveLength(0);
 	});
 
+	test('the focus restored to the pressed node, the card then drawn anew and nothing focused: one click', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		spaceDown(a.plus);
+		a.plus.blur();
+		a.plus.focus(); // a redraw's focus restore (adoptView.ts) on the pressed node
+		const b = await k.replace(a);
+		expect(document.activeElement).toBe(document.body);
+		spaceUp();
+		await settle();
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+	});
+
 	test('the pressed block gone, an identical one left: no click', async () => {
 		const k = await setup(NOTE(COUNTER('Twin'), COUNTER('Twin')));
 		const a = await k.draw(0);
@@ -1245,5 +1260,83 @@ describe('#368: Space on a card that is redrawn before the key comes up', () => 
 		await settle(REDRAW_WAIT_MS);
 		expect(added).toHaveLength(0);
 		expect(other.root.isConnected).toBe(true);
+	});
+});
+
+/** Press `el` with the mouse or Space; `up` releases it with `next` under the pointer, or (Space) wherever the focus is. */
+const BOTH: Array<[string, (el: HTMLElement) => void, (next: HTMLElement) => void]> = [
+	['the mouse', (el) => press(el), (next) => ((under = next), release())],
+	['Space', (el) => spaceDown(el), () => spaceUp()],
+];
+
+describe.each(BOTH)('#368: a header or tab of a card drawn anew, with %s', (_input, down, up) => {
+	// `aria-controls` names the region by an id that is new at every mount (kit/collapsible.ts, kit/tabs.ts)
+	const INIT = NOTE('```ds-initiative\nheroes:\n  - name: Al\n    max_stamina: 30\nenemy_groups:\n  - name: Ogres\n    creatures:\n      - name: Ogre\n        max_stamina: 60\n        amount: 1\nmalice:\n  value: 1\n```');
+	const TALK = NOTE('```ds-negotiation-tracker\nname: Talk\ninitial_patience: 3\ncurrent_patience: 3\ninitial_interest: 2\ncurrent_interest: 2\nmotivations:\n  - name: Peace\n    reason: life\npitfalls:\n  - name: Greed\n    reason: gold\n```');
+	const HEADERS: Array<[string, string, string]> = [
+		['the Malice log header', INIT, '[data-dse-control="init.malice.log"]'],
+		['a negotiation tab', TALK, '[data-dse-control="negotiation.tab.learn-more"]'],
+	];
+
+	async function redrawn(note: string, selector: string) {
+		const k = await setup(note);
+		const a = await k.draw();
+		const pressed = a.root.querySelector<HTMLElement>(selector)!;
+		down(pressed);
+		const b = await k.replace(a);
+		const next = b.root.querySelector<HTMLElement>(selector)!;
+		expect(next.getAttribute('aria-controls')).not.toBe(pressed.getAttribute('aria-controls'));
+		return { b, next };
+	}
+
+	test.each(HEADERS)('%s: one click', async (_what, note, selector) => {
+		const { next } = await redrawn(note, selector);
+		up(next);
+		await settle(REDRAW_WAIT_MS);
+		expect(added.map((e) => e.target)).toEqual([next]);
+	});
+
+	test.each(HEADERS)('%s, another one in its place: no click', async (_what, note, selector) => {
+		const { next } = await redrawn(note, selector);
+		next.setAttribute('data-dse-control', 'another');
+		up(next);
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+});
+
+describe.each(BOTH)('#368: a `summary` across a redraw, with %s', (_input, down, up) => {
+	const details = (root: HTMLElement, open: boolean): HTMLElement => {
+		const d = root.appendChild(document.createElement('details'));
+		d.open = open;
+		d.innerHTML = '<summary tabindex="0">More</summary>words';
+		return d.querySelector('summary')!;
+	};
+
+	test.each([
+		['open at the press, closed by the redraw: the click would open what was to be closed', true, false, 0],
+		['open at the press and on the new card: one click', true, true, 1],
+		['closed at the press and on the new card: one click', false, false, 1],
+	])('%s', async (_what, before, after, clicks) => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		down(details(a.root, before));
+		const b = await k.replace(a);
+		const next = details(b.root, after);
+		up(next);
+		await settle(REDRAW_WAIT_MS);
+		expect(added.map((e) => e.target)).toEqual(clicks ? [next] : []);
+	});
+
+	test('another `<details>` of the card, closed by the redraw, has no say in a press on +', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		details(a.root, true);
+		down(a.plus);
+		const b = await k.replace(a);
+		details(b.root, false);
+		up(b.plus);
+		await settle(REDRAW_WAIT_MS);
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
 	});
 });

@@ -25,8 +25,9 @@ export const REDRAW_WAIT_MS = 500;
 const ROOT = '[data-dse-element]';
 const EMBED = '.internal-embed, .markdown-embed';
 const CONTROL = `button, a, input, select, textarea, label, summary, [role], [tabindex], [${CONTROL_ATTR}]`;
-/** What must read the same for a control to be the same one. */
-const SIGNATURE = /^(aria-|data-dse-|role$|href$)/;
+/** What must read the same for a control to be the same one. Not `aria-controls`: it names a region by an id that is new at every mount
+ *  (kit/collapsible.ts, kit/tabs.ts), so a collapse header or a tab on a card drawn anew would never match. */
+const SIGNATURE = /^(aria-(?!controls)|data-dse-|role$|href$)/;
 /** #368: the controls the BROWSER clicks when Space comes up. What has a key handler of its own acts at the key down (and prevents its default). */
 const SPACE_CLICKS = 'button, summary, input[type="checkbox"], input[type="radio"]';
 /** #368: a key that goes down on its own with nothing to do with the press. */
@@ -77,6 +78,9 @@ function controlOf(el: Element | null, root: HTMLElement): Element | null {
 }
 const signatureOf = (el: Element): string => [el.tagName, ...Array.from(el.attributes, (a) => (SIGNATURE.test(a.name) ? `${a.name}=${a.value}` : '')).filter(Boolean).sort()].join('\n');
 const isDisabled = (el: Element | null): boolean => !!el && el.matches(':disabled, [aria-disabled="true"]');
+/** For a pressed `summary`, whether its own `<details>` is open: the click toggles it, so on a redraw that did, it would undo what was asked for.
+ *  Only the pressed one: another `<details>` of the card has no say in a press on +. */
+const openOf = (control: Element | null): boolean | undefined => (control?.matches('summary') ? control.closest('details')?.open : undefined);
 
 /** What is under the release while `root`'s chrome panel is revealed. A card drawn anew has no `:hover` until the mouse moves, and its panel is
  *  click-through without it (styles-source.css, the reveal rule), so a plain hit test looks through the very button that was pressed. A hold that is
@@ -114,6 +118,8 @@ interface Pressed {
 	scope: Element | null;
 	path: string[];
 	control: string | null;
+	/** `openOf` the control. */
+	open: boolean | undefined;
 	row: string;
 	/** The card had an edit of its own not settled on disk (`ElementView.hasPendingWrite`). */
 	exact: boolean;
@@ -202,7 +208,7 @@ export class PressCarry {
 		// A nested card: the outer one tracks it, as with the mouse (whose press its click shield stops).
 		if (!target?.matches(SPACE_CLICKS) || !root.contains(target) || !win || root.parentElement?.closest(ROOT)) return;
 		const doc = root.ownerDocument;
-		/** What took the focus during the press: only the pressed node or the same control of the redrawn card (its focus restore) may. */
+		/** What took the focus during the press: only the same control of the redrawn card (its focus restore), or a node since redrawn away, may. */
 		const focused: Element[] = [];
 		const control = signatureOf(target);
 		this.track<KeyboardEvent>(entry, target, {
@@ -211,7 +217,7 @@ export class PressCarry {
 			aim: (_up, _card, _node, found) => {
 				const active = doc.activeElement;
 				if (active && active !== doc.body && active !== found) return null;
-				return focused.every((n) => n === target || n === found || !n.isConnected) ? found : null;
+				return focused.every((n) => n === found || !n.isConnected) ? found : null;
 			},
 			click: (on) => (on as HTMLElement).click(),
 			// Asked at the release: the control's own key handler runs after this capture listener.
@@ -249,6 +255,7 @@ export class PressCarry {
 			scope: scopeOf(root),
 			path: pathOf(target, root),
 			control: control && signatureOf(control),
+			open: openOf(control),
 			row: rowOf(target, root),
 			exact,
 			shown: shownOn(root, exact),
@@ -332,7 +339,7 @@ export class PressCarry {
 		if (target !== null && target === unmoved) return 'no'; // nothing was redrawn: the browser's own answer stands
 		if (!target || shownOn(root, pressed.exact) !== pressed.shown) return 'wait'; // still being built, or changed: the deadline refuses it
 		const control = controlOf(target, root);
-		if ((control && signatureOf(control)) !== pressed.control || rowOf(target, root) !== pressed.row || isDisabled(control)) return 'no';
+		if ((control && signatureOf(control)) !== pressed.control || openOf(control) !== pressed.open || rowOf(target, root) !== pressed.row || isDisabled(control)) return 'no';
 		return aim(root, target, control) ?? 'no';
 	}
 }
