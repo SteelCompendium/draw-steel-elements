@@ -93,7 +93,9 @@ async function setup(note: string) {
 		return next;
 	}
 	const values = (): number[] => [...app.vault.getContent('Note.md')!.matchAll(/^current_value: (\d+)$/gm)].map((m) => Number(m[1]));
-	const edit = (from: string, to: string): void => app.vault.setFile('Note.md', app.vault.getContent('Note.md')!.replace(from, to));
+	const edit = (from: string, to: string): void => {
+		app.vault.setFile('Note.md', app.vault.getContent('Note.md')!.replace(from, to));
+	};
 	return { app, plugin, registry, leaf, newLeaf, draw, replace, values, edit };
 }
 
@@ -222,7 +224,7 @@ describe('#342: a press on a card that is redrawn before the button comes up', (
 		// Obsidian hands the pressed card's element to the third block and draws the second one anew.
 		const third = makeFakeContext(k.app, 'Note.md', 2);
 		cards[2].ctx.el.replaceWith(third.el);
-		k.registry.liveEntries().find((e) => e.root === cards[1].root)!.host.rebind(third.el, third);
+		k.registry.liveEntries().find((e) => e.root === cards[1].root)!.host.rebind(third.el, third as any);
 		third.el.appendChild(cards[1].root);
 		const second = await k.draw(1, null, 'lp-twin');
 		cards[1].ctx.el.replaceWith(second.ctx.el);
