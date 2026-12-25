@@ -354,8 +354,7 @@ export class EncounterView extends ElementView<EncounterModel> {
 	 *  emits ONE `enemy_group` with `is_squad: true` and up to two `creatures[]`
 	 *  entries — the minion (`squad_role: 'minion'`, `amount: count`) plus, when
 	 *  adjacency-paired, the captain (`squad_role: 'captain'`, `amount: count` —
-	 *  usually 1) — matching the shape the former parseEncounterData (deleted in #358) validated (≤2
-	 *  creatures, one minion type, ≤1 captain). An `'orphan-captain'` group still hands
+	 *  usually 1). An `'orphan-captain'` group still hands
 	 *  off (a resolved row is never dropped) but as an ORDINARY solo group
 	 *  (`is_squad: false`, no `squad_role`) — never an inert `squad_role: 'captain'` on
 	 *  a group the initiative tracker would otherwise ignore. */
