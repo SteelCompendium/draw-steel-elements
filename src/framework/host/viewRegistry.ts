@@ -72,7 +72,7 @@ export class ViewRegistry extends Component {
 	/** SC-544: set while `flushPendingWrites` runs, so a sibling's nested call returns at once (see there). */
 	private flushingPendingWrites = false;
 	private readonly now: () => number;
-	/** GitHub #342: a mouse press whose card is redrawn before the button comes up (pressCarry.ts). */
+	/** GitHub #342 / #368: a mouse or Space press whose card is redrawn before it comes up (pressCarry.ts). */
 	readonly presses = new PressCarry(() => this.liveEntries());
 
 	constructor(options: { enabled: boolean; now?: () => number }) {
