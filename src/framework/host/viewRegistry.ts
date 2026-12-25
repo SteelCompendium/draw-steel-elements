@@ -147,7 +147,7 @@ export class ViewRegistry extends Component {
 		this.addChild(view);
 		// GH #367: a card that took over an edit: the write of it redraws the block for THIS card.
 		if (host.takenOverBody !== null) this.noteWrite(entry, host.takenOverBody);
-		host.dropLostEdit();
+		if (host.lostEdit) host.dropLostEdit();
 		// SC-340 fix round 1 (Important-1): the host's render child can have unloaded WHILE
 		// this view was still being built (prepareModel's refs/validation await outlives the
 		// section it started under) — own() runs after that race is already lost, so check the
