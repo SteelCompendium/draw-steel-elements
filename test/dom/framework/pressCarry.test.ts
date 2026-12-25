@@ -1,6 +1,7 @@
 // GitHub #342: a mouse press whose card is redrawn between button down and up still counts, once, on the same control of the same block
-// (host/pressCarry.ts). The real ViewRegistry and ReadingModeBlockHost; jsdom has no layout, so `elementFromPoint` and `getClientRects` are
-// stubbed, and no PointerEvent, so a small one stands in. Real Obsidian: lifecycle G-S342.
+// (host/pressCarry.ts); #368: so does Space. The real ViewRegistry and ReadingModeBlockHost; jsdom has no layout, so `elementFromPoint` and `getClientRects` are
+// stubbed, and no PointerEvent, so a small one stands in. jsdom clicks nothing on a Space key up: `browserClick` stands in where the browser
+// would. Real Obsidian: lifecycle G-S342.
 import { registerFrameworkElements } from '../../../src/framework/registerFrameworkElements';
 import { ElementPipeline } from '../../../src/framework/pipeline';
 import { createElementRegistry } from '../../../src/framework/registry';
@@ -113,6 +114,18 @@ const pointer = (target: EventTarget, type: string, init: PointerEventInit = {})
 };
 const press = (el: Element, init?: PointerEventInit): void => pointer(el, 'pointerdown', init);
 const release = (init?: PointerEventInit): void => pointer(document.body, 'pointerup', init);
+/** A key on whatever `target` is; the release goes to whatever has the focus, as the browser sends it. */
+const key = (target: EventTarget, type: 'keydown' | 'keyup', init: KeyboardEventInit = {}): KeyboardEvent => {
+	const event = new KeyboardEvent(type, { key: ' ', bubbles: true, cancelable: true, ...init });
+	target.dispatchEvent(event);
+	return event;
+};
+/** Space goes down on the focused `el`. */
+const spaceDown = (el: HTMLElement, init?: KeyboardEventInit): void => {
+	el.focus();
+	key(el, 'keydown', init);
+};
+const spaceUp = (init?: KeyboardEventInit): void => void key(document.activeElement ?? document.body, 'keyup', init);
 /** Let the release settle, and any wait for the card run out. */
 const settle = (ms = 0): Promise<unknown> => jest.advanceTimersByTimeAsync(ms);
 /** Let the save debounce run out, so a click that landed is in the note. */
@@ -605,6 +618,68 @@ describe('#342: nothing of a press outlives it', () => {
 		}
 	});
 
+	test.each<[string, (k: Kit, a: Card) => Promise<unknown>]>([
+		["the browser's own click", async (_k, a) => (spaceUp(), browserClick(a.plus), settle())],
+		['nothing redrawn', async () => (spaceUp(), settle())],
+		['the click delivered', async (k, a) => (await redrawn(k, a), spaceUp(), settle())],
+		['the card never drawn again', async (_k, a) => (a.ctx.el.remove(), a.ctx.addedChildren[0].unload(), spaceUp(), settle(REDRAW_WAIT_MS + 20))],
+		['a key handler of the control prevented the key down', async (_k, a) => (spaceUp(), void a)],
+		['another key', async () => void key(document.body, 'keydown', { key: 'Tab' })],
+		['a pointer press', async () => pointer(document.body, 'pointerdown', { pointerType: 'touch' })],
+		['the window losing focus', async () => void window.dispatchEvent(new Event('blur'))],
+		['focus on another control', async (_k, a) => a.root.querySelector<HTMLButtonElement>('button[aria-label^="Decrease"]')!.focus()],
+		['the plugin turned off before the release', async (k) => k.plugin.unload()],
+		['the plugin turned off between the release and the click', async (k, a) => (await redrawn(k, a), spaceUp(), k.plugin.unload())],
+	])('#368, a Space press: %s', async (what, end) => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		if (what.includes('prevented')) a.plus.addEventListener('keydown', (e) => e.preventDefault());
+		const left = leftovers();
+		try {
+			expect(left.count()).toEqual(NONE);
+			spaceDown(a.plus);
+			expect(left.count().observers).toBe(1);
+			await end(k, a);
+			expect(left.count()).toEqual(NONE);
+		} finally {
+			left.restore();
+		}
+	});
+
+	test('#368: a second Space, or a key repeat, starts no second watch', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		const left = leftovers();
+		try {
+			spaceDown(a.plus);
+			const one = left.count();
+			spaceDown(a.plus, { repeat: true });
+			expect(left.count()).toEqual(one);
+			spaceDown(a.plus); // the key up was never seen: the press starts over
+			expect(left.count()).toEqual(one);
+		} finally {
+			left.restore();
+		}
+	});
+
+	test('#368: a card nested in a card is watched once, by the outer one; a released card not at all', async () => {
+		const k = await setup(NOTE(COUNTER('Alpha'), COUNTER('Beta')));
+		const outer = await k.draw(0);
+		const inner = await k.draw(1, null);
+		outer.root.appendChild(inner.ctx.el);
+		const left = leftovers();
+		try {
+			spaceDown(inner.plus);
+			expect(left.count().observers).toBe(1);
+			key(document.body, 'keydown', { key: 'Escape' });
+			outer.ctx.addedChildren[0].unload();
+			spaceDown(outer.plus);
+			expect(left.count().observers).toBe(0);
+		} finally {
+			left.restore();
+		}
+	});
+
 	test('a move with the button still down ends nothing', async () => {
 		const k = await setup(NOTE(COUNTER()));
 		const a = await k.draw();
@@ -879,5 +954,276 @@ describe('#342: `isDrawnFrom`, which card of the note as it is now answers for a
 			return hosts.flatMap((host, i) => (host.isDrawnFrom(position, null) ? [i] : []));
 		});
 		expect(answers).toEqual(yes);
+	});
+});
+
+describe('#368: Space on a card that is redrawn before the key comes up', () => {
+	test('Reading view, the card moved by its own save: one click on the same button, with `detail` 0', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		a.plus.click();
+		await saved();
+		added = [];
+		spaceDown(a.plus);
+		const b = await k.draw(); // the rebuild of the saved section: the card is moved into it
+		a.ctx.addedChildren[0].unload();
+		a.ctx.el.remove();
+		expect(b.root).toBe(a.root);
+		spaceUp();
+		await settle();
+		await saved();
+		expect(added.map((e) => [e.target, e.detail])).toEqual([[a.plus, 0]]); // 0: a keyboard press (focusHandoff.ts), as the browser's own
+		expect(k.values()).toEqual([12]);
+	});
+
+	test.each([
+		['nothing has the focus (the redraw dropped it)', false],
+		['the same button of the new card has it', true],
+	])('Live Preview, the card replaced, %s: one click on the new button', async (_what, focusBack) => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		spaceDown(a.plus);
+		const b = await k.replace(a);
+		expect(document.activeElement).toBe(document.body);
+		if (focusBack) b.plus.focus();
+		spaceUp();
+		await settle();
+		await saved();
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+		expect(k.values()).toEqual([11]);
+	});
+
+	test("the key comes up before the card is back: it is waited for, and the click comes after the redraw's focus restore", async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		a.plus.click();
+		await saved(); // the card's own write: the next section adopts it
+		added = [];
+		spaceDown(a.plus);
+		const section = a.ctx.el;
+		const b = await k.draw(0, null); // the saved section, built detached: the card is moved into it and remembers its focus
+		expect(b.root).toBe(a.root);
+		a.ctx.addedChildren[0].unload();
+		section.remove();
+		expect(document.activeElement).toBe(document.body);
+		spaceUp();
+		await settle(50);
+		expect(added).toHaveLength(0);
+		const focusAtClick: unknown[] = [];
+		b.plus.addEventListener('click', () => focusAtClick.push(document.activeElement));
+		k.leaf.appendChild(b.ctx.el);
+		await settle(50);
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+		expect(focusAtClick).toEqual([b.plus]);
+	});
+
+	test('no card for 500 ms after the release: given up', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		spaceDown(a.plus);
+		a.ctx.el.remove();
+		a.ctx.addedChildren[0].unload();
+		spaceUp();
+		await settle(REDRAW_WAIT_MS + 20);
+		await k.draw(0, k.leaf, 'too-late');
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test.each<[string, string]>([
+		['a summary', 'summary'],
+		['a checkbox', 'input[type="checkbox"]'],
+		['a radio button', 'input[type="radio"]'],
+	])('%s is clicked by the browser at key up too, and is carried', async (_what, selector) => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		const add = (root: HTMLElement): HTMLElement => {
+			const box = root.appendChild(document.createElement('div'));
+			box.innerHTML = '<details><summary tabindex="0">More</summary></details><input type="checkbox"><input type="radio">';
+			return box.querySelector<HTMLElement>(selector)!;
+		};
+		spaceDown(add(a.root));
+		const b = await k.replace(a);
+		const next = add(b.root);
+		spaceUp();
+		await settle(REDRAW_WAIT_MS);
+		expect(added.map((e) => e.target)).toEqual([next]);
+	});
+
+	test.each<[string, KeyboardEventInit, (plus: HTMLButtonElement) => HTMLElement]>([
+		['a key repeat', { repeat: true }, (p) => p],
+		['Ctrl', { ctrlKey: true }, (p) => p],
+		['Alt', { altKey: true }, (p) => p],
+		['Meta', { metaKey: true }, (p) => p],
+		['Enter, which clicks at the key down', { key: 'Enter' }, (p) => p],
+		['a disabled button', {}, (p) => ((p.disabled = true), p)],
+		['a text box', {}, (p) => p.parentElement!.appendChild(Object.assign(document.createElement('input'), { type: 'text' }))],
+		['a control with a role of its own, no button (it acts in its own key handler)', {}, (p) => {
+			const bar = p.parentElement!.appendChild(document.createElement('div'));
+			bar.setAttribute('role', 'button');
+			bar.tabIndex = 0;
+			return bar;
+		}],
+	])('not tracked: %s', async (_what, init, arrange) => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		const target = arrange(a.plus);
+		target.focus();
+		key(target, 'keydown', init);
+		const b = await k.replace(a);
+		if (target !== a.plus) b.plus.parentElement!.appendChild(target.cloneNode() as HTMLElement);
+		spaceUp(); // the release that would deliver the click were the press tracked
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('Shift+Space is Space', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		spaceDown(a.plus, { shiftKey: true });
+		const b = await k.replace(a);
+		spaceUp({ shiftKey: true });
+		await settle();
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+	});
+
+	test('a key handler of the control that runs after the tracker prevented the key down (it acted then): no click', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		a.plus.addEventListener('keydown', (e) => e.preventDefault());
+		spaceDown(a.plus);
+		await k.replace(a);
+		spaceUp();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test("the browser's own click, on the new button a key repeat armed: nothing added", async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		spaceDown(a.plus);
+		const b = await k.replace(a);
+		spaceDown(b.plus, { repeat: true });
+		spaceUp();
+		browserClick(b.plus);
+		await settle(REDRAW_WAIT_MS);
+		await saved();
+		expect(added).toHaveLength(0);
+		expect(k.values()).toEqual([11]);
+	});
+
+	test('a key repeat on the new button, with no click from the browser: still one click', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		spaceDown(a.plus);
+		const b = await k.replace(a);
+		spaceDown(b.plus, { repeat: true });
+		spaceDown(b.plus, { repeat: true });
+		spaceUp();
+		await settle();
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+	});
+
+	test('nothing redrawn: the tracker adds nothing', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		spaceDown(a.plus);
+		spaceUp();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('a modifier key, the key up of another key, or a blur of the button ends nothing', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		spaceDown(a.plus);
+		for (const name of ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']) key(a.plus, 'keydown', { key: name });
+		key(a.plus, 'keyup', { key: 'Shift' });
+		a.plus.blur();
+		const b = await k.replace(a);
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0); // Space is still down
+		spaceUp();
+		await settle();
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+	});
+
+	test.each<[string, (b: HTMLElement) => void]>([
+		['Tab', (p) => void key(p, 'keydown', { key: 'Tab' })],
+		['a letter', (p) => void key(p, 'keydown', { key: 'a' })],
+		['Escape', (p) => void key(p, 'keydown', { key: 'Escape' })],
+		['another key held down', (p) => void key(p, 'keydown', { key: 'ArrowDown', repeat: true })],
+		['a pointer press', () => pointer(document.body, 'pointerdown')],
+		['the window losing focus', () => void window.dispatchEvent(new Event('blur'))],
+	])('%s during the press: no click', async (_what, during) => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		spaceDown(a.plus);
+		const b = await k.replace(a);
+		during(b.plus);
+		b.plus.focus();
+		spaceUp();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test.each<[string, (k: Awaited<ReturnType<typeof setup>>, next: HTMLElement) => void]>([
+		['on another button of the card', (_k, next) => next.parentElement!.parentElement!.querySelector<HTMLElement>('button[aria-label^="Decrease"]')!.focus()],
+		['in an input outside the card', (k) => k.leaf.appendChild(document.createElement('input')).focus()],
+		['on the same button of another block', (k) => k.leaf.querySelectorAll<HTMLElement>('button[aria-label^="Increase"]')[1].focus()],
+		[
+			'moved to the same button of another block and gone again',
+			(k) => {
+				const other = k.leaf.querySelectorAll<HTMLElement>('button[aria-label^="Increase"]')[1];
+				other.focus();
+				other.blur();
+			},
+		],
+		[
+			'moved to another button of the card that was then redrawn',
+			(_k, next) => next.parentElement!.parentElement!.querySelector<HTMLElement>('button[aria-label^="Decrease"]')!.focus(),
+		],
+	])('the focus is %s: no click', async (what, move) => {
+		const k = await setup(NOTE(COUNTER('Twin'), COUNTER('Twin')));
+		const a = await k.draw(0);
+		await k.draw(1);
+		spaceDown(a.plus);
+		// the pressed block is drawn anew above the other one
+		const b = await k.replace(a, 0);
+		move(k, b.plus);
+		if (what.endsWith('then redrawn')) await k.replace(b, 0);
+		spaceUp();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test.each<[string, (root: HTMLElement, plus: HTMLButtonElement) => void]>([
+		['the button there now is disabled', (_r, p) => (p.disabled = true)],
+		['the control there now says something else', (_r, p) => p.setAttribute('aria-expanded', 'true')],
+		['the control is in another row', (_r, p) => p.parentElement!.setAttribute('data-hero', 'two')],
+		['the card shows something else', (r) => void r.appendChild(Object.assign(document.createElement('p'), { textContent: 'other words' }))],
+	])('%s: no click', async (_what, change) => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		spaceDown(a.plus);
+		const b = await k.replace(a);
+		change(b.root, b.plus);
+		spaceUp();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('the pressed block gone, an identical one left: no click', async () => {
+		const k = await setup(NOTE(COUNTER('Twin'), COUNTER('Twin')));
+		const a = await k.draw(0);
+		const other = await k.draw(1);
+		spaceDown(a.plus);
+		k.app.vault.setFile('Note.md', NOTE(COUNTER('Twin')));
+		a.ctx.el.remove();
+		a.ctx.addedChildren[0].unload();
+		spaceUp();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+		expect(other.root.isConnected).toBe(true);
 	});
 });

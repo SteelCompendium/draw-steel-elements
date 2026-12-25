@@ -217,7 +217,7 @@ export class PressCarry {
 			// Asked at the release: the control's own key handler runs after this capture listener.
 			acted: () => down.defaultPrevented,
 			cancels: [
-				['keydown', (e) => { const key = e as KeyboardEvent; return e !== down && !MODIFIER_KEY.test(key.key) && !(key.key === ' ' && key.repeat); }],
+				['keydown', (e) => { const key = e as KeyboardEvent; return !MODIFIER_KEY.test(key.key) && !(key.key === ' ' && key.repeat); }],
 				['pointerdown', () => true],
 				['blur', (e) => e.target === win],
 				[
