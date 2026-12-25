@@ -108,15 +108,12 @@ describe('sidebar: a pinned statblock is readable at sidebar width (GH #356)', (
 	it('[SBR-N04] a companion ("= yours", "1 + M") in a hover preview of the default size folds three and two, never four and one', async () => {
 		await dse.setPrefs({});
 		await dse.openNote(NOTE);
-		await dse.page(`(() => {
-			const view = app.workspace.getMostRecentLeaf().view;
-			const link = view.containerEl.querySelector('.markdown-reading-view a.internal-link');
-			app.workspace.trigger('hover-link', { event: new MouseEvent('mouseover', { clientX: 400, clientY: 300 }), source: 'preview', hoverParent: view, targetEl: link, linktext: 'narrow-companion', sourcePath: ${JSON.stringify(NOTE)} });
-			return true;
-		})()`);
+		// A real pointer on the link opens Obsidian's page preview, and keeps it open while the card is measured.
+		await dse.hover(dse.control({ css: '.markdown-reading-view a.internal-link[href="narrow-companion"]' }));
 		await dse.waitFor(`(${PREVIEW_CARD})?.querySelectorAll('.dse-sb__item, .dse-sb__char').length === 10 && (${PREVIEW_CARD}).getBoundingClientRect().width > 0`, 'the companion in the hover preview');
 		const seen = await layout(PREVIEW_CARD, ROWS);
-		await dse.page(`(() => { app.workspace.getMostRecentLeaf().view.hoverPopover?.hide(); return true; })()`);
+		await dse.hover(dse.control({ css: '.markdown-reading-view .inline-title' }));
+		await dse.waitFor(`!document.querySelector('.hover-popover')`, 'the preview to close');
 		// The band this guards: a default-size preview draws the card about 374px wide.
 		expect(seen.card).toBeGreaterThanOrEqual(370);
 		expect(seen.card).toBeLessThanOrEqual(386);
