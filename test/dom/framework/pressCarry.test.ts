@@ -1199,6 +1199,19 @@ describe('#368: Space on a card that is redrawn before the key comes up', () => 
 		expect(added).toHaveLength(0);
 	});
 
+	test('the focus goes to an input after the key up, before the card is back: no click', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		spaceDown(a.plus);
+		a.ctx.el.remove();
+		spaceUp();
+		await settle(50); // the card is still waited for
+		k.leaf.appendChild(document.createElement('input')).focus();
+		k.leaf.appendChild(a.ctx.el);
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
 	test.each([
 		['nothing has the focus: the click goes to the pressed block', false, 1],
 		['the pressed node has the focus again, on the other block: no click', true, 0],
@@ -1315,6 +1328,7 @@ describe.each(BOTH)('#368: a `summary` across a redraw, with %s', (_input, down,
 
 	test.each([
 		['open at the press, closed by the redraw: the click would open what was to be closed', true, false, 0],
+		['closed at the press, open on the new card: the click would close what was to be opened', false, true, 0],
 		['open at the press and on the new card: one click', true, true, 1],
 		['closed at the press and on the new card: one click', false, false, 1],
 	])('%s', async (_what, before, after, clicks) => {
