@@ -244,6 +244,7 @@
 // by a save. The save's `fsPromises.writeFile` promise is held and released 15 ms after `pointerdown`; the button comes up only once the pressed node has been taken out of the page (each press proves that,
 // or the scenario fails). Reading view and Live Preview, a plain counter and two identical counters in callouts, the press on the saved card and on its twin: each press counted once, in its own block,
 // by exactly one click. One negative per mode: released on the - button after the redraw, nothing changes. Without pressCarry.ts every positive press is lost.
+// Also per mode: an initiative tracker in two panes, "Remove condition" pressed on Ogre #1 while the other pane's selection redraws it to Ogre #2: no click.
 //
 // SC-480 appends G-S73 (53 scenarios before G-S77; it sits after G-S49 and before G-S56, which stays last, and runs in the fifth `--only` part with G-S59 and G-S49): a card write whose pin
 // cannot be placed because its block was DELETED from outside is never written into an identical twin. Click + on one of two identical counters (Reading view and Live Preview),
@@ -2742,9 +2743,85 @@ async function gs115Cell(t, { id, kind, mode, how, edit }) {
 	return rec;
 }
 
-// ---- G-S342 (GitHub #342) fixtures and cell ----
+// ---- G-S342 (GitHub #342) fixtures and cells ----
+// two Ogres that differ only by their number, both Grabbed: the detail row of the tracker shows one of them, and its buttons read the same for either
+const GS342_OGRE = (id) => [`          - id: ${id}`, '            current_stamina: 60', '            conditions: [grabbed]'];
+FIXTURES['Lifecycle/gs342-init.md'] = `# gs342 init\n\nTOP\n\n${fence('ds-initiative', ['heroes:', '  - name: Al', '    max_stamina: 30', 'enemy_groups:', '  - name: Ogres', '    creatures:', '      - name: Ogre', '        max_stamina: 60', '        amount: 2', '        instances:', ...GS342_OGRE(1), ...GS342_OGRE(2), 'malice:', '  value: 1'])}\n\nBOTTOM\n`;
 FIXTURES['Lifecycle/gs342-plain.md'] = `# gs342 plain\n\nTOP\n\n${COUNTER(5, 'Solo')}\n\nBOTTOM\n`;
 FIXTURES['Lifecycle/gs342-callouts.md'] = `# gs342 callouts\n\nTOP\n\n${QUOTED(['[!note] Camp'])}\n\nMID\n\n${QUOTED(['[!note] Camp'])}\n\nBOTTOM\n`;
+
+/** Page side: hold the note's next write - it is done, but its `writeFile` promise settles only when `__gs342w.open()` is called. */
+const gs342Hold = (rel) => `(() => { const fsp = app.vault.adapter.fsPromises; const orig = fsp.writeFile; const g = (window.__gs342w = { held: false, restore: () => { fsp.writeFile = orig; } }); const gate = new Promise((r) => { g.open = r; }); fsp.writeFile = function (...a) { const p = orig.apply(this, a); if (g.held || !String(a[0]).endsWith(${JSON.stringify(rel.split('/').pop())})) return p; return p.then(async (v) => { g.held = true; await gate; return v; }); }; return true; })()`;
+/** Page side, before the press: let the held write go 15 ms after `pointerdown`; record whether the pressed node left the page while the button was down, and which clicks reached a card. */
+const GS342_PROBE = `(() => {
+	const P = (window.__gs342p = { removed: false, clicks: [] });
+	P.onClick = (e) => { if (e.target.closest?.('[data-dse-element]')) P.clicks.push(e.isTrusted ? 'browser' : 'tracker'); };
+	P.onDown = (e) => {
+		const target = e.target;
+		const see = (records) => { if (records.some((r) => Array.from(r.removedNodes).some((n) => n.contains(target)))) P.removed = true; };
+		const watch = new MutationObserver(see);
+		watch.observe(document.body, { childList: true, subtree: true });
+		window.addEventListener('pointerup', () => { see(watch.takeRecords()); watch.disconnect(); }, { capture: true, once: true });
+		setTimeout(window.__gs342w.open, 15);
+	};
+	window.addEventListener('pointerdown', P.onDown, { capture: true, once: true });
+	window.addEventListener('click', P.onClick, true);
+	return true;
+})()`;
+const GS342_CLEAN = `(() => { window.__gs342w?.open(); window.__gs342w?.restore(); const P = window.__gs342p; if (P) { window.removeEventListener('pointerdown', P.onDown, true); window.removeEventListener('click', P.onClick, true); } delete window.__gs342w; delete window.__gs342p; return true; })()`;
+
+/**
+ * The tracker open in two panes. Pane A picks the roster cell of Ogre #2 (the selection is saved); while that write is in flight, a press in pane B, which
+ * still shows Ogre #1, on "Remove condition". The redraw puts Ogre #2 under the pointer. Returns what was seen.
+ */
+async function gs342TwoPanes(t, mode) {
+	const J = JSON.stringify;
+	const rel = 'Lifecycle/gs342-init.md';
+	const mouse = (type, p, extra = {}) => t.cdp.call('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, ...extra });
+	const down = (p) => mouse('mousePressed', p, { button: 'left', buttons: 1, clickCount: 1 });
+	const up = (p) => mouse('mouseReleased', p, { button: 'left', buttons: 0, clickCount: 1 });
+	const state = J({ type: 'markdown', state: { file: rel, mode: mode === 'lp' ? 'source' : 'preview', source: false }, active: true });
+	const IN_PANE = (i, sel) => `Array.from(app.workspace.getLeavesOfType('markdown')[${i}].view.containerEl.querySelector(${J(mode === 'lp' ? '.markdown-source-view' : '.markdown-reading-view')})?.querySelectorAll(${J(sel)}) ?? []).filter((e) => e.getClientRects().length > 0)`;
+	const point = async (i, sel, n = 0) => {
+		const p = await t.ev(`(() => { const b = (${IN_PANE(i, sel)})[${n}]; if (!b) return null; b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+		t.expect(p, `${mode}: no ${sel} [${n}] in pane ${i}`);
+		return p;
+	};
+	const shownName = () => t.ev(`(${IN_PANE(1, '.dse-init__detail .dse-init__name')})[0]?.textContent`);
+	await mouse('mouseMoved', { x: 5, y: 5 });
+	await t.reset(rel);
+	try {
+		await t.ev(`(async () => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); for (const leaf of [app.workspace.getLeavesOfType('markdown')[0] ?? app.workspace.getMostRecentLeaf(), null]) { const l = leaf ?? app.workspace.getLeaf('split', 'vertical'); await l.setViewState(${state}); if (${J(mode)} === 'lp') l.view.editor.setCursor({ line: 0, ch: 0 }); } })()`);
+		await t.waitFor(`[0, 1].every((i) => app.workspace.getLeavesOfType('markdown')[i]) && (${IN_PANE(0, '.dse-init__detail')}).length === 1 && (${IN_PANE(1, '.dse-init__detail')}).length === 1`, `${mode}: the tracker in two panes`, 15000);
+		await t.sleep(900);
+		const mk = await t.mark();
+		const before = await shownName();
+		await t.ev(gs342Hold(rel));
+		const cell = await point(0, '[data-dse-control="init.cell.stamina"]', 1);
+		await mouse('mouseMoved', cell);
+		await down(cell);
+		await up(cell);
+		await t.waitFor('window.__gs342w.held === true', `${mode}: the selection's write is held`, 5000);
+		const at = await point(1, '.dse-init__detail [data-dse-control="init.cond.remove"]');
+		await mouse('mouseMoved', at);
+		await t.ev(GS342_PROBE);
+		await down(at);
+		const t0 = Date.now();
+		while (!(await t.ev('window.__gs342p.removed')) && Date.now() - t0 < 2000) await t.sleep(20);
+		await t.sleep(120);
+		await up(at);
+		await t.sleep(1200);
+		await t.waitFor(`${t.reg}.pendingWrites().length === 0`, `${mode}: write idle`, 5000);
+		await t.sleep(300);
+		const seen = await t.ev(`({ removed: window.__gs342p.removed, clicks: window.__gs342p.clicks.slice() })`);
+		const note = t.read(rel);
+		const grabbed = [1, 2].map((id) => new RegExp(`- id: ${id}\\b(?:(?!- id:|\\nmalice:)[\\s\\S])*grabbed`).test(note));
+		return { ...seen, before, after: await shownName(), selected: /selectedInstanceKey: \S*0-2/.test(note), grabbed, notices: await t.noticesSince(mk) };
+	} finally {
+		await t.ev(GS342_CLEAN);
+		await t.ev(`(() => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
+	}
+}
 
 /**
  * One press with a REAL mouse on card `press`'s + while the redraw from a + on card 0 is in flight: that save's `writeFile` promise is held, let go 15 ms
@@ -2770,7 +2847,7 @@ async function gs342Trial(t, { rel, mode, cards, press, releaseOn = 'Increase' }
 	await t.sleep(900);
 	const mk = await t.mark();
 	try {
-		await t.ev(`(() => { const fsp = app.vault.adapter.fsPromises; const orig = fsp.writeFile; const g = (window.__gs342w = { held: false, restore: () => { fsp.writeFile = orig; } }); const gate = new Promise((r) => { g.open = r; }); fsp.writeFile = function (...a) { const p = orig.apply(this, a); if (g.held || !String(a[0]).endsWith(${J(rel.split('/').pop())})) return p; return p.then(async (v) => { g.held = true; await gate; return v; }); }; return true; })()`);
+		await t.ev(gs342Hold(rel));
 		const first = await point(0, 'Increase');
 		await mouse('mouseMoved', first);
 		await down(first);
@@ -2778,22 +2855,7 @@ async function gs342Trial(t, { rel, mode, cards, press, releaseOn = 'Increase' }
 		await t.waitFor('window.__gs342w.held === true', `${rel} ${mode}: the first + write is held`, 5000);
 		const at = await point(press, 'Increase');
 		await mouse('mouseMoved', at);
-		// The probe: was the pressed node taken out of the page while the button was down, and which clicks reached a card.
-		await t.ev(`(() => {
-			const P = (window.__gs342p = { removed: false, clicks: [] });
-			P.onClick = (e) => { if (e.target.closest?.('[data-dse-element]')) P.clicks.push(e.isTrusted ? 'browser' : 'tracker'); };
-			P.onDown = (e) => {
-				const target = e.target;
-				const see = (records) => { if (records.some((r) => Array.from(r.removedNodes).some((n) => n.contains(target)))) P.removed = true; };
-				const watch = new MutationObserver(see);
-				watch.observe(document.body, { childList: true, subtree: true });
-				window.addEventListener('pointerup', () => { see(watch.takeRecords()); watch.disconnect(); }, { capture: true, once: true });
-				setTimeout(window.__gs342w.open, 15);
-			};
-			window.addEventListener('pointerdown', P.onDown, { capture: true, once: true });
-			window.addEventListener('click', P.onClick, true);
-			return true;
-		})()`);
+		await t.ev(GS342_PROBE);
 		await down(at);
 		const t0 = Date.now();
 		while (!(await t.ev('window.__gs342p.removed')) && Date.now() - t0 < 2000) await t.sleep(20);
@@ -2810,7 +2872,7 @@ async function gs342Trial(t, { rel, mode, cards, press, releaseOn = 'Increase' }
 		const seen = await t.ev(`({ removed: window.__gs342p.removed, clicks: window.__gs342p.clicks.slice(), shown: (${CARDS}).map((r) => Number(r.querySelector('input')?.value)) })`);
 		return { ...seen, values: t.counterValues(rel), notices: await t.noticesSince(mk) };
 	} finally {
-		await t.ev(`(() => { window.__gs342w?.open(); window.__gs342w?.restore(); const P = window.__gs342p; if (P) { window.removeEventListener('pointerdown', P.onDown, true); window.removeEventListener('click', P.onClick, true); } delete window.__gs342w; delete window.__gs342p; return true; })()`);
+		await t.ev(GS342_CLEAN);
 	}
 }
 
@@ -9690,10 +9752,30 @@ const SCENARIOS = [
 						else outcomes.push(`${label}: redrawn inside the press, values ${J(r.values)}${r.clicks.length ? `, one click (${r.clicks[0]})` : ', no click'}`);
 					}
 				}
+				// two panes on one tracker: the button under the pointer is now another creature's, and must not be clicked
+				for (const mode of ['rv', 'lp']) {
+					const label = `${mode} two panes, Remove condition on Ogre #1 while the other pane selects Ogre #2`;
+					let r;
+					try {
+						r = await gs342TwoPanes(t, mode);
+					} catch (e) {
+						problems.push(`${label}: ${e instanceof Error ? e.message : String(e)}`);
+						continue;
+					}
+					const bad = [];
+					if (!r.removed) bad.push('the pressed node never left the page during the press (the redraw did not fall inside it: nothing was tested)');
+					if (r.before !== 'Ogre #1' || r.after !== 'Ogre #2' || !r.selected) bad.push(`the pane pressed showed ${J(r.before)} then ${J(r.after)}, selection saved: ${r.selected} (the shape was not reached)`);
+					if (J(r.grabbed) !== J([true, true])) bad.push(`Grabbed is left on [Ogre #1, Ogre #2] = ${J(r.grabbed)}, want both`);
+					if (r.clicks.length) bad.push(`${r.clicks.length} click(s) reached a card (${r.clicks.join(', ')}), want none`);
+					if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+					if (bad.length) problems.push(`${label}: ${bad.join('; ')}`);
+					else outcomes.push(`${label}: redrawn inside the press, both still Grabbed, no click`);
+				}
 			} finally {
 				await t.ev(`document.getElementById('lc-gs342-notice')?.remove()`);
 				await t.reset(PLAIN);
 				await t.reset(TWINS);
+				await t.reset('Lifecycle/gs342-init.md');
 				await t.open('Lifecycle/other.md');
 			}
 			t.expect(problems.length === 0, `${problems.join(' | ')} -- passed: ${outcomes.join('; ')}`);
