@@ -1519,6 +1519,7 @@ export const NARROW_SHOTS: { id: string; element: string; fixture: string; width
 	// all three right-rail slots (Level/org-role/EV — statblockHeaderParts), the
 	// consumer the ticket's "wraps one word per line" symptom was reported against
 	// (SC-191's mocks had to hide the crest + both count chips by hand to compensate).
+	// #356: also the shot of the two stat rows folded 3 + 2 (screen combos only; its print twins keep one row).
 	{ id: 'statblock-narrow', element: 'statblock', fixture: 'default', width: 300 },
 	// The `stats` featureblock fixture fills two right-rail slots (Level/EV) — a
 	// SECOND, independent consumer whose head sits as a plain block child (not

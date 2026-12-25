@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **A narrow statblock shows all of its stats and characteristics** (#356).
+  Before: in a narrow pane, such as a sidebar, a split pane or a phone, a statblock was cut off at the right edge: Free Strike and Presence were partly or wholly off the card, and so were values in the "Ledger" secondary stats.
+  Now: on a narrow card both rows fold into three above two, and ledger stats go one to a line. A wide card looks as before. Printing is unchanged.
+
 - [FIX] **A negotiation's options menu no longer says it reset when it did not** (#249).
   Before: if the note changed from outside (another pane or Sync) while the ⋮ menu was open, the card redrew but the menu stayed. Reset negotiation then showed "Negotiation reset to initial state" and changed nothing.
   Now: the menu closes when its card is replaced, so open it again on the new card. The notice appears only once the reset is saved, a moment after you choose it. In Live Preview, the card saving your own change leaves the menu open.
