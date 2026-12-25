@@ -20,7 +20,7 @@
 // Escape counts as "not now" (review M2), never as consent.
 import type { App } from 'obsidian';
 import { DseModal, collapsible } from '@/framework/kit';
-import { linksSentence } from '@/data/CompendiumMigration';
+import { landingRelative, linksSentence } from '@/data/CompendiumMigration';
 import type { LinksSetting, MigrationPhase, MigrationPlan, MigrationReport } from '@/data/CompendiumMigration';
 
 const SAMPLE_SIZE = 6;
@@ -183,7 +183,7 @@ export class CompendiumMigrationModal extends DseModal {
 			this.body.createEl('p', { text: 'For example:' });
 			const sample = this.body.createEl('ul', { cls: 'dse-migration__sample' });
 			for (const rename of this.plan.renames.slice(0, SAMPLE_SIZE)) {
-				sample.createEl('li', { text: `${rename.oldRelative}  →  ${rename.newRelative}` });
+				sample.createEl('li', { text: `${rename.oldRelative}  →  ${landingRelative(this.plan.root, rename)}` });
 			}
 			if (renames.length > SAMPLE_SIZE) {
 				sample.createEl('li', { text: `…and ${renames.length - SAMPLE_SIZE} more.` });

@@ -3,13 +3,13 @@
 // when the hold is released (the engine stops "after the file in flight"). Every scenario asserts the whole tree: every source is at exactly one of its two
 // paths with its bytes, every moved file has its backup (taken first), and nothing else changed.
 //   M the window in its phases · R finishing the remainder and the re-run with nothing to do
-import { expect } from '@wdio/globals';
+import { browser, expect } from '@wdio/globals';
 import '../../driver/dse';
 import { dse } from '../../driver/dse';
-import { ev } from '../../driver/page';
+import { ev, waitFor } from '../../driver/page';
 import { allowPageErrors } from '../../driver/settingsDrive';
 import {
-	COMPLETE, PREVIEW, RUNNING, STATE, STOPPED, dismiss, enterOn, fixtureRelease, hold, noWindows, noticeTexts, palette, startSyncTest, waitNotice, waitWindow, windows,
+	COMPLETE, PREVIEW, RUNNING, STATE, STOPPED, createNotes, dismiss, enterOn, fixtureRelease, hold, noWindows, noticeTexts, palette, startSyncTest, waitNotice, waitWindow, windows,
 } from '../../driver/sync';
 import { BACKUP, DC, N, USER_IN, USER_OUT, completeRun, legacyFixture, planOrder, reachError, reachPreview, reachRunning, reachStopped } from '../../driver/syncMigration';
 
@@ -250,4 +250,55 @@ describe('migration window: the error screen', () => {
 	it('[SYNC-M25] Escape at the error screen closes it quietly', () => leaveError('escape'));
 	it('[SYNC-M26] the X at the error screen closes it quietly', () => leaveError('x'));
 	it('[SYNC-M27] a click outside the error screen closes it quietly', () => leaveError('backdrop'));
+});
+
+// GH #366: the old compendium has a folder that differs from the release's only in letter case (`Movement/` / `movement/`). This disk holds both.
+describe('migration and Sync: folders that differ only in letter case', () => {
+	it('[SYNC-M38] a legacy Movement/ folder: migrate, Sync, Sync again leaves one copy of each page, with the new text, in Movement/; a note\'s link opens it and the report note names the real path', async () => {
+		const t = await startSyncTest();
+		const linked = `${DC}/Movement/Climb Or Swim.md`;
+		const legacy = { [linked]: 'legacy climb', [`${DC}/Rules/Movement/Burrow.md`]: 'legacy burrow' };
+		await createNotes({ ...legacy, [USER_OUT]: 'See [[Climb Or Swim]].' });
+		await waitFor(`!!(app.metadataCache.resolvedLinks[${JSON.stringify(USER_OUT)}] ?? {})[${JSON.stringify(linked)}]`, 'the note\'s link to resolve');
+		await fixtureRelease.publish('v4', { 'movement/climb-or-swim.md': 'official climb', 'movement/burrow.md': 'official burrow', 'movement/walk.md': 'official walk' });
+		await t.rebase();
+
+		await reachPreview();
+		expect(await windowText()).toContain('Movement/Climb Or Swim.md  →  Movement/climb-or-swim.md');
+		await dse.click(dse.control('migration.preview.move'));
+		await waitWindow(COMPLETE);
+		await dse.click(dse.control('migration.summary.sync-now'));
+		await waitNotice(/compendium v4 synced — 1 new, 2 updated, 0 removed\./);
+		await noWindows();
+		await t.settled();
+		await clearNotices();
+		await palette.sync();
+		await waitNotice(/compendium v4 synced — 0 new, 0 updated, 0 removed\./);
+
+		const pages = { [`${DC}/Movement/climb-or-swim.md`]: 'official climb', [`${DC}/Movement/burrow.md`]: 'official burrow', [`${DC}/Movement/walk.md`]: 'official walk' };
+		// the old bytes live on only in the backup copies; the moved pages hold the release's text
+		const backups = Object.fromEntries(Object.keys(legacy).map((p) => [p, p.replace(DC, BACKUP)]));
+		const after = await t.expectChange({
+			moved: backups,
+			created: { ...pages, [STATE]: null, [MANIFEST_KEY]: null },
+			createdMatching: [/^Draw Steel Elements migration report \d{4}-\d{2}-\d{2} \d{4}\.md$/],
+			modified: { [USER_OUT]: null },
+			dirsCreated: t.dirsFor(Object.values(backups)), // no `movement/` beside `Movement/`
+		});
+		expect(Object.keys((JSON.parse(t.read(MANIFEST_KEY)) as { files: object }).files).sort()).toEqual(['movement/burrow.md', 'movement/climb-or-swim.md', 'movement/walk.md']);
+		const note = t.read(Object.keys(after.files).find((p) => p.startsWith('Draw Steel Elements migration report ')) as string);
+		expect(note).toContain(`- \`${DC}/Movement/burrow.md\``);
+		expect(note).not.toContain(`${DC}/movement/`);
+
+		// the link in the user's note, clicked
+		await ev(`app.workspace.getLeaf(false).openFile(app.vault.getAbstractFileByPath(${JSON.stringify(USER_OUT)}), { state: { mode: 'preview' } })`);
+		const link = browser.$('.workspace-leaf.mod-active .markdown-reading-view a.internal-link');
+		await link.waitForDisplayed({ timeout: 8000 });
+		await link.click();
+		await waitFor(`app.workspace.getActiveFile()?.path === ${JSON.stringify(`${DC}/Movement/climb-or-swim.md`)}`, 'the link to open the moved page');
+		// what Obsidian does with a link a user writes in the release's spelling: it finds the page whatever the letters
+		const written = await ev<string | null>(`app.metadataCache.getFirstLinkpathDest('movement/climb-or-swim', ${JSON.stringify(USER_OUT)})?.path ?? null`);
+		console.log(`SYNC-OBSERVED the link movement/climb-or-swim resolves to ${JSON.stringify(written)}; the note reads ${JSON.stringify(t.read(USER_OUT))}`);
+		expect(written).toBe(`${DC}/Movement/climb-or-swim.md`);
+	});
 });

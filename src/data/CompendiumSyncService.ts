@@ -1,11 +1,11 @@
 import {
-	App, Notice, TFile, normalizePath, requestUrl, RequestUrlParam, RequestUrlResponse,
+	App, Notice, TFile, TFolder, normalizePath, requestUrl, RequestUrlParam, RequestUrlResponse,
 } from "obsidian";
 import { unzipSync } from "fflate";
 import {
 	CompendiumManifest, ManifestStore, MANIFEST_SCHEMA_VERSION, sha256Hex,
 } from "./manifest";
-import { ensureParentFolders } from "./vaultPaths";
+import { buildFolderCaseIndex, ensureParentFolders, folderCaseKey, resolveFolderCase } from "./vaultPaths";
 import { DESTINATION_REFUSED_NOTICE, isVaultRootPath } from "../model/CompendiumDestination";
 
 export const COMPENDIUM_SOURCE = "SteelCompendium/data-unified";
@@ -212,24 +212,60 @@ export class CompendiumSyncService {
 		const installedHere = oldManifest !== null && typeof oldManifest.root === "string"
 			&& normalizePath(oldManifest.root) === normalizePath(options.root);
 
+		// GH #366: a release path is read and written where its folders are, whatever their letter case (the same
+		// rule as the migration, so both agree). The manifest keys stay the release's own paths. One index per sync.
+		const caseIndex = buildFolderCaseIndex(this.app);
+		const root = normalizePath(options.root);
+		const locate = (under: string, relativePath: string): string =>
+			resolveFolderCase(caseIndex, normalizePath(`${under}/${relativePath}`), under);
+		/** The path to show the user: the release's own, unless the file is somewhere spelled differently. */
+		const shown = (under: string, relativePath: string, vaultPath: string): string =>
+			vaultPath === normalizePath(`${under}/${relativePath}`) ? relativePath
+				: vaultPath.slice(under === "/" ? 0 : under.length + 1); // an old manifest's folder can read "/"
+		// A release that changes only a folder's capital letters gives one file two keys: the old one's recorded
+		// hash still speaks for it.
+		const goneKeys = new Map<string, string[]>();
+		for (const key of Object.keys(oldManifest?.files ?? {})) {
+			if (incoming.has(key)) continue;
+			const folded = folderCaseKey(key);
+			goneKeys.set(folded, [...(goneKeys.get(folded) ?? []), key]);
+		}
+		const recordedFor = (relativePath: string, vaultPath: string): string | undefined => {
+			const exact = oldManifest?.files[relativePath];
+			if (exact !== undefined) return exact;
+			const twin = goneKeys.get(folderCaseKey(relativePath))?.find((key) => locate(root, key) === vaultPath);
+			return twin === undefined ? undefined : oldManifest?.files[twin];
+		};
+		/** Files phase 1 has dealt with: phase 2 never trashes one of them. */
+		const handled = new Set<string>();
+
 		// Phase 1 — create / update / skip, batched with UI yields.
 		for (let i = 0; i < entries.length; i += BATCH_SIZE) {
 			const batch = entries.slice(i, i + BATCH_SIZE);
 			await Promise.all(batch.map(async ([relativePath, content]) => {
-				const vaultPath = normalizePath(`${options.root}/${relativePath}`);
+				const vaultPath = locate(root, relativePath);
+				handled.add(vaultPath);
 				const incomingHash = await sha256Hex(content);
 				const existing = this.app.vault.getAbstractFileByPath(vaultPath);
 
 				if (existing === null) {
-					await this.ensureParentFolders(vaultPath);
-					await this.app.vault.createBinary(vaultPath, toArrayBuffer(content));
+					await ensureParentFolders(this.app, vaultPath, caseIndex, root);
+					try {
+						await this.app.vault.createBinary(vaultPath, toArrayBuffer(content));
+					} catch (error: unknown) {
+						// A disk that ignores letter case holds `Burrow.md` or `burrow.md`, not both: this one page is
+						// skipped, like any file of the user's in the way.
+						if (!this.isNameTaken(error, vaultPath, handled)) throw error;
+						report.skippedConflicts.push(shown(root, relativePath, vaultPath));
+						return;
+					}
 					report.created.push(relativePath);
 					newFiles[relativePath] = incomingHash;
 					return;
 				}
 				if (!(existing instanceof TFile)) {
 					// A folder squats on a compendium file path — never touch it.
-					report.skippedConflicts.push(relativePath);
+					report.skippedConflicts.push(shown(root, relativePath, vaultPath));
 					return;
 				}
 				const currentHash = await sha256Hex(await this.app.vault.readBinary(existing));
@@ -237,9 +273,10 @@ export class CompendiumSyncService {
 					// Already identical (covers re-adopting an intact install) — no write churn.
 					report.unchanged.push(relativePath);
 					newFiles[relativePath] = incomingHash;
-				} else if (oldManifest?.files[relativePath] !== undefined
-					&& (installedHere || currentHash === oldManifest.files[relativePath])) {
-					const recordedHash = oldManifest.files[relativePath];
+					return;
+				}
+				const recordedHash = recordedFor(relativePath, vaultPath);
+				if (recordedHash !== undefined && (installedHere || currentHash === recordedHash)) {
 					if (currentHash !== recordedHash) {
 						// SC-694 (D1): the user edited this note since the plugin installed it → Sync never
 						// writes it. The manifest keeps the RECORDED hash so the note stays managed: edits
@@ -248,7 +285,7 @@ export class CompendiumSyncService {
 						// reported (D2): an unchanged release withholds nothing.
 						newFiles[relativePath] = recordedHash;
 						if (incomingHash === recordedHash) report.unchanged.push(relativePath);
-						else report.keptEdited.push(relativePath);
+						else report.keptEdited.push(shown(root, relativePath, vaultPath));
 						return;
 					}
 					// We installed it and the user has not touched it → safe to update in place (no
@@ -259,7 +296,7 @@ export class CompendiumSyncService {
 					newFiles[relativePath] = incomingHash;
 				} else {
 					// User content squatting on a compendium path — skip and report.
-					report.skippedConflicts.push(relativePath);
+					report.skippedConflicts.push(shown(root, relativePath, vaultPath));
 				}
 			}));
 			onProgress?.(Math.min(i + BATCH_SIZE, entries.length), entries.length);
@@ -272,10 +309,11 @@ export class CompendiumSyncService {
 		// manifest's root (the root setting may have changed between syncs).
 		// Files never in any manifest are NEVER considered here: homebrew is safe
 		// by construction — it never enters `oldManifest.files` in the first place.
-		const oldRoot = oldManifest?.root ?? options.root;
+		const oldRoot = normalizePath(oldManifest?.root ?? options.root);
 		for (const relativePath of Object.keys(oldManifest?.files ?? {})) {
 			if (incoming.has(relativePath)) continue;
-			const vaultPath = normalizePath(`${oldRoot}/${relativePath}`);
+			const vaultPath = locate(oldRoot, relativePath);
+			if (handled.has(vaultPath)) continue; // the same file under its new key
 			const existing = this.app.vault.getAbstractFileByPath(vaultPath);
 			if (!(existing instanceof TFile)) continue; // already gone — nothing to do
 			const currentHash = await sha256Hex(await this.app.vault.readBinary(existing));
@@ -283,7 +321,7 @@ export class CompendiumSyncService {
 				await this.app.fileManager.trashFile(existing); // follows "Deleted files" (permanent under "Permanently delete"); only an unmodified compendium file
 				report.trashed.push(relativePath);
 			} else {
-				report.keptModified.push(relativePath); // user modified it — leave in place
+				report.keptModified.push(shown(oldRoot, relativePath, vaultPath)); // user modified it — leave in place
 			}
 		}
 
@@ -541,9 +579,17 @@ export class CompendiumSyncService {
 		}
 	}
 
-	/** Shared with the SC-125 migration engine — see data/vaultPaths.ts. */
-	private async ensureParentFolders(vaultPath: string): Promise<void> {
-		await ensureParentFolders(this.app, vaultPath);
+	/**
+	 * `createBinary` refused `vaultPath` because a file whose name differs only in letter case holds it, and that file
+	 * is not one of this sync's own (`ours`): a release holding both spellings still fails.
+	 */
+	private isNameTaken(error: unknown, vaultPath: string, ours: Set<string>): boolean {
+		if (!(error instanceof Error) || !error.message.includes("already exists")) return false;
+		const nameAt = vaultPath.lastIndexOf("/");
+		const folder = this.app.vault.getAbstractFileByPath(vaultPath.slice(0, nameAt));
+		const name = vaultPath.slice(nameAt + 1).toLowerCase();
+		return folder instanceof TFolder
+			&& folder.children.some((child) => child instanceof TFile && child.name.toLowerCase() === name && !ours.has(child.path));
 	}
 }
 

@@ -140,6 +140,10 @@ export class HarnessFileManager extends FakeFileManager {
 	async renameFile(file: TFile | TFolder, newPath: string): Promise<void> {
 		await this.beforeRename?.(file.path, newPath);
 		if (this.failRenames.has(file.path)) throw new Error(`EPERM: ${file.path}`);
+		// a case-insensitive disk holds one of `A.md` / `a.md`: Obsidian refuses to move onto either
+		if (this.harnessVault.caseInsensitive && this.harnessVault.paths().some((p) => p !== file.path && p.toLowerCase() === newPath.toLowerCase())) {
+			throw new Error('Destination file already exists!');
+		}
 		return super.renameFile(file, newPath);
 	}
 	async trashFile(file: TFile | TFolder): Promise<void> {

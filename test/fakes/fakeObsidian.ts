@@ -96,6 +96,10 @@ export class FakeVault {
 	getFiles(): TFile[] {
 		return [...this.files.keys()].map(fakeTFile);
 	}
+	/** GH #366: like Obsidian's, every file AND folder, empty folders and the root folder `/` included. */
+	getAllLoadedFiles(): Array<TFile | TFolder> {
+		return [fakeTFolder("/"), ...[...this.folders].map(fakeTFolder), ...this.getFiles()];
+	}
 	async read(file: TFile): Promise<string> {
 		const gate = this.readGates.get(file.path);
 		if (gate) await gate;

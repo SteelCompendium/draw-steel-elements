@@ -1,12 +1,12 @@
 import { App, TFile, normalizePath } from "obsidian";
 import rawMigrationMap from "./migrationMap.json";
-import { buildFolderCaseIndex, ensureParentFolders } from "./vaultPaths";
+import { buildFolderCaseIndex, ensureParentFolders, folderCaseKey, resolveFolderCase } from "./vaultPaths";
 import type { FolderCaseIndex } from "./vaultPaths";
 import {
 	CompendiumManifest, ManifestStore, MANIFEST_SCHEMA_VERSION, sha256Hex,
 } from "./manifest";
 import { COMPENDIUM_FORMAT, COMPENDIUM_SOURCE } from "./CompendiumSyncService";
-import { MigrationStateStore, emptyMigrationState } from "./migrationState";
+import { MigrationStateStore, emptyMigrationState, setLanding } from "./migrationState";
 import type { MigrationState } from "./migrationState";
 import { isVaultRootPath } from "../model/CompendiumDestination";
 
@@ -131,6 +131,7 @@ export interface FolderAssessment {
 
 export interface PlannedRename {
 	fromPath: string;
+	/** Where the file will really be: `newRelative` under the compendium folder, in the spelling of the folders that exist (GH #366). */
 	toPath: string;
 	oldRelative: string;
 	newRelative: string;
@@ -163,7 +164,7 @@ export interface MigrationPlan {
 	 * GH #353: under the root and already at a 7.0.0 path the map moves something to — typically moved by an earlier,
 	 * stopped run. Counted so that they are not listed as files with no counterpart; it changes what the user is told,
 	 * never what is moved or adopted. The folder part is matched ignoring letter case, because the engine reuses an
-	 * existing folder's spelling (`ensureParentFolders`); the file name must match exactly (`Movement/Burrow.md` is an
+	 * existing folder's spelling (`resolveFolderCase`); the file name must match exactly (`Movement/Burrow.md` is an
 	 * old page with no counterpart, `movement/burrow.md` a 7.0.0 path).
 	 */
 	alreadyInPlace: string[];
@@ -244,12 +245,6 @@ const VAULT_ROOT_MIGRATION_ERROR =
 /** SC-706: two folder settings that name the same folder (a stored root may be absent or malformed). */
 function sameFolder(a: unknown, b: string): boolean {
 	return typeof a === "string" && normalizePath(a) === normalizePath(b);
-}
-
-/** GH #353: a relative path with its folder part lowercased and its file name as it is (see `alreadyInPlace`). */
-function folderCaseKey(relative: string): string {
-	const nameAt = relative.lastIndexOf("/") + 1;
-	return relative.slice(0, nameAt).toLowerCase() + relative.slice(nameAt);
 }
 
 /**
@@ -413,8 +408,11 @@ export class CompendiumMigrationService {
 	 */
 	public async forgetMovedPaths(): Promise<void> {
 		const state = await this.stateStore.load();
-		if (state === null || state.migrated.length === 0) return;
+		if (state === null || (state.migrated.length === 0 && state.landed === undefined
+			&& Object.keys(state.pending ?? {}).length === 0)) return;
 		state.migrated = [];
+		delete state.landed;
+		state.pending = {};
 		await this.stateStore.save(state);
 	}
 
@@ -504,6 +502,8 @@ export class CompendiumMigrationService {
 		const alreadyInPlace: string[] = [];
 		const targets = new Set(Object.values(this.map.paths).map((entry) => folderCaseKey(entry[0])));
 
+		const caseIndex = buildFolderCaseIndex(this.app);
+
 		// Deterministic order: the plan a user previews is the plan that runs, and the
 		// winner of any destination contest is stable rather than walk-order luck.
 		const files = this.filesUnder(prefix).sort((a, b) => (a.path < b.path ? -1 : 1));
@@ -519,7 +519,8 @@ export class CompendiumMigrationService {
 				continue;
 			}
 			const [newRelative, expectedHash] = entry;
-			const toPath = normalizePath(`${normalizedRoot}/${newRelative}`);
+			// GH #366: where the move will really land, which is what can be occupied or claimed
+			const toPath = resolveFolderCase(caseIndex, normalizePath(`${normalizedRoot}/${newRelative}`), normalizedRoot);
 			if (toPath === file.path) { // already where it belongs
 				alreadyInPlace.push(file.path);
 				continue;
@@ -581,12 +582,19 @@ export class CompendiumMigrationService {
 	 *      create the remaining destinations and shut the door for good.
 	 *   2. Each window of destinations is recorded BEFORE its renames happen — windows
 	 *      tiled by PLAN INDEX (`[0, 200)`, `[200, 400)`, …), claimed at the top of the
-	 *      first iteration that needs them. Same number of writes as recording them
-	 *      afterwards. Over-recording is inert: `reconcile()` skips any recorded path
-	 *      whose file is not actually there, so a destination that never arrived costs
-	 *      nothing, while one that arrived just before the crash is adopted on the next
-	 *      run. Indexing by plan position rather than by successful-rename count is
-	 *      load-bearing — see the comment on `nextWindowStart`.
+	 *      first iteration that needs them. Indexing by plan position rather than by
+	 *      successful-rename count is load-bearing — see the comment on `nextWindowStart`.
+	 *
+	 * A claim written ahead is only safe while nothing moved if it is taken back (GH #366):
+	 * `reconcile()` adopts whatever sits at a claimed path, and the next sync overwrites it,
+	 * so a claim for a file that never arrived would claim the user's own file written there
+	 * later. So the record keeps only paths that this or an earlier run really moved
+	 * (`keepMovedOnly`: before each mid-run adoption, and however the run ends), and a claim
+	 * is dropped at once when its move is given up; a file already gone when its window is
+	 * recorded gets no claim. For process death, `pending` names the old file of each claim of
+	 * the current window: `reconcile()` drops a claim whose old file is still there. A record
+	 * without `pending` was written by an older version, which took nothing back: there every
+	 * old path of a claimed page counts.
 	 *
 	 * `reconcile()` also runs first, so a previous interrupted run's files are adopted
 	 * before this one adds to them.
@@ -625,7 +633,30 @@ export class CompendiumMigrationService {
 		const state = (await this.stateStore.load()) ?? emptyMigrationState(plan.root);
 		state.root = plan.root;
 		const caseIndex: FolderCaseIndex = buildFolderCaseIndex(this.app);
+		const root = normalizePath(plan.root);
+		/** GH #366: where this file will land, by the folders that exist now. */
+		const landingOf = (rename: PlannedRename): string =>
+			resolveFolderCase(caseIndex, normalizePath(`${root}/${rename.newRelative}`), root);
+		/** Record a landing path that is not the map's own, so that `reconcile` finds the file. True when the record changed. */
+		const noteLanding = (newRelative: string, target: string): boolean => {
+			const relative = target.slice(root.length + 1);
+			return setLanding(state, newRelative, relative === newRelative ? undefined : relative);
+		};
+		// every claim this run has seen: the merge with the state on disk, at the end, brings none of them back
 		const recorded = new Set(state.migrated);
+		// The paths really moved. What earlier runs moved is in this folder's manifest by now (the reconcile above);
+		// a manifest written for another folder says nothing about this one.
+		const manifest = await this.manifestStore.load();
+		const moved = new Set(manifest !== null && sameFolder(manifest.root, plan.root) ? Object.keys(manifest.files) : []);
+		/** Take back every claim for a file no run has moved. */
+		const keepMovedOnly = (): void => {
+			state.migrated = state.migrated.filter((relative) => moved.has(relative));
+			for (const relative of Object.keys(state.landed ?? {})) {
+				if (!moved.has(relative)) setLanding(state, relative, undefined);
+			}
+			state.pending = {}; // empty, not absent: absent marks a record an older version wrote
+		};
+		keepMovedOnly();
 		// Windows are tiled by PLAN INDEX — [0, 200), [200, 400), … — never by a count of
 		// successful renames (review C3). A window can contain entries that produce no
 		// rename at all (a refused move, an occupied destination, a source that vanished
@@ -636,11 +667,17 @@ export class CompendiumMigrationService {
 
 		/** Write-ahead: claim a window of destinations BEFORE moving anything into them. */
 		const recordWindow = (from: number): void => {
+			const claimed = new Set(state.migrated);
+			const pending: Record<string, string> = {};
 			for (const rename of plan.renames.slice(from, from + CHECKPOINT_INTERVAL)) {
-				if (recorded.has(rename.newRelative)) continue;
+				// nothing there to move, so nothing to claim: what turns up at its new path later is not this run's
+				if (!(this.app.vault.getAbstractFileByPath(rename.fromPath) instanceof TFile)) continue;
+				noteLanding(rename.newRelative, landingOf(rename));
+				pending[rename.newRelative] = rename.oldRelative;
 				recorded.add(rename.newRelative);
-				state.migrated.push(rename.newRelative);
+				if (!claimed.has(rename.newRelative)) state.migrated.push(rename.newRelative);
 			}
+			state.pending = pending;
 		};
 		// Bookkeeping must never take the run down with it — the moves are the point,
 		// and a failed write leaves `incomplete` set, which is the safe direction.
@@ -651,12 +688,22 @@ export class CompendiumMigrationService {
 				console.warn("Draw Steel Elements: could not record migration progress.", error);
 			}
 		};
+		// GH #366: a run that had moves to make writes a manifest even when it made none, as it always has
 		const adopt = async (): Promise<void> => {
 			try {
-				await this.reconcile(plan.root, true);
+				await this.reconcile(plan.root, true, plan.renames.length > 0);
 			} catch (error) {
 				console.warn("Draw Steel Elements: could not update the compendium manifest.", error);
 			}
+		};
+
+		/** This entry will not be moved: take its claim back now, so that a process death cannot leave it. */
+		const withdraw = async (rename: PlannedRename): Promise<void> => {
+			if (moved.has(rename.newRelative)) return;
+			state.migrated = state.migrated.filter((relative) => relative !== rename.newRelative);
+			setLanding(state, rename.newRelative, undefined);
+			delete state.pending?.[rename.newRelative];
+			await persist();
 		};
 
 		if (plan.renames.length > 0) {
@@ -678,7 +725,9 @@ export class CompendiumMigrationService {
 		// rename, not the content.
 		const needsBackup = plan.renames.filter((rename) => rename.modified !== false);
 		const backupFailed = new Set<string>();
-		if (needsBackup.length > 0) {
+		let moving = false; // still false when a run throws during the backup: every move is then still owed
+		const backUp = async (): Promise<void> => {
+			if (needsBackup.length === 0) return;
 			// Prefer the name the user was shown; only re-resolve if something claimed it
 			// between the preview and now.
 			const folder = this.app.vault.getAbstractFileByPath(plan.backupFolder) === null
@@ -711,9 +760,11 @@ export class CompendiumMigrationService {
 				}
 				options.onProgress?.(index + 1, needsBackup.length, "backup");
 			}
-		}
+		};
 
 		try {
+			await backUp();
+			moving = true;
 			for (let index = 0; index < plan.renames.length && !report.aborted; index++) {
 				if (options.shouldAbort?.() === true) {
 					report.aborted = true;
@@ -725,6 +776,8 @@ export class CompendiumMigrationService {
 				// `continue` below can skip it, and a `while` so a stretch of entries that
 				// produce no renames can never leave the claim lagging behind the work.
 				while (index >= nextWindowStart) {
+					keepMovedOnly();
+					await persist();
 					await adopt();
 					recordWindow(nextWindowStart);
 					nextWindowStart += CHECKPOINT_INTERVAL;
@@ -735,28 +788,49 @@ export class CompendiumMigrationService {
 				// otherwise a run that skips a stretch looks hung.
 				const tick = () => options.onProgress?.(index + 1, plan.renames.length, "move");
 				if (backupFailed.has(rename.fromPath)) {
+					await withdraw(rename);
 					tick(); // already reported as failed by phase 0 — never move an unbacked file
 					continue;
 				}
 				const file = this.app.vault.getAbstractFileByPath(rename.fromPath);
 				if (!(file instanceof TFile)) {
+					await withdraw(rename);
 					tick();
 					continue; // vanished or already moved — nothing to do
 				}
-				if (this.app.vault.getAbstractFileByPath(rename.toPath) !== null) {
-					report.blocked.push({ fromPath: rename.fromPath, toPath: rename.toPath });
+				// the folders can have changed since the preview
+				const target = landingOf(rename);
+				if (this.app.vault.getAbstractFileByPath(target) !== null) {
+					report.blocked.push({ fromPath: rename.fromPath, toPath: target });
+					// what sits there was not moved by this run
+					await withdraw(rename);
 					tick();
 					continue;
 				}
+				// write-ahead: the record must name this move, and the path it will really use, before it happens
+				const unclaimed = !state.migrated.includes(rename.newRelative); // its file was not there when the window was recorded
+				if (unclaimed) {
+					recorded.add(rename.newRelative);
+					state.migrated.push(rename.newRelative);
+					state.pending = { ...state.pending, [rename.newRelative]: rename.oldRelative };
+				}
+				if (noteLanding(rename.newRelative, target) || unclaimed) await persist();
 				try {
-					const target = await ensureParentFolders(this.app, rename.toPath, caseIndex);
+					await ensureParentFolders(this.app, target, caseIndex, root);
 					await this.app.fileManager.renameFile(file, target);
-					report.migrated.push(rename);
-					if (rename.modified === true) report.migratedModified.push(rename);
+					moved.add(rename.newRelative);
+					const done = { ...rename, toPath: target };
+					report.migrated.push(done);
+					if (rename.modified === true) report.migratedModified.push(done);
 				} catch (error: unknown) {
+					// Obsidian can throw after the move (while it updates links): the file then left its old path and is at
+					// the new one. Otherwise nothing of ours is there, now or later.
+					if (this.app.vault.getAbstractFileByPath(rename.fromPath) === null
+						&& this.app.vault.getAbstractFileByPath(target) instanceof TFile) moved.add(rename.newRelative);
+					else await withdraw(rename);
 					report.failed.push({
 						fromPath: rename.fromPath,
-						toPath: rename.toPath,
+						toPath: target,
 						error: error instanceof Error ? error.message : String(error),
 					});
 				}
@@ -771,13 +845,15 @@ export class CompendiumMigrationService {
 			// from the record; this run's own outcome still wins for the two flags,
 			// because a run that finished is newer information than a decline that
 			// arrived while it was finishing (see markDeclined).
+			keepMovedOnly(); // an orderly end, a stop or a throw: entries never attempted leave no claim
 			const onDisk = await this.stateStore.load();
 			for (const relative of onDisk?.migrated ?? []) {
 				if (recorded.has(relative)) continue;
 				recorded.add(relative);
 				state.migrated.push(relative);
+				setLanding(state, relative, onDisk?.landed?.[relative]);
 			}
-			state.incomplete = report.aborted && report.remaining > 0;
+			state.incomplete = !moving || (report.aborted && report.remaining > 0);
 			if (!state.incomplete) state.declined = false;
 			await persist();
 			await adopt();
@@ -801,10 +877,12 @@ export class CompendiumMigrationService {
 	 * known destination path, and that distinction matters: a user's own note parked on
 	 * a destination would be adopted by a sweep and then silently overwritten by the
 	 * next sync. Only files this plugin actually moved are ever claimed.
+	 *
+	 * `evenIfEmpty` (a run's own call) writes the manifest although no claim is left.
 	 */
-	public async reconcile(root?: string, rekey = false): Promise<number> {
+	public async reconcile(root?: string, rekey = false, evenIfEmpty = false): Promise<number> {
 		const state = await this.stateStore.load();
-		if (state === null || state.migrated.length === 0) return 0;
+		if (state === null || (state.migrated.length === 0 && !evenIfEmpty)) return 0;
 		const existing = await this.manifestStore.load();
 		// SC-706: a migration run (`rekey`) moves files into `root`. When the manifest belongs to another
 		// folder (the Destination was changed since the last sync) its entries describe that folder, so
@@ -820,13 +898,42 @@ export class CompendiumMigrationService {
 		if (!sameFolder(state.root, effectiveRoot)) return 0;
 		if (isVaultRootPath(effectiveRoot)) return 0; // SC-643 (D3): never adopt files "under" the vault root
 		let added = 0;
+		/** Claimed ahead of a move that was not made. */
+		const neverMoved: string[] = [];
+		// A record without `pending` was written by an older version (7.0.7 and before), which never took a claim
+		// back: there, any old path of the page speaks against it.
+		const older = state.pending === undefined ? this.oldPathsByPage() : null;
 		for (const relative of new Set(state.migrated)) {
 			if (files[relative] !== undefined) continue;
-			const file = this.app.vault.getAbstractFileByPath(
-				normalizePath(`${effectiveRoot}/${relative}`));
+			// GH #366: the old file is still there, so nothing of ours is at the new path
+			const from = state.pending?.[relative];
+			const oldPaths = older !== null ? older.get(relative) ?? [] : from === undefined ? [] : [from];
+			if (oldPaths.some((old) => this.app.vault.getAbstractFileByPath(normalizePath(`${effectiveRoot}/${old}`)) !== null)) {
+				neverMoved.push(relative);
+				continue;
+			}
+			// GH #366: the recorded landing path and only that, else the release's own path. A landing path differs
+			// from it in the letter case of its folders only.
+			const landed = state.landed?.[relative];
+			const place = landed !== undefined && folderCaseKey(landed) === folderCaseKey(relative) ? landed : relative;
+			const file = this.app.vault.getAbstractFileByPath(normalizePath(`${effectiveRoot}/${place}`));
 			if (!(file instanceof TFile)) continue;
 			files[relative] = await sha256Hex(await this.app.vault.readBinary(file));
 			added++;
+		}
+		if (neverMoved.length > 0) {
+			// dropped for good: the old file can be moved or removed by hand later, and another written at the new path
+			state.migrated = state.migrated.filter((relative) => !neverMoved.includes(relative));
+			for (const relative of neverMoved) {
+				setLanding(state, relative, undefined);
+				delete state.pending?.[relative];
+			}
+			// the manifest is written either way: a moved file left out of it is not updated by the next sync
+			try {
+				await this.stateStore.save(state);
+			} catch (error) {
+				console.warn("Draw Steel Elements: could not record migration progress.", error);
+			}
 		}
 		if (added === 0 && existing !== null) return 0;
 		const manifest: CompendiumManifest = {
@@ -987,11 +1094,25 @@ export class CompendiumMigrationService {
 		return candidate;
 	}
 
+	/** The old paths the map moves to each new path. */
+	private oldPathsByPage(): Map<string, string[]> {
+		const pages = new Map<string, string[]>();
+		for (const [oldRelative, [newRelative]] of Object.entries(this.map.paths)) {
+			pages.set(newRelative, [...(pages.get(newRelative) ?? []), oldRelative]);
+		}
+		return pages;
+	}
+
 	private filesUnder(prefix: string): TFile[] {
 		const vault = this.app.vault as unknown as { getFiles?: () => TFile[]; getMarkdownFiles: () => TFile[] };
 		const all = typeof vault.getFiles === "function" ? vault.getFiles() : vault.getMarkdownFiles();
 		return all.filter((file) => file.path.startsWith(prefix));
 	}
+}
+
+/** GH #366: where a planned move will put the file, relative to the compendium folder (what the previews show). */
+export function landingRelative(root: string, rename: PlannedRename): string {
+	return rename.toPath.slice(normalizePath(root).length + 1);
 }
 
 /** Human-readable dry-run text — the same words the modal shows and the console logs. */
@@ -1017,7 +1138,7 @@ export function describePlan(plan: MigrationPlan, sampleSize = 5): string {
 		lines.push(`${plan.alreadyInPlace.length} file(s) are already at their 7.0.0 path — nothing to do for them.`);
 	}
 	for (const rename of plan.renames.slice(0, sampleSize)) {
-		lines.push(`    ${rename.oldRelative}  →  ${rename.newRelative}`);
+		lines.push(`    ${rename.oldRelative}  →  ${landingRelative(plan.root, rename)}`);
 	}
 	if (plan.renames.length > sampleSize) {
 		lines.push(`    …and ${plan.renames.length - sampleSize} more.`);
