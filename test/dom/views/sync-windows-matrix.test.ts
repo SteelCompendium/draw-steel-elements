@@ -20,13 +20,13 @@ const plan: MigrationPlan = {
 	detection: { root: ROOT, filesInRoot: 9, legacyPaths: 8, newLayoutPaths: 0, isLegacyLayout: true },
 	renames: [rename('Rules/Careers/Disciple.md', 'career/disciple.md'), rename('Rules/Careers/Sage.md', 'career/sage.md', true)],
 	blocked: [{ fromPath: `${ROOT}/Rules/Careers/Agent.md`, toPath: `${ROOT}/career/agent.md` }],
-	unmapped: [`${ROOT}/Rules/_Index.md`],
+	unmapped: [`${ROOT}/Rules/_Index.md`], alreadyInPlace: [],
 	backupCount: 1,
 	backupFolder: `${ROOT} backup (pre-7.0.0)`,
 };
 const report = (aborted: boolean): MigrationReport => ({
 	root: ROOT, mapRelease: 'v3.test', migrated: [rename('Rules/Careers/Disciple.md', 'career/disciple.md')],
-	migratedModified: [], blocked: [], failed: [], unmapped: [], aborted, remaining: aborted ? 7 : 0, reportNotePath: null,
+	migratedModified: [], blocked: [], failed: [], unmapped: [], alreadyInPlace: [], aborted, remaining: aborted ? 7 : 0, reportNotePath: null,
 	backedUp: [], backupFolder: null, linksAutomatic: null, continuesStoppedRun: false,
 });
 const settle = async (): Promise<void> => { for (let i = 0; i < 8; i++) await Promise.resolve(); };

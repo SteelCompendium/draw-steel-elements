@@ -103,7 +103,7 @@ function stubMigrationPlan(plugin: DrawSteelAdmonitionPlugin): jest.SpyInstance 
 			fromPath: `${root}/old.md`, toPath: `${root}/new/path.md`,
 			oldRelative: 'old.md', newRelative: 'new/path.md', modified: false,
 		}],
-		blocked: [], unmapped: [], backupCount: 0, backupFolder: `${root}/.backup`,
+		blocked: [], unmapped: [], alreadyInPlace: [], backupCount: 0, backupFolder: `${root}/.backup`,
 	} as MigrationPlan));
 }
 

@@ -1350,6 +1350,7 @@ describe('SC-441 census: the compendium sync windows, scoped by container, windo
 		renames: [rename('Rules/Careers/Disciple.md', 'career/disciple.md'), rename('Rules/Careers/Sage.md', 'career/sage.md', true)],
 		blocked: [{ fromPath: `${ROOT}/Rules/Careers/Agent.md`, toPath: `${ROOT}/career/agent.md` }],
 		unmapped: [`${ROOT}/Rules/_Index.md`],
+		alreadyInPlace: [`${ROOT}/career/censor.md`],
 		backupCount: 1,
 		backupFolder: `${ROOT} backup (pre-7.0.0)`,
 	};
@@ -1361,6 +1362,7 @@ describe('SC-441 census: the compendium sync windows, scoped by container, windo
 		blocked: [{ fromPath: `${ROOT}/Rules/Careers/Agent.md`, toPath: `${ROOT}/career/agent.md` }],
 		failed: [{ fromPath: `${ROOT}/Rules/Careers/Bard.md`, toPath: `${ROOT}/career/bard.md`, error: 'refused' }],
 		unmapped: [`${ROOT}/Rules/_Index.md`],
+		alreadyInPlace: [`${ROOT}/career/censor.md`],
 		aborted, remaining: aborted ? 7 : 0,
 		reportNotePath: 'Draw Steel Elements migration report.md',
 		backedUp: [{ fromPath: `${ROOT}/Rules/Careers/Sage.md`, backupPath: `${ROOT} backup (pre-7.0.0)/Rules/Careers/Sage.md` }],

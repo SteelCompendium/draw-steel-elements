@@ -11,10 +11,11 @@ import { allowPageErrors } from '../../driver/settingsDrive';
 import {
 	COMPLETE, PREVIEW, RUNNING, STATE, STOPPED, dismiss, enterOn, fixtureRelease, hold, noWindows, noticeTexts, palette, startSyncTest, waitNotice, waitWindow, windows,
 } from '../../driver/sync';
-import { BACKUP, DC, N, USER_OUT, completeRun, legacyFixture, planOrder, reachError, reachPreview, reachRunning, reachStopped } from '../../driver/syncMigration';
+import { BACKUP, DC, N, USER_IN, USER_OUT, completeRun, legacyFixture, planOrder, reachError, reachPreview, reachRunning, reachStopped } from '../../driver/syncMigration';
 
 const clearNotices = (): Promise<unknown> => ev(`(document.querySelectorAll('.notice').forEach((n) => n.click()), true)`);
 const MANIFEST_KEY = '.obsidian/plugins/draw-steel-elements/compendium-manifest.json';
+const windowText = (): Promise<string> => dse.page<string>(`document.querySelector('.modal-container .dse-modal__body').textContent`);
 /** A destructive or moving button must never hold the focus when a window opens (ledger O15). */
 const MOVES_FILES = ['migration.preview.move', 'migration.preview.sync-anyway', 'migration.summary.sync-now', 'migration.stopped.finish', 'sync.legacy.trash'];
 
@@ -131,9 +132,17 @@ describe('migration window: after a Stop', () => {
 		await dse.click(dse.control('migration.stopped.finish'));
 		const preview = await waitWindow(PREVIEW);
 		expect(preview.buttons[2].label).toBe(`Move ${N - 4} file(s)`);
+		// GH #353: the 4 files the first run moved are counted as already in place, not as files with no counterpart (only the user's own note is)
+		const previewText = await windowText();
+		console.log(`SYNC-OBSERVED second preview: ${JSON.stringify(previewText)}`);
+		expect(previewText).toContain('4 file(s) are already at their 7.0.0 path — nothing to do for them.');
+		expect(previewText).toContain('1 file(s) have no 7.0.0 counterpart');
 		await t.expectSince(afterStop, {});
 		await dse.click(dse.control('migration.preview.move'));
 		await waitWindow(COMPLETE);
+		expect(await windowText()).toContain('4 file(s) were already at their 7.0.0 path before this run.');
+		const leftInPlace = await dse.page<string[]>(`Array.from(document.querySelector('[data-dse-control="migration.list.unmapped"]').parentElement.querySelectorAll('.dse-migration__paths li'), (li) => li.textContent)`);
+		expect(leftInPlace).toEqual([USER_IN]);
 		const rest = planOrder(f.pairs).slice(4);
 		const after = await t.expectSince(afterStop, {
 			moved: Object.fromEntries(rest.map((p) => [`${DC}/${p.oldRelative}`, `${DC}/${p.newRelative}`])),
@@ -148,6 +157,14 @@ describe('migration window: after a Stop', () => {
 			expect(`${DC}/${p.oldRelative}` in after.files).toBe(false);
 		}
 		expect(JSON.parse(t.read(STATE))).toMatchObject({ incomplete: false });
+		const notes = Object.keys(after.files).filter((p) => p.startsWith('Draw Steel Elements migration report ') && !(p in afterStop.files));
+		expect(notes).toHaveLength(1);
+		const note = t.read(notes[0]);
+		console.log(`SYNC-OBSERVED second report note: ${JSON.stringify(note)}`);
+		expect(note).toContain('**4** file(s) were already at their 7.0.0 path, so this run left them where they are.');
+		expect(note).toContain(`## Left in place — no 7.0.0 counterpart — 1\n`);
+		expect(note).toContain(`- \`${USER_IN}\``);
+		for (const p of planOrder(f.pairs).slice(0, 4)) expect(note).not.toContain(`${DC}/${p.newRelative}`);
 		await dismiss('summary', 'x');
 		await noWindows();
 	});

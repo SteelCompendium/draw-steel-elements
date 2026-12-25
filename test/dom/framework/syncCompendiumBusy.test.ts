@@ -64,7 +64,7 @@ function stubMigrationPlan(plugin: DrawSteelAdmonitionPlugin, root: string): jes
 			fromPath: `${root}/old.md`, toPath: `${root}/new/path.md`,
 			oldRelative: 'old.md', newRelative: 'new/path.md', modified: false,
 		}],
-		blocked: [], unmapped: [], backupCount: 0, backupFolder: `${root}/.backup`,
+		blocked: [], unmapped: [], alreadyInPlace: [], backupCount: 0, backupFolder: `${root}/.backup`,
 	};
 	return jest.spyOn(plugin.migrationService, 'plan').mockResolvedValue(plan);
 }
@@ -293,7 +293,7 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		const root = plugin.settings.compendiumDestinationDirectory;
 		jest.spyOn(plugin.migrationService, 'plan').mockResolvedValue({
 			root, detection: { root, filesInRoot: 1, legacyPaths: 0, newLayoutPaths: 0, isLegacyLayout: false },
-			renames: [], blocked: [], unmapped: [], backupCount: 0, backupFolder: `${root}/.backup`,
+			renames: [], blocked: [], unmapped: [], alreadyInPlace: [], backupCount: 0, backupFolder: `${root}/.backup`,
 		});
 	}
 

@@ -999,6 +999,8 @@ describe("#339 — what the report note says about links", () => {
 		"links) does not repair a link that is already broken.";
 	const EARLIER = "**An earlier run stopped before it finished.** The files it moved are not listed in this note. If " +
 		"that run wrote its own report note, look there for them, and for links to them that may need fixing.";
+	// #353: the finishing run also counts the one file the stopped run moved.
+	const IN_PLACE = "**1** file(s) were already at their 7.0.0 path, so this run left them where they are.";
 	/** The note's paragraphs between its title and its first section. */
 	const intro = (note: string) => note.split("\n\n## ")[0].split("\n\n").slice(1);
 	const PAIRS = [
@@ -1101,14 +1103,14 @@ describe("#339 — what the report note says about links", () => {
 		const { report, note } = await go({ linksAutomatic: false });
 		expect(report.continuesStoppedRun).toBe(true);
 		// only this run's one file is in the list
-		expect(intro(note)).toEqual([`${HEAD_ONE} Nothing was deleted.`, `${LEAD}${OFF}`, FIX, EARLIER]);
+		expect(intro(note)).toEqual([`${HEAD_ONE} Nothing was deleted.`, `${LEAD}${OFF}`, FIX, EARLIER, IN_PLACE]);
 		expect(note.endsWith(list([PAIRS[1]]))).toBe(true);
 	});
 
 	test("a run that finishes a stopped one, setting on: the earlier-run paragraph is there all the same", async () => {
 		const { go } = await stopped();
 		const { note } = await go({ linksAutomatic: true });
-		expect(intro(note)).toEqual([`${HEAD_ONE} Obsidian updated the links in your notes. Nothing was deleted.`, EARLIER]);
+		expect(intro(note)).toEqual([`${HEAD_ONE} Obsidian updated the links in your notes. Nothing was deleted.`, EARLIER, IN_PLACE]);
 	});
 
 	test("a finishing run that is stopped too: the earlier-run paragraph comes before \"Stopped early\"", async () => {
@@ -1116,7 +1118,8 @@ describe("#339 — what the report note says about links", () => {
 		const { note } = await go({ linksAutomatic: true, shouldAbort: stopAt(2) });
 		const paragraphs = intro(note);
 		expect(paragraphs[1]).toBe(EARLIER);
-		expect(paragraphs[2]).toContain("**Stopped early — 1 file(s) were not moved.**");
+		expect(paragraphs[2]).toBe(IN_PLACE);
+		expect(paragraphs[3]).toContain("**Stopped early — 1 file(s) were not moved.**");
 	});
 
 	test("a run after a completed one says nothing about an earlier run", async () => {
@@ -1146,6 +1149,88 @@ describe("#339 — what the report note says about links", () => {
 		const report = await service.execute(await service.plan(ROOT), { linksAutomatic: true });
 		expect(report.continuesStoppedRun).toBe(false);
 		expect(vault.text(report.reportNotePath!)!).not.toContain("An earlier run stopped");
+	});
+});
+
+// GH #353: the files a stopped run already moved are not "files with no 7.0.0 counterpart".
+describe("#353 — a file already at its 7.0.0 path is counted, not listed", () => {
+	const ALREADY = /already at their 7\.0\.0 path/;
+	const stopAfterOneMove = (ctx: Awaited<ReturnType<typeof setup>>) => () => ctx.fileManager.renamed.length >= 1;
+	const LEFT = [`${ROOT}/My Homebrew.md`, `${ROOT}/Rules/_Index.md`];
+
+	test("after a stop, the next plan and the finishing run's note count the moved file and do not list it", async () => {
+		const ctx = await setup();
+		seedLegacyVault(ctx.vault);
+		await ctx.service.execute(await ctx.service.plan(ROOT), { shouldAbort: stopAfterOneMove(ctx), writeReportNote: false });
+
+		const plan = await ctx.service.plan(ROOT);
+		expect(plan.renames.map((r) => r.oldRelative)).toEqual(["Rules/Careers/Sage.md"]);
+		expect(plan.alreadyInPlace).toEqual([`${ROOT}/career/disciple.md`]);
+		expect(plan.unmapped.sort()).toEqual(LEFT);
+		expect(describePlan(plan)).toContain("1 file(s) are already at their 7.0.0 path — nothing to do for them.");
+		expect(describePlan(plan)).toContain("2 file(s) have no 7.0.0 counterpart");
+
+		const report = await ctx.service.execute(plan, { linksAutomatic: true });
+		expect(report.alreadyInPlace).toEqual([`${ROOT}/career/disciple.md`]);
+		expect(report.unmapped.sort()).toEqual(LEFT);
+		const note = ctx.vault.text(report.reportNotePath!)!;
+		expect(note).toContain("**1** file(s) were already at their 7.0.0 path, so this run left them where they are.");
+		expect(note).toContain("## Left in place — no 7.0.0 counterpart — 2");
+		expect(note).not.toContain(`${ROOT}/career/disciple.md`);
+	});
+
+	test("every file under the folder is in exactly one of renames, blocked, unmapped and alreadyInPlace", async () => {
+		const map = await testMap();
+		map.paths["Self/same.md"] = ["Self/same.md"]; // never shipped (validateMigrationMap refuses it): the planner's own guard
+		const ctx = await setup(map);
+		seedLegacyVault(ctx.vault);
+		ctx.vault.setText(`${ROOT}/career/sage.md`, "occupies Sage's destination, and is itself at a 7.0.0 path");
+		ctx.vault.setText(`${ROOT}/career/retired.md`, "already moved");
+		ctx.vault.setText(`${ROOT}/Self/same.md`, "maps to itself");
+		ctx.vault.setText("Elsewhere/career/disciple.md", "outside the folder: in no bucket");
+
+		const plan = await ctx.service.plan(ROOT);
+		expect(plan.renames.map((r) => r.fromPath)).toEqual([`${ROOT}/Rules/Careers/Disciple.md`]);
+		expect(plan.blocked.map((b) => b.fromPath)).toEqual([`${ROOT}/Rules/Careers/Sage.md`]);
+		expect(plan.unmapped.sort()).toEqual(LEFT);
+		expect(plan.alreadyInPlace).toEqual([`${ROOT}/Self/same.md`, `${ROOT}/career/retired.md`, `${ROOT}/career/sage.md`]);
+		const bucketed = [
+			...plan.renames.map((r) => r.fromPath), ...plan.blocked.map((b) => b.fromPath), ...plan.unmapped, ...plan.alreadyInPlace,
+		];
+		expect(bucketed.sort()).toEqual([...ctx.vault.files.keys()].filter((p) => p.startsWith(`${ROOT}/`)).sort());
+	});
+
+	test("a file the engine put in a differently spelled existing folder still counts as already in place", async () => {
+		const ctx = await setup();
+		ctx.vault.setText(`${ROOT}/Rules/Careers/Disciple.md`, "disciple text");
+		ctx.vault.setText(`${ROOT}/Career/keep.md`, "something already here");
+		await ctx.service.execute(await ctx.service.plan(ROOT), { writeReportNote: false });
+		expect(ctx.vault.text(`${ROOT}/Career/disciple.md`)).toBe("disciple text");
+
+		const second = await ctx.service.plan(ROOT);
+		expect(second.alreadyInPlace).toEqual([`${ROOT}/Career/disciple.md`]);
+		expect(second.unmapped).toEqual([`${ROOT}/Career/keep.md`]);
+	});
+
+	// The file name is matched exactly. In the shipped map `Movement/Burrow.md` is a real pre-7.0.0 page with no
+	// counterpart while `movement/burrow.md` is a 7.0.0 path: ignoring case there would count the old page as moved.
+	test("the folder's letter case is ignored, the file name's is not (the shipped map)", async () => {
+		const ctx = await setup(MIGRATION_MAP);
+		ctx.vault.setText(`${ROOT}/Movement/Burrow.md`, "the old page");
+		ctx.vault.setText(`${ROOT}/Movement/crawl.md`, "a moved file in the old folder spelling");
+		const plan = await ctx.service.plan(ROOT);
+		expect(plan.unmapped).toEqual([`${ROOT}/Movement/Burrow.md`]);
+		expect(plan.alreadyInPlace).toEqual([`${ROOT}/Movement/crawl.md`]);
+	});
+
+	test("a first run says nothing about it: no line in the preview text or the note", async () => {
+		const ctx = await setup();
+		seedLegacyVault(ctx.vault);
+		const plan = await ctx.service.plan(ROOT);
+		expect(plan.alreadyInPlace).toEqual([]);
+		expect(describePlan(plan)).not.toMatch(ALREADY);
+		const report = await ctx.service.execute(plan);
+		expect(ctx.vault.text(report.reportNotePath!)!).not.toMatch(ALREADY);
 	});
 });
 

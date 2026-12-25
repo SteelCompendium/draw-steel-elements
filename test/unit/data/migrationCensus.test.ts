@@ -77,10 +77,12 @@ maybe("SC-125 full-corpus dry-run census", () => {
 			"DRY-RUN PREVIEW (describePlan):",
 			describePlan(plan, 8),
 			"",
-			`renames=${plan.renames.length} blocked=${plan.blocked.length} unmapped=${plan.unmapped.length}`,
+			`renames=${plan.renames.length} blocked=${plan.blocked.length} unmapped=${plan.unmapped.length}` +
+				` alreadyInPlace=${plan.alreadyInPlace.length}`,
 			`modified-flagged=${plan.renames.filter((r) => r.modified === true).length}`,
 			`  plan census: ${plan.renames.length} + ${plan.blocked.length} + ${plan.unmapped.length}` +
-				` = ${plan.renames.length + plan.blocked.length + plan.unmapped.length}` +
+				` + ${plan.alreadyInPlace.length}` +
+				` = ${plan.renames.length + plan.blocked.length + plan.unmapped.length + plan.alreadyInPlace.length}` +
 				` (files in root: ${detection.filesInRoot})`,
 			"",
 			"UNMAPPED (first 10):",
@@ -97,7 +99,7 @@ maybe("SC-125 full-corpus dry-run census", () => {
 
 		// The census must close, both before and after. This is the assertion the
 		// original harness lacked, which is why its numbers didn't add up.
-		expect(plan.renames.length + plan.blocked.length + plan.unmapped.length)
+		expect(plan.renames.length + plan.blocked.length + plan.unmapped.length + plan.alreadyInPlace.length)
 			.toBe(detection.filesInRoot);
 		expect(migratedOut.length + stillLegacy.length).toBe(all.length);
 		expect(all).toHaveLength(detection.filesInRoot);

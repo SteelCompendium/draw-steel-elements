@@ -80,7 +80,7 @@ describe("SC-643 CompendiumMigrationService never uses the vault root as the mig
 		const plan: MigrationPlan = {
 			root, detection: migration.detect(root),
 			renames: [{ fromPath: "Welcome.md", toPath: "x/Welcome.md", oldRelative: "Welcome.md", newRelative: "x/Welcome.md", modified: false }],
-			blocked: [], unmapped: [], backupCount: 0, backupFolder: "Compendium backup (pre-7.0.0)",
+			blocked: [], unmapped: [], alreadyInPlace: [], backupCount: 0, backupFolder: "Compendium backup (pre-7.0.0)",
 		};
 		await expect(migration.execute(plan)).rejects.toThrow(/vault root/);
 		expect(rename).not.toHaveBeenCalled();

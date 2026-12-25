@@ -33,6 +33,7 @@ function makePlan(overrides: Partial<MigrationPlan> = {}): MigrationPlan {
 		],
 		blocked: [{ fromPath: `${ROOT}/Rules/Careers/Agent.md`, toPath: `${ROOT}/career/agent.md` }],
 		unmapped: [`${ROOT}/Rules/_Index.md`],
+		alreadyInPlace: [],
 		backupCount: 1,
 		backupFolder: `${ROOT} backup (pre-7.0.0)`,
 		...overrides,
@@ -48,6 +49,7 @@ function emptyReport(overrides: Partial<MigrationReport> = {}): MigrationReport 
 		blocked: [],
 		failed: [],
 		unmapped: [],
+		alreadyInPlace: [],
 		aborted: false,
 		remaining: 0,
 		reportNotePath: null,
@@ -341,6 +343,24 @@ describe('CompendiumMigrationModal — summary', () => {
 		await finishAndSettle(finishRun);
 		expect(bodyText(container)).toContain('…and 20 more — see the report note.');
 	});
+
+	// GH #353
+	test.each([[0, false], [2, false], [2, true]])(
+		'%i file(s) already in place (stopped run: %s): the preview and the summary say so only above 0',
+		async (count, aborted) => {
+			const alreadyInPlace = Array.from({ length: count }, (_, i) => `${ROOT}/career/in-place-${i}.md`);
+			const report = emptyReport({ alreadyInPlace, aborted, remaining: aborted ? 1 : 0, migrated: [rename('a.md', 'b.md')] });
+			const { container, finishRun } = makeModal(makePlan({ alreadyInPlace }), report);
+			const items = () => Array.from(container.querySelectorAll('.dse-migration__summary li'), (li) => li.textContent ?? '');
+			const about = () => items().filter((text) => text.includes('already at their 7.0.0 path'));
+
+			expect(about()).toEqual(count === 0 ? [] : ['2 file(s) are already at their 7.0.0 path — nothing to do for them.']);
+			footerBtn(container, 'Move 2 file(s)').click();
+			await finishAndSettle(finishRun);
+			expect(about()).toEqual(count === 0 ? [] : ['2 file(s) were already at their 7.0.0 path before this run.']);
+			if (count > 0) expect(items()[1]).toBe(about()[0]); // right after the moved line
+			expect(bodyText(container)).not.toContain('in-place-0'); // counted, not listed
+		});
 
 	test('H2 — an aborted run offers to FINISH, and does not offer a sync at all', async () => {
 		const report = emptyReport({

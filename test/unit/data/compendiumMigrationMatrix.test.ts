@@ -83,8 +83,10 @@ describe("plan x file state: every kind of file lands in exactly one bucket", ()
 			"Old/p2.md": false, "Old/p3.md": false, "Old/e1.md": true, "Old/e2.md": true, "Old/e3.md": true, "Old/h1.md": null, "Old/h2.md": null,
 		});
 		expect(plan.blocked).toEqual([{ fromPath: `${ROOT}/Old/p1.md`, toPath: `${ROOT}/new/p1.md` }]);
-		// no mapping = left alone: the index page, the user's note, and the user's note parked on a destination (a new-layout path is not a legacy one)
-		expect(plan.unmapped.sort()).toEqual([`${ROOT}/My Notes.md`, `${ROOT}/Old/_Index.md`, `${ROOT}/new/p1.md`]);
+		// no mapping = left alone: the index page and the user's note. The user's note parked on a destination is left alone too, but counts as
+		// "already at its 7.0.0 path" (#353: the count says where a file is, not who put it there; the blocked move above still names it)
+		expect(plan.unmapped.sort()).toEqual([`${ROOT}/My Notes.md`, `${ROOT}/Old/_Index.md`]);
+		expect(plan.alreadyInPlace).toEqual([`${ROOT}/new/p1.md`]);
 		expect(plan.backupCount).toBe(5); // 3 edited + 2 unknown: only the byte-identical ones are not copied
 		expect(plan.backupFolder).toBe(`${ROOT} backup (pre-7.0.0)`);
 		// a plan is a dry run: nothing in the vault or the stores changed

@@ -38,7 +38,8 @@ import { isVaultRootPath } from "../model/CompendiumDestination";
  *     ever reads or writes again), and — optionally — creating the report note. No
  *     existing file is ever written to, and nothing is ever removed.
  *   - A rename onto an existing path never happens; that pair is reported instead.
- *   - Files with no mapping are left exactly where they are and listed BY PATH.
+ *   - Files with no mapping are left exactly where they are and listed BY PATH. The exception: those already at a
+ *     7.0.0 path (`MigrationPlan.alreadyInPlace`) are only counted.
  *   - Re-running is a no-op: an already-moved file is no longer at its old path.
  */
 
@@ -158,6 +159,14 @@ export interface MigrationPlan {
 	blocked: BlockedRename[];
 	/** Under the root with no mapping at all — left in place. */
 	unmapped: string[];
+	/**
+	 * GH #353: under the root and already at a 7.0.0 path the map moves something to — typically moved by an earlier,
+	 * stopped run. Counted so that they are not listed as files with no counterpart; it changes what the user is told,
+	 * never what is moved or adopted. The folder part is matched ignoring letter case, because the engine reuses an
+	 * existing folder's spelling (`ensureParentFolders`); the file name must match exactly (`Movement/Burrow.md` is an
+	 * old page with no counterpart, `movement/burrow.md` a 7.0.0 path).
+	 */
+	alreadyInPlace: string[];
 	/** Files that will be copied to `backupFolder` before anything moves. */
 	backupCount: number;
 	/** Where those copies will go. Shown in the preview; re-resolved at execute time
@@ -191,6 +200,8 @@ export interface MigrationReport {
 	blocked: BlockedRename[];
 	failed: Array<{ fromPath: string; toPath: string; error: string }>;
 	unmapped: string[];
+	/** GH #353: `MigrationPlan.alreadyInPlace` of the plan that ran. A count in the summary and the note, not a list. */
+	alreadyInPlace: string[];
 	/** True when `shouldAbort()` stopped the run before the plan was exhausted. */
 	aborted: boolean;
 	/** Planned renames not attempted because the run was aborted. */
@@ -233,6 +244,12 @@ const VAULT_ROOT_MIGRATION_ERROR =
 /** SC-706: two folder settings that name the same folder (a stored root may be absent or malformed). */
 function sameFolder(a: unknown, b: string): boolean {
 	return typeof a === "string" && normalizePath(a) === normalizePath(b);
+}
+
+/** GH #353: a relative path with its folder part lowercased and its file name as it is (see `alreadyInPlace`). */
+function folderCaseKey(relative: string): string {
+	const nameAt = relative.lastIndexOf("/") + 1;
+	return relative.slice(0, nameAt).toLowerCase() + relative.slice(nameAt);
 }
 
 /**
@@ -484,6 +501,8 @@ export class CompendiumMigrationService {
 		const renames: PlannedRename[] = [];
 		const blocked: BlockedRename[] = [];
 		const unmapped: string[] = [];
+		const alreadyInPlace: string[] = [];
+		const targets = new Set(Object.values(this.map.paths).map((entry) => folderCaseKey(entry[0])));
 
 		// Deterministic order: the plan a user previews is the plan that runs, and the
 		// winner of any destination contest is stable rather than walk-order luck.
@@ -496,12 +515,15 @@ export class CompendiumMigrationService {
 			const oldRelative = file.path.slice(prefix.length);
 			const entry = this.map.paths[oldRelative];
 			if (entry === undefined) {
-				unmapped.push(file.path);
+				(targets.has(folderCaseKey(oldRelative)) ? alreadyInPlace : unmapped).push(file.path);
 				continue;
 			}
 			const [newRelative, expectedHash] = entry;
 			const toPath = normalizePath(`${normalizedRoot}/${newRelative}`);
-			if (toPath === file.path) continue; // already where it belongs
+			if (toPath === file.path) { // already where it belongs
+				alreadyInPlace.push(file.path);
+				continue;
+			}
 			// Occupied in the vault, or already claimed by an earlier file in this same
 			// plan (a transitional release can hold two spellings of one entity).
 			if (claimed.has(toPath) || this.app.vault.getAbstractFileByPath(toPath) !== null) {
@@ -528,7 +550,7 @@ export class CompendiumMigrationService {
 		// "unknown" is backed up, because the point of a backup is the case you cannot check.
 		const backupCount = renames.filter((rename) => rename.modified !== false).length;
 		return {
-			root, detection, renames, blocked, unmapped,
+			root, detection, renames, blocked, unmapped, alreadyInPlace,
 			backupCount,
 			// The REAL folder, disambiguated here rather than only at execute time — the
 			// preview is the screen this whole feature is about, and a user who already
@@ -579,6 +601,7 @@ export class CompendiumMigrationService {
 			blocked: [...plan.blocked],
 			failed: [],
 			unmapped: [...plan.unmapped],
+			alreadyInPlace: [...plan.alreadyInPlace],
 			aborted: false,
 			remaining: 0,
 			reportNotePath: null,
@@ -868,6 +891,11 @@ export class CompendiumMigrationService {
 				"**An earlier run stopped before it finished.** The files it moved are not listed in this note. If " +
 				"that run wrote its own report note, look there for them, and for links to them that may need fixing.");
 		}
+		if (report.alreadyInPlace.length > 0) {
+			lines.push("");
+			lines.push(
+				`**${report.alreadyInPlace.length}** file(s) were already at their 7.0.0 path, so this run left them where they are.`);
+		}
 		if (report.aborted) {
 			lines.push("");
 			lines.push(
@@ -984,6 +1012,9 @@ export function describePlan(plan: MigrationPlan, sampleSize = 5): string {
 	}
 	if (plan.unmapped.length > 0) {
 		lines.push(`${plan.unmapped.length} file(s) have no 7.0.0 counterpart — left in place, untouched.`);
+	}
+	if (plan.alreadyInPlace.length > 0) {
+		lines.push(`${plan.alreadyInPlace.length} file(s) are already at their 7.0.0 path — nothing to do for them.`);
 	}
 	for (const rename of plan.renames.slice(0, sampleSize)) {
 		lines.push(`    ${rename.oldRelative}  →  ${rename.newRelative}`);

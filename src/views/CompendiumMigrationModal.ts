@@ -88,7 +88,7 @@ export class CompendiumMigrationModal extends DseModal {
 		this.setDseTitle('Move your compendium to the 7.0.0 layout');
 		this.body.empty();
 
-		const { renames, blocked, unmapped } = this.plan;
+		const { renames, blocked, unmapped, alreadyInPlace } = this.plan;
 		// read when the preview is drawn; the summary uses the value read when Move is clicked (`runMigration`)
 		const automaticWhenDrawn = linksUpdateAutomatically(this.app);
 		const updates = automaticWhenDrawn === true
@@ -154,6 +154,11 @@ export class CompendiumMigrationModal extends DseModal {
 				text:
 					`${unmapped.length} file(s) have no 7.0.0 counterpart (index pages, book-level ` +
 					`pages, anything of your own) — left exactly where they are.`,
+			});
+		}
+		if (alreadyInPlace.length > 0) {
+			list.createEl('li', {
+				text: `${alreadyInPlace.length} file(s) are already at their 7.0.0 path — nothing to do for them.`,
 			});
 		}
 		if (this.plan.backupCount > 0) {
@@ -333,6 +338,11 @@ export class CompendiumMigrationModal extends DseModal {
 		list.createEl('li', {
 			text: movedLine(report.migrated.length, linksAutomaticAtRun),
 		});
+		if (report.alreadyInPlace.length > 0) {
+			list.createEl('li', {
+				text: `${report.alreadyInPlace.length} file(s) were already at their 7.0.0 path before this run.`,
+			});
+		}
 		if (report.aborted) {
 			list.createEl('li', {
 				text:
