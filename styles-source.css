@@ -3519,14 +3519,16 @@ body.theme-light [data-dse-theme='steel']:not([data-dse-print="on"]) .dse-condal
 	overflow-x: auto;
 }
 
-/* -- #356: a narrow statblock (sidebar, popout, split pane, phone) folds its five stats and five characteristics into
-   3 + 2 instead of pushing the last ones off the card. No container query: `.dse-sb` must never be contained (see the
-   note above `.dse-head`'s narrow guard), and none is needed. Each cell's basis is 0 while the row is at least as wide
-   as the fold width (the single row, exactly as before) and 28% below it (three to a line). `flex-wrap` also breaks on
-   min-content, so a large note font, a long value or "Letter and word" wraps further rather than overflowing.
-   The fold width is measured on the row itself: the stats need 313px at default settings (20em), and the
-   characteristics row is 14.8px narrower than the stat row on the same card (its own padding and border), so 19em
-   folds both rows at about the same card width. 28%, not 30%: at a 240px card three 30% cells miss by under 1px.
+/* -- #356: a narrow statblock (sidebar, popout, split pane, hover preview, phone) folds its five stats and five
+   characteristics into 3 + 2 instead of pushing the last ones off the card. No container query: `.dse-sb` must never be
+   contained (see the note above `.dse-head`'s narrow guard), and none is needed. Each cell's basis is 0 while its row is
+   at least `--dse-sb-fold` wide (the single row, exactly as before) and 28% below it (three to a line; 30% misses three
+   per line by under 1px at a 240px card). `flex-wrap` also breaks on min-content, so whatever does not fit wraps.
+   THE FOLD WIDTH must not be narrower than what five cells need, or the fifth drops to a line of its own (4 + 1). The
+   need is text (`em`, times the Small text size when that is above 100%) plus `rem` gaps, padding and boxes, and it
+   differs per characteristics preference pair, hence one width each. It covers long values too (a companion's "= yours"
+   and "1 + M"), so an ordinary stat row folds a little before it has to. Knowingly left: 10-17px bands of 4 + 1 at Large
+   text 120%, and Stamina "SPECIAL" up to a 426px card; nothing is cut off there.
    Statblock only: `ds-char` and the hero sheet share `.dse-sb__chars` and keep their sideways scroll (#98).
    Screen only: print and the print preview are unchanged. -- */
 @media screen {
@@ -3534,21 +3536,41 @@ body.theme-light [data-dse-theme='steel']:not([data-dse-print="on"]) .dse-condal
 	[data-dse-element='statblock']:not([data-dse-print="on"]) .dse-sb__chars {
 		flex-wrap: wrap;
 	}
+	[data-dse-element='statblock']:not([data-dse-print="on"]) .dse-sb__items {
+		--dse-sb-fold: calc(15.5em * max(1, var(--dse-fs-small-scale, 1)) + 6rem);
+	}
 	[data-dse-element='statblock']:not([data-dse-print="on"]) .dse-sb__chars {
+		/* two lines, no boxes (the default) */
+		--dse-sb-fold: calc(19em * max(1, var(--dse-fs-small-scale, 1)));
 		/* only ever visible between two lines of a folded row */
 		row-gap: 0.4rem;
 	}
-	[data-dse-element='statblock']:not([data-dse-print="on"]) .dse-sb__item {
-		flex: 1 1 clamp(0px, (20em - 100%) * 999, 28%);
+	[data-dse-element='statblock']:not([data-dse-print="on"])[data-dse-sb-charline='two']:is([data-dse-sb-charbox='on'], [data-dse-sb-charbox='onword']) .dse-sb__chars {
+		--dse-sb-fold: calc(11.7em * max(1, var(--dse-fs-small-scale, 1)) + 9.9rem);
 	}
+	[data-dse-element='statblock']:not([data-dse-print="on"]):not([data-dse-sb-charline='two']) .dse-sb__chars {
+		--dse-sb-fold: calc(19em * max(1, var(--dse-fs-small-scale, 1)) + 2.6rem);
+	}
+	[data-dse-element='statblock']:not([data-dse-print="on"]):not([data-dse-sb-charline='two'])[data-dse-sb-charbox='on'] .dse-sb__chars {
+		--dse-sb-fold: max(19em * max(1, var(--dse-fs-small-scale, 1)), 18.6rem);
+	}
+	[data-dse-element='statblock']:not([data-dse-print="on"]):not([data-dse-sb-charline='two'])[data-dse-sb-charbox='onword'] .dse-sb__chars {
+		--dse-sb-fold: calc(15.6em * max(1, var(--dse-fs-small-scale, 1)) + 20.8rem);
+	}
+	[data-dse-element='statblock']:not([data-dse-print="on"]) .dse-sb__item,
 	[data-dse-element='statblock']:not([data-dse-print="on"]) .dse-sb__char {
-		flex: 1 1 clamp(0px, (19em - 100%) * 999, 28%);
+		flex: 1 1 clamp(0px, (var(--dse-sb-fold) - 100%) * 999, 28%);
 	}
 	/* The secondary stats keep two equal columns while both fit, and take one where they would be cut off: the
 	   ledger's label-and-value line needs a wide column (up to 150px with the longest corpus values, so 9.5em), the
 	   centred cells only at the very narrowest. The plain grid wraps its own text and needs no fold. */
 	[data-dse-element='statblock']:not([data-dse-print="on"])[data-dse-sb-stats='ledger'] .dse-sb__grid {
 		grid-template-columns: repeat(auto-fill, minmax(max(min(9.5em, 100%), 50% - 1.6rem), 1fr));
+	}
+	/* A large note font in a narrow pane leaves a ledger value less than its longest word: break it there. */
+	[data-dse-element='statblock']:not([data-dse-print="on"])[data-dse-sb-stats='ledger'] .dse-sb__kv-v {
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	[data-dse-element='statblock']:not([data-dse-print="on"])[data-dse-sb-stats='gridc'] .dse-sb__grid {
 		grid-template-columns: repeat(auto-fill, minmax(max(min(6em, 100%), 50% - 0.5rem), 1fr));
