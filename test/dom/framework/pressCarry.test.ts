@@ -545,6 +545,24 @@ describe('#342: nothing of a press outlives it', () => {
 		expect(added).toHaveLength(0);
 	});
 
+	test('a node taken out of its card before the press is looked at (a blur on the same `pointerdown` can rebuild it) is not tracked', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		const errors: unknown[] = [];
+		const log = (e: ErrorEvent): void => (e.preventDefault(), void errors.push(e.error));
+		window.addEventListener('error', log);
+		const left = leftovers();
+		window.addEventListener('pointerdown', () => a.plus.remove(), { capture: true, once: true });
+		try {
+			press(a.plus);
+			expect(errors).toEqual([]);
+			expect(left.count().observers).toBe(0);
+		} finally {
+			left.restore();
+			window.removeEventListener('error', log);
+		}
+	});
+
 	test('a released card no longer listens for presses', async () => {
 		const k = await setup(NOTE(COUNTER()));
 		const a = await k.draw();

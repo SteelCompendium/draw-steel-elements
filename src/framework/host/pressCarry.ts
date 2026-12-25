@@ -126,7 +126,8 @@ export class PressCarry {
 		const root = entry.root;
 		const target = down.target as Element | null;
 		const win = root.ownerDocument.defaultView;
-		if (!target || target === root || !win) return;
+		// Out of the card already: the shield's blur runs first on this same `pointerdown` and may rebuild what was pressed.
+		if (!target || target === root || !root.contains(target) || !win) return;
 		const position = entry.host.drawnPosition();
 		const control = controlOf(target, root);
 		const exact = (entry.view as { hasPendingWrite?: () => boolean }).hasPendingWrite?.() === true;
