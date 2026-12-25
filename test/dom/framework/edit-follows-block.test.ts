@@ -365,6 +365,9 @@ describe('GH #367: an edit in its debounce, or on its way, survives the neighbou
 		t.click(b);
 		await t.tick(); // 6, 6: B now reads as A does in the old section
 		camp.ctxs[1].getSectionInfo = () => info;
+		const lines = t.app.vault.getContent(PATH)!.split('\n');
+		const second = lines.lastIndexOf('> ```ds-counter');
+		expect(t.entryOf(b).host.getBlockInfo()!.lineStart).toBe(second); // not the twin's, the only block holding what B wrote
 		t.click(b);
 		await t.tick();
 
