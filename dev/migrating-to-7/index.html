@@ -2017,6 +2017,12 @@ existing compendium files to their new paths</strong> — and because it moves t
 with Obsidian's own move operation, <em>Obsidian</em> updates the links in your
 notes, the same way it does when you drag a note into a different folder.
 The plugin never opens, parses, or edits a note you wrote.</p>
+<p>If you already have a folder whose name differs from a new one only in capital
+letters (say <code>Movement/</code>, where the new tree has <code>movement/</code>), the files are
+moved into the folder you have, and Sync keeps them up to date there. No second
+folder is made. If you later create a folder spelled exactly like the new one
+(<code>movement/</code>), Sync puts those pages there from then on, and the old copies are
+no longer updated.</p>
 <p>Obsidian does this without asking only when <strong>Settings → Files and links →
 Automatically update internal links</strong> is on. When it is off, Obsidian asks
 before it updates the links to each moved file that another note links to,
