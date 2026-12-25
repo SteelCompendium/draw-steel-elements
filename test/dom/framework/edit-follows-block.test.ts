@@ -387,6 +387,18 @@ describe('GH #367 rules 4, 5 and 12: which card gets which block', () => {
 		expect(t.values()).toEqual([6, 7, 5]); // and it was written at once
 	});
 
+	test('three identical counters, C\'s element off the page when B\'s card leaves it (a scrolled-away section): C still gets a card', async () => {
+		const t = await setup(noteOf(counter(5), counter(5), counter(5)));
+		const [a, b, c] = await t.paint();
+		t.click(a.els[0]);
+		await t.tick();
+		t.click(b.els[0]);
+		b.box.remove(); // Reading view takes a scrolled-away section off the page and puts it back later
+		const out = await t.rebuild(['fresh', a, b], [c]);
+
+		expect(out.map((u) => t.shown(u.els[0]))).toEqual(['6', '6', '5']);
+	});
+
 	test('three identical counters, B\'s card left on C by a redraw with no processor call for it: reconcile gives B\'s block a card with the edit', async () => {
 		const t = await setup(noteOf(counter(5), counter(5), counter(5), counter(5, 'D')));
 		const [a, b, c, d] = await t.paint();
