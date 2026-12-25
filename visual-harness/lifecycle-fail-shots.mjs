@@ -148,6 +148,22 @@ export function createFailList(recorder, { oneCell = false } = {}) {
 	return list;
 }
 
+/**
+ * A trial's judging code, run while the state it judges is still on the page (before the trial cleans up), so that a
+ * failure's picture shows it. The call site passes the code; nothing it checks changes. A throw of it is held back: call
+ * the returned function after the cleanup, and it throws there, as the same code did when it ran after the trial.
+ */
+export function judgeNow(judge, rec) {
+	try {
+		judge(rec);
+		return () => {};
+	} catch (e) {
+		return () => {
+			throw e;
+		};
+	}
+}
+
 /** Writes a failed scenario's pictures (`shots` = `pick(...)`) into `dir`; returns the FAIL line's ` [shot ...]` part. */
 export async function writeFailShots({ id, shots, dir }) {
 	const written = [];

@@ -13,8 +13,8 @@
 // FAIL pictures (GitHub #324, lifecycle-fail-shots.mjs): <id>-FAIL.png is taken the moment the first check failed, before any
 // cleanup (-FAIL-2.png ... for further failing cells); <id>-FAIL-end.png is the page after the scenario. A scenario gets this by
 // failing through t.expect / t.waitFor / `throw t.fail(message)` and by collecting its cells' failures in t.problems() (a list
-// that is one cell: t.cellProblems()). A plain `throw new Error` or `[]` gets no picture at the failing moment. A cell that
-// records state, cleans up and then judges it shows the page after that cleanup.
+// that is one cell: t.cellProblems()). A plain `throw new Error` or `[]` gets no picture at the failing moment. A trial that
+// records state and then cleans up takes the code judging its record as a callback and runs it before the cleanup (judgeNow).
 //
 // SC-343 scenarios (6): identical twin blocks (section path and durable path), the flush
 // after navigate-away (SC-336) and after leaf close, an unterminated fence at EOF located
@@ -284,7 +284,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CdpOwnershipError, clearStaleReport, portInUse, proveCdpOwned, servesBrowser } from '../scripts/cdp-owned.mjs';
 import { displayRange, startOwnedXvfb, XvfbSpawnError } from '../scripts/xvfb-owned.mjs';
-import { CAPTURE_TIMEOUT_MS, createCommandGate, createFailList, createFailShots, writeFailShots } from './lifecycle-fail-shots.mjs';
+import { CAPTURE_TIMEOUT_MS, createCommandGate, createFailList, createFailShots, judgeNow, writeFailShots } from './lifecycle-fail-shots.mjs';
 import { checkParts, formatPartTable, LIFECYCLE_PARTS, parseLifecycleArgs } from './lifecycle-parts.mjs';
 import { LIFECYCLE_OBSIDIAN } from './obsidian-lifecycle.pin.mjs';
 
@@ -1572,7 +1572,7 @@ function gs56Kit(t) {
  * SC-584 r5 (G-S77): one trial on a callout holding two counters (`SRC`, embedded by `HOST`) in `mode` ('rv' | 'lp'): the form on the LOWER counter's card, opened from the keyboard,
  * after `plus` (the + on that card, at once) or without it; its raw box is renamed (`from` -> `to`) and Save pressed. Returns what the note and the screen say; asserts nothing.
  */
-async function gs77Trial(t, { SRC, HOST, mode, plus, from = 'Twin', to = 'Edited' }) {
+async function gs77Trial(t, { SRC, HOST, mode, plus, from = 'Twin', to = 'Edited' }, judge) {
 	const J = JSON.stringify;
 	const { FORM, SAVE } = formKit(t);
 	const rec = { SRC, mode, plus };
@@ -1606,7 +1606,9 @@ async function gs77Trial(t, { SRC, HOST, mode, plus, from = 'Twin', to = 'Edited
 	rec.names = namesOf();
 	rec.notices = await t.noticesSince(mp);
 	rec.formOpen = await t.ev(`!!document.querySelector('.modal-container .dse-modal')`);
+	const rethrow = judgeNow(judge, rec); // #324: judged while the form, if it stayed open, is still there
 	if (rec.formOpen) await t.key('Escape', 'Escape', 27).catch(() => {});
+	rethrow();
 	return rec;
 }
 
@@ -1756,7 +1758,7 @@ function gs83Kit(t) {
  * SC-595 (G-S83): the block edit form opened from a hover preview with the real mouse. Returns the record; the scenario judges it.
  * + then the pencil, with the card's own redraw coming under the resting pointer; a press and release in the raw box; typed text; a real click on Save; a new form closed by Escape; a real click outside.
  */
-async function gs83FormTrial(t, mode) {
+async function gs83FormTrial(t, mode, judge) {
 	const K = gs83Kit(t);
 	const SRC = 'Lifecycle/gs83-src.md';
 	const HOST = 'Lifecycle/gs83-host.md';
@@ -1817,13 +1819,15 @@ async function gs83FormTrial(t, mode) {
 	} catch (e) {
 		rec.error = e.message;
 	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		await K.cleanup();
+		rethrow();
 	}
 	return rec;
 }
 
 /** GitHub #332 / #334 (G-S83): + then the pencil on the card in a plain pane, no preview, the same resting pointer: a Reading pane moves the card ('rv'), a Live Preview pane ('lp', the caret out of the block) rebuilds it. */
-async function gs83PaneTrial(t, mode) {
+async function gs83PaneTrial(t, mode, judge) {
 	const K = gs83Kit(t);
 	const SRC = 'Lifecycle/gs83-src.md';
 	const lp = mode === 'lp';
@@ -1849,13 +1853,15 @@ async function gs83PaneTrial(t, mode) {
 	} catch (e) {
 		rec.error = e.message;
 	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		await K.cleanup();
+		rethrow();
 	}
 	return rec;
 }
 
 /** SC-595 (G-S83): the stamina modal ('stamina') or the tracker's Conditions modal ('conditions') opened from a preview by a real click: a real click on the title leaves it open, Escape closes it. */
-async function gs83ModalTrial(t, mode, kind) {
+async function gs83ModalTrial(t, mode, kind, judge) {
 	const K = gs83Kit(t);
 	const [src, host] = kind !== 'conditions' ? ['Lifecycle/gs83-stam.md', 'Lifecycle/gs83-stam-host.md'] : ['Lifecycle/tracker.md', 'Lifecycle/gs83-trk-host.md'];
 	const MODAL = kind !== 'conditions' ? `document.querySelector('.modal-container .dse-modal')` : `document.querySelector('.modal-container .dse-condal-modal')`;
@@ -1921,7 +1927,9 @@ async function gs83ModalTrial(t, mode, kind) {
 	} catch (e) {
 		rec.error = e.message;
 	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		await K.cleanup();
+		rethrow();
 	}
 	return rec;
 }
@@ -1932,7 +1940,7 @@ async function gs83ModalTrial(t, mode, kind) {
  * Footgun (measured, SC-597 r1): a CDP `keyDown` with no `text` does NOT activate a real `<button>` (no keypress), so a trial whose opener is a real button must send `text: '\r'`; the two openers here are `div`s with a keydown handler, which a
  * bare keyDown reaches.
  */
-async function gs87Trial(t, mode, opener) {
+async function gs87Trial(t, mode, opener, judge) {
 	const K = gs83Kit(t);
 	const isMont = opener.startsWith('mont');
 	const [src, host] = isMont ? ['Lifecycle/gs87-mont.md', 'Lifecycle/gs87-mont-host.md'] : ['Lifecycle/gs83-stam.md', 'Lifecycle/gs83-stam-host.md'];
@@ -2000,7 +2008,9 @@ async function gs87Trial(t, mode, opener) {
 	} catch (e) {
 		rec.error = e.message;
 	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		await K.cleanup();
+		rethrow();
 	}
 	return rec;
 }
@@ -2013,7 +2023,7 @@ async function gs87Trial(t, mode, opener) {
  * SC-616: title / apply / reopen release the second press only after an in-page 11 ms timer (see the comment at the press; for `reopen` it changes nothing, the preview is already focused and gets no synthetic click), and `gapEnd` is the validity measure: the second click's capture minus the END of the opening click's dispatch (`gap`, from its start, stays for the messages).
  * Every call starts from fresh state (both fixtures rewritten, the host reopened, the hover and pointer redone; `K.cleanup` closes the modal and the preview), so the scenario may re-run a call.
  */
-async function gs91Trial(t, mode, target) {
+async function gs91Trial(t, mode, target, judge) {
 	const K = gs83Kit(t);
 	const J = JSON.stringify;
 	const [src, host] = ['Lifecycle/gs83-stam.md', 'Lifecycle/gs83-stam-host.md'];
@@ -2121,7 +2131,9 @@ async function gs91Trial(t, mode, target) {
 	} catch (e) {
 		rec.error = e.message;
 	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		await K.cleanup();
+		rethrow();
 	}
 	return rec;
 }
@@ -2134,7 +2146,7 @@ async function gs91Trial(t, mode, target) {
  *    inside the 17-44 ms before the preview redraws (measured, SC-594 r1: a real mouse click sent after the edit lands after the redraw and writes nothing).
  * Returns the record; the scenario judges it. Footgun: the + button is looked up AFTER the edit resolved, inside the same task (the old card is still on screen then).
  */
-async function gs92Trial(t, { id, mode, how = 'click', second = 0, add = false, swap = false }) {
+async function gs92Trial(t, { id, mode, how = 'click', second = 0, add = false, swap = false }, judge) {
 	const K = gs83Kit(t);
 	const J = JSON.stringify;
 	const SRC = `Lifecycle/gs92-${id}-src.md`;
@@ -2193,7 +2205,9 @@ async function gs92Trial(t, { id, mode, how = 'click', second = 0, add = false, 
 	} catch (e) {
 		rec.error = e.message;
 	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		await K.cleanup();
+		rethrow();
 	}
 	return rec;
 }
@@ -2204,7 +2218,7 @@ async function gs92Trial(t, { id, mode, how = 'click', second = 0, add = false, 
  * (SC-552 `keepFormOpenOn`). The raw box's name is changed and Save pressed; the record has the note after the outside edit (`edited`), the note after Save (`note`), the Notices, whether the form is still open. Judged by the scenario.
  * `last`: A is the LAST `current_value: 5` of SRC (else the first).
  */
-async function gs96Cell(t, { id, mode, kind, pane, last }) {
+async function gs96Cell(t, { id, mode, kind, pane, last }, judge) {
 	const K = gs83Kit(t);
 	const J = JSON.stringify;
 	const SRC = `Lifecycle/gs96-${id}-src.md`;
@@ -2279,6 +2293,7 @@ async function gs96Cell(t, { id, mode, kind, pane, last }) {
 	} catch (e) {
 		rec.error = e.message;
 	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		// a refused Save leaves the form open (and a kept-open form outlives its card): Cancel it, then Escape, until no modal is left
 		for (let i = 0; i < 5 && (await t.ev(`!!document.querySelector('.modal-container')`)); i++) {
 			await t.ev(`(() => { const b = Array.from(document.querySelectorAll('.modal-container .dse-modal button')).find((x) => x.getAttribute('aria-label') === 'Cancel'); if (b) b.click(); return true; })()`);
@@ -2289,6 +2304,7 @@ async function gs96Cell(t, { id, mode, kind, pane, last }) {
 		rec.modalsLeft = await t.ev(`document.querySelectorAll('.modal-container').length`);
 		await K.cleanup();
 		await t.ev(`(() => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
+		rethrow();
 	}
 	return rec;
 }
@@ -2504,7 +2520,7 @@ async function gs97Trial(t, { name, where = 'hover', open = 'cmd', press = null,
  * click), the outside edit, then Save (`pane`: the note also open in a second pane keeps the form open past its card); 'form-after' = the outside edit, the cache catches up, the pencil of the OLD card, Save; 'control' = no outside edit, a real click on +.
  * Returns the record; the scenario judges it. `edit` names one of the outside edits below.
  */
-async function gs99Cell(t, { id, kind, mode, how, pane, edit }) {
+async function gs99Cell(t, { id, kind, mode, how, pane, edit }, judge) {
 	const K = gs83Kit(t);
 	const J = JSON.stringify;
 	const SRC = `Lifecycle/gs99-${id}-src.md`;
@@ -2619,6 +2635,7 @@ async function gs99Cell(t, { id, kind, mode, how, pane, edit }) {
 	} catch (e) {
 		rec.error = e.message;
 	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		// a refused Save leaves the form open (and a kept-open form outlives its card): Cancel it, then Escape, until no modal is left
 		for (let i = 0; i < 5 && (await t.ev(`!!document.querySelector('.modal-container')`)); i++) {
 			await t.ev(`(() => { const b = Array.from(document.querySelectorAll('.modal-container .dse-modal button')).find((x) => x.getAttribute('aria-label') === 'Cancel'); if (b) b.click(); return true; })()`);
@@ -2629,6 +2646,7 @@ async function gs99Cell(t, { id, kind, mode, how, pane, edit }) {
 		rec.modalsLeft = await t.ev(`document.querySelectorAll('.modal-container').length`);
 		await K.cleanup();
 		await t.ev(`(() => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
+		rethrow();
 	}
 	return rec;
 }
@@ -2668,7 +2686,7 @@ for (const [id, note, link, kind] of GS115_CELLS) {
 	FIXTURES[`Lifecycle/gs115-${id}-host.md`] = kind === 'embed' ? `# gs115 ${id} host\n\n![[gs115-${id}-src${link}]]\n\nafter\n` : `# gs115 ${id} host\n\nsee [[gs115-${id}-src${link}]] here\n\nfiller\n`;
 }
 
-async function gs115Cell(t, { id, kind, mode, how, edit }) {
+async function gs115Cell(t, { id, kind, mode, how, edit }, judge) {
 	const K = gs83Kit(t);
 	const J = JSON.stringify;
 	const SRC = `Lifecycle/gs115-${id}-src.md`;
@@ -2761,6 +2779,7 @@ async function gs115Cell(t, { id, kind, mode, how, edit }) {
 	} catch (e) {
 		rec.error = e.message;
 	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		for (let i = 0; i < 5 && (await t.ev(`!!document.querySelector('.modal-container')`)); i++) {
 			await t.ev(`(() => { const b = Array.from(document.querySelectorAll('.modal-container .dse-modal button')).find((x) => x.getAttribute('aria-label') === 'Cancel'); if (b) b.click(); return true; })()`);
 			await t.sleep(200);
@@ -2770,6 +2789,7 @@ async function gs115Cell(t, { id, kind, mode, how, edit }) {
 		rec.modalsLeft = await t.ev(`document.querySelectorAll('.modal-container').length`);
 		await K.cleanup();
 		await t.ev(`(() => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
+		rethrow();
 	}
 	return rec;
 }
@@ -2806,7 +2826,7 @@ const GS342_CLEAN = `(() => { window.__gs342w?.open(); window.__gs342w?.restore(
  * The tracker open in two panes. Pane A picks the roster cell of Ogre #2 (the selection is saved); while that write is in flight, a press in pane B, which
  * still shows Ogre #1, on "Remove condition". The redraw puts Ogre #2 under the pointer. Returns what was seen.
  */
-async function gs342TwoPanes(t, mode) {
+async function gs342TwoPanes(t, mode, judge) {
 	const J = JSON.stringify;
 	const rel = 'Lifecycle/gs342-init.md';
 	const mouse = (type, p, extra = {}) => t.cdp.call('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, ...extra });
@@ -2848,7 +2868,9 @@ async function gs342TwoPanes(t, mode) {
 		const seen = await t.ev(`({ removed: window.__gs342p.removed, clicks: window.__gs342p.clicks.slice() })`);
 		const note = t.read(rel);
 		const grabbed = [1, 2].map((id) => new RegExp(`- id: ${id}\\b(?:(?!- id:|\\nmalice:)[\\s\\S])*grabbed`).test(note));
-		return { ...seen, before, after: await shownName(), selected: /selectedInstanceKey: \S*0-2/.test(note), grabbed, notices: await t.noticesSince(mk) };
+		const rec = { ...seen, before, after: await shownName(), selected: /selectedInstanceKey: \S*0-2/.test(note), grabbed, notices: await t.noticesSince(mk) };
+		judge(rec); // #324: judged before the second pane goes
+		return rec;
 	} finally {
 		await t.ev(GS342_CLEAN);
 		await t.ev(`(() => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
@@ -2943,7 +2965,7 @@ for (const [id, kind] of GS340_CELLS) {
 	FIXTURES[`Lifecycle/gs340-${id}-host.md`] = kind === 'embed' ? `# gs340 ${id} host\n\n![[gs340-${id}-src#Tracker]]\n\nafter\n` : `# gs340 ${id} host\n\nsee [[gs340-${id}-src#Tracker]] here\n\nfiller\n`;
 }
 
-async function gs340Cell(t, { id, kind, mode, steps }) {
+async function gs340Cell(t, { id, kind, mode, steps }, judge) {
 	const K = gs83Kit(t);
 	const J = JSON.stringify;
 	const SRC = `Lifecycle/gs340-${id}-src.md`;
@@ -3010,8 +3032,10 @@ async function gs340Cell(t, { id, kind, mode, steps }) {
 	} catch (e) {
 		rec.error = e.message;
 	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		await K.cleanup();
 		await t.ev(`(() => { delete window.__gs340el; app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
+		rethrow();
 	}
 	return rec;
 }
@@ -3635,7 +3659,7 @@ const SCENARIOS = [
 		async run(t) {
 			const rel = 'Lifecycle/tall.md';
 			const scroller = `app.workspace.getMostRecentLeaf().view.containerEl.querySelector('.markdown-preview-view')`;
-			const writeOnce = async () => {
+			const writeOnce = async (judge) => {
 				await t.open(rel);
 				await t.reset(rel);
 				await t.ev(`(() => { const s = ${scroller}; const r = ${t.root(TRACKER)}; s.scrollTop = r.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop + 1500; })()`);
@@ -3657,29 +3681,33 @@ const SCENARIOS = [
 				m.present = await t.ev(`!!(${t.root(TRACKER)})`);
 				m.rebuilt = m.present && !(await t.sameRoot(TRACKER, 'gs8'));
 				t.expect(/has_taken_turn: true/.test(t.read(rel)), 'write did not land');
+				const rethrow = judgeNow(judge, m); // #324: judged before the reset takes the tracker's state away
 				await t.reset(rel);
+				rethrow();
 				return m;
 			};
-			const on = await writeOnce();
-			t.expect(on.present, 'adoption on: no tracker is rendered after the write');
-			t.expect(!on.rebuilt, 'adoption on: the tracker was rebuilt, not adopted (SC-340 adoption missed) — this phase no longer checks the default path');
-			t.expect(on.stMin === on.st0 && on.stMax === on.st0, `adoption on: scrollTop moved: start ${on.st0} min ${on.stMin} max ${on.stMax}`);
-			t.expect(!on.released || on.mhAtRelease >= on.st0, `adoption on: the sizer's inline min-height was ${on.mhAtRelease}px when the pin was released, below scrollTop ${on.st0}`);
+			const on = await writeOnce((on) => {
+				t.expect(on.present, 'adoption on: no tracker is rendered after the write');
+				t.expect(!on.rebuilt, 'adoption on: the tracker was rebuilt, not adopted (SC-340 adoption missed) — this phase no longer checks the default path');
+				t.expect(on.stMin === on.st0 && on.stMax === on.st0, `adoption on: scrollTop moved: start ${on.st0} min ${on.stMin} max ${on.stMax}`);
+				t.expect(!on.released || on.mhAtRelease >= on.st0, `adoption on: the sizer's inline min-height was ${on.mhAtRelease}px when the pin was released, below scrollTop ${on.st0}`);
+			});
 			const prevEnabled = await t.ev(`${t.reg}.enabled`);
 			let off;
 			try {
 				await t.ev(`${t.reg}.enabled = false`);
-				off = await writeOnce();
+				off = await writeOnce((off) => {
+				t.expect(off.present, 'adoption off: no tracker is rendered after the write');
+				t.expect(off.rebuilt, 'adoption off: the write did not rebuild the tracker — the phase cannot reach the SC-198 clamp');
+				t.expect(off.mhMin < off.st0, `adoption off: the rebuild never collapsed the sizer below the scroll position (inline min-height min ${off.mhMin}px, scrollTop ${off.st0}) — nothing to pin against; re-measure SC-198 (SC-459)`);
+				t.expect(off.pinAtCollapse === true, `adoption off: data-dse-scroll-pin was not on the scroller when the sizer collapsed to ${off.mhMin}px (pin frames ${off.pinFrames}, scrollTop min ${off.stMin} of start ${off.st0})`);
+				t.expect(off.stMin === off.st0 && off.stMax === off.st0, `adoption off: scrollTop moved: start ${off.st0} min ${off.stMin} max ${off.stMax} (sizer inline min-height fell to ${off.mhMin}px, pin present ${off.pinAtCollapse})`);
+				t.expect(off.released, `adoption off: the pin was never seen released within ${off.ms}ms (pin frames ${off.pinFrames}) — the release cannot be checked`);
+				t.expect(off.mhAtRelease >= off.st0, `adoption off: the sizer's inline min-height was ${off.mhAtRelease}px when the pin was released, below scrollTop ${off.st0} — the release would clamp`);
+				});
 			} finally {
 				await t.ev(`${t.reg}.enabled = ${JSON.stringify(prevEnabled)}`);
 			}
-			t.expect(off.present, 'adoption off: no tracker is rendered after the write');
-			t.expect(off.rebuilt, 'adoption off: the write did not rebuild the tracker — the phase cannot reach the SC-198 clamp');
-			t.expect(off.mhMin < off.st0, `adoption off: the rebuild never collapsed the sizer below the scroll position (inline min-height min ${off.mhMin}px, scrollTop ${off.st0}) — nothing to pin against; re-measure SC-198 (SC-459)`);
-			t.expect(off.pinAtCollapse === true, `adoption off: data-dse-scroll-pin was not on the scroller when the sizer collapsed to ${off.mhMin}px (pin frames ${off.pinFrames}, scrollTop min ${off.stMin} of start ${off.st0})`);
-			t.expect(off.stMin === off.st0 && off.stMax === off.st0, `adoption off: scrollTop moved: start ${off.st0} min ${off.stMin} max ${off.stMax} (sizer inline min-height fell to ${off.mhMin}px, pin present ${off.pinAtCollapse})`);
-			t.expect(off.released, `adoption off: the pin was never seen released within ${off.ms}ms (pin frames ${off.pinFrames}) — the release cannot be checked`);
-			t.expect(off.mhAtRelease >= off.st0, `adoption off: the sizer's inline min-height was ${off.mhAtRelease}px when the pin was released, below scrollTop ${off.st0} — the release would clamp`);
 			return `adoption on: scrollTop held at ${on.st0} over ${on.frames} frames; adoption off: tracker rebuilt, sizer min-height fell to ${off.mhMin}px under the pin and was ${off.mhAtRelease}px at its release, scrollTop held at ${off.st0} over ${off.frames} frames (${off.ms}ms)`;
 		},
 	},
@@ -8899,11 +8927,12 @@ const SCENARIOS = [
 					['(j) list item, heading embed, Reading view', 'lih', 'rv', 'safe'],
 				]) {
 					try {
-						const r = await gs77Trial(t, { SRC: `Lifecycle/gs77-${kind}-src.md`, HOST: `Lifecycle/gs77-${kind}-host.md`, mode, plus: true });
-						const upperUntouched = r.names[0] === 'Twin';
-						const ok = want === 'lower' ? J(r.afterOpen) === J([6, 6]) && J(r.values) === J([6, 6]) && J(r.names) === J(['Twin', 'Edited']) && r.notices.length === 0 : upperUntouched;
-						if (!ok) problems.push(`${label}: before ${J(r.before)}, with the form open ${J(r.afterOpen)}, after Save values ${J(r.values)} names ${J(r.names)} (${want === 'lower' ? 'the LOWER counter must be the edited one' : 'the UPPER counter must stay Twin'}), notices ${J(r.notices)}`);
-						else outcomes.push(`${label}: + on the lower counter and the pencil: Save ${upperUntouched && J(r.names) === J(['Twin', 'Edited']) ? 'wrote the lower counter' : 'wrote nothing'} (names ${J(r.names)}, values ${J(r.values)}), the upper untouched, notices ${J(r.notices.length)}`);
+						await gs77Trial(t, { SRC: `Lifecycle/gs77-${kind}-src.md`, HOST: `Lifecycle/gs77-${kind}-host.md`, mode, plus: true }, (r) => {
+							const upperUntouched = r.names[0] === 'Twin';
+							const ok = want === 'lower' ? J(r.afterOpen) === J([6, 6]) && J(r.values) === J([6, 6]) && J(r.names) === J(['Twin', 'Edited']) && r.notices.length === 0 : upperUntouched;
+							if (!ok) problems.push(`${label}: before ${J(r.before)}, with the form open ${J(r.afterOpen)}, after Save values ${J(r.values)} names ${J(r.names)} (${want === 'lower' ? 'the LOWER counter must be the edited one' : 'the UPPER counter must stay Twin'}), notices ${J(r.notices)}`);
+							else outcomes.push(`${label}: + on the lower counter and the pencil: Save ${upperUntouched && J(r.names) === J(['Twin', 'Edited']) ? 'wrote the lower counter' : 'wrote nothing'} (names ${J(r.names)}, values ${J(r.values)}), the upper untouched, notices ${J(r.notices.length)}`);
+						});
 					} catch (e) {
 						problems.push(`${label}: ${e.message}`);
 					}
@@ -8939,44 +8968,47 @@ const SCENARIOS = [
 			await t.ev(`${prefs}.set('authoringControls', true)`);
 			try {
 				for (const mode of ['rv', 'lp']) {
-					const r = await gs83FormTrial(t, mode);
 					const label = `form ${mode}`;
 					const bad = t.cellProblems();
-					if (r.error) bad.push(`error: ${r.error}`);
-					else {
-						if (!(r.opened.popover && r.opened.modal)) bad.push(`not open together after the pencil ${J(r.opened)}`);
-						if (!(r.afterRawClick.popover && r.afterRawClick.modal)) bad.push(`a real click in the raw box closed ${J(r.afterRawClick)} (preview and form must both stay)`);
-						else if (!r.typedKept) bad.push('the typed text did not survive the clicks');
-						if (r.afterSave) {
-							if (!r.saved) bad.push('a real click on Save did not put the edit in the note');
-							if (r.notices.length) bad.push(`Notice(s) after Save ${J(r.notices)}`);
-							if (!(r.afterSave.popover && !r.afterSave.modal)) bad.push(`after Save the form must be closed and the preview shown ${J(r.afterSave)}`);
-							if (!(r.afterEscape.popover && !r.afterEscape.modal)) bad.push(`Escape must close the form and leave the preview ${J(r.afterEscape)}`);
-							if (!(r.afterCancel.popover && !r.afterCancel.modal)) bad.push(`Cancel must close the form and leave the preview ${J(r.afterCancel)}`);
-							if (r.afterOutside.popover) bad.push('a real click outside did not close the preview');
+					const r = await gs83FormTrial(t, mode, (r) => {
+						if (r.error) bad.push(`error: ${r.error}`);
+						else {
+							if (!(r.opened.popover && r.opened.modal)) bad.push(`not open together after the pencil ${J(r.opened)}`);
+							if (!(r.afterRawClick.popover && r.afterRawClick.modal)) bad.push(`a real click in the raw box closed ${J(r.afterRawClick)} (preview and form must both stay)`);
+							else if (!r.typedKept) bad.push('the typed text did not survive the clicks');
+							if (r.afterSave) {
+								if (!r.saved) bad.push('a real click on Save did not put the edit in the note');
+								if (r.notices.length) bad.push(`Notice(s) after Save ${J(r.notices)}`);
+								if (!(r.afterSave.popover && !r.afterSave.modal)) bad.push(`after Save the form must be closed and the preview shown ${J(r.afterSave)}`);
+								if (!(r.afterEscape.popover && !r.afterEscape.modal)) bad.push(`Escape must close the form and leave the preview ${J(r.afterEscape)}`);
+								if (!(r.afterCancel.popover && !r.afterCancel.modal)) bad.push(`Cancel must close the form and leave the preview ${J(r.afterCancel)}`);
+								if (r.afterOutside.popover) bad.push('a real click outside did not close the preview');
+							}
 						}
-					}
+					});
 					if (bad.length) problems.push(`${label}: ${bad.join('; ')}`);
 					else outcomes.push(`${label} (${r.hover}): ${r.redraw}, press+release in the raw box left preview and form open, typed text kept, Save landed (no Notice, preview shown), Escape closed a new form and Cancel another (preview shown both times), a click outside closed the preview`);
 				}
 				for (const mode of ['rv', 'lp']) {
-					const pane = await gs83PaneTrial(t, mode);
-					if (pane.error) problems.push(`form pane ${mode}: error: ${pane.error}`);
-					else if (!pane.opened.modal || pane.afterEscape.modal) problems.push(`form pane ${mode}: the press must open the form and Escape close it ${J(pane)}`);
-					else outcomes.push(`form pane ${mode}: ${pane.redraw}, the press opened the form, Escape closed it`);
+					await gs83PaneTrial(t, mode, (pane) => {
+						if (pane.error) problems.push(`form pane ${mode}: error: ${pane.error}`);
+						else if (!pane.opened.modal || pane.afterEscape.modal) problems.push(`form pane ${mode}: the press must open the form and Escape close it ${J(pane)}`);
+						else outcomes.push(`form pane ${mode}: ${pane.redraw}, the press opened the form, Escape closed it`);
+					});
 				}
 				for (const [mode, kind] of [['rv', 'stamina'], ['lp', 'stamina'], ['rv', 'stamtext'], ['rv', 'conditions'], ['lp', 'conditions']]) {
-					const r = await gs83ModalTrial(t, mode, kind);
 					const label = `${kind} modal ${mode}`;
 					const bad = t.cellProblems();
-					if (r.error) bad.push(`error: ${r.error}`);
-					else {
-						if (!(r.opened.popover && r.opened.modal)) bad.push(`not open together ${J(r.opened)}`);
-						if (kind !== 'stamtext' && !(r.afterTitleClick.popover && r.afterTitleClick.modal)) bad.push(`a real click on the title closed ${J(r.afterTitleClick)}`);
-						else if (kind === 'conditions' && !(r.afterAdd.popover && r.afterAdd.modal)) bad.push(`a real click on "Add condition" closed ${J(r.afterAdd)}`);
-						else if (kind === 'stamina' && !(r.afterConfirm.popover && r.afterConfirm.modals === 1 && /Gain/.test(r.healStaged))) bad.push(`free-heal Confirm must close only the confirmation and keep the Stamina modal with its staged heal ${J(r.afterConfirm)} footer ${J(r.healStaged)}`);
-						if (r.afterEscape && !(r.afterEscape.popover && !r.afterEscape.modal)) bad.push(`Escape must close the modal and leave the preview ${J(r.afterEscape)}`);
-					}
+					const r = await gs83ModalTrial(t, mode, kind, (r) => {
+						if (r.error) bad.push(`error: ${r.error}`);
+						else {
+							if (!(r.opened.popover && r.opened.modal)) bad.push(`not open together ${J(r.opened)}`);
+							if (kind !== 'stamtext' && !(r.afterTitleClick.popover && r.afterTitleClick.modal)) bad.push(`a real click on the title closed ${J(r.afterTitleClick)}`);
+							else if (kind === 'conditions' && !(r.afterAdd.popover && r.afterAdd.modal)) bad.push(`a real click on "Add condition" closed ${J(r.afterAdd)}`);
+							else if (kind === 'stamina' && !(r.afterConfirm.popover && r.afterConfirm.modals === 1 && /Gain/.test(r.healStaged))) bad.push(`free-heal Confirm must close only the confirmation and keep the Stamina modal with its staged heal ${J(r.afterConfirm)} footer ${J(r.healStaged)}`);
+							if (r.afterEscape && !(r.afterEscape.popover && !r.afterEscape.modal)) bad.push(`Escape must close the modal and leave the preview ${J(r.afterEscape)}`);
+						}
+					});
 					if (bad.length) problems.push(`${label}: ${bad.join('; ')}`);
 					else if (kind === 'stamtext') outcomes.push(`${label} (${r.hover}): opened by a real press on the bar's number text (${r.hit}), Escape 450 ms later closed the modal (preview shown)`);
 					else outcomes.push(`${label} (${r.hover}): a real click on the title ${kind === 'conditions' ? 'and on "Add condition"' : 'and free-heal Confirm'} left preview and modal open, Escape closed the modal (preview shown)`);
@@ -9010,24 +9042,25 @@ const SCENARIOS = [
 			await t.ev(`${prefs}.set('authoringControls', true)`);
 			try {
 				for (const [mode, opener] of [['rv', 'stam-enter'], ['lp', 'stam-enter'], ['rv', 'stam-space'], ['rv', 'mont-enter']]) {
-					const r = await gs87Trial(t, mode, opener);
 					const label = `${opener} ${mode}`;
 					const isMont = opener.startsWith('mont');
 					const bad = t.cellProblems();
-					if (r.error) bad.push(`error: ${r.error}`);
-					else if (!(r.at1500.popover && r.at1500.modal)) bad.push(`1.5 s after the key the preview and the ${isMont ? 'sheet' : 'modal'} must both be open ${J(r.at1500)}`);
-					else if (!(r.afterTitleClick.popover && r.afterTitleClick.modal)) bad.push(`a real click on the title closed ${J(r.afterTitleClick)}`);
-					else {
-						if (!isMont) {
-							if (!r.saved) bad.push('Healing 3 + a real click on Apply did not put current_stamina: 18 in the note');
-							if (r.notices.length) bad.push(`Notice(s) after Apply ${J(r.notices)}`);
-							if (!(r.afterApply.popover && !r.afterApply.modal)) bad.push(`after Apply the modal must be closed and the preview shown ${J(r.afterApply)}`);
-							if (!(r.reopened.popover && r.reopened.modal)) bad.push(`the same key must reopen the modal and keep it open 450 ms later ${J(r.reopened)}`);
+					const r = await gs87Trial(t, mode, opener, (r) => {
+						if (r.error) bad.push(`error: ${r.error}`);
+						else if (!(r.at1500.popover && r.at1500.modal)) bad.push(`1.5 s after the key the preview and the ${isMont ? 'sheet' : 'modal'} must both be open ${J(r.at1500)}`);
+						else if (!(r.afterTitleClick.popover && r.afterTitleClick.modal)) bad.push(`a real click on the title closed ${J(r.afterTitleClick)}`);
+						else {
+							if (!isMont) {
+								if (!r.saved) bad.push('Healing 3 + a real click on Apply did not put current_stamina: 18 in the note');
+								if (r.notices.length) bad.push(`Notice(s) after Apply ${J(r.notices)}`);
+								if (!(r.afterApply.popover && !r.afterApply.modal)) bad.push(`after Apply the modal must be closed and the preview shown ${J(r.afterApply)}`);
+								if (!(r.reopened.popover && r.reopened.modal)) bad.push(`the same key must reopen the modal and keep it open 450 ms later ${J(r.reopened)}`);
+							}
+							if (!(r.afterEscape.popover && !r.afterEscape.modal)) bad.push(`Escape must close the ${isMont ? 'sheet' : 'modal'} and leave the preview ${J(r.afterEscape)}`);
+							if (!r.afterRest.popover) bad.push('with the pointer away for 1.2 s the preview closed');
+							if (r.afterOutside.popover) bad.push('a real click outside did not close the preview');
 						}
-						if (!(r.afterEscape.popover && !r.afterEscape.modal)) bad.push(`Escape must close the ${isMont ? 'sheet' : 'modal'} and leave the preview ${J(r.afterEscape)}`);
-						if (!r.afterRest.popover) bad.push('with the pointer away for 1.2 s the preview closed');
-						if (r.afterOutside.popover) bad.push('a real click outside did not close the preview');
-					}
+					});
 					if (bad.length) problems.push(`${label}: ${bad.join('; ')}`);
 					else outcomes.push(`${label} (${r.hover}): the key opened the ${isMont ? 'sheet' : 'modal'} and 1.5 s later preview and ${isMont ? 'sheet' : 'modal'} were both open, a real click on the title kept both, ${isMont ? 'Escape closed the sheet' : 'Healing 3 + Apply wrote current_stamina: 18 (no Notice), a reopen by the same key and Escape 450 ms later closed only the modal'} (preview shown), the preview stayed with the pointer away, a click outside closed it`);
 				}
@@ -9066,47 +9099,50 @@ const SCENARIOS = [
 					const label = `${target} ${mode}`;
 					const gaps = []; // gapEnd of each attempt the host was too slow to prove anything with
 					for (;;) {
-						const r = await gs91Trial(t, mode, target);
-						const bad = []; // plain on purpose (#324): read back, and the trial may be re-run; the scenario's list takes the picture
-						if (r.error) bad.push(`error: ${r.error}`);
-						else {
-							if (r.gap === null || (target !== 'dblq' && (r.gapEnd === null || r.gapEnd >= 140))) bad.push(`the second click came ${r.gapEnd} ms after the opening click's dispatch ended (${r.gap} ms after it started): it must come inside the helper's 150 ms or the trial proves nothing (a loaded host?)`); // the queued double-click is red on the base at any gap: its second mousedown clears the helper's timer
-							if (!r.at700.popover) bad.push(`700 ms after the second press the preview was gone (second click ${r.gap} ms after the opening click${target !== 'dblq' ? `, ${r.gapEnd} ms after its dispatch ended` : ''}) ${J(r.at700)}`);
+						let rerun = false;
+						await gs91Trial(t, mode, target, (r) => {
+							const bad = []; // plain on purpose (#324): read back, and the trial may be re-run; the scenario's list takes the picture
+							if (r.error) bad.push(`error: ${r.error}`);
 							else {
-								if (r.at700.editor) bad.push(`the preview turned into a source editor ${J(r.at700)}`);
-								if (target !== 'dblq' && !r.at700.modal) bad.push(`700 ms after the second press the modal was gone ${J(r.at700)}`);
-								if ((target === 'title' || target === 'reopen') && !(r.afterEscape.popover && !r.afterEscape.modal)) bad.push(`Escape must close only the modal ${J(r.afterEscape)}`);
-								if (target === 'reopen') {
-									if (!(r.firstOpen.popover && r.firstOpen.modal)) bad.push(`the first open must leave the preview and the modal open ${J(r.firstOpen)}`);
-									if (!(r.afterFirstClose.popover && !r.afterFirstClose.modal)) bad.push(`Escape after the first open must close only the modal ${J(r.afterFirstClose)}`);
-									if (!r.afterFirstClose.editing) bad.push(`the preview must be focused (.is-editing) before the second open, or this trial does not test a re-open ${J(r.afterFirstClose)}`);
-									if (r.at700.focusInPreview) bad.push(`the keyboard focus moved into the preview behind the open modal ${J(r.at700)}`);
+								if (r.gap === null || (target !== 'dblq' && (r.gapEnd === null || r.gapEnd >= 140))) bad.push(`the second click came ${r.gapEnd} ms after the opening click's dispatch ended (${r.gap} ms after it started): it must come inside the helper's 150 ms or the trial proves nothing (a loaded host?)`); // the queued double-click is red on the base at any gap: its second mousedown clears the helper's timer
+								if (!r.at700.popover) bad.push(`700 ms after the second press the preview was gone (second click ${r.gap} ms after the opening click${target !== 'dblq' ? `, ${r.gapEnd} ms after its dispatch ended` : ''}) ${J(r.at700)}`);
+								else {
+									if (r.at700.editor) bad.push(`the preview turned into a source editor ${J(r.at700)}`);
+									if (target !== 'dblq' && !r.at700.modal) bad.push(`700 ms after the second press the modal was gone ${J(r.at700)}`);
+									if ((target === 'title' || target === 'reopen') && !(r.afterEscape.popover && !r.afterEscape.modal)) bad.push(`Escape must close only the modal ${J(r.afterEscape)}`);
+									if (target === 'reopen') {
+										if (!(r.firstOpen.popover && r.firstOpen.modal)) bad.push(`the first open must leave the preview and the modal open ${J(r.firstOpen)}`);
+										if (!(r.afterFirstClose.popover && !r.afterFirstClose.modal)) bad.push(`Escape after the first open must close only the modal ${J(r.afterFirstClose)}`);
+										if (!r.afterFirstClose.editing) bad.push(`the preview must be focused (.is-editing) before the second open, or this trial does not test a re-open ${J(r.afterFirstClose)}`);
+										if (r.at700.focusInPreview) bad.push(`the keyboard focus moved into the preview behind the open modal ${J(r.at700)}`);
+									}
+									if (target === 'dblq' && r.at700.modal) bad.push(`the backdrop press of the double-click should have closed the modal ${J(r.at700)}`);
+									if (target === 'apply') {
+										if (!r.saved) bad.push('Healing 3 + a real click on Apply did not put current_stamina: 18 in the note');
+										if (r.notices.length) bad.push(`Notice(s) after Apply ${J(r.notices)}`);
+										if (!(r.afterApply.popover && !r.afterApply.modal)) bad.push(`after Apply the modal must be closed and the preview shown ${J(r.afterApply)}`);
+									}
+									if (!r.afterRest?.popover) bad.push('with the pointer away for 1.2 s the preview closed');
+									if (r.afterOutside?.popover) bad.push('a real click outside did not close the preview');
 								}
-								if (target === 'dblq' && r.at700.modal) bad.push(`the backdrop press of the double-click should have closed the modal ${J(r.at700)}`);
-								if (target === 'apply') {
-									if (!r.saved) bad.push('Healing 3 + a real click on Apply did not put current_stamina: 18 in the note');
-									if (r.notices.length) bad.push(`Notice(s) after Apply ${J(r.notices)}`);
-									if (!(r.afterApply.popover && !r.afterApply.modal)) bad.push(`after Apply the modal must be closed and the preview shown ${J(r.afterApply)}`);
-								}
-								if (!r.afterRest?.popover) bad.push('with the pointer away for 1.2 s the preview closed');
-								if (r.afterOutside?.popover) bad.push('a real click outside did not close the preview');
 							}
-						}
-						// a trial whose ONLY problem is the inconclusive-gap gate (the host was too slow to prove anything) is re-run, from fresh state (gs91Trial rewrites both fixtures, reopens the host and redoes the hover), up to twice;
-						// a product failure (preview or modal gone, editor, focus) is never re-run: the gate message is pushed first, so one message means it was the only one
-						if (!r.error && target !== 'dblq' && r.gap !== null && r.gapEnd !== null && r.gapEnd >= 140 && bad.length === 1 && gaps.length < 2) {
-							gaps.push(r.gapEnd);
-							continue;
-						}
-						const retried = gaps.length ? ` (re-run ${gaps.length}x, the host was too slow to prove anything: ${gaps.join(', ')} ms from the end of the opening dispatch)` : '';
-						if (bad.length) problems.push(`${label}${retried}: ${bad.join('; ')}`);
-						else
-							outcomes.push(
-								`${label}${retried} (${r.hover}; press on ${r.hit}, second press ${r.gap} ms later${target !== 'dblq' ? ` (${r.gapEnd} ms after the opening click's dispatch ended)` : ''}${r.p2Hit ? ` on ${r.p2Hit}` : ''}): the preview stayed, no source editor` +
-									(target === 'title' ? ', the modal stayed, Escape closed only the modal' : target === 'reopen' ? ', opened a second time from the focused preview (open, Escape, open again) the modal stayed, the focus stayed out of the preview, Escape closed only the modal' : target === 'apply' ? ', Healing 3 + Apply wrote current_stamina: 18 (no Notice)' : ', the backdrop press closed the modal and left the preview') +
-									', the preview stayed with the pointer away, a click outside closed it',
-							);
-						break;
+							// a trial whose ONLY problem is the inconclusive-gap gate (the host was too slow to prove anything) is re-run, from fresh state (gs91Trial rewrites both fixtures, reopens the host and redoes the hover), up to twice;
+							// a product failure (preview or modal gone, editor, focus) is never re-run: the gate message is pushed first, so one message means it was the only one
+							if (!r.error && target !== 'dblq' && r.gap !== null && r.gapEnd !== null && r.gapEnd >= 140 && bad.length === 1 && gaps.length < 2) {
+								gaps.push(r.gapEnd);
+								rerun = true;
+								return;
+							}
+							const retried = gaps.length ? ` (re-run ${gaps.length}x, the host was too slow to prove anything: ${gaps.join(', ')} ms from the end of the opening dispatch)` : '';
+							if (bad.length) problems.push(`${label}${retried}: ${bad.join('; ')}`);
+							else
+								outcomes.push(
+									`${label}${retried} (${r.hover}; press on ${r.hit}, second press ${r.gap} ms later${target !== 'dblq' ? ` (${r.gapEnd} ms after the opening click's dispatch ended)` : ''}${r.p2Hit ? ` on ${r.p2Hit}` : ''}): the preview stayed, no source editor` +
+										(target === 'title' ? ', the modal stayed, Escape closed only the modal' : target === 'reopen' ? ', opened a second time from the focused preview (open, Escape, open again) the modal stayed, the focus stayed out of the preview, Escape closed only the modal' : target === 'apply' ? ', Healing 3 + Apply wrote current_stamina: 18 (no Notice)' : ', the backdrop press closed the modal and left the preview') +
+										', the preview stayed with the pointer away, a click outside closed it',
+								);
+						});
+						if (!rerun) break;
 					}
 				}
 			} finally {
@@ -9154,18 +9190,19 @@ const SCENARIOS = [
 					['(j) heading hover, the identical section moved above it from outside (the metadata cache lags), scripted + in the same task', { id: 'j', mode: 'rv', how: 'edit-script', swap: true }, { refused: true }],
 					['(k) hover [[#Tracker]], then [[#Other]] while the first preview is open, real + in the second preview, Reading view', { id: 'k', mode: 'rv', how: 'x-then-y' }, { after: [5, 6] }],
 				]) {
-					const r = await gs92Trial(t, spec);
 					const bad = t.cellProblems();
-					if (r.error) bad.push(`error: ${r.error}`);
-					else if (r.how === 'edit-script' && r.clicked !== true) bad.push(`the scripted click found no + button (the preview was redrawn first): ${J(r.clicked)}`);
-					else if (want.refused) {
-						const wantNote = r.edited;
-						if (r.note !== wantNote) bad.push(`the note is not what the outside edit left (a + was written into a counter, values ${J(r.after)})`);
-						if (!(r.notices.length === 1 && r.notices[0] === dropped(spec.id))) bad.push(`expected the one Notice ${J(dropped(spec.id))}, got ${J(r.notices)}`);
-					} else {
-						if (J(r.after) !== J(want.after)) bad.push(`values ${J(r.after)}, want ${J(want.after)} (before ${J(r.before)})`);
-						if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
-					}
+					const r = await gs92Trial(t, spec, (r) => {
+						if (r.error) bad.push(`error: ${r.error}`);
+						else if (r.how === 'edit-script' && r.clicked !== true) bad.push(`the scripted click found no + button (the preview was redrawn first): ${J(r.clicked)}`);
+						else if (want.refused) {
+							const wantNote = r.edited;
+							if (r.note !== wantNote) bad.push(`the note is not what the outside edit left (a + was written into a counter, values ${J(r.after)})`);
+							if (!(r.notices.length === 1 && r.notices[0] === dropped(spec.id))) bad.push(`expected the one Notice ${J(dropped(spec.id))}, got ${J(r.notices)}`);
+						} else {
+							if (J(r.after) !== J(want.after)) bad.push(`values ${J(r.after)}, want ${J(want.after)} (before ${J(r.before)})`);
+							if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+						}
+					});
 					if (bad.length) problems.push(`${label} (${r.hover}): ${bad.join('; ')}`);
 					else outcomes.push(`${label} (${r.hover}): ${want.refused ? 'nothing written, one Notice' : `values ${J(r.after)}, no Notice`}`);
 				}
@@ -9208,23 +9245,24 @@ const SCENARIOS = [
 			await t.ev(`${prefs}.set('authoringControls', true)`);
 			try {
 				for (const c of cells) {
-					const r = await gs96Cell(t, c);
 					const bad = t.cellProblems();
-					if (r.error) bad.push(`error: ${r.error}`);
-					else if (!r.open || r.open.clicked !== true) bad.push(`the pencil was not found after the outside edit (the card was redrawn first): ${J(r.open)}`);
-					else if (!r.open.opened) bad.push('the form did not open');
-					else if (r.wrote === 'TWIN') bad.push(`Save wrote the TWIN (values ${J(r.values)}, Notices ${J(r.notices)})`);
-					else if (c.pane) {
-						if (!r.open.staleAtOpen) bad.push('the part was not the stale one at open (the shape is not reached)');
-						if (!r.formOpenBeforeSave) bad.push('the form closed before Save (the second pane did not keep it open)');
-						if (r.note !== r.edited) bad.push(`the note is not what the outside edit left (values ${J(r.values)})`);
-						if (!(r.notices.length === 1 && r.notices[0] === dropped(c.id))) bad.push(`expected the one Notice ${J(dropped(c.id))}, got ${J(r.notices)}`);
-						if (!r.formOpenAfterSave) bad.push('the form closed after the refused Save (it must stay open)');
-						if (!r.values.includes(9)) bad.push(`the outside edit is gone (values ${J(r.values)})`);
-					} else {
-						if (r.note !== r.edited) bad.push(`the note is not what the outside edit left (values ${J(r.values)})`);
-						if (r.formOpenBeforeSave) bad.push('the control form stayed open (the card unloading should have closed it)');
-					}
+					const r = await gs96Cell(t, c, (r) => {
+						if (r.error) bad.push(`error: ${r.error}`);
+						else if (!r.open || r.open.clicked !== true) bad.push(`the pencil was not found after the outside edit (the card was redrawn first): ${J(r.open)}`);
+						else if (!r.open.opened) bad.push('the form did not open');
+						else if (r.wrote === 'TWIN') bad.push(`Save wrote the TWIN (values ${J(r.values)}, Notices ${J(r.notices)})`);
+						else if (c.pane) {
+							if (!r.open.staleAtOpen) bad.push('the part was not the stale one at open (the shape is not reached)');
+							if (!r.formOpenBeforeSave) bad.push('the form closed before Save (the second pane did not keep it open)');
+							if (r.note !== r.edited) bad.push(`the note is not what the outside edit left (values ${J(r.values)})`);
+							if (!(r.notices.length === 1 && r.notices[0] === dropped(c.id))) bad.push(`expected the one Notice ${J(dropped(c.id))}, got ${J(r.notices)}`);
+							if (!r.formOpenAfterSave) bad.push('the form closed after the refused Save (it must stay open)');
+							if (!r.values.includes(9)) bad.push(`the outside edit is gone (values ${J(r.values)})`);
+						} else {
+							if (r.note !== r.edited) bad.push(`the note is not what the outside edit left (values ${J(r.values)})`);
+							if (r.formOpenBeforeSave) bad.push('the control form stayed open (the card unloading should have closed it)');
+						}
+					});
 					if (r.modalsLeft) bad.push(`${r.modalsLeft} modal(s) left open`);
 					if (bad.length) problems.push(`${c.label}: ${bad.join('; ')}`);
 					else outcomes.push(`${c.label}: ${c.pane ? 'form kept open, Save wrote nothing, one Notice, outside edit kept' : 'form closed with its card, nothing written'}`);
@@ -9314,22 +9352,23 @@ const SCENARIOS = [
 			await t.ev(`${prefs}.set('authoringControls', true)`);
 			try {
 				for (const c of cells) {
-					const r = await gs99Cell(t, c);
 					const bad = t.cellProblems();
-					if (r.error) bad.push(`error: ${r.error}`);
-					else if (c.how === 'control') {
-						if (J(r.values) !== J([6, 5])) bad.push(`values ${J(r.values)}, want [6,5] (before ${J(r.before)})`);
-						if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
-					} else {
-						if (r.how === 'card' && !(r.run && r.run.clicked === true)) bad.push(`the scripted click did not reach the OLD card's + (${J(r.run)}): the shape was not reached`);
-						if (r.how === 'form-after' && !(r.run && r.run.clicked === true)) bad.push(`the pencil of the OLD card was not pressed (${J(r.run)}): the shape was not reached`);
-						if (r.how.startsWith('form')) {
-							if (!r.formOpenBeforeSave) bad.push('the form was not open before Save (the shape was not reached)');
-							if (!r.formOpenAfterSave) bad.push('the form closed after the refused Save (it must stay open)');
+					const r = await gs99Cell(t, c, (r) => {
+						if (r.error) bad.push(`error: ${r.error}`);
+						else if (c.how === 'control') {
+							if (J(r.values) !== J([6, 5])) bad.push(`values ${J(r.values)}, want [6,5] (before ${J(r.before)})`);
+							if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+						} else {
+							if (r.how === 'card' && !(r.run && r.run.clicked === true)) bad.push(`the scripted click did not reach the OLD card's + (${J(r.run)}): the shape was not reached`);
+							if (r.how === 'form-after' && !(r.run && r.run.clicked === true)) bad.push(`the pencil of the OLD card was not pressed (${J(r.run)}): the shape was not reached`);
+							if (r.how.startsWith('form')) {
+								if (!r.formOpenBeforeSave) bad.push('the form was not open before Save (the shape was not reached)');
+								if (!r.formOpenAfterSave) bad.push('the form closed after the refused Save (it must stay open)');
+							}
+							if (r.note !== r.edited) bad.push(`the note is not what the outside edit left: a counter was written (values ${J(r.values)}, names ${J(r.names)}, before ${J(r.before)})`);
+							if (!(r.notices.length === 1 && r.notices[0] === dropped(c.id))) bad.push(`expected the one Notice ${J(dropped(c.id))}, got ${J(r.notices)}`);
 						}
-						if (r.note !== r.edited) bad.push(`the note is not what the outside edit left: a counter was written (values ${J(r.values)}, names ${J(r.names)}, before ${J(r.before)})`);
-						if (!(r.notices.length === 1 && r.notices[0] === dropped(c.id))) bad.push(`expected the one Notice ${J(dropped(c.id))}, got ${J(r.notices)}`);
-					}
+					});
 					if (r.modalsLeft) bad.push(`${r.modalsLeft} modal(s) left open`);
 					if (bad.length) problems.push(`${c.label}${r.hover ? ` (${r.hover})` : ''}: ${bad.join('; ')}`);
 					else outcomes.push(`${c.label}: ${c.how === 'control' ? `values ${J(r.values)}, no Notice` : 'nothing written, one Notice, the outside edit kept'}`);
@@ -9688,19 +9727,20 @@ const SCENARIOS = [
 			await t.ev(`${prefs}.set('authoringControls', true)`);
 			try {
 				for (const [id, , , kind, mode, how, edit, want] of GS115_CELLS) {
-					const r = await gs115Cell(t, { id, kind, mode, how, edit });
 					const label = `(${id}) ${kind} ${mode} ${how} ${edit}`;
 					const bad = t.cellProblems();
-					if (r.error) bad.push(`error: ${r.error}`);
-					else if (!(r.run && r.run.clicked === true)) bad.push(`the OLD card was not clicked (${J(r.run)}): the shape was not reached`);
-					else if (want === 'refused') {
-						if (how === 'form' && !r.formOpenBeforeSave) bad.push('the form was not open before Save (the shape was not reached)');
-						if (r.note !== r.edited) bad.push(`a counter was written (values ${J(r.values)}, names ${J(r.names)})`);
-						if (!(r.notices.length === 1 && r.notices[0] === dropped(id))) bad.push(`expected the one Notice ${J(dropped(id))}, got ${J(r.notices)}`);
-					} else {
-						if (J(r.values) !== J(want.values)) bad.push(`values ${J(r.values)}, want ${J(want.values)}`);
-						if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
-					}
+					const r = await gs115Cell(t, { id, kind, mode, how, edit }, (r) => {
+						if (r.error) bad.push(`error: ${r.error}`);
+						else if (!(r.run && r.run.clicked === true)) bad.push(`the OLD card was not clicked (${J(r.run)}): the shape was not reached`);
+						else if (want === 'refused') {
+							if (how === 'form' && !r.formOpenBeforeSave) bad.push('the form was not open before Save (the shape was not reached)');
+							if (r.note !== r.edited) bad.push(`a counter was written (values ${J(r.values)}, names ${J(r.names)})`);
+							if (!(r.notices.length === 1 && r.notices[0] === dropped(id))) bad.push(`expected the one Notice ${J(dropped(id))}, got ${J(r.notices)}`);
+						} else {
+							if (J(r.values) !== J(want.values)) bad.push(`values ${J(r.values)}, want ${J(want.values)}`);
+							if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+						}
+					});
 					if (r.modalsLeft) bad.push(`${r.modalsLeft} modal(s) left open`);
 					// every failing cell names its click time (the "not clicked" line above already carries the record)
 					if (bad.length && r.run && (r.error || r.run.clicked === true)) bad.push(`run ${J(r.run)}`);
@@ -9736,17 +9776,18 @@ const SCENARIOS = [
 			await t.ev(`(() => { if (!document.getElementById('lc-gs340-notice')) { const st = document.createElement('style'); st.id = 'lc-gs340-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
 			try {
 				for (const [id, kind, mode, steps, want] of GS340_CELLS) {
-					const r = await gs340Cell(t, { id, kind, mode, steps });
 					const label = `(${id}) ${kind} ${mode} ${steps.join(',')}`;
 					const bad = t.cellProblems();
-					if (r.error) bad.push(`error: ${r.error}`);
-					else {
-						if (steps[0] === 'outside' && r.outside !== true) bad.push('the outside edit was never parsed (the shape was not reached)');
-						if (r.kept !== true) bad.push('the other card was redrawn (the shape was not reached)');
-						if (J(r.values) !== J(want)) bad.push(`note values ${J(r.values)}, want ${J(want)}`);
-						if (J(r.shown) !== J(r.values)) bad.push(`the cards show ${J(r.shown)}, the note ${J(r.values)}`);
-						if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
-					}
+					const r = await gs340Cell(t, { id, kind, mode, steps }, (r) => {
+						if (r.error) bad.push(`error: ${r.error}`);
+						else {
+							if (steps[0] === 'outside' && r.outside !== true) bad.push('the outside edit was never parsed (the shape was not reached)');
+							if (r.kept !== true) bad.push('the other card was redrawn (the shape was not reached)');
+							if (J(r.values) !== J(want)) bad.push(`note values ${J(r.values)}, want ${J(want)}`);
+							if (J(r.shown) !== J(r.values)) bad.push(`the cards show ${J(r.shown)}, the note ${J(r.values)}`);
+							if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+						}
+					});
 					if (bad.length) problems.push(`${label}: ${bad.join('; ')} [card kept: ${r.kept}]`);
 					else outcomes.push(`${label}: values ${J(r.values)}, cards show the same, no Notice, card kept: ${r.kept}`);
 				}
@@ -9832,19 +9873,22 @@ const SCENARIOS = [
 				// two panes on one tracker: the button under the pointer is now another creature's, and must not be clicked
 				for (const mode of ['rv', 'lp']) {
 					const label = `${mode} two panes, Remove condition on Ogre #1 while the other pane selects Ogre #2`;
-					let r;
+					const bad = t.cellProblems();
+					const judge = (r) => {
+						if (!r.removed) bad.push('the pressed node never left the page during the press (the redraw did not fall inside it: nothing was tested)');
+						if (r.before !== 'Ogre #1' || r.after !== 'Ogre #2' || !r.selected) bad.push(`the pane pressed showed ${J(r.before)} then ${J(r.after)}, selection saved: ${r.selected} (the shape was not reached)`);
+						if (J(r.grabbed) !== J([true, true])) bad.push(`Grabbed is left on [Ogre #1, Ogre #2] = ${J(r.grabbed)}, want both`);
+						if (r.clicks.length) bad.push(`${r.clicks.length} click(s) reached a card (${r.clicks.join(', ')}), want none`);
+						if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+					};
+					let rethrow = () => {};
 					try {
-						r = await gs342TwoPanes(t, mode);
+						await gs342TwoPanes(t, mode, (r) => (rethrow = judgeNow(judge, r)));
 					} catch (e) {
 						problems.push(`${label}: ${e instanceof Error ? e.message : String(e)}`);
 						continue;
 					}
-					const bad = t.cellProblems();
-					if (!r.removed) bad.push('the pressed node never left the page during the press (the redraw did not fall inside it: nothing was tested)');
-					if (r.before !== 'Ogre #1' || r.after !== 'Ogre #2' || !r.selected) bad.push(`the pane pressed showed ${J(r.before)} then ${J(r.after)}, selection saved: ${r.selected} (the shape was not reached)`);
-					if (J(r.grabbed) !== J([true, true])) bad.push(`Grabbed is left on [Ogre #1, Ogre #2] = ${J(r.grabbed)}, want both`);
-					if (r.clicks.length) bad.push(`${r.clicks.length} click(s) reached a card (${r.clicks.join(', ')}), want none`);
-					if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+					rethrow();
 					if (bad.length) problems.push(`${label}: ${bad.join('; ')}`);
 					else outcomes.push(`${label}: redrawn inside the press, both still Grabbed, no click`);
 				}

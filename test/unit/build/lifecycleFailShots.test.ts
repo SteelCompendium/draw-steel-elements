@@ -191,6 +191,29 @@ describe('GitHub #324: which pictures are kept and picked', () => {
 	});
 });
 
+describe('GitHub #324: judgeNow (a trial is judged before it cleans up)', () => {
+	it('runs the judging code at once, and holds its throw until the caller has cleaned up', () => {
+		expect(
+			run(`
+				const log = [];
+				const trial = (judge) => {
+					const rethrow = m.judgeNow(judge, { value: 5 });
+					log.push('cleanup');
+					rethrow();
+				};
+				trial((r) => log.push('judged ' + r.value));
+				try {
+					trial(() => { log.push('judged'); throw new TypeError('no such field'); });
+					log.push('no throw');
+				} catch (e) {
+					log.push(e.name + ' ' + e.message);
+				}
+				return log;
+			`),
+		).toEqual(['judged 5', 'cleanup', 'judged', 'cleanup', 'TypeError no such field']);
+	});
+});
+
 describe('GitHub #324: writeFailShots', () => {
 	const write = (pngs: string) =>
 		run(`
