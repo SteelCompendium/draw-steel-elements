@@ -442,7 +442,12 @@ block.
   (`class/…`, `monster/…` at top level).
 - **Layout consumed:** `en/unified/md-dse` (Browse aggregate). File path ≡
   `sccToFilePath(code)` (drop source segment, expand dots) — the SCC resolver's primary
-  lookup relies on this.
+  lookup relies on this. **One exception (#366):** Sync and the layout migration reuse an existing folder
+  that differs only in letter case (`Movement/` for `movement/`; the exact folder wins, else the first in
+  string order, under the same parent; empty folders count; the file name and the Destination folder are
+  taken as written). One rule, `resolveFolderCase` in `src/data/vaultPaths.ts`. Manifest keys stay the
+  release's paths, so a file is not always at `root/<key>`: resolve the key, do not join it. The migration
+  state's optional `landed` map records where a moved file really is until the next Sync.
 - **Sync:** manifest-driven (`compendium-manifest.json` in the plugin config folder);
   only manifest-tracked files are updated/trashed. See
   `.repo-docs/decisions/2026-07-01-data-unified-and-scc-resolution.md`.

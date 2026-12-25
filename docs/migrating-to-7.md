@@ -57,6 +57,13 @@ with Obsidian's own move operation, *Obsidian* updates the links in your
 notes, the same way it does when you drag a note into a different folder.
 The plugin never opens, parses, or edits a note you wrote.
 
+If you already have a folder whose name differs from a new one only in capital
+letters (say `Movement/`, where the new tree has `movement/`), the files are
+moved into the folder you have, and Sync keeps them up to date there. No second
+folder is made. If you later create a folder spelled exactly like the new one
+(`movement/`), Sync puts those pages there from then on, and the old copies are
+no longer updated.
+
 Obsidian does this without asking only when **Settings → Files and links →
 Automatically update internal links** is on. When it is off, Obsidian asks
 before it updates the links to each moved file that another note links to,

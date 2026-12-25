@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- [FIX] **A moved compendium page is updated by Sync even when your folder differs in capital letters** (#366).
+  Before: with a `Movement/` or `Negotiation/` folder left from an old compendium, the migration moved pages into it, then Sync added a second copy in `movement/` or `negotiation/`. Your links kept opening the old text.
+  Now: the migration and Sync both use the folder you have, so there is one copy of each page. A copy left behind by an earlier version is not changed: delete the old file and Sync again.
+
+- [FIX] **Sync no longer overwrites a note of yours at the new path of a page the migration did not move** (#366).
+  Before: if a page was not moved (the move failed, or you stopped the run) and you then wrote or renamed a note to its new path, the next Sync replaced your text with the compendium page.
+  Now: Sync leaves your note alone and reports it as skipped. This also holds for a migration you ran with 7.0.7 or earlier, as long as the page's old file is still in its old place and you have not pressed Sync since you wrote the note.
+
 - [FIX] **The menu panel above a card stays under the pointer after + or - in a Live Preview pane too** (#334).
   Before: while editing a note in Live Preview, if you pressed + or - and moved straight up onto the panel, it disappeared from under the pointer about half a second after the press, when the change was saved. A click on one of its buttons then went to the text behind.
   Now: the panel stays until you move the pointer off it, and its buttons work. In a popout window the panel also disappeared in Reading view and in a hover preview; it now stays there too.
