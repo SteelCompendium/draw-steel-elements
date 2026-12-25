@@ -48,6 +48,7 @@ async function card() {
 	const note = (): string => app.vault.getContent(path)!;
 	return {
 		root: ctx.el.firstElementChild as HTMLElement,
+		app,
 		path,
 		note,
 		/** Obsidian throws the block's section away (it was redrawn, or the note was closed). */
@@ -131,14 +132,24 @@ describe('GH #249: the options menu does not outlive its card', () => {
 		expect(menu.hidden).toBe(true);
 	});
 
-	test('[OM05] the note is closed with the menu open: the menu closes', async () => {
+	test('[OM05] a save still on its way to the note is not yet the one being redrawn: the menu closes', async () => {
+		const c = await card();
+		jest.spyOn(c.app.vault, 'process').mockImplementation(() => new Promise<string>(() => {})); // the write never lands
+		patience(c.root, 1).click();
+		await flush();
+		const menu = openMenu(c.root);
+		c.unload();
+		expect(menu.hidden).toBe(true);
+	});
+
+	test('[OM06] the note is closed with the menu open: the menu closes', async () => {
 		const c = await card();
 		const menu = openMenu(c.root);
 		c.unload();
 		expect(menu.hidden).toBe(true);
 	});
 
-	test('[OM06] a menu the user closed leaves nothing behind: unloading the card does not touch it again', async () => {
+	test('[OM07] a menu the user closed leaves nothing behind: unloading the card does not touch it again', async () => {
 		const c = await card();
 		const menu = openMenu(c.root);
 		menu.hide();
@@ -147,7 +158,7 @@ describe('GH #249: the options menu does not outlive its card', () => {
 		expect(hide).not.toHaveBeenCalled();
 	});
 
-	test('[OM07] the late close of an older menu does not forget the one now open', async () => {
+	test('[OM08] the late close of an older menu does not forget the one now open', async () => {
 		const c = await card();
 		const first = openMenu(c.root);
 		const second = openMenu(c.root);
@@ -158,7 +169,7 @@ describe('GH #249: the options menu does not outlive its card', () => {
 });
 
 describe('GH #249: "Negotiation reset to initial state" is said only once the note has it', () => {
-	test('[OM08] the Notice waits for the write and appears when it succeeds', async () => {
+	test('[OM09] the Notice waits for the write and appears when it succeeds', async () => {
 		let land!: (ok: boolean) => void;
 		const c = await fakeCard(() => new Promise<boolean>((resolve) => (land = resolve)));
 		choose(openMenu(c.root));
@@ -170,7 +181,7 @@ describe('GH #249: "Negotiation reset to initial state" is said only once the no
 		expect(Notice.notices).toEqual([RESET]);
 	});
 
-	test('[OM09] the write reports failure: no reset Notice', async () => {
+	test('[OM10] the write reports failure: no reset Notice', async () => {
 		const c = await fakeCard(async () => false);
 		choose(openMenu(c.root));
 		await flush();
@@ -178,7 +189,7 @@ describe('GH #249: "Negotiation reset to initial state" is said only once the no
 		expect(Notice.notices).toEqual([]);
 	});
 
-	test('[OM10] the write is rejected: no reset Notice', async () => {
+	test('[OM11] the write is rejected: no reset Notice', async () => {
 		jest.spyOn(console, 'error').mockImplementation(() => {});
 		const c = await fakeCard(async () => Promise.reject(new Error('disk full')));
 		choose(openMenu(c.root));
@@ -187,7 +198,7 @@ describe('GH #249: "Negotiation reset to initial state" is said only once the no
 		expect(Notice.notices).toEqual([]);
 	});
 
-	test('[OM11] the host can no longer write (a sidebar panel whose block is gone): nothing is written and nothing is said', async () => {
+	test('[OM12] the host can no longer write (a sidebar panel whose block is gone): nothing is written and nothing is said', async () => {
 		const c = await fakeCard(async () => true);
 		const menu = openMenu(c.root);
 		c.host.canPersist = false;
@@ -197,7 +208,7 @@ describe('GH #249: "Negotiation reset to initial state" is said only once the no
 		expect(Notice.notices).toEqual([]);
 	});
 
-	test('[OM12] Reset chosen for a card that was already replaced (a menu that could not be closed): only the "not saved" Notice', async () => {
+	test('[OM13] Reset chosen for a card that was already replaced (a menu that could not be closed): only the "not saved" Notice', async () => {
 		const c = await card();
 		const menu = openMenu(c.root);
 		c.outsideEdit();
@@ -209,7 +220,7 @@ describe('GH #249: "Negotiation reset to initial state" is said only once the no
 		expect(Notice.notices).toEqual([lost(c.path)]);
 	});
 
-	test('[OM13] Reset on a negotiation already at its initial state still says so', async () => {
+	test('[OM14] Reset on a negotiation already at its initial state still says so', async () => {
 		const c = await card();
 		choose(openMenu(c.root));
 		await flush();
