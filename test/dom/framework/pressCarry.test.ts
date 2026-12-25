@@ -1197,6 +1197,26 @@ describe('#368: Space on a card that is redrawn before the key comes up', () => 
 		expect(added).toHaveLength(0);
 	});
 
+	test.each([
+		['nothing has the focus: the click goes to the pressed block', false, 1],
+		['the pressed node has the focus again, on the other block: no click', true, 0],
+	])('the pressed node, still in the page, now draws an identical block, %s', async (_what, focusOld, clicks) => {
+		const k = await setup(NOTE(COUNTER('Twin'), COUNTER('Twin'), COUNTER('Twin')));
+		const cards = [await k.draw(0), await k.draw(1), await k.draw(2)];
+		spaceDown(cards[1].plus);
+		// Obsidian hands the pressed card's element to the third block and draws the second one anew.
+		const third = makeFakeContext(k.app, 'Note.md', 2);
+		cards[2].ctx.el.replaceWith(third.el);
+		k.registry.liveEntries().find((e) => e.root === cards[1].root)!.host.rebind(third.el, third as any);
+		third.el.appendChild(cards[1].root);
+		const second = await k.draw(1, null, 'lp-twin');
+		cards[1].ctx.el.replaceWith(second.ctx.el);
+		if (focusOld) cards[1].plus.focus();
+		spaceUp();
+		await settle(REDRAW_WAIT_MS);
+		expect(added.map((e) => e.target)).toEqual(clicks ? [second.plus] : []);
+	});
+
 	test.each<[string, (root: HTMLElement, plus: HTMLButtonElement) => void]>([
 		['the button there now is disabled', (_r, p) => (p.disabled = true)],
 		['the control there now says something else', (_r, p) => p.setAttribute('aria-expanded', 'true')],
