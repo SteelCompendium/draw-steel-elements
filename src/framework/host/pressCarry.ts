@@ -25,14 +25,33 @@ const SIGNATURE = /^(aria-|data-dse-|role$|href$)/;
 
 const scopeOf = (el: Element): Element | null => el.closest(EMBED) ?? el.closest('.workspace-leaf') ?? el.closest('.popover');
 /**
- * What the card shows. A card with no edit of its own on the way is compared with its numbers masked: another pane's + on the same counter changes the
- * number, not which counter it is. A card that has one is compared exactly: when its save's redraw overtakes a later edit, the card drawn first shows the
- * block BEFORE that edit, and a click on it would write over the edit; the redraw that follows shows it.
+ * What the card shows. A card with no edit of its own on the way is compared with its bare numbers masked: another pane's + on the same counter changes
+ * the number, not which counter it is. A card that has one is compared exactly: when its save's redraw overtakes a later edit, the card drawn first shows
+ * the block BEFORE that edit, and a click on it would write over the edit; the redraw that follows shows it.
  */
 function shownOn(root: HTMLElement, exact: boolean): string {
-	const text = root.textContent ?? '';
-	if (!exact) return text.replace(/\d+/g, '#');
-	return [text, ...Array.from(root.querySelectorAll('input'), (i) => i.value)].join('\n');
+	if (exact) return [root.textContent ?? '', ...Array.from(root.querySelectorAll('input'), (i) => i.value)].join('\n');
+	// Only a text run that is nothing but a number is a value; a number beside a word or a # is a name ("Goblin 2", "Ogre #2") and must read the same.
+	// What this cannot tell apart: rows named by nothing but a number that carry no key below (hero rows named "1" and "2"), and rows that read and are
+	// keyed exactly alike.
+	const runs: string[] = [];
+	const walk = root.ownerDocument.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
+	for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+		const run = n.nodeValue ?? '';
+		runs.push(/[\p{L}#]/u.test(run) ? run : run.replace(/\d+/g, '0'));
+	}
+	return runs.join('\n');
+}
+
+/**
+ * The rows and cells `el` sits in, by the key each one carries: the tracker's creature instance (detail row, roster cell) and captain badge, the montage's
+ * hero, round and cell. Controls repeated per row often read the same in every one ("Remove condition: Grabbed"), so the text alone cannot say which row.
+ */
+const ROW_KEY = /^data-(detail-key|instance-key|captain-for|hero|round|dse-focus-at)$/;
+function rowOf(el: Element, root: HTMLElement): string {
+	const keys: string[] = [];
+	for (let n: Element | null = el; n && n !== root; n = n.parentElement) for (const a of Array.from(n.attributes)) if (ROW_KEY.test(a.name)) keys.push(`${a.name}=${a.value}`);
+	return keys.join('\n');
 }
 
 function controlOf(el: Element | null, root: HTMLElement): Element | null {
@@ -77,6 +96,7 @@ interface Pressed {
 	scope: Element | null;
 	path: string[];
 	control: string | null;
+	row: string;
 	/** The card had an edit of its own not settled on disk (`ElementView.hasPendingWrite`). */
 	exact: boolean;
 	shown: string;
@@ -117,6 +137,7 @@ export class PressCarry {
 			scope: scopeOf(root),
 			path: pathOf(target, root),
 			control: control && signatureOf(control),
+			row: rowOf(target, root),
 			exact,
 			shown: shownOn(root, exact),
 		};
@@ -201,7 +222,7 @@ export class PressCarry {
 		if (target !== null && target === unmoved) return 'no'; // nothing was redrawn: the browser's own answer stands
 		if (!target || shownOn(root, pressed.exact) !== pressed.shown) return 'wait'; // still being built, or changed: the deadline refuses it
 		const control = controlOf(target, root);
-		if ((control && signatureOf(control)) !== pressed.control || isDisabled(control)) return 'no';
+		if ((control && signatureOf(control)) !== pressed.control || rowOf(target, root) !== pressed.row || isDisabled(control)) return 'no';
 		const under = control?.closest('.dse-chrome') ? underRevealed(root, up, doc) : doc.elementFromPoint(up.clientX, up.clientY);
 		if (!under || !root.contains(under)) return 'no';
 		if (control ? controlOf(under, root) !== control : under !== target) return 'no';

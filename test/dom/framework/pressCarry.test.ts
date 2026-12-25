@@ -5,6 +5,7 @@ import { registerFrameworkElements } from '../../../src/framework/registerFramew
 import { ElementPipeline } from '../../../src/framework/pipeline';
 import { createElementRegistry } from '../../../src/framework/registry';
 import { counterElement } from '../../../src/elements/counter/definition';
+import { initiativeElement } from '../../../src/elements/initiative/definition';
 import { ReadingModeBlockHost } from '../../../src/framework/host/ReadingModeBlockHost';
 import { REDRAW_WAIT_MS } from '../../../src/framework/host/pressCarry';
 import { CHROME_HOLD_ATTR } from '../../../src/framework/host/adoptView';
@@ -35,7 +36,7 @@ function browserClick(target: Element): void {
 const COUNTER = (name = 'Health', value = 10) =>
 	['```ds-counter', `name: ${name}`, `current_value: ${value}`, 'max_value: 20', 'min_value: 0', '```'].join('\n');
 const NOTE = (...blocks: string[]) => `# N\n\n${blocks.join('\n\nMID\n\n')}\n\nEND\n`;
-const bodyOf = (text: string, index: number): string => [...text.matchAll(/^```ds-counter\n([\s\S]*?)\n```$/gm)][index][1];
+const bodyOf = (text: string, index: number): string => [...text.matchAll(/^```ds-[\w-]+\n([\s\S]*?)\n```$/gm)][index][1];
 
 /** What the release point hits: an element, or a look-up made when the tracker asks (a card drawn later), by the point's x. */
 let under: Element | null | ((x: number) => Element | null) = null;
@@ -69,6 +70,8 @@ async function setup(note: string) {
 	plugin.load();
 	const elements = createElementRegistry();
 	elements.register(counterElement);
+	elements.register(initiativeElement);
+	const alias = /^```(ds-[\w-]+)$/m.exec(note)![1];
 	const registry = registerFrameworkElements(plugin as any, { registry: elements, pipeline: new ElementPipeline(deps) }, { viewAdoption: true });
 	const newLeaf = (): HTMLElement => document.body.appendChild(Object.assign(document.createElement('div'), { className: 'workspace-leaf' }));
 	const leaf = newLeaf();
@@ -77,7 +80,7 @@ async function setup(note: string) {
 	async function draw(index = 0, into: HTMLElement | null = leaf, docId?: string) {
 		const ctx = makeFakeContext(app, 'Note.md', index);
 		if (docId) (ctx as any).docId = docId;
-		await plugin.registeredProcessors.get('ds-counter')!(bodyOf(app.vault.getContent('Note.md')!, index), ctx.el, ctx as any);
+		await plugin.registeredProcessors.get(alias)!(bodyOf(app.vault.getContent('Note.md')!, index), ctx.el, ctx as any);
 		ctx.addedChildren.forEach((c) => c.load());
 		into?.appendChild(ctx.el);
 		const root = ctx.el.firstElementChild as HTMLElement;
@@ -551,6 +554,100 @@ describe('#342: nothing of a press outlives it', () => {
 		a.ctx.addedChildren[0].unload();
 		press(a.plus);
 		expect(pressed).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('#342: never the control of another row', () => {
+	const hero = (name: string, more = ''): string => `  - name: ${name}\n    max_stamina: 30\n    conditions: [bleeding]\n${more}`;
+	const ogre = (ids: number[]): string =>
+		`      - name: Ogre\n        max_stamina: 60\n        amount: ${ids.length}\n        instances:\n${ids.map((id) => `          - id: ${id}\n            current_stamina: 60\n            conditions: [grabbed]\n`).join('')}`;
+	/** `selected`: the roster cell another pane picked (`<creature>-<instance id>`), saved in the block. */
+	const TRACKER = (creatures: string, heroes = hero('Hero 1') + hero('Hero 2'), selected?: string): string =>
+		NOTE(
+			`\`\`\`ds-initiative\nheroes:\n${heroes}enemy_groups:\n  - name: Ogres\n${selected ? `    selectedInstanceKey: ${selected}\n` : ''}    creatures:\n${creatures}malice:\n  value: 1\n\`\`\``,
+		);
+	const DETAIL = '.dse-init__detail [data-dse-control="init.cond.remove"]';
+	const HERO_ADD = '.dse-init__row [data-dse-control="init.cond.add"]';
+
+	/** Press `selector`, let the note become `after`, draw the card anew, release on the same control of the new card. */
+	async function pressAcross(before: string, after: string, selector: string, arrange?: (k: Awaited<ReturnType<typeof setup>>, root: HTMLElement) => Promise<unknown>) {
+		const k = await setup(before);
+		const a = await k.draw();
+		await arrange?.(k, a.root);
+		added = [];
+		press(a.root.querySelector(selector)!);
+		if (arrange) await saved();
+		k.app.vault.setFile('Note.md', after);
+		const b = await k.replace(a);
+		const next = b.root.querySelector(selector)!;
+		under = next;
+		release();
+		await settle(REDRAW_WAIT_MS);
+		return { a, b, next };
+	}
+
+	test('"Ogre #1" pressed, "Ogre #2" there now (another pane selected it): no click', async () => {
+		const creatures = ogre([1, 2]);
+		const { a, b } = await pressAcross(TRACKER(creatures), TRACKER(creatures, undefined, '0-2'), DETAIL);
+		expect([a.root, b.root].map((r) => r.querySelector('.dse-init__detail .dse-init__name')!.textContent)).toEqual(['Ogre #1', 'Ogre #2']);
+		expect(added).toHaveLength(0);
+	});
+
+	test('"Hero 1" pressed, "Hero 2" there now (swapped from outside): no click', async () => {
+		const creatures = ogre([1, 2]);
+		const { a, next } = await pressAcross(TRACKER(creatures), TRACKER(creatures, hero('Hero 2') + hero('Hero 1')), HERO_ADD);
+		expect(a.root.querySelector(HERO_ADD)!.getAttribute('aria-label')).toBe(next.getAttribute('aria-label')); // the button itself cannot tell
+		expect(added).toHaveLength(0);
+	});
+
+	test.each([
+		['with nothing of its own pending', false],
+		['with an edit of its own pending', true],
+	])('two rows that read the same, keyed apart, on a card %s: no click', async (_what, pending) => {
+		const creatures = ogre([1]) + ogre([1]); // two entries, both "Ogre #1"
+		const malice = pending ? (t: string) => t.replace('value: 1', 'value: 2') : (t: string) => t;
+		const arrange = pending ? async (_k: unknown, root: HTMLElement) => root.querySelector<HTMLElement>('button[aria-label="Increase Malice"]')!.click() : undefined;
+		const { a, b } = await pressAcross(TRACKER(creatures), malice(TRACKER(creatures, undefined, '1-1')), DETAIL, arrange);
+		expect(a.root.querySelector('.dse-init__detail')!.textContent).toBe(b.root.querySelector('.dse-init__detail')!.textContent);
+		expect(added).toHaveLength(0);
+	});
+
+	test.each(['data-detail-key', 'data-instance-key', 'data-captain-for', 'data-hero', 'data-round', 'data-dse-focus-at'])(
+		'a control under another `%s` than the one pressed: no click',
+		async (key) => {
+			const k = await setup(NOTE(COUNTER()));
+			const a = await k.draw();
+			a.plus.parentElement!.setAttribute(key, 'one');
+			press(a.plus);
+			const b = await k.replace(a);
+			b.plus.parentElement!.setAttribute(key, 'two');
+			under = b.plus;
+			release();
+			await settle(REDRAW_WAIT_MS);
+			expect(added).toHaveLength(0);
+		},
+	);
+
+	test('a number after a `#` alone in its text run is a name too: no click', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		const tag = (root: HTMLElement, text: string) => root.appendChild(Object.assign(document.createElement('span'), { textContent: text }));
+		tag(a.root, '#1');
+		press(a.plus);
+		const b = await k.replace(a);
+		tag(b.root, '#2');
+		under = b.plus;
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('a plain value changed by another pane (no word, no `#` beside it) still counts', async () => {
+		const creatures = ogre([1, 2]);
+		const after = TRACKER(creatures, hero('Hero 1') + hero('Hero 2', '    current_stamina: 25\n'));
+		const { a, b, next } = await pressAcross(TRACKER(creatures), after, HERO_ADD);
+		expect(a.root.textContent).not.toBe(b.root.textContent); // the number is on screen
+		expect(added.map((e) => e.target)).toEqual([next]);
 	});
 });
 
