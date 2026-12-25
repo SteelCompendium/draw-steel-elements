@@ -1,6 +1,6 @@
 // visual-harness/lifecycle-parts.mjs — GitHub #323.
 //
-// The seven parts the 65 lifecycle scenarios are run in (one CI job each, or `--part=N/7` locally), the
+// The seven parts the 66 lifecycle scenarios are run in (one CI job each, or `--part=N/7` locally), the
 // drift guard over them, and the command-line parser of obsidian-lifecycle.mjs. Pure: importing this
 // file launches nothing and touches nothing (obsidian-lifecycle.mjs itself runs main() at import, which
 // is why jest could not import it; test/unit/build/lifecycleParts.test.ts runs this module in a node
@@ -18,7 +18,7 @@ export const LIFECYCLE_PARTS = [
 	['G-S57', 'G-S62', 'G-S61', 'G-S56'],
 	['G-S59', 'G-S49', 'G-S73', 'G-S77', 'G-S83', 'G-S87', 'G-S91'],
 	['G-S92', 'G-S96', 'G-S97', 'G-S99'],
-	['G-S108', 'G-S112', 'G-S115', 'G-S340'],
+	['G-S108', 'G-S112', 'G-S115', 'G-S340', 'G-S342'],
 ];
 
 /** The problems in a part table against the scenario ids (an empty array = the table is sound): a scenario in

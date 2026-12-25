@@ -240,6 +240,11 @@
 // was at mount). (a)-(d): embed / hover, Reading view / Live Preview; (e) the order reversed; (f) the sibling counter edited from outside instead, then one +. Each cell: the note's values, each card shows the note's value, no Notice,
 // and the other card's element is the same one before and after the first write. One note per cell (a card Notice is rate limited per note).
 //
+// GitHub #342 appends G-S342 (66 scenarios in all; it sits after G-S340 and before G-S56, which stays last, and runs in the seventh `--only` part): a REAL mouse press on a card's + while the card is redrawn
+// by a save. The save's `fsPromises.writeFile` promise is held and released 15 ms after `pointerdown`; the button comes up only once the pressed node has been taken out of the page (each press proves that,
+// or the scenario fails). Reading view and Live Preview, a plain counter and two identical counters in callouts, the press on the saved card and on its twin: each press counted once, in its own block,
+// by exactly one click. One negative per mode: released on the - button after the redraw, nothing changes. Without pressCarry.ts every positive press is lost.
+//
 // SC-480 appends G-S73 (53 scenarios before G-S77; it sits after G-S49 and before G-S56, which stays last, and runs in the fifth `--only` part with G-S59 and G-S49): a card write whose pin
 // cannot be placed because its block was DELETED from outside is never written into an identical twin. Click + on one of two identical counters (Reading view and Live Preview),
 // delete that block from outside at once, then leave the note (the unload flush) or wait out the 400 ms debounce: nothing is written, the note stays as the outside edit left it, and
@@ -248,7 +253,7 @@
 // SC-480 r6: swap-solo (a twin-free block swapped with a different block by the outside edit): the click lands in it, no Notice.
 // Controls: the same deletion with no twin (one Notice, as before), and the race (the outside edit only MOVES the clicked block, the twin above or below it): the + lands in the clicked block.
 //
-// Usage: npm run obsidian-lifecycle   (builds the plugin first; all 65 scenarios, about 35 min)
+// Usage: npm run obsidian-lifecycle   (builds the plugin first; all 66 scenarios, about 35 min)
 //        npm run obsidian-lifecycle -- --part=3/7        (one of the seven parts in visual-harness/lifecycle-parts.mjs; CI runs one per job)
 //        npm run obsidian-lifecycle -- --only=G-S7a,G-S6a   (named scenarios; every argument needs its `=`, a bare `--only` is a usage error)
 //        npm run obsidian-lifecycle -- --check-parts     (prints the part table and checks it against SCENARIOS; launches nothing)
@@ -2735,6 +2740,78 @@ async function gs115Cell(t, { id, kind, mode, how, edit }) {
 		await t.ev(`(() => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
 	}
 	return rec;
+}
+
+// ---- G-S342 (GitHub #342) fixtures and cell ----
+FIXTURES['Lifecycle/gs342-plain.md'] = `# gs342 plain\n\nTOP\n\n${COUNTER(5, 'Solo')}\n\nBOTTOM\n`;
+FIXTURES['Lifecycle/gs342-callouts.md'] = `# gs342 callouts\n\nTOP\n\n${QUOTED(['[!note] Camp'])}\n\nMID\n\n${QUOTED(['[!note] Camp'])}\n\nBOTTOM\n`;
+
+/**
+ * One press with a REAL mouse on card `press`'s + while the redraw from a + on card 0 is in flight: that save's `writeFile` promise is held, let go 15 ms
+ * after `pointerdown`, and the button comes up only once the pressed node has left the page. `releaseOn`: the control under the release (`Decrease`: the
+ * negative). Returns what was seen; asserts nothing but that the things it needs are there.
+ */
+async function gs342Trial(t, { rel, mode, cards, press, releaseOn = 'Increase' }) {
+	const J = JSON.stringify;
+	const mouse = (type, p, extra = {}) => t.cdp.call('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, ...extra });
+	const down = (p) => mouse('mousePressed', p, { button: 'left', buttons: 1, clickCount: 1 });
+	const up = (p) => mouse('mouseReleased', p, { button: 'left', buttons: 0, clickCount: 1 });
+	// the visible cards of the note, top to bottom (block order)
+	const CARDS = `${t.reg}.liveEntries().filter((e) => e.host.sourcePath === ${J(rel)} && e.root.isConnected && e.root.getClientRects().length > 0).map((e) => e.root).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)`;
+	const point = async (k, sign) => {
+		const p = await t.ev(`(() => { const b = (${CARDS})[${k}]?.querySelector('button[aria-label^="${sign}"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+		t.expect(p, `${rel}: no ${sign} button on card ${k}`);
+		return p;
+	};
+	await mouse('mouseMoved', { x: 5, y: 5 });
+	await t.reset(rel);
+	await t.ev(`(async () => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); const leaf = app.workspace.getLeavesOfType('markdown')[0] ?? app.workspace.getMostRecentLeaf(); await leaf.setViewState({ type: 'markdown', state: { file: ${J(rel)}, mode: ${J(mode === 'lp' ? 'source' : 'preview')}, source: false }, active: true }); if (${J(mode)} === 'lp') leaf.view.editor.setCursor({ line: 0, ch: 0 }); })()`);
+	await t.waitFor(`(${CARDS}).length === ${cards}`, `${rel} ${mode}: ${cards} card(s) drawn`, 15000);
+	await t.sleep(900);
+	const mk = await t.mark();
+	try {
+		await t.ev(`(() => { const fsp = app.vault.adapter.fsPromises; const orig = fsp.writeFile; const g = (window.__gs342w = { held: false, restore: () => { fsp.writeFile = orig; } }); const gate = new Promise((r) => { g.open = r; }); fsp.writeFile = function (...a) { const p = orig.apply(this, a); if (g.held || !String(a[0]).endsWith(${J(rel.split('/').pop())})) return p; return p.then(async (v) => { g.held = true; await gate; return v; }); }; return true; })()`);
+		const first = await point(0, 'Increase');
+		await mouse('mouseMoved', first);
+		await down(first);
+		await up(first);
+		await t.waitFor('window.__gs342w.held === true', `${rel} ${mode}: the first + write is held`, 5000);
+		const at = await point(press, 'Increase');
+		await mouse('mouseMoved', at);
+		// The probe: was the pressed node taken out of the page while the button was down, and which clicks reached a card.
+		await t.ev(`(() => {
+			const P = (window.__gs342p = { removed: false, clicks: [] });
+			P.onClick = (e) => { if (e.target.closest?.('[data-dse-element]')) P.clicks.push(e.isTrusted ? 'browser' : 'tracker'); };
+			P.onDown = (e) => {
+				const target = e.target;
+				const see = (records) => { if (records.some((r) => Array.from(r.removedNodes).some((n) => n.contains(target)))) P.removed = true; };
+				const watch = new MutationObserver(see);
+				watch.observe(document.body, { childList: true, subtree: true });
+				window.addEventListener('pointerup', () => { see(watch.takeRecords()); watch.disconnect(); }, { capture: true, once: true });
+				setTimeout(window.__gs342w.open, 15);
+			};
+			window.addEventListener('pointerdown', P.onDown, { capture: true, once: true });
+			window.addEventListener('click', P.onClick, true);
+			return true;
+		})()`);
+		await down(at);
+		const t0 = Date.now();
+		while (!(await t.ev('window.__gs342p.removed')) && Date.now() - t0 < 2000) await t.sleep(20);
+		await t.sleep(120); // at least 70 ms after the press, and the redraw on screen
+		let release = at;
+		if (releaseOn !== 'Increase') {
+			release = await point(press, releaseOn);
+			await mouse('mouseMoved', release, { button: 'left', buttons: 1 });
+		}
+		await up(release);
+		await t.sleep(1200); // the tracker's wait (at most 500 ms) and the 400 ms save debounce
+		await t.waitFor(`${t.reg}.pendingWrites().length === 0`, `${rel} ${mode}: write idle`, 5000);
+		await t.sleep(300);
+		const seen = await t.ev(`({ removed: window.__gs342p.removed, clicks: window.__gs342p.clicks.slice(), shown: (${CARDS}).map((r) => Number(r.querySelector('input')?.value)) })`);
+		return { ...seen, values: t.counterValues(rel), notices: await t.noticesSince(mk) };
+	} finally {
+		await t.ev(`(() => { window.__gs342w?.open(); window.__gs342w?.restore(); const P = window.__gs342p; if (P) { window.removeEventListener('pointerdown', P.onDown, true); window.removeEventListener('click', P.onClick, true); } delete window.__gs342w; delete window.__gs342p; return true; })()`);
+	}
 }
 
 // ---- G-S340 (GitHub #340) fixtures and cell ----
@@ -9566,6 +9643,57 @@ const SCENARIOS = [
 					await t.reset(`Lifecycle/gs340-${id}-src.md`);
 					await t.reset(`Lifecycle/gs340-${id}-host.md`);
 				}
+				await t.open('Lifecycle/other.md');
+			}
+			t.expect(problems.length === 0, `${problems.join(' | ')} -- passed: ${outcomes.join('; ')}`);
+			t.expect((await t.errorsSince(m)).length === 0, `page errors ${J(await t.errorsSince(m))}`);
+			return outcomes.join('; ');
+		},
+	},
+	{
+		// G-S342 (GitHub #342): a press whose card is redrawn by a save between button down and up still counts - once, in its own block, and only when released
+		// on the same control. See gs342Trial. Before G-S56, which runs last.
+		id: 'G-S342',
+		async run(t) {
+			const m = await t.mark();
+			const J = JSON.stringify;
+			const problems = [];
+			const outcomes = [];
+			const PLAIN = 'Lifecycle/gs342-plain.md';
+			const TWINS = 'Lifecycle/gs342-callouts.md';
+			await t.ev(`(() => { if (!document.getElementById('lc-gs342-notice')) { const st = document.createElement('style'); st.id = 'lc-gs342-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
+			try {
+				for (const mode of ['rv', 'lp']) {
+					// [note, its cards, the card pressed, the release, the note's values after: card 0's first + plus the press]
+					for (const [rel, cards, press, releaseOn, want] of [
+						[PLAIN, 1, 0, 'Increase', [7]],
+						[TWINS, 2, 0, 'Increase', [7, 5]],
+						[TWINS, 2, 1, 'Increase', [6, 6]],
+						[PLAIN, 1, 0, 'Decrease', [6]],
+					]) {
+						const label = `${mode} ${rel.includes('plain') ? 'plain' : 'twin callouts'}, + on card ${press}${releaseOn === 'Increase' ? '' : `, released on ${releaseOn}`}`;
+						let r;
+						try {
+							r = await gs342Trial(t, { rel, mode, cards, press, releaseOn });
+						} catch (e) {
+							problems.push(`${label}: ${e instanceof Error ? e.message : String(e)}`);
+							continue;
+						}
+						const bad = [];
+						if (!r.removed) bad.push('the pressed node never left the page during the press (the redraw did not fall inside it: nothing was tested)');
+						if (J(r.values) !== J(want)) bad.push(`note values ${J(r.values)}, want ${J(want)}`);
+						if (J(r.shown) !== J(r.values)) bad.push(`the cards show ${J(r.shown)}, the note ${J(r.values)}`);
+						const clicks = releaseOn === 'Increase' ? 1 : 0;
+						if (r.clicks.length !== clicks) bad.push(`${r.clicks.length} click(s) reached a card (${r.clicks.join(', ')}), want ${clicks}`);
+						if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+						if (bad.length) problems.push(`${label}: ${bad.join('; ')}`);
+						else outcomes.push(`${label}: redrawn inside the press, values ${J(r.values)}${r.clicks.length ? `, one click (${r.clicks[0]})` : ', no click'}`);
+					}
+				}
+			} finally {
+				await t.ev(`document.getElementById('lc-gs342-notice')?.remove()`);
+				await t.reset(PLAIN);
+				await t.reset(TWINS);
 				await t.open('Lifecycle/other.md');
 			}
 			t.expect(problems.length === 0, `${problems.join(' | ')} -- passed: ${outcomes.join('; ')}`);
