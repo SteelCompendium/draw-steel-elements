@@ -356,20 +356,19 @@ describe('GH #367: an edit in its debounce, or on its way, survives the neighbou
 		expect(t.writes() - before).toBe(1); // the old card writes it, the new one never does
 	});
 
-	test('a write that has landed but is not drawn yet: the next click is placed where it landed, in the block of the card clicked', async () => {
-		const t = await setup(noteOf(calloutOf(counter(5), counter(5))));
+	test('a write that has landed but is not drawn yet: the next click goes to the card\'s own block, not to the twin that reads what it wrote', async () => {
+		const t = await setup(noteOf(calloutOf(counter(6), counter(5))));
 		const [camp] = await t.paint();
 		const [, b] = camp.els;
 		// Obsidian has not drawn the callout again yet: its section still reads as before the click.
-		const old = t.app.vault.getContent(PATH)!;
-		const oldInfo = camp.ctxs[1].getSectionInfo(b)!;
+		const info = camp.ctxs[1].getSectionInfo(b)!;
 		t.click(b);
-		await t.tick();
-		camp.ctxs[1].getSectionInfo = () => ({ ...oldInfo, text: old });
+		await t.tick(); // 6, 6: B now reads as A does in the old section
+		camp.ctxs[1].getSectionInfo = () => info;
 		t.click(b);
 		await t.tick();
 
-		expect(t.values()).toEqual([5, 7]);
+		expect(t.values()).toEqual([6, 7]);
 		expect(dropped()).toEqual([]);
 	});
 });
