@@ -10,7 +10,7 @@
 //
 // Known-bug convention (SC-408 ledger): a test of the CORRECT behaviour that fails today because of a filed bug is a
 // `test.failing` with the ticket in its title; it FAILS once the bug is fixed, so the marker gets removed then.
-import { parseEncounterData } from '@drawSteelAdmonition/EncounterData';
+import { parseLiveEncounter } from '../../_initiativeLive';
 import type { Condition, Creature, EnemyGroup } from '@drawSteelAdmonition/EncounterData';
 import { MinionStaminaPoolModal } from '@views/MinionStaminaPoolModal';
 import { DEFAULT_SETTINGS } from '@model/Settings';
@@ -48,7 +48,7 @@ async function open(spec: Squad = {}) {
 		`        amount: ${spec.amount ?? 5}`,
 		'        squad_role: minion',
 	].join('\n');
-	const data = await parseEncounterData(yaml, app as any, DEFAULT_SETTINGS);
+	const data = await parseLiveEncounter(yaml, app);
 	const group: EnemyGroup = data.enemy_groups[0];
 	const minion: Creature = group.creatures[0];
 	if (spec.pool !== undefined) group.minion_stamina_pool = spec.pool;
@@ -1066,7 +1066,7 @@ describe('a group holding two minion squads: each modal reads and writes ITS squ
 			'      - name: "Flow"', '        max_stamina: 6', '        amount: 4', '        squad_role: minion', '        minion_stamina_pool: 15',
 			'      - name: "Downpour"', '        max_stamina: 6', '        amount: 4', '        squad_role: minion', '        minion_stamina_pool: 24',
 		].join('\n');
-		const data = await parseEncounterData(yaml, app as any, DEFAULT_SETTINGS);
+		const data = await parseLiveEncounter(yaml, app);
 		const group = data.enemy_groups[0];
 		const openFor = (creature: Creature) => {
 			const persist = jest.fn();

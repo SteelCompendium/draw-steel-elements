@@ -12,7 +12,8 @@
 // the checked-minion crimson is a `.dse-minion__check:checked ~ *` token rule.
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseEncounterData, EncounterData, EnemyGroup, Creature } from '@drawSteelAdmonition/EncounterData';
+import { EncounterData, EnemyGroup, Creature } from '@drawSteelAdmonition/EncounterData';
+import { parseLiveEncounter } from '../../_initiativeLive';
 import { MinionStaminaPoolModal, minionPoolModalTitle } from '@views/MinionStaminaPoolModal';
 import { StaminaEditModal } from '@views/StaminaEditModal';
 import { StaminaBar } from '@model/StaminaBar';
@@ -66,7 +67,7 @@ async function setup(
 	const note = '# Encounter\n\n```ds-initiative\n' + squadYaml.trimEnd() + '\n```\n';
 	app.vault.setFile('Encounter.md', note);
 	const ctx = makeFakeContext(app, 'Encounter.md');
-	const data = await parseEncounterData(squadYaml, app as any, DEFAULT_SETTINGS);
+	const data = await parseLiveEncounter(squadYaml, app);
 	const group = data.enemy_groups[0];
 	const minion = group.creatures[0];
 	if (options.pool !== undefined) group.minion_stamina_pool = options.pool;
@@ -1001,7 +1002,7 @@ describe('SC-569: the pool modal title names the squad when its group holds seve
 			'      - {name: Wolf, max_stamina: 4, amount: 0, squad_role: minion}',
 			'      - {name: Dire Wolf, max_stamina: 4, amount: 2, squad_role: minion}',
 		].join('\n');
-		const data = await parseEncounterData(yaml, new App() as any, DEFAULT_SETTINGS);
+		const data = await parseLiveEncounter(yaml);
 		const g = data.enemy_groups[0];
 		expect(g.creatures[0].instances).toEqual([]);
 		expect(minionPoolModalTitle(g, g.creatures[1])).toBe('Wolves - Minion Stamina Pool');
@@ -1037,7 +1038,7 @@ describe('SC-569: the pool modal title names the squad when its group holds seve
 			'      - {name: Dire Wolf, max_stamina: 8, amount: 2, squad_role: minion}',
 		].join('\n');
 		const app = new App();
-		const data = await parseEncounterData(yaml, app as any, DEFAULT_SETTINGS);
+		const data = await parseLiveEncounter(yaml, app);
 		const group = data.enemy_groups[0];
 		const shown = group.creatures.map((creature) => {
 			const modal = new MinionStaminaPoolModal(app as any, group, creature, jest.fn());

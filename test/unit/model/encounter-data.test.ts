@@ -1,5 +1,4 @@
 import {
-	parseEncounterData,
 	captainOfSquad,
 	minionCreatures,
 	minionPoolOf,
@@ -18,14 +17,13 @@ import {
 	relieveCaptain,
 } from '@drawSteelAdmonition/EncounterData';
 import type { Creature, EnemyGroup, Hero } from '@drawSteelAdmonition/EncounterData';
-import { DEFAULT_SETTINGS } from '@model/Settings';
-import { App } from '../../mocks/obsidian';
+import { parseLiveEncounter } from '../../_initiativeLive';
 import quickStart from '../../fixtures/initiative/quick-start.yaml';
 import squad from '../../fixtures/initiative/squad.yaml';
 
-const parse = (source: string) => parseEncounterData(source, new App() as any, DEFAULT_SETTINGS);
+const parse = (source: string) => parseLiveEncounter(source);
 
-describe('T-1: parseEncounterData — happy path', () => {
+describe('T-1: initiative parse — happy path', () => {
 	test('heroes get defaults: current_stamina→max, temp→0, turn=false, isHero, [] conditions', async () => {
 		const data = await parse(quickStart);
 		const frodo = data.heroes[0];
@@ -46,7 +44,7 @@ describe('T-1: parseEncounterData — happy path', () => {
 		]);
 	});
 
-	test('SC-186: a hand-authored duration field passes through the legacy hero-condition normalizer', async () => {
+	test('SC-186: a hand-authored duration field passes through the hero-condition normalizer', async () => {
 		const src = [
 			'heroes:',
 			'  - name: Frodo',
@@ -94,7 +92,7 @@ describe('T-1: parseEncounterData — happy path', () => {
 	});
 });
 
-describe('T-2: parseEncounterData — error surface (user-facing message contract)', () => {
+describe('T-2: initiative parse — error surface (user-facing message contract)', () => {
 	test('non-object input', async () => {
 		await expect(parse('just a string')).rejects.toThrow('The input must be a YAML object.');
 	});
@@ -232,7 +230,7 @@ describe('T-2: parseEncounterData — error surface (user-facing message contrac
 describe('T-3 (SC-195): the "With Captain" Stamina bonus — pure helpers', () => {
 	/** A one-squad group: `minion` (with the given `with_captain`/`with_captain_stamina`)
 	 *  plus one captain, alive unless `captainAlive` is false. Mirrors the shape
-	 *  `parseEncounterData`/the sync split materialize (instances present, isHero set). */
+	 *  parse() materializes (instances present, isHero set). */
 	function makeSquad(opts: {
 		withCaptain?: string;
 		withCaptainStamina?: number;

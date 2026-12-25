@@ -42,7 +42,7 @@ import { StaminaEditModal } from '../../src/views/StaminaEditModal';
 import { StaminaBar } from '../../src/model/StaminaBar';
 import { ConditionsModal } from '../../src/views/ConditionsModal';
 import { ConditionManager } from '../../src/utils/Conditions';
-import { parseEncounterData } from '../../src/drawSteelAdmonition/EncounterData';
+import { parseLiveEncounter } from '../_initiativeLive';
 import squadYaml from '../fixtures/initiative/squad.yaml';
 import exampleYaml from '../../src/elements/montage/example.yaml';
 import midYaml from '../../src/elements/montage/fixture-mid.yaml';
@@ -433,7 +433,7 @@ describe('SC-435 census: the MinionStaminaPoolModal', () => {
 	/** The pool modal over the 5-goblin squad fixture (minion #1 dead, #2 grabbed, so every control kind exists). */
 	async function openPool(): Promise<HTMLElement> {
 		const app = new App();
-		const data = await parseEncounterData(squadYaml, app as any, DEFAULT_SETTINGS);
+		const data = await parseLiveEncounter(squadYaml, app);
 		const group = data.enemy_groups[0];
 		const minion = group.creatures[0];
 		minion.instances![0].isDead = true;
