@@ -475,8 +475,9 @@ jobs:
           path: ${{ env.OBSIDIAN_CACHE }}
           key: dse-lifecycle-obsidian-${{ runner.os }}-${{ runner.arch }}-${{ steps.pin.outputs.app }}-${{ steps.pin.outputs.installer }}-launcher-${{ steps.pin.outputs.launcher }}
 
-      # A failing scenario leaves its FAIL screenshot in <scratch>/shots/ (the harness prints `temp dir kept`);
-      # the log carries the FAIL lines. The name carries the run attempt (artifacts are immutable per name).
+      # A failing scenario leaves its FAIL screenshots in <scratch>/shots/ (the harness prints `temp dir kept`):
+      # `<id>-FAIL*.png` as each check failed and `<id>-FAIL-end.png` after the scenario. The log carries the FAIL
+      # lines. The name carries the run attempt (artifacts are immutable per name).
       - name: Upload failure evidence
         if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@v4

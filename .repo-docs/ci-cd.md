@@ -63,7 +63,11 @@ reports.
   with no `done:` line is exit 2: the run could not be set up (the download, Xvfb or Obsidian, or no first animation frame
   within 30 s of the plugin loading). Both are red.
 - **Artifact:** on failure or cancellation a cell uploads `lifecycle-out-part<N>-<run attempt>` (14 days): its log, and the
-  FAIL screenshots when a scenario failed.
+  FAIL screenshots when a scenario failed. `<id>-FAIL.png` is the page at the moment the first check failed, before the
+  scenario cleaned up. `<id>-FAIL-2.png` and up (five pictures at most) are further failing cells. `<id>-FAIL-end.png` is
+  the page after the scenario. A scenario that records a trial, cleans up and then judges the record shows the page after
+  that cleanup. The `FAIL:` line names each file, or says `no shot of the failing state`. Only the main window is in the
+  picture, not a popout.
 - **Times on GitHub:** 3.8 to 7.9 minutes per cell (40 runs of each part). The matrix takes as long as its longest cell, about
   7.5 to 8 minutes when all seven start at once, and a run uses about 42 runner-minutes.
 
