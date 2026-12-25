@@ -727,6 +727,36 @@ describe('GH #367: the hand-over is general, not the counter\'s', () => {
 	});
 });
 
+describe('GH #367: what never gets an edit', () => {
+	test('a card with no section of its own (a block nested in a card, a canvas) is given none while one is pending', async () => {
+		const t = await setup(noteOf(counter(5)));
+		const [a] = await t.paint();
+		t.click(a.els[0]);
+		const ctx = t.ctxAt(0);
+		t.at.delete(ctx.el); // no section: it cannot be placed, and it cannot persist
+		const nested = new ReadingModeBlockHost(t.plugin as never, ctx.el, ctx as never, 'ds-counter', null, t.registry);
+
+		expect(t.registry.adoptEdit(nested)).toBe(false);
+		expect(t.registry.takeOverEdit(nested)).toBeNull();
+		await t.tick();
+		expect(t.values()).toEqual([6]);
+	});
+
+	test('a block that no longer parses when it is drawn again shows its error card; the pending edit is refused', async () => {
+		const t = await setup(noteOf(counter(5), counter(5)));
+		const [a, b] = await t.paint();
+		t.click(b.els[0]);
+		t.app.vault.setFile(PATH, t.app.vault.getContent(PATH)!.replace(/current_value: 5(?![\s\S]*current_value: 5)/, 'current_value: ['));
+		const [, bottom] = await t.rebuild([a, 'fresh'], [b]);
+		await t.tick();
+
+		expect(bottom.els[0].querySelector('.dse-counter')).toBeNull();
+		expect(bottom.els[0].textContent).toContain('failed to');
+		expect(t.app.vault.getContent(PATH)).toContain('current_value: [');
+		expect(dropped()).toHaveLength(1);
+	});
+});
+
 describe('GH #367: what the record costs', () => {
 	test('a note of 50 cards with no unsaved edit reads no block position while it is drawn, and nothing is kept once writes settle', async () => {
 		const t = await setup(noteOf(...Array.from({ length: 50 }, () => counter(5))));
