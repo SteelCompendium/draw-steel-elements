@@ -420,6 +420,78 @@ describe('#342: a press on a card that is redrawn before the button comes up', (
 		expect(added).toHaveLength(0);
 	});
 
+	test('the added click carries the modifier keys of the release', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		under = (await k.replace(a)).plus;
+		release({ ctrlKey: true, shiftKey: true, altKey: true, metaKey: true });
+		await settle();
+		expect(added).toHaveLength(1);
+		expect([added[0].ctrlKey, added[0].shiftKey, added[0].altKey, added[0].metaKey]).toEqual([true, true, true, true]);
+	});
+
+	test('a card of another note that reads the same, in the same pane, is not a second candidate', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		k.app.vault.setFile('Other.md', NOTE(COUNTER()));
+		const a = await k.draw();
+		const other = makeFakeContext(k.app, 'Other.md', 0);
+		await k.plugin.registeredProcessors.get('ds-counter')!(bodyOf(NOTE(COUNTER()), 0), other.el, other as any);
+		other.addedChildren.forEach((c) => c.load());
+		k.leaf.appendChild(other.el);
+		press(a.plus);
+		const b = await k.replace(a);
+		under = b.plus;
+		release();
+		await settle();
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+	});
+
+	test.each([
+		['the same text: one click on it', '.dse-counter__name', 1],
+		['other text of the card: no click', '.dse-counter', 0],
+	])('a press on plain text, released on %s', async (_what, releasedOn, clicks) => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.root.querySelector('.dse-counter__name')!);
+		const b = await k.replace(a);
+		under = b.root.querySelector(releasedOn);
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(clicks);
+	});
+
+	test("the card's own write and a change elsewhere in the note, both before the redraw: the write is what makes it the same block", async () => {
+		const k = await setup(NOTE(COUNTER(), COUNTER('Beta')));
+		const a = await k.draw(0);
+		a.plus.click(); // 11, not written yet
+		added = [];
+		press(a.plus);
+		await saved(); // the pressed card writes 11
+		k.edit('name: Beta\ncurrent_value: 10', 'name: Beta\ncurrent_value: 3');
+		const b = await k.replace(a, 0);
+		under = b.plus;
+		release();
+		await settle();
+		await saved();
+		expect(added).toHaveLength(1);
+		expect(k.values()).toEqual([12, 3]);
+	});
+
+	test('the release of another button does not end the press', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		const b = await k.replace(a);
+		under = b.plus;
+		release({ button: 2 });
+		await settle();
+		expect(added).toHaveLength(0);
+		release();
+		await settle();
+		expect(added).toHaveLength(1);
+	});
+
 	test('a control in the chrome panel of a card drawn anew (no hover yet, so click-through) is hit with the panel revealed', async () => {
 		const k = await setup(NOTE(COUNTER()));
 		const pencil = (root: HTMLElement): HTMLElement => {
