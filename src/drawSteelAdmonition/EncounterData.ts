@@ -1,24 +1,4 @@
-import {App, parseYaml} from "obsidian";
-import {DSESettings} from "@model/Settings";
-import {ReferenceResolver} from "@utils/ReferenceResolver";
-import {isUsableStamina, mergeStatblockStamina, normalizeAuthoredMax, repairNonFinite} from "@model/StatblockStamina";
-
-/** Narrow an unknown `catch` binding down to a displayable message without assuming
- *  it's an `Error` (thrown values aren't guaranteed to be). Mirrors
- *  JsonSchemaValidator.ts's helper of the same name (kept file-local, not shared,
- *  matching wave 1's convention). */
-function errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-}
-
-/** The fields parseEncounterData reads off a resolved statblock reference payload —
- *  mirrors resolveInitiativeRefs' StatblockFields (src/elements/initiative/resolveRefs.ts),
- *  same fallback contract, just still inline here in the legacy sync parse path. */
-interface StatblockFields {
-    name?: unknown;
-    stamina?: unknown;
-    image?: unknown;
-}
+import {isUsableStamina} from "@model/StatblockStamina";
 
 /** Per-turn action checklist (D8 spec §7.2/§7.3, additive). "Triggered" is per ROUND
  *  (spec §7.1 — one triggered action per round, AGENT line 780), so it resets on round
@@ -204,7 +184,7 @@ export interface EnemyGroup {
 /** SC-393 (r5): creatures the tracker has REFUSED (they belong to a hero; initiative/model.ts decides which, from the SCC code of
  *  their statblock) take no part in a squad: not as a minion, not as a captain, and Reset encounter leaves them alone. The decision
  *  lives in a WeakMap in model.ts, which this file cannot see, so model.ts hands the predicate over once. Default: nobody is excluded
- *  (the legacy oracle and every other caller never refuse anyone). */
+ *  (a caller that never sets one refuses nobody). */
 let isExcludedCreature: (creature: Creature) => boolean = () => false;
 export function setCreatureExclusion(predicate: (creature: Creature) => boolean): void {
     isExcludedCreature = predicate;
@@ -410,7 +390,7 @@ export function applyCaptainBonusTransition(group: EnemyGroup, minion: Creature)
  *  than the promote/relieve controls or the captain-Stamina modal (both of which call
  *  `applyCaptainBonusTransition` directly) — e.g. a GM hand-edits the block to delete the
  *  captain's creature entry, or changes its `squad_role`/`captain_of`, then reloads. Call
- *  once per squad at parse time (both parse paths' phase-3 pool pass), for EVERY squad,
+ *  once per squad at parse time (the phase-3 pool pass of model.ts and resolveRefs.ts), for EVERY squad,
  *  not only newly-initialized ones.
  *
  *  Fires ONLY when `captain_bonus_active` is true AND the squad has NO bound captain at
@@ -476,24 +456,22 @@ export function relieveCaptain(creature: Creature): void {
 }
 
 /** GH #27: the default for a creature with no `amount`: the number of instances the block already
- *  lists, or 1 when it lists none. Shared by the sync parse and the legacy oracle so the two agree on it. */
+ *  lists, or 1 when it lists none. */
 export function defaultAmount(creature: Creature): number {
     return Array.isArray(creature.instances) && creature.instances.length > 0 ? creature.instances.length : 1;
 }
 
 /** SC-183 r3 / GH #67 — squad validation, transcribed ONCE and shared by both parse
- *  paths (the async oracle in this file and the sync split in
- *  `elements/initiative/model.ts`), so the two can no longer drift on what a legal squad
- *  group is. Runs BEFORE the creature loop in both, exactly as the legacy block did, so
- *  the `creature.name` interpolations still match legacy byte-for-byte.
+ *  paths until #358 deleted the second one (`parseEncounterData`, formerly in this file); now
+ *  `elements/initiative/model.ts` calls it, BEFORE its creature loop, exactly as the former
+ *  parser did, so the `creature.name` interpolations still match its messages byte-for-byte.
  *
  *  GH #129 / #297: the checks that read the minions' names (`validateSquadCaptains`) are
  *  skipped here while a squad minion's name is still to come from its statblock
- *  (`squadMinionNamesPending`); both paths run them again once the names are merged. For
- *  that shape only (legacy rejected a captain_of that only a statblock name could match),
- *  a captain_of error comes after the merge: a missing-name or bad-ref error elsewhere in the block may be reported first, and
- *  the oracle, which merges group by group, may report a different first error than the
- *  live path, which merges every group before it validates.
+ *  (`squadMinionNamesPending`); resolveRefs.ts runs them again once the names are merged. For
+ *  that shape only, a captain_of error comes after the merge: a missing-name or bad-ref error
+ *  elsewhere in the block may be reported first, because every group is merged before any is
+ *  validated.
  *
  *  WHAT #67 RELAXED, and why each cap went:
  *   - "at most two creatures": the whole point of #67 — a group holds several squads
@@ -524,8 +502,8 @@ export function validateSquad(group: EnemyGroup): void {
         throw new Error(`Squad '${group.name}' must have at least one minion creature.`);
     }
     // GH #129 / #297: a minion entry with only a `statblock:` has no name until the
-    // statblock is merged, so a captain's `captain_of` cannot be checked yet. Both parse
-    // paths call validateSquadCaptains again once the names are known. The check that
+    // statblock is merged, so a captain's `captain_of` cannot be checked yet. resolveRefs.ts
+    // calls validateSquadCaptains again once the names are known. The check that
     // reads no name (two captains with no `captain_of`) still runs now.
     if (squadMinionNamesPending(group)) validateUnattachedCaptains(group);
     else validateSquadCaptains(group);
@@ -736,284 +714,4 @@ export function resetEncounter(data: EncounterData) {
     // round-scoped state), so it survives a reset like max_stamina survives it.
     data.malice.log = undefined;
     data.round = undefined;
-}
-
-export async function parseEncounterData(source: string, app: App, settings: DSESettings): Promise<EncounterData> {
-    let data: EncounterData;
-
-    // Try parsing the YAML input
-    try {
-        data = parseYaml(source) as EncounterData;
-    } catch (error: unknown) {
-        throw new Error("Invalid YAML format: " + errorMessage(error));
-    }
-
-    const resolver = new ReferenceResolver(app, settings);
-
-    // Validate that data is an object
-    if (typeof data !== "object" || data === null) {
-        throw new Error("The input must be a YAML object.");
-    }
-
-    // Validate 'heroes' field
-    if (!data.heroes || !Array.isArray(data.heroes)) {
-        throw new Error("Invalid data: 'heroes' field is missing or is not a list.");
-    }
-
-    // Validate 'enemy_groups' field
-    if (!data.enemy_groups || !Array.isArray(data.enemy_groups)) {
-        throw new Error("Invalid data: 'enemy_groups' field is missing or is not a list.");
-    }
-
-    // Initialize heroes
-    for (const [index, hero] of data.heroes.entries()) {
-        // SC-393 (lockstep with elements/initiative/model.ts + resolveRefs.ts, which draw the "Stamina not set" row from
-        // `notSet`): a quoted "60" reads as 60; 0 / negative / `.nan` is "not set"; `.nan` the old bug wrote into the
-        // derived fields is repaired so the fills below run again.
-        let notSet = normalizeAuthoredMax(hero).kind === 'unset';
-        repairNonFinite(hero, ['current_stamina', 'temp_stamina']);
-        if (typeof hero.statblock === 'string') {
-            try {
-                const resolved = await resolver.resolveReferences(hero.statblock) as StatblockFields | null | undefined;
-                if (resolved) {
-                    if (!hero.name && resolved.name) hero.name = resolved.name as string;
-                    // SC-393: `== null`, not falsy, and one reader for the statblock's text (`= yours`, `N | N`).
-                    if (mergeStatblockStamina(hero, resolved.stamina)) notSet = true;
-                    else if (hero.max_stamina != null) notSet = false;
-                    if (!hero.image && resolved.image) hero.image = resolved.image as string;
-                }
-            } catch (e: unknown) {
-                const message = `
-Failed to resolve hero statblock reference at index ${index} (${hero.statblock}):
-    ${errorMessage(e)}
-
-Are there multiple instances of the '${hero.statblock}' file in your vault? If so, please specify the full path.
-`;
-                throw new Error(message);
-            }
-        }
-
-        if (!hero.name) {
-            throw new Error(`Hero at index ${index} is missing the 'name' field.`);
-        }
-        if (typeof hero.max_stamina !== "number" && !notSet) {
-            throw new Error(`Hero '${hero.name}' is missing or has an invalid 'max_stamina' field.`);
-        }
-
-        hero.conditions =
-            hero.conditions?.map((cond) => {
-                if (typeof cond === "string") {
-                    return {
-                        key: cond,
-                        color: undefined,
-                        effect: undefined,
-                        duration: undefined
-                    }
-                } else if (typeof cond === "object" && cond.key) {
-                    return {
-                        key: cond.key,
-                        icon: cond.icon ?? undefined,
-                        color: cond.color ?? undefined,
-                        effect: cond.effect ?? undefined,
-                        duration: cond.duration ?? undefined,
-                    };
-                } else {
-                    throw new Error(`Invalid condition format for hero '${hero.name}'.`);
-                }
-            }) ?? [];
-
-        hero.isHero = true;
-        hero.has_taken_turn = hero.has_taken_turn ?? false;
-        hero.current_stamina = hero.current_stamina ?? hero.max_stamina;
-        hero.temp_stamina = hero.temp_stamina ?? 0;
-    }
-
-    // Initialize enemy groups and creatures
-    for (const [groupIndex, group] of data.enemy_groups.entries()) {
-        if (!group.name) {
-            throw new Error(`Enemy group at index ${groupIndex} is missing the 'name' field.`);
-        }
-        if (!group.creatures || !Array.isArray(group.creatures)) {
-            throw new Error(`Enemy group '${group.name}' has an invalid or missing 'creatures' field.`);
-        }
-
-        group.has_taken_turn = group.has_taken_turn ?? false;
-        group.is_squad = group.is_squad ?? false;
-        repairNonFinite(group, ['minion_stamina_pool']); // SC-393
-
-        if (group.is_squad) {
-            // Squad-specific validation. SC-183 r3 / GH #67: the "at most two creatures"
-            // and "only one minion creature type" caps are GONE — a group may hold several
-            // squads (Delian Tomb W1) plus their captains and any attached creatures. What
-            // survives is what still has meaning: every creature declares a role, the group
-            // holds at least one squad, and no squad has two captains. (Transcribed in
-            // lockstep with the sync split in elements/initiative/model.ts — the two parse
-            // paths are byte-compat oracles for each other.)
-            validateSquad(group);
-        }
-
-        for (const [creatureIndex, creature] of group.creatures.entries()) {
-            let notSet = normalizeAuthoredMax(creature).kind === 'unset'; // SC-393, see the hero loop
-            repairNonFinite(creature, ['minion_stamina_pool', 'minion_stamina_pool_max']);
-            if (typeof creature.statblock === 'string') {
-                try {
-                    const resolved = await resolver.resolveReferences(creature.statblock) as StatblockFields | null | undefined;
-                    if (resolved) {
-                        if (!creature.name && resolved.name) creature.name = resolved.name as string;
-                        if (mergeStatblockStamina(creature, resolved.stamina)) notSet = true;
-                        else if (creature.max_stamina != null) notSet = false;
-                        if (!creature.image && resolved.image) creature.image = resolved.image as string;
-                    }
-                } catch (e: unknown) {
-                    const message = `
-Failed to resolve creature statblock reference at index ${creatureIndex} (${creature.statblock}):
-    ${errorMessage(e)}
-
-Are there multiple instances of the '${creature.statblock}' file in your vault? If so, please specify the full path.
-`;
-                    throw new Error(message);
-                }
-            }
-
-            if (!creature.name) {
-                throw new Error(
-                    `Creature at index ${creatureIndex} in group '${group.name}' is missing the 'name' field.`
-                );
-            }
-            // GH #27: a missing (or null) amount gets the same default as the sync parse in
-            // src/elements/initiative/model.ts.
-            if (creature.amount == null) creature.amount = defaultAmount(creature);
-            if (typeof creature.amount !== "number") {
-                throw new Error(
-                    `Creature '${creature.name}' in group '${group.name}' has an invalid 'amount' field.`
-                );
-            }
-            if (typeof creature.max_stamina !== "number" && !notSet) {
-                throw new Error(
-                    `Creature '${creature.name}' in group '${group.name}' is missing or has an invalid 'max_stamina' field.`
-                );
-            }
-
-            creature.isHero = false;
-
-            // Initialize instances
-            if (group.is_squad && creature.squad_role === "minion") {
-                // For minions in a squad, they share a stamina pool
-                // Initialize the shared stamina pool. SC-183 r3 / GH #67: resolved per
-                // SQUAD now, and written back through setMinionPool — which keeps a
-                // one-squad group's value on the GROUP (its historical home, so the block
-                // serializes to the same bytes) and only materializes a per-creature pool
-                // once a group actually holds more than one squad.
-                if (minionPoolOf(group, creature) == null && isUsableStamina(creature.max_stamina)) {
-                    // Initialize the pool to total stamina (max_stamina * amount)
-                    setMinionPool(group, creature, creature.max_stamina * creature.amount);
-                }
-                // Initialize instances for minions (for conditions only)
-                if (!creature.instances || creature.instances.length !== creature.amount) {
-                    creature.instances = [];
-                    for (let i = 0; i < creature.amount; i++) {
-                        creature.instances.push({
-                            id: i + 1,
-                            conditions: [],
-                            // current_stamina and temp_stamina are not used for minions in squads
-                        });
-                    }
-                } else {
-                    // Validate existing instances
-                    creature.instances.forEach((instance, instanceIndex) => {
-                        if (typeof instance.id !== "number") {
-                            throw new Error(
-                                `Instance at index ${instanceIndex} of creature '${creature.name}' in group '${group.name}' is missing or has an invalid 'id' field.`
-                            );
-                        }
-                        // For minions, we don't need to set current_stamina or temp_stamina
-                        // Update conditions handling
-                        instance.conditions =
-                            instance.conditions?.map((cond) => {
-                                if (typeof cond === "string") {
-                                    return {
-                                        key: cond,
-                                        color: undefined,
-                                        effect: undefined,
-                                        duration: undefined
-                                    }
-                                } else if (typeof cond === "object" && cond.key) {
-                                    return {
-                                        key: cond.key,
-                                        icon: cond.icon ?? undefined,
-                                        color: cond.color ?? undefined,
-                                        effect: cond.effect ?? undefined,
-                                        duration: cond.duration ?? undefined,
-                                    };
-                                } else {
-                                    throw new Error(
-                                        `Invalid condition format for instance '${instance.id}' of creature '${creature.name}'.`
-                                    );
-                                }
-                            }) ?? [];
-                    });
-                }
-            } else {
-                // For regular creatures and captains
-                if (!creature.instances || creature.instances.length !== creature.amount) {
-                    creature.instances = [];
-                    for (let i = 0; i < creature.amount; i++) {
-                        creature.instances.push({
-                            id: i + 1,
-                            current_stamina: creature.max_stamina,
-                            temp_stamina: 0,
-                            conditions: [],
-                        });
-                    }
-                } else {
-                    // Validate existing instances
-                    creature.instances.forEach((instance, instanceIndex) => {
-                        if (typeof instance.id !== "number") {
-                            throw new Error(
-                                `Instance at index ${instanceIndex} of creature '${creature.name}' in group '${group.name}' is missing or has an invalid 'id' field.`
-                            );
-                        }
-                        repairNonFinite(instance, ['current_stamina', 'temp_stamina']); // SC-393
-                        instance.current_stamina = instance.current_stamina ?? creature.max_stamina;
-                        instance.temp_stamina = instance.temp_stamina ?? 0;
-                        // Update conditions handling
-                        instance.conditions =
-                            instance.conditions?.map((cond) => {
-                                if (typeof cond === "string") {
-                                    return {
-                                        key: cond,
-                                        color: undefined,
-                                        effect: undefined,
-                                        duration: undefined
-                                    }
-                                } else if (typeof cond === "object" && cond.key) {
-                                    return {
-                                        key: cond.key,
-                                        icon: cond.icon ?? undefined,
-                                        color: cond.color ?? undefined,
-                                        effect: cond.effect ?? undefined,
-                                        duration: cond.duration ?? undefined,
-                                    };
-                                } else {
-                                    throw new Error(
-                                        `Invalid condition format for instance '${instance.id}' of creature '${creature.name}'.`
-                                    );
-                                }
-                            }) ?? [];
-                    });
-                }
-            }
-        }
-        // GH #129 / #297: validateSquad left the captain checks for after the statblock merge above
-        // when a minion's name was pending. Like resolveRefs phase 2, run them for every squad group:
-        // a written name is never replaced by the merge, so for a group already checked this agrees.
-        if (group.is_squad) validateSquadCaptains(group);
-    }
-
-    data.malice = data.malice ?? {value: 0};
-    if (typeof data.malice.value !== "number") {
-        throw new Error("Invalid data: 'malice.value' must be a number.");
-    }
-
-    return data;
 }
