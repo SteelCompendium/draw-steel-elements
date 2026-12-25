@@ -3,10 +3,10 @@
 // changes it writes a plain number; a map or list as the title or description, and a block that is not a map of keys, is a plain error card that writes nothing). SC-629 (the verdict word and the rule line
 // below it must agree, in whatever words) is still a marker.
 // Montage/wrong-title.md (`title: 2024`), wrong-title-bool.md (`title: true`), wrong-title-map.md (a map as the title), quoted-rounds.md (`rounds: "3"`),
-// quoted-current-round.md (`current_round: "1"`), quoted-successes.md (`successes: "2"`), wrong-entries.md (logged actions, GH #244), wrong-description.md (`description: 5`), wrong-block.md (the block is the text `hello`), no-action.md.
+// quoted-current-round.md (`current_round: "1"`), quoted-successes.md (`successes: "2"`), wrong-entries.md (logged actions, GH #244), wrong-description.md (`description: 5`), wrong-block.md (the block is the text `hello`), no-action.md, past-end.md (`current_round: 99`, GH #246).
 import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
-import { blockOf, MONTAGE } from '../../driver/montage';
+import { blockOf, expectText, MONTAGE, roundChip } from '../../driver/montage';
 
 describe('montage: values the Director typed by hand', () => {
 	it('[MONT-W01] a title that is a YAML number (`title: 2024`) renders the montage, not an error card', async () => {
@@ -130,6 +130,20 @@ describe('montage: values the Director typed by hand', () => {
 			{ hero: 5, round: 1, result: 'success' },
 			{ hero: 'Bram', round: 1, result: 5 },
 		]);
+	});
+
+	it('[MONT-W12] Reopen on `rounds: 2` / `current_round: 99` gives a live round 3 of 3, in the note and after the card is redrawn from it', async () => {
+		const note = 'Montage/past-end.md';
+		await dse.openNote(note);
+		const root = dse.block(MONTAGE);
+		await expectText(roundChip(root), 'Complete');
+		await dse.waitForWrite(note, () => dse.click(root.control('montage.bar.reopen')));
+		const b = await blockOf(note);
+		expect([b.rounds, b.current_round]).toEqual([3, 3]);
+		await dse.page(`(app.workspace.getMostRecentLeaf().view.previewMode.rerender(true), true)`);
+		await expectText(roundChip(dse.block(MONTAGE)), 'Round 3 / 3');
+		await expect(dse.block(MONTAGE).control('montage.bar.reopen')).not.toBeExisting();
+		await expect(dse.block(MONTAGE).control('montage.cell.socket', { nth: 0 })).toBeExisting();
 	});
 
 	it('[MONT-W03] a montage whose rounds ran out with nothing logged reads "Final result" / "Total Failure", and the rule line says the same', async () => {

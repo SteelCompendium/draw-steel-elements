@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **A montage with a round number typed out of range can be reopened and reads sensibly** (#246).
+  Before: with `current_round: 99` on a 2-round montage, Reopen did nothing you could see. `rounds: -1` or `2.5` showed "-1 rounds used" or "2.5 rounds used", and `rounds: 0` with `current_round: 0` showed "Round 0 / 0".
+  Now: `rounds` is read as a whole number of 0 or more (2.5 is 2) and `current_round` as a round from 1 to one past the last, so Reopen always gives you a live round. Your note keeps what you typed until the montage changes it.
+
 - [FIX] **A click on a card's button right after another click now counts** (#342).
   Before: a click on a button could do nothing if it came just as the card was saving your last change, such as a second press of + on a counter. The press was lost without a word.
   Now: it counts, once, as long as you release the mouse on the same button.

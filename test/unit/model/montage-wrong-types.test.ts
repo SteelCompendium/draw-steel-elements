@@ -8,6 +8,7 @@ import { parseYaml } from '../../mocks/obsidian';
 import {
 	parse, serialize, montageTallies, montageOutcome, montageBandCopy, logMontageEntry, addMontageRound, endMontageRound,
 	backMontageRound, montagePreviousRound, correctMontageEntry, setMontageLimits, resetMontageProgress, addMontageHero, undoLastMontageEntry,
+	removeMontageHero, montageReopenable,
 } from '../../../src/elements/montage/model';
 import type { MontageModel } from '../../../src/elements/montage/model';
 
@@ -80,13 +81,15 @@ describe('a title that is not text', () => {
 });
 
 describe('a quoted number in a number key', () => {
-	test.each(NUMBER_KEYS.flatMap((key) => [
-		[key, '"3"', 3],
-		[key, '" 3 "', 3],
-		[key, '"0"', 0],
-		[key, '"3.5"', 3.5],
-		[key, '"-1"', -1],
-	] as Array<[(typeof NUMBER_KEYS)[number], string, number]>))('%s: %s reads as the number %p', (key, typed, expected) => {
+	// GH #246: `rounds` and `current_round` are also held in range, so their odd values are in the round-value table below.
+	test.each([
+		...NUMBER_KEYS.flatMap((key) => [[key, '"3"', 3], [key, '" 3 "', 3]]),
+		...NUMBER_KEYS.filter((key) => key !== 'rounds' && key !== 'current_round').flatMap((key) => [
+			[key, '"0"', 0],
+			[key, '"3.5"', 3.5],
+			[key, '"-1"', -1],
+		]),
+	] as Array<[(typeof NUMBER_KEYS)[number], string, number]>)('%s: %s reads as the number %p', (key, typed, expected) => {
 		const model = parseLikePipeline(`${key}: ${typed}`);
 		expect(model[key]).toBe(expected);
 		expect(typeof model[key]).toBe('number');
@@ -399,5 +402,152 @@ describe('correcting a logged action keeps a typed tally the correction does not
 		const model = parseLikePipeline('successes: 0\nparticipants:\n  - name: Kira\nentries:\n  - hero: Kira\n    round: 1\n    result: success');
 		correctMontageEntry(model, model.entries![0], { hero: 'Kira', round: 1, result: 'success', note: 'n' });
 		expect(model.successes).toBe(0);
+	});
+});
+
+// GH #246 — the two round keys are held to what the board can draw: `rounds` a whole number of 0 or more, `current_round` one from 1
+// to `rounds` + 1. The note keeps what was typed for as long as it still reads as the number the card shows.
+describe('round values out of range', () => {
+	test.each([
+		['rounds: -1', 0],
+		['rounds: "-1"', 0],
+		['rounds: -0.5', 0],
+		['rounds: -0', 0],
+		['rounds: 0', 0],
+		['rounds: "0"', 0],
+		['rounds: 2.5', 2],
+		['rounds: 2.999', 2],
+		['rounds: "3.5"', 3],
+		['rounds: .inf', 2],
+		['rounds: -.inf', 2],
+		['rounds: .nan', 2],
+	])('%s reads as %p rounds', (typed, expected) => {
+		expect(parseLikePipeline(typed).rounds).toBe(expected);
+	});
+
+	test.each([
+		['current_round: 0', 1],
+		['current_round: -0', 1],
+		['current_round: "0"', 1],
+		['current_round: -4', 1],
+		['current_round: "-1"', 1],
+		['current_round: 0.5', 1],
+		['current_round: 2.5', 2],
+		['current_round: "2.5"', 2],
+		['current_round: 3', 3],
+		['current_round: 99', 3],
+		['current_round: "99"', 3],
+		['current_round: "3.5"', 3],
+		['current_round: .inf', 1],
+		['current_round: -.inf', 1],
+		['current_round: .nan', 1],
+		['rounds: 5\ncurrent_round: 4', 4],
+		['rounds: 2\ncurrent_round: 4', 3], // the rounds lowered in the note below the round in play
+		['rounds: 0\ncurrent_round: 0', 1],
+		['rounds: -1\ncurrent_round: 99', 1],
+	])('%j reads as round %p', (typed, expected) => {
+		expect(parseLikePipeline(typed).current_round).toBe(expected);
+	});
+
+	test.each([
+		['rounds', '-1', -1],
+		['rounds', '2.5', 2.5],
+		['rounds', '.inf', Infinity],
+		['rounds', '.nan', NaN],
+		['current_round', '99', 99],
+		['current_round', '0', 0],
+		['current_round', '"99"', '99'],
+		['current_round', '.inf', Infinity],
+	])('%s: %s is written back as typed by a write that leaves it alone', (key, typed, raw) => {
+		const model = parseLikePipeline(`${key}: ${typed}`);
+		addMontageHero(model, 'Ash');
+		expect(written(model)[key]).toBe(raw);
+	});
+
+	test('a typed value that still reads the same stays typed: "2" after Add a round, 2.5 after End round, 99 after an Undo', () => {
+		const quoted = parseLikePipeline('rounds: 2\ncurrent_round: "2"');
+		addMontageRound(quoted);
+		expect(written(quoted)).toEqual({ rounds: 3, current_round: '2' });
+
+		const fraction = parseLikePipeline('rounds: 2.5');
+		endMontageRound(fraction);
+		expect(written(fraction)).toEqual({ rounds: 2.5, current_round: 2 });
+
+		const past = parseLikePipeline('rounds: 2\ncurrent_round: 99\nsuccesses: 1\nentries:\n  - hero: Kira\n    round: 1\n    result: success');
+		undoLastMontageEntry(past);
+		expect(written(past)).toEqual({ rounds: 2, current_round: 99, successes: 0 });
+	});
+
+	test.each([
+		['rounds: 2\ncurrent_round: 99', 3],
+		['current_round: 99', 3], // `rounds` absent: written now that it changed
+		['rounds: 2\ncurrent_round: "99"', 3],
+		['rounds: 2.5\ncurrent_round: 5.5', 3],
+		['rounds: 2\ncurrent_round: 4', 3], // the rounds lowered in the note below the round in play
+		['rounds: -1\ncurrent_round: 99', 1],
+		['rounds: 0\ncurrent_round: 0', 1],
+	])('Reopen on %j gives a live round %p of %p, in the card and in the note', (source, round) => {
+		const model = parseLikePipeline(source);
+		expect(montageReopenable(model)).toBe(true);
+		addMontageRound(model);
+		expect([model.rounds, model.current_round]).toEqual([round, round]);
+		expect(montageTallies(model).complete).toBe(false);
+		const again = parseLikePipeline(serialize(model));
+		expect([again.rounds, again.current_round]).toEqual([round, round]);
+		expect(montageTallies(again).complete).toBe(false);
+	});
+
+	// Every typed pair against every mutator: re-reading the saved block gives the card that was saved.
+	const TYPED = [undefined, '-3', '0', '-0', '1', '2', '"2"', '2.5', '3', '"3"', '4', '6', '99', '"99"', '.inf', '.nan', 'banana'];
+	const blockWith = (rounds: string | undefined, current: string | undefined): string => [
+		...(rounds === undefined ? [] : [`rounds: ${rounds}`]),
+		'successes: 1',
+		'participants:\n  - name: Kira\n    skills_used: [Nature]\n  - name: Bram',
+		'entries:\n  - hero: Kira\n    round: 1\n    result: success\n    skill: Nature',
+		...(current === undefined ? [] : [`current_round: ${current}`]),
+	].join('\n');
+	const GRID = TYPED.flatMap((rounds) => TYPED.map((current) => blockWith(rounds, current)));
+	const MUTATORS: Array<[string, (m: MontageModel) => void]> = [
+		['Add a round', addMontageRound],
+		['End round', endMontageRound],
+		['Back', backMontageRound],
+		['Reset', resetMontageProgress],
+		['log', (m) => logMontageEntry(m, { hero: 'Bram', round: 1, result: 'failure' })],
+		['correct', (m) => correctMontageEntry(m, m.entries![0], { hero: 'Kira', round: 2, result: 'failure' })],
+		['undo', undoLastMontageEntry],
+		['add hero', (m) => addMontageHero(m, 'Ash')],
+		['remove hero', (m) => void removeMontageHero(m, 'Kira')],
+		['set limits', (m) => setMontageLimits(m, 5, 3)],
+	];
+
+	test.each(MUTATORS)('%s, then Add a round: the saved block reads back the same rounds and current_round', (_name, mutate) => {
+		const wrong: string[] = [];
+		for (const source of GRID) {
+			const model = parseLikePipeline(source);
+			for (const [step, act] of [['the mutator', mutate], ['Add a round', addMontageRound]] as const) {
+				act(model);
+				const again = parseLikePipeline(serialize(model));
+				if (again.rounds !== model.rounds || again.current_round !== model.current_round) {
+					wrong.push(`${JSON.stringify(source)} after ${step}: card ${model.rounds}/${model.current_round}, note ${again.rounds}/${again.current_round}`);
+				}
+			}
+		}
+		expect(wrong).toEqual([]);
+	});
+
+	test('wherever Reopen is offered, one press gives one live round, the new last one', () => {
+		let offered = 0;
+		for (const source of GRID) {
+			const model = parseLikePipeline(source);
+			if (!montageReopenable(model)) continue;
+			offered++;
+			const rounds = model.rounds;
+			addMontageRound(model);
+			const again = parseLikePipeline(serialize(model));
+			for (const m of [model, again]) {
+				expect([source, m.rounds, m.current_round, montageTallies(m).complete]).toEqual([source, rounds + 1, rounds + 1, false]);
+			}
+		}
+		expect(offered).toBeGreaterThan(50);
 	});
 });

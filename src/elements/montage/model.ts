@@ -333,14 +333,13 @@ type TextKey = 'title' | 'description';
  *
  * What was typed lives here, module-private and keyed by the parsed model: never an own property of the model (SC-625: `serialize`
  * writes every own key outside the known sets), the same way SC-482's record of absent defaults lives in `undeclaredDefaults.ts`.
- * `title` remembers the text it was read as; a number key remembers the number it was read as (the value of a quoted number, or the
- * default for a non-number). `serialize` writes the typed raw value back only while the model still holds exactly that text / number,
- * so a value the montage changed (Add a round, End round, a tally) is written as the plain number it now is. A native number, an
- * absent key and a `null` are remembered as nothing: they are written as they are today.
+ * `title` remembers the text it was read as; a number key remembers the raw value itself. `serialize` writes a raw value back only
+ * while it still READS as what the model holds, so a value the montage changed (Add a round, End round, a tally) is written as the
+ * plain number it now is. A number read as itself, an absent key and a `null` are remembered as nothing: they are written as they are.
  */
 interface TypedValues {
 	texts: Map<TextKey, { text: string; raw: unknown }>;
-	numbers: Map<NumberKey, { value: number; raw: unknown }>;
+	numbers: Map<NumberKey, unknown>;
 	entries?: TypedEntries;
 }
 const typedValues = new WeakMap<object, TypedValues>();
@@ -368,13 +367,23 @@ function readText(key: TextKey, raw: unknown, typed: TypedValues): string | unde
 	return raw as string | undefined;
 }
 
-/** One number key: a number as typed; a quoted number as that number; anything else (`banana`, `''`, a boolean, a map, a list)
- *  as the default an absent key gets. Absent and `null` are the default and remembered as nothing. */
-function readNumber(key: NumberKey, raw: unknown, typed: TypedValues): number {
+/** What a typed (not absent) number key reads as: a number as that number, a quoted number likewise, anything else (`banana`, `''`,
+ *  a boolean, a map, a list) as the default an absent key gets. GH #246: the two round keys are also held to what the board can
+ *  draw. `rounds` is a whole number of 0 or more, `current_round` one from 1 to `rounds` + 1 (`rounds` + 1 = the rounds have run
+ *  out, what End round on the last round writes); a fraction is rounded down first, and `.inf` / `.nan` is the default. */
+function readAs(key: NumberKey, raw: unknown, rounds: number): number {
+	const n = typeof raw === 'number' ? raw : ((typeof raw === 'string' ? numberFromText(raw) : undefined) ?? NUMBER_DEFAULTS[key]);
+	if (key !== 'rounds' && key !== 'current_round') return n;
+	const whole = Number.isFinite(n) ? Math.floor(n) : NUMBER_DEFAULTS[key];
+	return key === 'rounds' ? Math.max(0, whole) : Math.min(Math.max(1, whole), rounds + 1);
+}
+
+/** One number key off the parsed block. Absent and `null` are the default and remembered as nothing; a raw value that is not the
+ *  number it reads as is remembered for the write. `rounds` is the montage's own, which only `current_round` needs. */
+function readNumber(key: NumberKey, raw: unknown, typed: TypedValues, rounds = 0): number {
 	if (raw === undefined || raw === null) return NUMBER_DEFAULTS[key];
-	if (typeof raw === 'number') return raw;
-	const value = (typeof raw === 'string' ? numberFromText(raw) : undefined) ?? NUMBER_DEFAULTS[key];
-	typed.numbers.set(key, { value, raw });
+	const value = readAs(key, raw, rounds);
+	if (!Object.is(value, raw)) typed.numbers.set(key, raw);
 	return value;
 }
 
@@ -404,7 +413,7 @@ function parseModel(data: unknown, _raw: string): MontageModel {
 	if (participants !== undefined) model.participants = participants;
 	const entries = readEntries(d.entries, typed);
 	if (entries !== undefined) model.entries = entries;
-	model.current_round = readNumber('current_round', d.current_round, typed);
+	model.current_round = readNumber('current_round', d.current_round, typed, model.rounds);
 	if (d._dse_anchor !== undefined) model._dse_anchor = d._dse_anchor as string;
 	carryUnknown(model, unknownPairs(data, KNOWN_MODEL_KEYS)); // SC-625
 	return model;
@@ -431,11 +440,12 @@ function typedText(model: MontageModel, key: TextKey, typed: TypedValues | undef
 	return t !== undefined && model[key] === t.text ? (t.raw as string) : model[key];
 }
 
-/** What `serialize` writes for a number key: the typed raw value while the model still holds the number it was read as (`"3"`,
- *  `banana`, a map), otherwise the number itself. */
+/** What `serialize` writes for a number key: the typed raw value (`"3"`, `banana`, `2.5`, a map) while it still reads as the number
+ *  the model holds, otherwise the number itself. Read again against the CURRENT `rounds` (GH #246): `current_round: 99` on 2 rounds
+ *  is held as 3, and after Add a round that 99 would read as 4, so the 3 the card shows is written in its place. */
 function typedNumber(model: MontageModel, key: NumberKey, typed: TypedValues | undefined): number {
-	const t = typed?.numbers.get(key);
-	return t !== undefined && Object.is(model[key], t.value) ? (t.raw as number) : model[key];
+	const raw = typed?.numbers.get(key);
+	return raw !== undefined && Object.is(model[key], readAs(key, raw, model.rounds)) ? (raw as number) : model[key];
 }
 
 /** One entry in §B.5's fixed key order (hero, round, result, skill, note), then the keys the montage does not
@@ -938,9 +948,9 @@ export function resetMontageProgress(m: MontageModel): void {
  *  reaches `rounds + 1`) is what makes `isExhausted`/`montageTallies(m).complete` true —
  *  no separate "mark complete" step, the outcome band re-derives it live as it always
  *  has (model.ts's own `isExhausted`). The sheet keeps logging into whatever
- *  `current_round` now is. */
+ *  `current_round` now is. Never past `rounds + 1` (GH #246), the highest round a re-read gives. */
 export function endMontageRound(m: MontageModel): void {
-	setNumber(m, 'current_round', m.current_round + 1);
+	setNumber(m, 'current_round', Math.min(m.current_round + 1, m.rounds + 1));
 }
 
 /** SC-334 — the round "Back to round N" (the bottom action bar) would return to, or

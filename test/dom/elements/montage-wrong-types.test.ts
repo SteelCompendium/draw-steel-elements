@@ -411,3 +411,48 @@ describe('correcting a logged action through the sheet keeps a typed tally it do
 		expect(last()).toMatchObject({ successes: 0, failures: 3 });
 	});
 });
+
+describe('round values out of range (GH #246)', () => {
+	const chip = (root: Element): string | undefined => text(root, '.dse-head__eyebrow--right');
+	const roundsUsed = (root: Element): string | undefined => text(root, '.dse-mt__stat[data-kind="actions"]');
+	const rounds = (head: string): string => block('title: T', head);
+
+	test('Reopen on `rounds: 2` / `current_round: 99` gives a live round 3 of 3 and the note holds it', async () => {
+		const { live, flush, last, lastText } = await mount(rounds('rounds: 2\ncurrent_round: 99'));
+		expect(chip(live())).toBe('Complete');
+		ctl(live(), 'montage.bar.reopen').click();
+		await flush();
+		expect(last()).toMatchObject({ rounds: 3, current_round: 3 });
+		expect(chip(live())).toBe('Round 3 / 3');
+		const redrawn = await mount(lastText());
+		expect(chip(redrawn.live())).toBe('Round 3 / 3');
+	});
+
+	test('the rounds lowered in the note below the round in play: Reopen gives the new last round', async () => {
+		const { live, flush, last } = await mount(rounds('rounds: 2\ncurrent_round: 4'));
+		ctl(live(), 'montage.bar.reopen').click();
+		await flush();
+		expect(last()).toMatchObject({ rounds: 3, current_round: 3 });
+		expect(chip(live())).toBe('Round 3 / 3');
+	});
+
+	test.each([
+		['rounds: -1', '0rounds used'],
+		['rounds: 2.5\ncurrent_round: 3', '2rounds used'],
+	])('%j reads "%s"', async (head, expected) => {
+		const { live, flush, writes } = await mount(rounds(head));
+		expect(roundsUsed(live())).toBe(expected);
+		await flush();
+		expect(writes()).toEqual([]);
+	});
+
+	test('`rounds: 0` / `current_round: 0` is Complete, never "Round 0 / 0", and Reopen gives Round 1 / 1', async () => {
+		const { live, flush, last } = await mount(rounds('rounds: 0\ncurrent_round: 0'));
+		expect(chip(live())).toBe('Complete');
+		expect(live().textContent).not.toContain('Round 0');
+		ctl(live(), 'montage.bar.reopen').click();
+		await flush();
+		expect(last()).toMatchObject({ rounds: 1, current_round: 1 });
+		expect(chip(live())).toBe('Round 1 / 1');
+	});
+});

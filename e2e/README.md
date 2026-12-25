@@ -204,6 +204,7 @@ it('[STAM-X01] what a user sees happen', async () => {
   | `Montage/quoted-successes.md` | `successes: "2"` with a success limit of 3: a quick success writes the number 3 (SC-628) |
   | `Montage/wrong-entries.md` | logged actions with `round: "1"`, `note: 7`, `hero: 5` and `result: 5`: the first is on the board, and every one is written back as typed (GH #244) |
   | `Montage/no-action.md` | the rounds ran out (round 3 of 2) with nothing logged: the band reads "Final result" / "Total Failure", matching its rule line (SC-629, fixed) |
+  | `Montage/past-end.md` | `current_round: 99` typed by hand on a 2-round montage: Complete, and Reopen gives a live round 3 of 3 (GH #246) |
   | `Negotiation/basic.md` | one `ds-negotiation` (SC-439): "Convincing Frodo", Interest 3 / Patience 3 (both initial; no `current_*`), motivations Higher Authority + Peace, pitfall Power, offers `i5`..`i0`; prose above and below |
   | `Negotiation/spent.md` | the same negotiation at Interest 3 / Patience 3 of 4, Higher Authority already spent (`hasBeenAppealedTo: true`): appealing to it can arm the reuse modifier |
   | `Negotiation/ended.md` | Patience 0 at Interest 3, both motivations spent: the "Final offer" band, Complete disabled, the tier rows static |
