@@ -2700,7 +2700,7 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 </tr>
 <tr>
 <td><code>rounds</code></td>
-<td>How many rounds there are. Defaults to 2</td>
+<td>How many rounds there are. Defaults to 2. A fraction is rounded down and a negative number reads as 0</td>
 <td>No</td>
 <td><code>rounds: 3</code></td>
 </tr>
@@ -2730,7 +2730,7 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 </tr>
 <tr>
 <td><code>current_round</code></td>
-<td>The round in play. Starts at 1</td>
+<td>The round in play. Starts at 1. It is read as a whole number (fractions rounded down) from 1 to <code>rounds</code> + 1, and <code>rounds</code> + 1 means the rounds have run out</td>
 <td>Tracker</td>
 <td><code>current_round: 2</code></td>
 </tr>
