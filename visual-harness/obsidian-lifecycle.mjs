@@ -6852,7 +6852,8 @@ const SCENARIOS = [
 						await t.ev(`(() => { const ed = (${A}).view.editor; const k = ed.getValue().split('\\n').findIndex((l) => /^> \\[!note\\] Camp/.test(l)); ed.replaceRange('Z', { line: k, ch: ed.getLine(k).length }); return k; })()`);
 					}
 					await waitHandedOver(label, 'clicked', A, 1);
-					await fireHeld();
+					// GH #367: the card is moved back to its own block and writes at once, which takes its timer out of the queue: nothing is then left to fire
+					if ((await heldCount()) > 0) await fireHeld();
 					await holdOff();
 					await waitDisk(label, C3, () => t.counterValues(C3).filter((v) => v === 6).length === 1, "the click's write never reached the note");
 					if (how === 'type') {
