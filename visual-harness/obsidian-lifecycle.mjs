@@ -10,6 +10,12 @@
 // line per scenario and a final done line.
 // Exit 0 = every scenario ok; 1 = a scenario failed; 2 = the environment is unusable.
 //
+// FAIL pictures (GitHub #324, lifecycle-fail-shots.mjs): <id>-FAIL.png is taken the moment the first check failed, before any
+// cleanup (-FAIL-2.png ... for further failing cells); <id>-FAIL-end.png is the page after the scenario. A scenario gets this by
+// failing through t.expect / t.waitFor / `throw t.fail(message)` and by collecting its cells' failures in t.problems() (a list
+// that is one cell: t.cellProblems()). A plain `throw new Error` or `[]` gets no picture at the failing moment. A cell that
+// records state, cleans up and then judges it shows the page after that cleanup.
+//
 // SC-343 scenarios (6): identical twin blocks (section path and durable path), the flush
 // after navigate-away (SC-336) and after leaf close, an unterminated fence at EOF located
 // again by body (G-S6u), and the Notice on a dropped write.
@@ -278,6 +284,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CdpOwnershipError, clearStaleReport, portInUse, proveCdpOwned, servesBrowser } from '../scripts/cdp-owned.mjs';
 import { displayRange, startOwnedXvfb, XvfbSpawnError } from '../scripts/xvfb-owned.mjs';
+import { CAPTURE_TIMEOUT_MS, createCommandGate, createFailList, createFailShots, writeFailShots } from './lifecycle-fail-shots.mjs';
 import { checkParts, formatPartTable, LIFECYCLE_PARTS, parseLifecycleArgs } from './lifecycle-parts.mjs';
 import { LIFECYCLE_OBSIDIAN } from './obsidian-lifecycle.pin.mjs';
 
@@ -899,6 +906,7 @@ class Cdp {
 		this.id = 0;
 		this.pending = new Map();
 		this.closed = false;
+		this.gate = createCommandGate(); // #324: holds commands while a FAIL picture is taken
 		// SC-343 fix round 1 (Important-1): if the socket goes down (Obsidian crashes,
 		// the CDP connection drops), every pending call must settle instead of hanging
 		// forever — t.waitFor() retries on falsy results, not on a promise that never
@@ -912,6 +920,7 @@ class Cdp {
 				p.reject(new Error('CDP socket closed'));
 			}
 			this.pending.clear();
+			this.gate.abort(new Error('CDP socket closed'));
 		};
 		ws.onmessage = (e) => {
 			const m = JSON.parse(e.data);
@@ -937,7 +946,13 @@ class Cdp {
 		});
 		return new Cdp(ws);
 	}
+	/** `send`, but behind the gate: after a failed check nothing reaches the page until its picture is taken (#324). */
 	call(method, params = {}, timeoutMs = 30000) {
+		if (this.closed) return Promise.reject(new Error('CDP socket closed'));
+		return this.gate.pass(() => this.send(method, params, timeoutMs));
+	}
+	/** Sends now, gate or no gate (the FAIL picture itself). The timeout starts here, when the command is sent. */
+	send(method, params = {}, timeoutMs = 30000) {
 		if (this.closed) return Promise.reject(new Error('CDP socket closed'));
 		const id = ++this.id;
 		return new Promise((resolve, reject) => {
@@ -1051,6 +1066,16 @@ function makeHarness(cdp) {
 	const t = {
 		cdp,
 		sleep,
+		failShots: null, // #324: the running scenario's pictures (main sets it)
+		/** A failed check: `throw t.fail(message)`. Takes the FAIL picture now, before any cleanup can run. */
+		fail(message) {
+			t.failShots?.failed(message);
+			return new Error(message);
+		},
+		/** A list of failures, one failing cell per push: the scenario asserts it is empty after its cleanup. */
+		problems: () => createFailList(() => t.failShots),
+		/** The same for a list that is ONE failing cell (its pushes are its broken expectations): one picture. */
+		cellProblems: () => createFailList(() => t.failShots, { oneCell: true }),
 		async ev(expr) {
 			// The inspector holds the promise of an `awaitPromise: true` evaluate only WEAKLY: on Electron 43 / Chrome 150 it answered
 			// "Promise was collected" for a promise that was alive and later settled (G-S62, r2a). So evaluate into a per-call object
@@ -1062,17 +1087,20 @@ function makeHarness(cdp) {
 				r = await cdp.call('Runtime.evaluate', { expression: expr, objectGroup, returnByValue: false });
 				if (!r.exceptionDetails && r.result?.subtype === 'promise') r = await cdp.call('Runtime.awaitPromise', { promiseObjectId: r.result.objectId, returnByValue: true });
 				else if (!r.exceptionDetails && r.result?.objectId) r = await cdp.call('Runtime.callFunctionOn', { objectId: r.result.objectId, functionDeclaration: 'function () { return this; }', returnByValue: true });
+			} catch (e) {
+				t.failShots?.failed(e.message);
+				throw e;
 			} finally {
 				cdp.call('Runtime.releaseObjectGroup', { objectGroup }).catch(() => {});
 			}
-			if (r.exceptionDetails) throw new Error(`page eval failed: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+			if (r.exceptionDetails) throw t.fail(`page eval failed: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
 			return r.result?.value;
 		},
 		async waitFor(expr, what, timeoutMs = 15000) {
 			const t0 = Date.now();
 			for (;;) {
 				if (await t.ev(expr)) return;
-				if (Date.now() - t0 > timeoutMs) throw new Error(`timed out waiting for ${what}`);
+				if (Date.now() - t0 > timeoutMs) throw t.fail(`timed out waiting for ${what}`);
 				await sleep(80);
 			}
 		},
@@ -1107,7 +1135,7 @@ function makeHarness(cdp) {
 		noticesSince: (mark) => t.ev(`__lc.notices.filter((x) => x.n > ${mark}).map((x) => x.text)`),
 		errorsSince: (mark) => t.ev(`__lc.errs.filter((x) => x.n > ${mark}).map((x) => x.text)`),
 		expect(cond, message) {
-			if (!cond) throw new Error(message);
+			if (!cond) throw t.fail(message);
 		},
 		async shot(name) {
 			const r = await cdp.call('Page.captureScreenshot', { format: 'png' });
@@ -1285,14 +1313,14 @@ function formKit(t) {
 		for (;;) {
 			const card = await t.ev(`(${rootExpr})?.textContent ?? '<no root>'`);
 			if (card.includes(want)) return card;
-			if (Date.now() - t0 > 8000) throw new Error(`${label}: the card still reads ${JSON.stringify(card.slice(0, 80))}, not ${JSON.stringify(want)}`);
+			if (Date.now() - t0 > 8000) throw t.fail(`${label}: the card still reads ${JSON.stringify(card.slice(0, 80))}, not ${JSON.stringify(want)}`);
 			await sleep(80);
 		}
 	};
 	const waitDisk = async (rel, want, label) => {
 		const t0 = Date.now();
 		while (!t.read(rel).includes(want)) {
-			if (Date.now() - t0 > 8000) throw new Error(`${label}: the note never got ${JSON.stringify(want)}: ${JSON.stringify(t.read(rel))}`);
+			if (Date.now() - t0 > 8000) throw t.fail(`${label}: the note never got ${JSON.stringify(want)}: ${JSON.stringify(t.read(rel))}`);
 			await sleep(80);
 		}
 	};
@@ -1315,7 +1343,7 @@ function formKit(t) {
 			await t.waitFor(`getComputedStyle((${target}).closest('.dse-chrome')).pointerEvents === 'auto'`, 'the chrome panel is revealed by the hover', 3000);
 		} catch (e) {
 			const dbg = await t.ev(`JSON.stringify({ root: (${rootExpr}).getBoundingClientRect().toJSON(), tgt: (${target}).getBoundingClientRect().toJSON(), panel: (${target}).closest('.dse-chrome').getBoundingClientRect().toJSON(), hov: (${rootExpr}).matches(':hover'), attr: (${rootExpr}).hasAttribute('data-dse-chrome'), cls: (${rootExpr}).className, from: ${JSON.stringify(from)}, to: ${JSON.stringify(to)}, op: getComputedStyle((${target}).closest('.dse-chrome')).opacity })`);
-			throw new Error(e.message + ' ' + dbg);
+			throw t.fail(e.message + ' ' + dbg);
 		}
 	};
 	const FORM = `document.querySelector('.modal-container .dse-modal')`;
@@ -1345,7 +1373,7 @@ function formKit(t) {
 			await t.ev(`(${noteRoot}).querySelector('[data-dse-chrome-item="pin"]').click()`);
 			const t0 = Date.now();
 			while (!t.read(rel).includes('_dse_anchor:')) {
-				if (Date.now() - t0 > 15000) throw new Error(`sidebar: no anchor stamp; disk is ${JSON.stringify(t.read(rel))}`);
+				if (Date.now() - t0 > 15000) throw t.fail(`sidebar: no anchor stamp; disk is ${JSON.stringify(t.read(rel))}`);
 				await sleep(100);
 			}
 		} finally {
@@ -1640,7 +1668,7 @@ function gs83Kit(t) {
 		const t0 = Date.now();
 		for (;;) {
 			if (await t.ev(HITS(expr, p))) break;
-			if (Date.now() - t0 > 4000) throw new Error(`the pointer never hits ${expr} at ${J(p)} ${await lost(expr, p, label)}`);
+			if (Date.now() - t0 > 4000) throw t.fail(`the pointer never hits ${expr} at ${J(p)} ${await lost(expr, p, label)}`);
 			await mouse('mouseMoved', p.x + ((Date.now() / 100) % 2), p.y);
 			await t.sleep(100);
 		}
@@ -1672,7 +1700,7 @@ function gs83Kit(t) {
 			await t.ev(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`); // the redraw is on screen
 			const t0 = Date.now();
 			while (!(await t.ev(HITS(pencil, p)))) {
-				if (Date.now() - t0 > 500) throw new Error(`the pencil vanished under the resting pointer when the card's own + redrew it, at ${J(p)} ${await lost(pencil, p, `${label} after +`)}`);
+				if (Date.now() - t0 > 500) throw t.fail(`the pencil vanished under the resting pointer when the card's own + redrew it, at ${J(p)} ${await lost(pencil, p, `${label} after +`)}`);
 				await t.sleep(50);
 			}
 			await press(p);
@@ -1708,7 +1736,7 @@ function gs83Kit(t) {
 				triggered = true; // the real hover gave no popover in 4 s: ask for it the way a hover does (the mouse path below is unchanged)
 				await t.ev(`(() => { const a = ${link}; const leaf = app.workspace.getMostRecentLeaf(); app.workspace.trigger('hover-link', { event: new MouseEvent('mouseover', { ctrlKey: true, clientX: 200, clientY: 200 }), source: 'preview', hoverParent: leaf.view, targetEl: a, linktext: a.getAttribute('data-href') || a.textContent, sourcePath: leaf.view.file.path }); return true; })()`);
 			}
-			if (Date.now() - t0 > 12000) throw new Error('no preview card');
+			if (Date.now() - t0 > 12000) throw t.fail('no preview card');
 			await t.sleep(80);
 		}
 		return triggered ? 'hover-link trigger' : 'real hover';
@@ -2125,7 +2153,7 @@ async function gs92Trial(t, { id, mode, how = 'click', second = 0, add = false, 
 			await K.moveTo(Y, 2);
 			const ty = Date.now();
 			while (!(await t.ev(`Array.from(document.querySelectorAll('.hover-popover h2')).some((h) => h.textContent === 'Other') && (${K.E(SRC)}).length > 0`))) {
-				if (Date.now() - ty > 8000) throw new Error('the second preview never opened');
+				if (Date.now() - ty > 8000) throw t.fail('the second preview never opened');
 				const r = await t.ev(`(() => { const b = (${Y}).getBoundingClientRect(); return [Math.round(b.left + 10 + (Date.now() / 50) % 3), Math.round(b.top + b.height / 2)]; })()`);
 				await K.mouse('mouseMoved', r[0], r[1], { modifiers: 2 });
 				await t.sleep(100);
@@ -2293,7 +2321,7 @@ let gs97Seq = 0;
 async function gs97Trial(t, { name, where = 'hover', open = 'cmd', press = null, pick = null, hide = false, hideDuring = false }) {
 	const K = gs83Kit(t);
 	const J = JSON.stringify;
-	const bad = [];
+	const bad = t.cellProblems();
 	const rec = { name };
 	const OURS = `Array.from(document.querySelectorAll('.modal-container .prompt')).find((p) => (p.querySelector('input.prompt-input')?.placeholder ?? '').startsWith('Search '))`;
 	const ANY_PROMPT = `document.querySelector('.modal-container .prompt')`;
@@ -2348,7 +2376,7 @@ async function gs97Trial(t, { name, where = 'hover', open = 'cmd', press = null,
 					triggered = true;
 					await t.ev(`(() => { const a = ${link}; const leaf = app.workspace.getMostRecentLeaf(); app.workspace.trigger('hover-link', { event: new MouseEvent('mouseover', { ctrlKey: true, clientX: 200, clientY: 200 }), source: 'preview', hoverParent: leaf.view, targetEl: a, linktext: a.getAttribute('data-href') || a.textContent, sourcePath: leaf.view.file.path }); return true; })()`);
 				}
-				if (Date.now() - t0 > 12000) throw new Error('no hover preview');
+				if (Date.now() - t0 > 12000) throw t.fail('no hover preview');
 				await t.sleep(80);
 			}
 			await t.sleep(300);
@@ -3856,7 +3884,7 @@ const SCENARIOS = [
 			const waitDisk = async (pred, what) => {
 				const t0 = Date.now();
 				while (!pred(t.read(rel))) {
-					if (Date.now() - t0 > 15000) throw new Error(`timed out waiting for ${what}; disk is ${JSON.stringify(t.read(rel))}`);
+					if (Date.now() - t0 > 15000) throw t.fail(`timed out waiting for ${what}; disk is ${JSON.stringify(t.read(rel))}`);
 					await sleep(100);
 				}
 			};
@@ -3949,7 +3977,7 @@ const SCENARIOS = [
 				const waitDisk = async (pred, what) => {
 					const t0 = Date.now();
 					while (!pred(t.read(rel))) {
-						if (Date.now() - t0 > 15000) throw new Error(`${rel}: timed out waiting for ${what}; disk is ${JSON.stringify(t.read(rel))}`);
+						if (Date.now() - t0 > 15000) throw t.fail(`${rel}: timed out waiting for ${what}; disk is ${JSON.stringify(t.read(rel))}`);
 						await sleep(100);
 					}
 				};
@@ -4013,7 +4041,7 @@ const SCENARIOS = [
 			const waitDisk = async (rel, pred, what) => {
 				const t0 = Date.now();
 				while (!pred(t.read(rel))) {
-					if (Date.now() - t0 > 15000) throw new Error(`${rel}: timed out waiting for ${what}; disk is ${JSON.stringify(t.read(rel))}`);
+					if (Date.now() - t0 > 15000) throw t.fail(`${rel}: timed out waiting for ${what}; disk is ${JSON.stringify(t.read(rel))}`);
 					await sleep(100);
 				}
 			};
@@ -4237,7 +4265,7 @@ const SCENARIOS = [
 			};
 			// Every phase runs even after one fails, so a FAIL names every phase that clamped.
 			const out = [];
-			const fails = [];
+			const fails = t.problems();
 			const phase = async (fn) => {
 				try {
 					out.push(await fn());
@@ -4416,7 +4444,7 @@ const SCENARIOS = [
 				return `${phase}: scrollTop held at ${m.st0} over ${m.frames} frames, top line ${after.tl.line}+${after.tl.off}, tracker ${after.wh}px, held ${m.holdPx}px for ${m.heldFrames} frames`;
 			};
 			const out = [];
-			const fails = [];
+			const fails = t.problems();
 			const phase = async (fn) => {
 				try {
 					out.push(await fn());
@@ -4726,7 +4754,7 @@ const SCENARIOS = [
 				await t.ev(`(${pinBtn}).click()`);
 				const t0 = Date.now();
 				while (!t.read(rel).includes('_dse_anchor:')) {
-					if (Date.now() - t0 > 15000) throw new Error(`timed out waiting for the anchor stamp; disk is ${JSON.stringify(t.read(rel))}`);
+					if (Date.now() - t0 > 15000) throw t.fail(`timed out waiting for the anchor stamp; disk is ${JSON.stringify(t.read(rel))}`);
 					await sleep(100);
 				}
 			} finally {
@@ -4744,7 +4772,7 @@ const SCENARIOS = [
 			await t.ev(`(${panelCounter}).querySelector('button[aria-label^="Increase"]').click()`);
 			const t1 = Date.now();
 			while (!t.read(rel).includes('current_value: 11')) {
-				if (Date.now() - t1 > 15000) throw new Error(`timed out waiting for the panel write; disk is ${JSON.stringify(t.read(rel))}`);
+				if (Date.now() - t1 > 15000) throw t.fail(`timed out waiting for the panel write; disk is ${JSON.stringify(t.read(rel))}`);
 				await sleep(100);
 			}
 			await t.sleep(600);
@@ -5117,7 +5145,7 @@ const SCENARIOS = [
 				t.expect(t.read(rel) === FIXTURES[rel], `${rel} was written: ${JSON.stringify(t.read(rel))}`);
 
 				// ---- 3. counter and statblock: every panel button is reachable, and a real Collapse click collapses
-				const heightFails = []; // every block is checked before the first failure is reported
+				const heightFails = t.problems(); // every block is checked before the first failure is reported
 				for (const [rel2, sel, name] of [['Lifecycle/counter-lp.md', '[data-dse-element="counter"]', 'counter'], ['Lifecycle/feature-lp.md', '[data-dse-element="feature"]', 'feature'], ['Lifecycle/statblock-lp.md', '[data-dse-element="statblock"]', 'statblock']]) {
 					await enterMode(t, rel2, LP, sel);
 					const parked = FIXTURES[rel2].split('\n').length - 2; // the last text line, below the fence (its length differs per fixture)
@@ -5211,7 +5239,7 @@ const SCENARIOS = [
 				return `${phase}: host held at ${m.st0} over ${m.frames} frames, pinned ${m.pinFrames} frames`;
 			};
 			const out = [];
-			const fails = [];
+			const fails = t.problems();
 			const phase = async (fn) => {
 				try {
 					out.push(await fn());
@@ -5410,7 +5438,7 @@ const SCENARIOS = [
 						oldGone: !window.__gs50Old || !window.__gs50Old.isConnected, oldPencilGone: !window.__gs50OldPencil || !window.__gs50OldPencil.isConnected, ring: !!a && a.matches(':focus-visible') && getComputedStyle(a).outlineStyle !== 'none' }; })()`);
 			const tagOld = (rootExpr) => t.ev(`(() => { window.__gs50Old = ${rootExpr}; window.__gs50OldPencil = ${PENCIL(rootExpr)}; return !!window.__gs50Old && !!window.__gs50OldPencil; })()`);
 			const outcomes = [];
-			const problems = [];
+			const problems = t.problems();
 			/** Keyboard open, change one thing, keyboard Save; then wait for the card to show it and for the rebuilds to settle. */
 			// `mode`: 'fresh' (default) the card gets a new root and a new pencil; 'sidebar' the panel redraws the card into the same root (only the chrome
 			// panel and its pencil are new); 'twin' Obsidian keeps the OLD section of the edited block and moves it to its identical twin's place without a
@@ -5608,7 +5636,7 @@ const SCENARIOS = [
 			const m = await t.mark();
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
 			const { waitFormOpen, FORM, SAVE, hoverTo } = formKit(t);
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const KIND = { counter: '[data-dse-element="counter"]', montage: '[data-dse-element="montage"]' };
 			/** The top-level cards of `kind` in `scope`, in document order, as drawn now. */
@@ -5897,7 +5925,7 @@ const SCENARIOS = [
 				}
 				return { steps, panelsSeen, measures, scrollHeight: sc.scrollHeight };
 			})()`;
-			const fails = [];
+			const fails = t.problems();
 			const out = [];
 			const phase = async (label, state, scopeSel, scrollerSel) => {
 				await t.ev(`(async () => { await app.workspace.getMostRecentLeaf().setViewState({ type: 'markdown', state: { file: 'Lifecycle/other.md', mode: 'preview' }, active: true }); })()`);
@@ -5905,7 +5933,7 @@ const SCENARIOS = [
 				await t.ev(`(async () => { const leaf = app.workspace.getMostRecentLeaf(); await leaf.setViewState({ type: 'markdown', state: { file: ${JSON.stringify(rel)}, ...${JSON.stringify(state)} }, active: true }); if (${JSON.stringify(state.mode)} === 'source') leaf.view.editor.setCursor({ line: 0, ch: 0 }); return true; })()`);
 				await t.waitFor(`(() => { const s = app.workspace.getMostRecentLeaf().view.containerEl.querySelector(${JSON.stringify(scopeSel)}); return !!s && !!s.querySelector('[data-dse-element="statblock"] .dse-chrome'); })()`, `${label}: the first block rendered`);
 				const r = await t.ev(SCAN(scopeSel, scrollerSel));
-				const bad = [];
+				const bad = t.cellProblems();
 				const missing = MARKERS.filter(([txt]) => !r.measures.some((x) => x.marker === txt)).map(([txt]) => txt);
 				if (missing.length) bad.push(`blocks never measured: ${missing.join(', ')}`);
 				for (const x of r.measures) {
@@ -5919,7 +5947,7 @@ const SCENARIOS = [
 				const lateMarkers = [...new Set(late.map((x) => x.marker))];
 				const thin = r.measures.filter((x) => !(x.bt > 0)).map((x) => x.marker);
 				const untracked = r.measures.filter((x) => !x.tracked).length;
-				const vac = [];
+				const vac = t.cellProblems();
 				if (late.length === 0) vac.push('no panel was out of the document at its first animation frame - the phase cannot reach the defect');
 				if (thin.length) vac.push(`anchors with a 0 px border (${[...new Set(thin)].join(', ')}) - a missing var would be invisible`);
 				if (untracked) vac.push(`${untracked} panels were not created through the hook`);
@@ -6002,7 +6030,7 @@ const SCENARIOS = [
 				return `${phase}: host held at ${m.st0} over ${m.frames} frames, text at ${m.ref0} px, held ${m.holdFrames} frames`;
 			};
 			const out = [];
-			const fails = [];
+			const fails = t.problems();
 			const phase = async (fn) => {
 				try {
 					out.push(await fn());
@@ -6102,7 +6130,7 @@ const SCENARIOS = [
 				await t.cdp.call('Input.dispatchMouseEvent', { type: 'mouseReleased', buttons: 0, ...base });
 				const m = await t.ev('window.__gs52rec');
 				const landed = await (async () => { for (let i = 0; i < 40 && t.read(rel) === before; i++) await t.sleep(100); return t.read(rel) !== before; })();
-				if (!landed) throw new Error(`(e) a click in the embedded card, adoption on: the write did not land (clicked at ${JSON.stringify(at)}; hit ${await t.ev(`(() => { const e = document.elementFromPoint(${at.x}, ${at.y}); const r = e && e.closest('[data-dse-element]'); return e ? e.tagName + '.' + String(e.className).slice(0, 60) + ' readonly=' + (r && r.getAttribute('data-dse-readonly')) + ' pressed=' + e.getAttribute('aria-pressed') + ' label=' + e.getAttribute('aria-label') : null; })()`)}; errors ${JSON.stringify(await t.errorsSince(0)).slice(-400)}; notices ${JSON.stringify(await t.noticesSince(0)).slice(-300)}; host has_taken_turn ${/has_taken_turn/.test(t.read('Lifecycle/lpembhosttall.md'))}; B turns ${(t.read(rel).match(/has_taken_turn: true/g) || []).length}; ${pos(m)})`);
+				if (!landed) throw t.fail(`(e) a click in the embedded card, adoption on: the write did not land (clicked at ${JSON.stringify(at)}; hit ${await t.ev(`(() => { const e = document.elementFromPoint(${at.x}, ${at.y}); const r = e && e.closest('[data-dse-element]'); return e ? e.tagName + '.' + String(e.className).slice(0, 60) + ' readonly=' + (r && r.getAttribute('data-dse-readonly')) + ' pressed=' + e.getAttribute('aria-pressed') + ' label=' + e.getAttribute('aria-label') : null; })()`)}; errors ${JSON.stringify(await t.errorsSince(0)).slice(-400)}; notices ${JSON.stringify(await t.noticesSince(0)).slice(-300)}; host has_taken_turn ${/has_taken_turn/.test(t.read('Lifecycle/lpembhosttall.md'))}; B turns ${(t.read(rel).match(/has_taken_turn: true/g) || []).length}; ${pos(m)})`);
 				return check('(e) a click in the embedded card, adoption on', m, landed, { redraw: false, hold: false });
 			});
 			// (f) a redraw that brings no fresh tracker of ours: B holds two trackers and the write DELETES the second block, host parked at its
@@ -6161,7 +6189,7 @@ const SCENARIOS = [
 			const m = await t.mark();
 			const ID = 'draw-steel-elements';
 			const J = JSON.stringify;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const G = 'window.__gs63';
 			const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -6238,12 +6266,12 @@ const SCENARIOS = [
 			/** A real + on card `n`: the note must become `want`, and the cards must show the note's values (`cards`: the note's counters in card order). */
 			const plusWrites = async (label, rel, kind, n, want, cards = want) => {
 				await click(plus(kind, n));
-				if (!(await diskIs(rel, want))) throw new Error(`${label}: the + click did not write: want ${J(want)}, the note has ${J(t.counterValues(rel))}`);
+				if (!(await diskIs(rel, want))) throw t.fail(`${label}: the + click did not write: want ${J(want)}, the note has ${J(t.counterValues(rel))}`);
 				if (kind === 'counter') {
 					const t0 = Date.now();
 					while (!same(await shownValues(), cards) && Date.now() - t0 < 4000) await t.sleep(80);
 					const shown = await shownValues();
-					if (!same(shown, cards)) throw new Error(`${label}: the cards show ${J(shown)}, the note has ${J(cards)}`);
+					if (!same(shown, cards)) throw t.fail(`${label}: the cards show ${J(shown)}, the note has ${J(cards)}`);
 				}
 			};
 			/**
@@ -6281,7 +6309,7 @@ const SCENARIOS = [
 			};
 			/** The checks every phase shares. `allowRebuild`: the fallback may have run (phase (f)). */
 			const expectReplugged = (label, o, { allowRebuild = false } = {}) => {
-				const bad = [];
+				const bad = t.cellProblems();
 				if (!o.gone.every(Boolean)) bad.push(`${o.gone.filter((g) => !g).length} of ${o.gone.length} cards are still the pre-disable DOM (not redrawn)`);
 				if (o.now !== o.pre) bad.push(`${o.now} cards drawn, ${o.pre} before`);
 				if (!o.owned.every(Boolean)) bad.push(`${o.owned.filter((x) => !x).length} of ${o.owned.length} cards are owned by no live view`);
@@ -6476,7 +6504,7 @@ const SCENARIOS = [
 			const J = JSON.stringify;
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
 			const { FORM, SAVE } = formKit(t);
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 			const namesOf = (rel) => (t.read(rel).match(/^(?:> ?)*name: (\w+)$/gm) ?? []).map((s) => s.replace(/^(?:> ?)*name: /, ''));
@@ -6556,7 +6584,7 @@ const SCENARIOS = [
 			const waitDisk = async (label, rel, test, what) => {
 				const t0 = Date.now();
 				while (!test()) {
-					if (Date.now() - t0 > 10000) throw new Error(`${label}: ${what}; the note is ${J(t.read(rel))}`);
+					if (Date.now() - t0 > 10000) throw t.fail(`${label}: ${what}; the note is ${J(t.read(rel))}`);
 					await t.sleep(60);
 				}
 			};
@@ -6879,7 +6907,7 @@ const SCENARIOS = [
 					const mp = await t.mark();
 					await t.ev(`(${SAVE}).click()`);
 					await t.waitFor(`__lc.notices.some((x) => x.n > ${mp})`, `${label}: Save said nothing`, 10000).catch(async (e) => {
-						throw new Error(`${e.message} | the form is ${(await formOpen()) ? 'open' : 'closed'}, the note is ${J(t.read(rel))}, the outside text was ${J(outside)}`);
+						throw t.fail(`${e.message} | the form is ${(await formOpen()) ? 'open' : 'closed'}, the note is ${J(t.read(rel))}, the outside text was ${J(outside)}`);
 					});
 					const ns = await t.noticesSince(mp);
 					const text = `Draw Steel Elements: a change to a block in ${rel.split('/').pop().replace(/\.md$/, '')} was not saved \u2014 the block changed on disk first.`;
@@ -7185,7 +7213,7 @@ const SCENARIOS = [
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
 			const { waitFormOpen, FORM, SAVE } = formKit(t);
 			const CM = `(${LC_LEAF}).view.editor.cm`;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 			const namesOf = (rel) => (t.read(rel).match(/^(?:> ?)*name: (\w+)$/gm) ?? []).map((s) => s.replace(/^(?:> ?)*name: /, ''));
@@ -7442,7 +7470,7 @@ const SCENARIOS = [
 		async run(t) {
 			const m = await t.mark();
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const G = 'window.__gs62';
 			const phase = async (label, fn) => {
@@ -7509,7 +7537,7 @@ const SCENARIOS = [
 			const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 			/** What the user sees after the click must be what they saw before: the callout is a card (a DSE root in a callout widget, no raw callout line), the cursor and the scroll have not moved. */
 			const expectDrawn = (label, before, after) => {
-				const bad = [];
+				const bad = t.cellProblems();
 				if (after.raw > 0) bad.push(`the callout is shown as markdown source (${after.raw} raw callout line(s))`);
 				if (after.rootsInCallout < 1) bad.push(`no DSE card is drawn inside a callout widget (${after.rootsInCallout} of ${after.roots} roots)`);
 				if (after.anchor !== before.anchor || after.head !== before.head) bad.push(`the editor selection moved ${before.anchor}-${before.head} -> ${after.anchor}-${after.head}`);
@@ -7718,7 +7746,7 @@ const SCENARIOS = [
 			const J = JSON.stringify;
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
 			const { waitFormOpen, FORM, SAVE } = formKit(t);
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 			const namesOf = (rel) => (t.read(rel).match(/^(?:> ?)*name: (\w+)$/gm) ?? []).map((s) => s.replace(/^(?:> ?)*name: /, ''));
@@ -8211,7 +8239,7 @@ const SCENARIOS = [
 						waitedMs = Date.now() - w0;
 					} catch (e) {
 						const state = await t.ev('JSON.stringify(Object.assign({ atMs: Math.round(performance.now() - (window.__gs59t0 ?? 0)) }, window.__gs59))').catch(() => 'state unreadable');
-						throw new Error(`${e instanceof Error ? e.message : String(e)}; recorder state ${state}`);
+						throw t.fail(`${e instanceof Error ? e.message : String(e)}; recorder state ${state}`);
 					}
 				} finally {
 					if (busyRef) await t.ev(`(() => { if (window.__gs59busy) app.vault.offref(window.__gs59busy); window.__gs59busy = null; return true; })()`);
@@ -8230,7 +8258,7 @@ const SCENARIOS = [
 				return m.redrawAt;
 			};
 			const out = [];
-			const fails = [];
+			const fails = t.problems();
 			// A phase: setup once, then WRITES writes (park/tag, record, busy write, check, reset); every write runs even after one fails.
 			const phase = async (name, rel, { setup, park, tagRecord, what, teardown }) => {
 				const lat = [];
@@ -8427,7 +8455,7 @@ const SCENARIOS = [
 								}
 								scrolledBy = await t.ev('Math.round(performance.now() - window.__gs59c.writeAt)');
 								if (scrolledBy >= GO_AT) {
-									if (attempt >= ENV_RETRIES) throw new Error(`${tag}: environment (re-run, check /proc/loadavg): the scroll took ${scrolledBy} ms, past the ${GO_AT} ms the redraw is let go at; a build that is still pinned there may legitimately let go from its backstop (${PIN_TTL_MS} ms)`);
+									if (attempt >= ENV_RETRIES) throw t.fail(`${tag}: environment (re-run, check /proc/loadavg): the scroll took ${scrolledBy} ms, past the ${GO_AT} ms the redraw is let go at; a build that is still pinned there may legitimately let go from its backstop (${PIN_TTL_MS} ms)`);
 									envRetries.push(`${tag} attempt ${attempt + 1}: ${scrolledBy} ms`);
 									// the discarded attempt's recorder is stopped, not awaited: when the scroll took 3 s or more a correct build's backstop has already released the pin (pinOff -1), so `done` would only come from the 40 s self-stop (SC-561 r4)
 									await t.ev(`(() => { window.__gs59c.abort = true; if (window.__gs59go) { try { window.__gs59go(); } catch {} } window.__gs59go = null; return true; })()`);
@@ -8671,7 +8699,7 @@ const SCENARIOS = [
 				t.expect(t.read(rel) === FIXTURES[rel], `${rel} was written: ${JSON.stringify(t.read(rel))}`);
 
 				// ---- 4. counter, feature, statblock first in a callout: every button reachable, the widget keeps its height, Collapse/Expand by a real click
-				const heightFails = [];
+				const heightFails = t.problems();
 				for (const [rel2, sel, name] of [['Lifecycle/callout-counter-lp.md', '[data-dse-element="counter"]', 'counter'], ['Lifecycle/callout-feature-lp.md', '[data-dse-element="feature"]', 'feature'], ['Lifecycle/callout-statblock-lp.md', '[data-dse-element="statblock"]', 'statblock']]) {
 					await enterMode(t, rel2, LP, sel);
 					const parked = FIXTURES[rel2].split('\n').length - 2;
@@ -8780,7 +8808,7 @@ const SCENARIOS = [
 			await t.ev(`(${gs64Page.toString()})()`);
 			const A = 'window.__gs64.A';
 			const stOf = (mode) => (mode === 'rv' ? { mode: 'preview' } : { mode: 'source', source: false });
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const dropped = (rel) => `Draw Steel Elements: a change to a block in ${rel.split('/').pop().replace(/\.md$/, '')} was not saved \u2014 the block changed on disk first.`;
 			async function trial([id, build, mode, variant, xIdx, outcome]) {
@@ -8850,7 +8878,7 @@ const SCENARIOS = [
 			const m = await t.mark();
 			const J = JSON.stringify;
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const files = ['cal', 'calh', 'hq', 'hqh', 'li', 'lih'].flatMap((k) => [`Lifecycle/gs77-${k}-src.md`, `Lifecycle/gs77-${k}-host.md`]);
 			await t.ev(`(() => { if (!document.getElementById('lc-gs77-notice')) { const st = document.createElement('style'); st.id = 'lc-gs77-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
@@ -8904,7 +8932,7 @@ const SCENARIOS = [
 			const m = await t.mark();
 			const J = JSON.stringify;
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const files = ['Lifecycle/gs83-src.md', 'Lifecycle/gs83-host.md', 'Lifecycle/gs83-stam.md', 'Lifecycle/gs83-stam-host.md', 'Lifecycle/gs83-trk-host.md', 'Lifecycle/tracker.md'];
 			await t.ev(`(() => { if (!document.getElementById('lc-gs83-notice')) { const st = document.createElement('style'); st.id = 'lc-gs83-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
@@ -8913,7 +8941,7 @@ const SCENARIOS = [
 				for (const mode of ['rv', 'lp']) {
 					const r = await gs83FormTrial(t, mode);
 					const label = `form ${mode}`;
-					const bad = [];
+					const bad = t.cellProblems();
 					if (r.error) bad.push(`error: ${r.error}`);
 					else {
 						if (!(r.opened.popover && r.opened.modal)) bad.push(`not open together after the pencil ${J(r.opened)}`);
@@ -8940,7 +8968,7 @@ const SCENARIOS = [
 				for (const [mode, kind] of [['rv', 'stamina'], ['lp', 'stamina'], ['rv', 'stamtext'], ['rv', 'conditions'], ['lp', 'conditions']]) {
 					const r = await gs83ModalTrial(t, mode, kind);
 					const label = `${kind} modal ${mode}`;
-					const bad = [];
+					const bad = t.cellProblems();
 					if (r.error) bad.push(`error: ${r.error}`);
 					else {
 						if (!(r.opened.popover && r.opened.modal)) bad.push(`not open together ${J(r.opened)}`);
@@ -8975,7 +9003,7 @@ const SCENARIOS = [
 			const m = await t.mark();
 			const J = JSON.stringify;
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const files = ['Lifecycle/gs83-stam.md', 'Lifecycle/gs83-stam-host.md', 'Lifecycle/gs87-mont.md', 'Lifecycle/gs87-mont-host.md'];
 			await t.ev(`(() => { if (!document.getElementById('lc-gs83-notice')) { const st = document.createElement('style'); st.id = 'lc-gs83-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
@@ -8985,7 +9013,7 @@ const SCENARIOS = [
 					const r = await gs87Trial(t, mode, opener);
 					const label = `${opener} ${mode}`;
 					const isMont = opener.startsWith('mont');
-					const bad = [];
+					const bad = t.cellProblems();
 					if (r.error) bad.push(`error: ${r.error}`);
 					else if (!(r.at1500.popover && r.at1500.modal)) bad.push(`1.5 s after the key the preview and the ${isMont ? 'sheet' : 'modal'} must both be open ${J(r.at1500)}`);
 					else if (!(r.afterTitleClick.popover && r.afterTitleClick.modal)) bad.push(`a real click on the title closed ${J(r.afterTitleClick)}`);
@@ -9028,7 +9056,7 @@ const SCENARIOS = [
 			const m = await t.mark();
 			const J = JSON.stringify;
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const files = ['Lifecycle/gs83-stam.md', 'Lifecycle/gs83-stam-host.md'];
 			await t.ev(`(() => { if (!document.getElementById('lc-gs83-notice')) { const st = document.createElement('style'); st.id = 'lc-gs83-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
@@ -9039,7 +9067,7 @@ const SCENARIOS = [
 					const gaps = []; // gapEnd of each attempt the host was too slow to prove anything with
 					for (;;) {
 						const r = await gs91Trial(t, mode, target);
-						const bad = [];
+						const bad = []; // plain on purpose (#324): read back, and the trial may be re-run; the scenario's list takes the picture
 						if (r.error) bad.push(`error: ${r.error}`);
 						else {
 							if (r.gap === null || (target !== 'dblq' && (r.gapEnd === null || r.gapEnd >= 140))) bad.push(`the second click came ${r.gapEnd} ms after the opening click's dispatch ended (${r.gap} ms after it started): it must come inside the helper's 150 ms or the trial proves nothing (a loaded host?)`); // the queued double-click is red on the base at any gap: its second mousedown clears the helper's timer
@@ -9106,7 +9134,7 @@ const SCENARIOS = [
 			const m = await t.mark();
 			const J = JSON.stringify;
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k'].flatMap((k) => [`Lifecycle/gs92-${k}-src.md`, `Lifecycle/gs92-${k}-host.md`]);
 			const dropped = (id) => `Draw Steel Elements: a change to a block in gs92-${id}-src was not saved \u2014 the block changed on disk first.`;
@@ -9127,7 +9155,7 @@ const SCENARIOS = [
 					['(k) hover [[#Tracker]], then [[#Other]] while the first preview is open, real + in the second preview, Reading view', { id: 'k', mode: 'rv', how: 'x-then-y' }, { after: [5, 6] }],
 				]) {
 					const r = await gs92Trial(t, spec);
-					const bad = [];
+					const bad = t.cellProblems();
 					if (r.error) bad.push(`error: ${r.error}`);
 					else if (r.how === 'edit-script' && r.clicked !== true) bad.push(`the scripted click found no + button (the preview was redrawn first): ${J(r.clicked)}`);
 					else if (want.refused) {
@@ -9162,7 +9190,7 @@ const SCENARIOS = [
 			const m = await t.mark();
 			const J = JSON.stringify;
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const cells = [
 				{ id: 'be-rv', label: 'block embed, Reading view, no second pane (control)', kind: 'embed', mode: 'rv', pane: false, last: true },
@@ -9181,7 +9209,7 @@ const SCENARIOS = [
 			try {
 				for (const c of cells) {
 					const r = await gs96Cell(t, c);
-					const bad = [];
+					const bad = t.cellProblems();
 					if (r.error) bad.push(`error: ${r.error}`);
 					else if (!r.open || r.open.clicked !== true) bad.push(`the pencil was not found after the outside edit (the card was redrawn first): ${J(r.open)}`);
 					else if (!r.open.opened) bad.push('the form did not open');
@@ -9238,7 +9266,7 @@ const SCENARIOS = [
 				{ name: 'cmd preview hidden then keys', hide: true, pick: 'keys' },
 				{ name: 'block preview hidden while the snapshot resolves', open: 'block', press: 'input', pick: 'click', hideDuring: true },
 			];
-			const failures = [];
+			const failures = t.problems();
 			const outcomes = [];
 			await t.ev(`(() => { if (!document.getElementById('lc-gs97-notice')) { const st = document.createElement('style'); st.id = 'lc-gs97-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
 			try {
@@ -9268,7 +9296,7 @@ const SCENARIOS = [
 			const m = await t.mark();
 			const J = JSON.stringify;
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const cells = [
 				{ id: 'a-rv', label: '(a) heading hover, the first of two adjacent identical sections deleted, Reading view', kind: 'hover', mode: 'rv', how: 'card', edit: 'delFirstTracker' },
@@ -9287,7 +9315,7 @@ const SCENARIOS = [
 			try {
 				for (const c of cells) {
 					const r = await gs99Cell(t, c);
-					const bad = [];
+					const bad = t.cellProblems();
 					if (r.error) bad.push(`error: ${r.error}`);
 					else if (c.how === 'control') {
 						if (J(r.values) !== J([6, 5])) bad.push(`values ${J(r.values)}, want [6,5] (before ${J(r.before)})`);
@@ -9327,7 +9355,7 @@ const SCENARIOS = [
 			const J = JSON.stringify;
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
 			const { FORM, SAVE } = formKit(t);
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const C5 = COUNTER(5, 'Twin');
 			const EDIT = {
@@ -9400,7 +9428,7 @@ const SCENARIOS = [
 					const rel = `Lifecycle/gs108-${id}.md`;
 					const dropped = NOTICE_TEXT(`gs108-${id}`);
 					const mk = await t.mark();
-					const bad = [];
+					const bad = t.cellProblems();
 					let note = '';
 					try {
 						await t.ev(`(() => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); window.__gs64.A = app.workspace.getLeavesOfType('markdown')[0] ?? app.workspace.getMostRecentLeaf(); window.__gs64.B = null; return true; })()`);
@@ -9533,7 +9561,7 @@ const SCENARIOS = [
 			// the hover part's first three characters, exactly, per Obsidian version: [below 1.16.0, from 1.16.0] (measured on 1.15.1 and 1.16.1; the 1.16.0 boundary is assumed)
 			const HEADS = { def: ['\n\r\n', '\r\n`'], 'g-rv': ['\n``', '```'], 'h-rv': ['\n\n`', '\n``'] };
 			const files = cells.flatMap(([id]) => [`Lifecycle/gs112-${id}-src.md`, `Lifecycle/gs112-${id}-host.md`]);
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const allCrlf = (text) => text.includes('\r\n') && !/[^\r]\n/.test(text);
 			const outside = (text) => text.replace(/```ds-counter[\s\S]*?```/g, '```');
@@ -9544,7 +9572,7 @@ const SCENARIOS = [
 				for (const [id, mode, how, editName, want, label] of cells) {
 					const SRC = `Lifecycle/gs112-${id}-src.md`;
 					const HOST = `Lifecycle/gs112-${id}-host.md`;
-					const bad = [];
+					const bad = t.cellProblems();
 					let note = '';
 					let edited = null;
 					const ES = `app.plugins.plugins['draw-steel-elements'].viewRegistry.liveEntries().filter((e) => e.host.sourcePath === ${J(SRC)} && e.root.isConnected && e.root.closest('.hover-popover'))`;
@@ -9653,7 +9681,7 @@ const SCENARIOS = [
 			const m = await t.mark();
 			const J = JSON.stringify;
 			const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const dropped = (id) => `Draw Steel Elements: a change to a block in gs115-${id}-src was not saved \u2014 the block changed on disk first.`;
 			await t.ev(`(() => { if (!document.getElementById('lc-gs115-notice')) { const st = document.createElement('style'); st.id = 'lc-gs115-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
@@ -9662,7 +9690,7 @@ const SCENARIOS = [
 				for (const [id, , , kind, mode, how, edit, want] of GS115_CELLS) {
 					const r = await gs115Cell(t, { id, kind, mode, how, edit });
 					const label = `(${id}) ${kind} ${mode} ${how} ${edit}`;
-					const bad = [];
+					const bad = t.cellProblems();
 					if (r.error) bad.push(`error: ${r.error}`);
 					else if (!(r.run && r.run.clicked === true)) bad.push(`the OLD card was not clicked (${J(r.run)}): the shape was not reached`);
 					else if (want === 'refused') {
@@ -9703,14 +9731,14 @@ const SCENARIOS = [
 		async run(t) {
 			const m = await t.mark();
 			const J = JSON.stringify;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			await t.ev(`(() => { if (!document.getElementById('lc-gs340-notice')) { const st = document.createElement('style'); st.id = 'lc-gs340-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
 			try {
 				for (const [id, kind, mode, steps, want] of GS340_CELLS) {
 					const r = await gs340Cell(t, { id, kind, mode, steps });
 					const label = `(${id}) ${kind} ${mode} ${steps.join(',')}`;
-					const bad = [];
+					const bad = t.cellProblems();
 					if (r.error) bad.push(`error: ${r.error}`);
 					else {
 						if (steps[0] === 'outside' && r.outside !== true) bad.push('the outside edit was never parsed (the shape was not reached)');
@@ -9742,7 +9770,7 @@ const SCENARIOS = [
 		async run(t) {
 			const m = await t.mark();
 			const J = JSON.stringify;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const PLAIN = 'Lifecycle/gs342-plain.md';
 			const TWINS = 'Lifecycle/gs342-callouts.md';
@@ -9764,7 +9792,7 @@ const SCENARIOS = [
 							problems.push(`${label}: ${e instanceof Error ? e.message : String(e)}`);
 							continue;
 						}
-						const bad = [];
+						const bad = t.cellProblems();
 						if (!r.removed) bad.push('the pressed node never left the page during the press (the redraw did not fall inside it: nothing was tested)');
 						if (J(r.values) !== J(want)) bad.push(`note values ${J(r.values)}, want ${J(want)}`);
 						if (J(r.shown) !== J(r.values)) bad.push(`the cards show ${J(r.shown)}, the note ${J(r.values)}`);
@@ -9790,7 +9818,7 @@ const SCENARIOS = [
 							problems.push(`${label}: ${e instanceof Error ? e.message : String(e)}`);
 							continue;
 						}
-						const bad = [];
+						const bad = t.cellProblems();
 						if (!r.removed) bad.push('the pressed node never left the page during the press (the redraw did not fall inside it: nothing was tested)');
 						if (J(r.values) !== J(want)) bad.push(`note values ${J(r.values)}, want ${J(want)}`);
 						if (J(r.shown) !== J(r.values)) bad.push(`the cards show ${J(r.shown)}, the note ${J(r.values)}`);
@@ -9811,7 +9839,7 @@ const SCENARIOS = [
 						problems.push(`${label}: ${e instanceof Error ? e.message : String(e)}`);
 						continue;
 					}
-					const bad = [];
+					const bad = t.cellProblems();
 					if (!r.removed) bad.push('the pressed node never left the page during the press (the redraw did not fall inside it: nothing was tested)');
 					if (r.before !== 'Ogre #1' || r.after !== 'Ogre #2' || !r.selected) bad.push(`the pane pressed showed ${J(r.before)} then ${J(r.after)}, selection saved: ${r.selected} (the shape was not reached)`);
 					if (J(r.grabbed) !== J([true, true])) bad.push(`Grabbed is left on [Ogre #1, Ogre #2] = ${J(r.grabbed)}, want both`);
@@ -9844,7 +9872,7 @@ const SCENARIOS = [
 		async run(t) {
 			const K = gs56Kit(t);
 			const m = await t.mark();
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			const LOOP_MSG = 'Reference loop: @Gs56Cyc.md is already shown by a card this one is inside.';
 			const CAP_MSG = 'Reference nesting too deep: more than 5 references inside one another.';
@@ -10258,9 +10286,14 @@ async function main() {
 		// SC-719 r3 INFO-4: the asar is chosen by its file NAME; a pin that names a file holding another version must not run (before any scenario)
 		if (ob.expectVersion !== undefined && version !== ob.expectVersion) envFail(`${ob.expectedBy} launched Obsidian ${version}: the pinned file does not hold the version it is named for`);
 		console.log(`OBSIDIAN-LIFECYCLE start: obsidian ${version} [${ob.label}], display ${x.display}, port ${PORT}, ${selected.length} scenario(s)`);
+		// #324: DSE_LIFECYCLE_SHOT_LOG=1 prints every picture taken (also those of swallowed checks, which are never written) and its time.
+		const shotLog = (id) => (process.env.DSE_LIFECYCLE_SHOT_LOG ? (line) => console.log(`OBSIDIAN-LIFECYCLE ${id} shot-log: ${line.replace(/\s+/g, ' ')}`) : undefined);
+		const failPng = async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' }, CAPTURE_TIMEOUT_MS)).data, 'base64');
 		for (const s of selected) {
 			try {
+				t.failShots = createFailShots({ capture: failPng, gate: cdp.gate, log: shotLog(s.id) });
 				const summary = await s.run(t);
+				t.failShots = null;
 				ok++;
 				console.log(`OBSIDIAN-LIFECYCLE ${s.id} ok (${summary})`);
 			} catch (e) {
@@ -10271,13 +10304,17 @@ async function main() {
 				// run (exit 2), not a batch of fake FAILs.
 				if (shuttingDownOnSignal) break;
 				failed++;
-				let shotPath = '';
+				const message = e instanceof Error ? e.message : String(e);
+				const shots = t.failShots.pick(message);
+				t.failShots = null;
+				// The pictures taken when the checks failed, then the page as the scenario left it (after its cleanup).
+				let shotPath = await writeFailShots({ id: s.id, shots, dir: shotsDir });
 				try {
-					shotPath = ` [shot ${await t.shot(`${s.id}-FAIL`)}]`;
+					shotPath += ` [shot at the end ${await t.shot(`${s.id}-FAIL-end`)}]`;
 				} catch {
 					/* best effort */
 				}
-				console.log(`OBSIDIAN-LIFECYCLE ${s.id} FAIL: ${e instanceof Error ? e.message : String(e)}${shotPath}`);
+				console.log(`OBSIDIAN-LIFECYCLE ${s.id} FAIL: ${message}${shotPath}`);
 				// #347: a scenario that failed before its own cleanup leaves the sidebar open, and the next sidebar scenario then reads its
 				// panel. Close it, after the screenshot. Best effort: a dead CDP socket must not hide the FAIL or stop the run.
 				// A pin slower than the scenario's wait can still open the sidebar after this.
