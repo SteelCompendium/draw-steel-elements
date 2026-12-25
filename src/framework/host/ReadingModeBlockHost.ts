@@ -481,6 +481,15 @@ export function fenceOnElement(
 	return { ...fence, body: blockBodyLines(lines, fence.lineStart, fence.lineEnd).join('\n') };
 }
 
+/** GitHub #342: where a card is drawn: the text its section was read from, its fence in it, and what the fence held. */
+export interface DrawnPosition {
+	text: string;
+	language: string;
+	lineStart: number;
+	lineEnd: number;
+	body: string;
+}
+
 export class ReadingModeBlockHost implements BlockHost {
 	readonly mode: RenderMode = 'reading';
 	private el: HTMLElement;
@@ -873,6 +882,38 @@ export class ReadingModeBlockHost implements BlockHost {
 			lineStart: section.lineStart,
 			lineEnd: section.lineEnd,
 		};
+	}
+
+	/** GitHub #342: where this card is drawn now (a synchronous read, no pin is made). Null while the block has no section or no fence of its own. */
+	drawnPosition(): DrawnPosition | null {
+		const section = this.readSection();
+		if (!section) return null;
+		// By the block's place on the element, not `ownFence`: that one is looked up in a callout by the body this host knows, which runs ahead of the
+		// section between the write and its redraw (exactly when the press this is for is made).
+		const own = fenceOnElement(this.ctx, this.el, this.alias, splitLines, section);
+		return own && { text: section.text, language: this.alias, lineStart: own.lineStart, lineEnd: own.lineEnd, body: own.body };
+	}
+
+	/**
+	 * GitHub #342: is this card drawn from the block that was at `before`? `written`: the body the card drawn there then has written since.
+	 *  - the fence line maps strictly (head-first and tail-first agree). That alone is a PLACE, not a block: with a block inserted or two swapped, the
+	 *    line can stand for the block that took the place;
+	 *  - so the body must be the one that was there or the one its own card wrote, or nothing outside the block may have changed;
+	 *  - a block added or removed while an identical one exists is refused: the text cannot say which is which.
+	 */
+	isDrawnFrom(before: DrawnPosition, written: string | null): boolean {
+		const now = this.alias === before.language ? this.drawnPosition() : null;
+		if (!now) return false;
+		const at = mapLineStrict(before.text, now.text, before.lineStart);
+		if (typeof at === 'string' || at.line !== now.lineStart) return false;
+		const body = normalizeBody(now.body);
+		if (body !== normalizeBody(before.body) && (written === null || body !== normalizeBody(written))) {
+			const [a, b] = [splitLines(before.text), splitLines(now.text)];
+			const around = (l: readonly string[], p: DrawnPosition): string => [...l.slice(0, p.lineStart), '\0', ...l.slice(p.lineEnd + 1)].join('\n');
+			if (around(a, before) !== around(b, now)) return false;
+		}
+		if (listFences(before.text, before.language).length === listFences(now.text, now.language).length) return true;
+		return countByBody(before.text, before.language, before.body) < 2 && countByBody(now.text, now.language, now.body) < 2;
 	}
 
 	/** SC-455: whether the last failed `replaceSource` already showed the user a Notice (BlockHost.lastWriteReported). */

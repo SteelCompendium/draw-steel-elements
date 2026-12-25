@@ -1,0 +1,243 @@
+// GitHub #342 - deliver a mouse press whose card was redrawn between button down and button up. PROTOTYPE.
+//
+// Chromium drops the press's click target when that node leaves the document, even for an instant: the release then sends no `click`, or (when the
+// old node is back in the page, on another block or in a re-inserted section) one on the nearest common ancestor, outside every card. A save's redraw
+// does exactly that: Reading view, embeds and hover previews MOVE the card (adoptView.ts), Live Preview draws a new one, and with identical blocks
+// either surface can hand the pressed node to a twin, still connected.
+//
+// So: at a primary mouse press on an owned card, remember which block and which control was pressed, and watch whether the pressed node is taken out of
+// the document. At the release, when it was and the browser sent no click into a card, find the same block's card again and, if the same control of it is
+// under the pointer, dispatch one click to it. Everything else (released elsewhere, another control there now, the block gone, two candidates): no click.
+import type { ViewRegistryEntry } from './viewRegistry';
+import type { DrawnPosition } from './ReadingModeBlockHost';
+import { CHROME_HOLD_ATTR } from './adoptView';
+import { CONTROL_ATTR } from '../kit/controlId';
+
+/** How long after the release the redrawn card is waited for (it may be out of the document, or not built yet, when the button comes up). */
+export const REDRAW_WAIT_MS = 500;
+
+const ROOT = '[data-dse-element]';
+const EMBED = '.internal-embed, .markdown-embed';
+const CONTROL = `button, a, input, select, textarea, label, summary, [role], [tabindex], [${CONTROL_ATTR}]`;
+/** What must read the same for a control to be the same one. */
+const SIGNATURE = /^(aria-|data-dse-|role$|href$)/;
+
+const scopeOf = (el: Element): Element | null => el.closest(EMBED) ?? el.closest('.workspace-leaf') ?? el.closest('.popover');
+/**
+ * What the card shows. A card with no edit of its own on the way is compared with its numbers masked: another pane's + on the same counter changes the
+ * number, not which counter it is. A card that has one is compared exactly: when its save's redraw overtakes a later edit, the card drawn first shows the
+ * block BEFORE that edit, and a click on it would write over the edit; the redraw that follows shows it.
+ */
+function shownOn(root: HTMLElement, exact: boolean): string {
+	const text = root.textContent ?? '';
+	if (!exact) return text.replace(/\d+/g, '#');
+	return [text, ...Array.from(root.querySelectorAll('input'), (i) => i.value)].join('\n');
+}
+
+function controlOf(el: Element | null, root: HTMLElement): Element | null {
+	const control = el?.closest(CONTROL) ?? null;
+	return control && control !== root && root.contains(control) ? control : null;
+}
+const signatureOf = (el: Element): string => [el.tagName, ...Array.from(el.attributes, (a) => (SIGNATURE.test(a.name) ? `${a.name}=${a.value}` : '')).filter(Boolean).sort()].join('\n');
+const isDisabled = (el: Element | null): boolean => !!el && el.matches(':disabled, [aria-disabled="true"]');
+
+/** What is under the release while `root`'s chrome panel is revealed. A card drawn anew has no `:hover` until the mouse moves, and its panel is
+ *  click-through without it (styles-source.css, the reveal rule), so a plain hit test looks through the very button that was pressed. */
+function underRevealed(root: HTMLElement, up: PointerEvent, doc: Document): Element | null {
+	const held = root.hasAttribute(CHROME_HOLD_ATTR);
+	root.setAttribute(CHROME_HOLD_ATTR, '');
+	const under = doc.elementFromPoint(up.clientX, up.clientY);
+	if (!held) root.removeAttribute(CHROME_HOLD_ATTR);
+	return under;
+}
+
+/** `el`'s place under `root`: the index and tag of every element from the root down. */
+function pathOf(el: Element, root: HTMLElement): string[] {
+	const path: string[] = [];
+	for (let n: Element = el; n !== root; n = n.parentElement!) path.unshift(`${Array.prototype.indexOf.call(n.parentElement!.children, n)} ${n.tagName}`);
+	return path;
+}
+function follow(path: readonly string[], root: HTMLElement): Element | null {
+	let n: Element = root;
+	for (const step of path) {
+		const [index, tag] = step.split(' ');
+		const next = n.children[Number(index)];
+		if (!next || next.tagName !== tag) return null;
+		n = next;
+	}
+	return n;
+}
+
+/** What was pressed, in terms that outlive the node. */
+interface Pressed {
+	/** The host of the pressed card: it still answers for what that card wrote after the card is gone. */
+	host: ViewRegistryEntry['host'];
+	position: DrawnPosition;
+	scope: Element | null;
+	path: string[];
+	control: string | null;
+	/** The card had an edit of its own not settled on disk (`ElementView.hasPendingWrite`). */
+	exact: boolean;
+	shown: string;
+}
+
+type Found = Element | 'wait' | 'no';
+
+/** Presses not settled yet; `dispose` (registry unload) drops them all. */
+export class PressCarry {
+	private readonly live = new Set<() => void>();
+	/** Diagnostics (the gates read it). */
+	readonly stats = { presses: 0, delivered: 0, refused: 0, late: 0, lastWaitMs: 0 };
+
+	constructor(private readonly entries: () => readonly ViewRegistryEntry[]) {}
+
+	dispose(): void {
+		for (const drop of [...this.live]) drop();
+	}
+
+	/** Watch the presses on an owned card (called by ViewRegistry.own). */
+	watch(entry: ViewRegistryEntry): void {
+		entry.root.addEventListener('pointerdown', (evt) => this.press(entry, evt), { capture: true });
+	}
+
+	private press(entry: ViewRegistryEntry, down: PointerEvent): void {
+		// Touch: the browser finds the tap's target at the END of the tap, so nothing is lost there (measured) and a click of ours would be a second one.
+		if (entry.released || down.pointerType !== 'mouse' || down.button !== 0) return;
+		const root = entry.root;
+		const target = down.target as Element | null;
+		const win = root.ownerDocument.defaultView;
+		if (!target || target === root || !win) return;
+		const position = entry.host.drawnPosition();
+		const control = controlOf(target, root);
+		const exact = (entry.view as { hasPendingWrite?: () => boolean }).hasPendingWrite?.() === true;
+		if (!position || isDisabled(control)) return;
+		const pressed: Pressed = {
+			host: entry.host,
+			position,
+			scope: scopeOf(root),
+			path: pathOf(target, root),
+			control: control && signatureOf(control),
+			exact,
+			shown: shownOn(root, exact),
+		};
+		this.stats.presses++;
+
+		const doc = root.ownerDocument;
+		let moved = false;
+		/** True once the task of the release is over, so the browser's own click, if any, has been seen. */
+		let settling = false;
+		let clicked = false;
+		let released: PointerEvent | null = null;
+		let timer: number | undefined;
+		const note = (records: MutationRecord[]): void => {
+			if (!moved) moved = records.some((r) => Array.from(r.removedNodes).some((n) => n.contains(target)));
+		};
+		const watcher = new win.MutationObserver((records) => {
+			note(records);
+			if (settling) attempt();
+		});
+		const drop = (): void => {
+			watcher.disconnect();
+			win.clearTimeout(timer);
+			for (const [type, fn] of listeners) win.removeEventListener(type, fn, true);
+			this.live.delete(drop);
+		};
+		const attempt = (): void => {
+			const found = this.find(pressed, released!, doc, moved ? null : target);
+			const waited = win.performance.now() - released!.timeStamp;
+			if (found === 'wait' && waited < REDRAW_WAIT_MS) {
+				win.clearTimeout(timer);
+				timer = win.setTimeout(attempt, 16);
+				return;
+			}
+			drop();
+			if (found === 'wait' || found === 'no') {
+				this.stats.refused++;
+				return;
+			}
+			this.stats.delivered++;
+			this.stats.lastWaitMs = Math.round(waited);
+			if (waited > 16) this.stats.late++;
+			found.dispatchEvent(clickFrom(released!, win));
+		};
+		const listeners: Array<[string, (e: Event) => void]> = [
+			[
+				'pointerup',
+				(e) => {
+					const up = e as PointerEvent;
+					if (released || up.pointerId !== down.pointerId || up.button !== 0) return;
+					note(watcher.takeRecords());
+					released = up;
+					// The browser's own click, if it sends one, comes in the same task as the release: look after it.
+					timer = win.setTimeout(() => {
+						if (clicked) return drop();
+						settling = true;
+						attempt();
+					}, 0);
+				},
+			],
+			// A click on the common ancestor outside every card is no click on the control; one inside any card is the browser's answer to this press.
+			['click', (e) => { if (e.isTrusted && released && (e.target as Element | null)?.closest?.(ROOT)) clicked = true; }],
+			['pointercancel', () => { if (!released) drop(); }],
+			['contextmenu', () => { if (!released) drop(); }],
+			// The release was never seen (outside the window, a debugger): the next press starts over.
+			['pointerdown', (e) => { if (!released && e !== down) drop(); }],
+		];
+		for (const [type, fn] of listeners) win.addEventListener(type, fn, true);
+		watcher.observe(doc.body, { childList: true, subtree: true });
+		this.live.add(drop);
+	}
+
+	/** Where the click goes: a node of the pressed block's card, 'no' (nothing to click), or 'wait' (the card is not drawn yet). */
+	private find(pressed: Pressed, up: PointerEvent, doc: Document, unmoved: Element | null): Found {
+		const cards = this.entries().filter(
+			(e) =>
+				!e.released &&
+				e.host.sourcePath === pressed.host.sourcePath &&
+				e.root.isConnected &&
+				e.root.ownerDocument === doc &&
+				scopeOf(e.root) === pressed.scope &&
+				e.root.getClientRects().length > 0 &&
+				e.host.isDrawnFrom(pressed.position, pressed.host.lastKnownBody),
+		);
+		if (cards.length !== 1) return cards.length === 0 ? 'wait' : 'no';
+		const root = cards[0].root;
+		const target = follow(pressed.path, root);
+		if (target !== null && target === unmoved) return 'no'; // nothing was redrawn: the browser's own answer stands
+		if (!target || shownOn(root, pressed.exact) !== pressed.shown) return 'wait'; // still being built, or changed: the deadline refuses it
+		const control = controlOf(target, root);
+		if ((control && signatureOf(control)) !== pressed.control || isDisabled(control)) return 'no';
+		const under = control?.closest('.dse-chrome') ? underRevealed(root, up, doc) : doc.elementFromPoint(up.clientX, up.clientY);
+		if (!under || !root.contains(under)) return 'no';
+		if (control ? controlOf(under, root) !== control : under !== target) return 'no';
+		// As the browser does it: the nearest common ancestor of what was pressed and what is under the release.
+		let common: Element = target;
+		while (!common.contains(under)) common = common.parentElement!;
+		return common;
+	}
+}
+
+/** `detail` 1: a click with `detail` 0 reads as a keyboard press (focusHandoff.ts, `isKeyboardClick`), which is why this is no `el.click()`. */
+function clickFrom(up: PointerEvent, win: Window): MouseEvent {
+	const PointerEventOf = (win as unknown as { PointerEvent: typeof PointerEvent }).PointerEvent;
+	return new PointerEventOf('click', {
+		bubbles: true,
+		cancelable: true,
+		composed: true,
+		view: win,
+		detail: 1,
+		button: 0,
+		buttons: 0,
+		clientX: up.clientX,
+		clientY: up.clientY,
+		screenX: up.screenX,
+		screenY: up.screenY,
+		ctrlKey: up.ctrlKey,
+		shiftKey: up.shiftKey,
+		altKey: up.altKey,
+		metaKey: up.metaKey,
+		pointerId: up.pointerId,
+		pointerType: up.pointerType,
+		isPrimary: up.isPrimary,
+	});
+}

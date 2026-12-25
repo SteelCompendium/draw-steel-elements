@@ -16,6 +16,7 @@ import { Component } from 'obsidian';
 import type { ReadingModeBlockHost } from './ReadingModeBlockHost';
 import { normalizeBody } from './ReadingModeBlockHost';
 import { stashForReplug } from './replugRemount';
+import { PressCarry } from './pressCarry';
 
 /** A write's claim ticket is valid this long (spec §6.2; the rebuild arrives ~5 ms after modify). */
 export const CLAIM_WINDOW_MS = 3000;
@@ -71,6 +72,8 @@ export class ViewRegistry extends Component {
 	/** SC-544: set while `flushPendingWrites` runs, so a sibling's nested call returns at once (see there). */
 	private flushingPendingWrites = false;
 	private readonly now: () => number;
+	/** GitHub #342: a mouse press whose card is redrawn before the button comes up (pressCarry.ts). */
+	readonly presses = new PressCarry(() => this.liveEntries());
 
 	constructor(options: { enabled: boolean; now?: () => number }) {
 		super();
@@ -125,6 +128,7 @@ export class ViewRegistry extends Component {
 		const entry: ViewRegistryEntry = { view, host, root, tickets: [], claiming: false, released: false, releasedBy: null };
 		this.entries.add(entry);
 		host.attachEntry(entry);
+		this.presses.watch(entry);
 		this.addChild(view);
 		// SC-340 fix round 1 (Important-1): the host's render child can have unloaded WHILE
 		// this view was still being built (prepareModel's refs/validation await outlives the
@@ -254,6 +258,7 @@ export class ViewRegistry extends Component {
 	}
 
 	onunload(): void {
+		this.presses.dispose();
 		// The children (views) were already unloaded, LIFO, before this runs: each flushed its pending write first.
 		// SC-545: leave the cards Obsidian will not redraw (Live Preview callout and embed widgets) for the next instance, while the
 		// entries still know their elements. Before the entries are cleared.
