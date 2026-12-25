@@ -23,7 +23,6 @@ import DrawSteelAdmonitionPlugin, {
 	initializeElementFrameworkV2,
 	FRAMEWORK_V2_DEPENDENCY_SCHEMAS,
 } from 'main';
-import { registerElements } from '@/utils/RegisterElements';
 import { hoverLinkOf } from '@/framework/host/hoverLinks';
 import { App, Notice } from '../../mocks/obsidian';
 import { DEFAULT_SETTINGS } from '@model/Settings';
@@ -110,21 +109,6 @@ describe('T-10: main.ts framework v2 wiring (F1 §2.3 / §5)', () => {
 		expect(plugin.frameworkV2!.services.prefs).toBeDefined();
 		expect(plugin.frameworkV2!.services.refs).toBeDefined();
 		expect(plugin.frameworkV2!.services.roll).toBeDefined();
-	});
-
-	// Successor to the original "coexistence" test (which sampled ds-characteristics/ds-vr
-	// as still-legacy aliases): with the D-wave migration complete there is no legacy
-	// element left to sample, so the intent flips to its endpoint — the legacy path is a
-	// verified NO-OP and every markdown code-block handler comes from the framework.
-	test('migration complete: registerElements() registers ZERO markdown code-block processors', () => {
-		const app = new App();
-		const plugin = makePlugin(DrawSteelAdmonitionPlugin, app);
-		const registerSpy = jest.spyOn(plugin, 'registerMarkdownCodeBlockProcessor');
-
-		registerElements(plugin);
-
-		expect(registerSpy).not.toHaveBeenCalled();
-		registerSpy.mockRestore();
 	});
 
 	test('migration complete: through the REAL onload(), every registered processor alias resolves in the framework registry', async () => {

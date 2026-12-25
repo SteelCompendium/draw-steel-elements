@@ -10,7 +10,6 @@ import type {MigrationPlan, MigrationReport} from "@/data/CompendiumMigration";
 import {MigrationStateStore} from "@/data/migrationState";
 import {CompendiumMigrationModal} from "@views/CompendiumMigrationModal";
 import {ManifestStore} from "@/data/manifest";
-import { registerElements } from '@/utils/RegisterElements';
 import { FRAMEWORK_V2_DEPENDENCY_SCHEMAS } from '@/framework/dependencySchemas';
 import type { DependencySchema } from '@/framework/dependencySchemas';
 import "./styles-source.css";
@@ -425,11 +424,6 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
         // framework is up re-reads the definitions with prefs in hand.
         this.settingTab = new DseSettingTab(this.app, this);
         this.addSettingTab(this.settingTab);
-
-        // Legacy registration path — now registers NOTHING (Plan 07 Task 5: all 11
-        // elements are migrated onto Framework v2 and registered below). The call stays
-        // until the F1 §6 step-10 cleanup deletes RegisterElements.ts entirely.
-        registerElements(this);
 
         // F2 §4.4 (fix wave: constructed BEFORE initializeElementFrameworkV2, not after
         // — the pipeline built inside that call needs the resolver already in hand to
