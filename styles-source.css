@@ -3519,6 +3519,42 @@ body.theme-light [data-dse-theme='steel']:not([data-dse-print="on"]) .dse-condal
 	overflow-x: auto;
 }
 
+/* -- #356: a narrow statblock (sidebar, popout, split pane, phone) folds its five stats and five characteristics into
+   3 + 2 instead of pushing the last ones off the card. No container query: `.dse-sb` must never be contained (see the
+   note above `.dse-head`'s narrow guard), and none is needed. Each cell's basis is 0 while the row is at least as wide
+   as the fold width (the single row, exactly as before) and 28% below it (three to a line). `flex-wrap` also breaks on
+   min-content, so a large note font, a long value or "Letter and word" wraps further rather than overflowing.
+   The fold width is measured on the row itself: the stats need 313px at default settings (20em), and the
+   characteristics row is 14.8px narrower than the stat row on the same card (its own padding and border), so 19em
+   folds both rows at about the same card width. 28%, not 30%: at a 240px card three 30% cells miss by under 1px.
+   Statblock only: `ds-char` and the hero sheet share `.dse-sb__chars` and keep their sideways scroll (#98).
+   Screen only: print and the print preview are unchanged. -- */
+@media screen {
+	[data-dse-element='statblock']:not([data-dse-print="on"]) .dse-sb__items,
+	[data-dse-element='statblock']:not([data-dse-print="on"]) .dse-sb__chars {
+		flex-wrap: wrap;
+	}
+	[data-dse-element='statblock']:not([data-dse-print="on"]) .dse-sb__chars {
+		/* only ever visible between two lines of a folded row */
+		row-gap: 0.4rem;
+	}
+	[data-dse-element='statblock']:not([data-dse-print="on"]) .dse-sb__item {
+		flex: 1 1 clamp(0px, (20em - 100%) * 999, 28%);
+	}
+	[data-dse-element='statblock']:not([data-dse-print="on"]) .dse-sb__char {
+		flex: 1 1 clamp(0px, (19em - 100%) * 999, 28%);
+	}
+	/* The secondary stats keep two equal columns while both fit, and take one where they would be cut off: the
+	   ledger's label-and-value line needs a wide column (up to 150px with the longest corpus values, so 9.5em), the
+	   centred cells only at the very narrowest. The plain grid wraps its own text and needs no fold. */
+	[data-dse-element='statblock']:not([data-dse-print="on"])[data-dse-sb-stats='ledger'] .dse-sb__grid {
+		grid-template-columns: repeat(auto-fill, minmax(max(min(9.5em, 100%), 50% - 1.6rem), 1fr));
+	}
+	[data-dse-element='statblock']:not([data-dse-print="on"])[data-dse-sb-stats='gridc'] .dse-sb__grid {
+		grid-template-columns: repeat(auto-fill, minmax(max(min(6em, 100%), 50% - 0.5rem), 1fr));
+	}
+}
+
 /* -- villain-actions pref (SC-123 / FOLLOWUPS #54 — the site's data-sb-villain):
    'inline' (default) leaves villain actions among the other features, which is the
    only presentation the plugin has ever built; 'banded' makes statblock/view.ts
