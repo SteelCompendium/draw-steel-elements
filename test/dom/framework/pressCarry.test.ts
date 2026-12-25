@@ -8,7 +8,7 @@ import { counterElement } from '../../../src/elements/counter/definition';
 import { initiativeElement } from '../../../src/elements/initiative/definition';
 import { ReadingModeBlockHost } from '../../../src/framework/host/ReadingModeBlockHost';
 import { REDRAW_WAIT_MS } from '../../../src/framework/host/pressCarry';
-import { CHROME_HOLD_ATTR } from '../../../src/framework/host/adoptView';
+import { CHROME_HOLD_ATTR, holdChromeReveal } from '../../../src/framework/host/adoptView';
 import { PERSIST_DEBOUNCE_MS } from '../../../src/framework/view';
 import { App, makeFakeContext, Plugin } from '../../mocks/obsidian';
 import { makeEnv } from './_adoptionEnv';
@@ -492,7 +492,10 @@ describe('#342: a press on a card that is redrawn before the button comes up', (
 		expect(added).toHaveLength(1);
 	});
 
-	test('a control in the chrome panel of a card drawn anew (no hover yet, so click-through) is hit with the panel revealed', async () => {
+	test.each([
+		['and takes its own reveal away again', false],
+		['and leaves a hold that is running (the card’s own save, GitHub #334) running', true],
+	])('a control in the chrome panel of a card drawn anew (no hover yet, so click-through) is hit with the panel revealed, %s', async (_what, holding) => {
 		const k = await setup(NOTE(COUNTER()));
 		const pencil = (root: HTMLElement): HTMLElement => {
 			const panel = root.appendChild(Object.assign(document.createElement('div'), { className: 'dse-chrome' }));
@@ -505,10 +508,13 @@ describe('#342: a press on a card that is redrawn before the button comes up', (
 		press(old);
 		const b = await k.replace(a);
 		const next = pencil(b.root);
+		if (holding) holdChromeReveal(b.root, document);
 		(document as any).elementFromPoint = () => (b.root.hasAttribute(CHROME_HOLD_ATTR) ? next : b.root);
 		release();
 		await settle();
 		expect(added.map((e) => e.target)).toEqual([next]);
+		expect(b.root.hasAttribute(CHROME_HOLD_ATTR)).toBe(holding);
+		document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); // how a running hold ends
 		expect(b.root.hasAttribute(CHROME_HOLD_ATTR)).toBe(false);
 	});
 });

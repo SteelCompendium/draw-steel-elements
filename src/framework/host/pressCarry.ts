@@ -62,7 +62,8 @@ const signatureOf = (el: Element): string => [el.tagName, ...Array.from(el.attri
 const isDisabled = (el: Element | null): boolean => !!el && el.matches(':disabled, [aria-disabled="true"]');
 
 /** What is under the release while `root`'s chrome panel is revealed. A card drawn anew has no `:hover` until the mouse moves, and its panel is
- *  click-through without it (styles-source.css, the reveal rule), so a plain hit test looks through the very button that was pressed. */
+ *  click-through without it (styles-source.css, the reveal rule), so a plain hit test looks through the very button that was pressed. A hold that is
+ *  already running (the card's own save: adoptView.ts, livePreviewChromeHold.ts) is left as it is. */
 function underRevealed(root: HTMLElement, up: PointerEvent, doc: Document): Element | null {
 	const held = root.hasAttribute(CHROME_HOLD_ATTR);
 	root.setAttribute(CHROME_HOLD_ATTR, '');
