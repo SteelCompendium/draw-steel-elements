@@ -1,0 +1,597 @@
+// GitHub #342: a mouse press whose card is redrawn between button down and up still counts, once, on the same control of the same block
+// (host/pressCarry.ts). The real ViewRegistry and ReadingModeBlockHost; jsdom has no layout, so `elementFromPoint` and `getClientRects` are
+// stubbed, and no PointerEvent, so a small one stands in. Real Obsidian: lifecycle G-S342.
+import { registerFrameworkElements } from '../../../src/framework/registerFrameworkElements';
+import { ElementPipeline } from '../../../src/framework/pipeline';
+import { createElementRegistry } from '../../../src/framework/registry';
+import { counterElement } from '../../../src/elements/counter/definition';
+import { ReadingModeBlockHost } from '../../../src/framework/host/ReadingModeBlockHost';
+import { REDRAW_WAIT_MS } from '../../../src/framework/host/pressCarry';
+import { CHROME_HOLD_ATTR } from '../../../src/framework/host/adoptView';
+import { PERSIST_DEBOUNCE_MS } from '../../../src/framework/view';
+import { App, makeFakeContext, Plugin } from '../../mocks/obsidian';
+import { makeEnv } from './_adoptionEnv';
+
+class TestPointerEvent extends MouseEvent {
+	readonly pointerId: number;
+	readonly pointerType: string;
+	readonly isPrimary: boolean;
+	constructor(type: string, init: PointerEventInit = {}) {
+		super(type, init);
+		this.pointerId = init.pointerId ?? 0;
+		this.pointerType = init.pointerType ?? '';
+		this.isPrimary = init.isPrimary ?? false;
+	}
+}
+
+/** A click as the browser sends it (`isTrusted`, which only the browser can set): through jsdom's own dispatch. */
+function browserClick(target: Element): void {
+	const impl = (o: object): any => (o as any)[Object.getOwnPropertySymbols(o).find((s) => s.description === 'impl')!];
+	const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+	impl(event).isTrusted = true;
+	impl(target)._dispatch(impl(event));
+}
+
+const COUNTER = (name = 'Health', value = 10) =>
+	['```ds-counter', `name: ${name}`, `current_value: ${value}`, 'max_value: 20', 'min_value: 0', '```'].join('\n');
+const NOTE = (...blocks: string[]) => `# N\n\n${blocks.join('\n\nMID\n\n')}\n\nEND\n`;
+const bodyOf = (text: string, index: number): string => [...text.matchAll(/^```ds-counter\n([\s\S]*?)\n```$/gm)][index][1];
+
+/** What the release point hits: an element, or a look-up made when the tracker asks (a card drawn later), by the point's x. */
+let under: Element | null | ((x: number) => Element | null) = null;
+/** The clicks the tracker added (the only untrusted ones once a press has begun). */
+let added: MouseEvent[] = [];
+const logAdded = (e: Event): void => void (e.isTrusted || added.push(e as MouseEvent));
+
+beforeEach(() => {
+	jest.useFakeTimers();
+	(window as any).PointerEvent = TestPointerEvent;
+	(document as any).elementFromPoint = (x: number) => (typeof under === 'function' ? under(x) : under);
+	jest.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (this: Element) {
+		return (this.isConnected && !this.closest('[data-hidden]') ? [{}] : []) as unknown as DOMRectList;
+	});
+	window.addEventListener('click', logAdded, true);
+});
+afterEach(() => {
+	window.removeEventListener('click', logAdded, true);
+	delete (window as any).PointerEvent;
+	delete (document as any).elementFromPoint;
+	document.body.innerHTML = '';
+	under = null;
+	added = [];
+	jest.restoreAllMocks();
+	jest.useRealTimers();
+});
+
+async function setup(note: string) {
+	const { deps, app, plugin } = makeEnv();
+	app.vault.setFile('Note.md', note);
+	plugin.load();
+	const elements = createElementRegistry();
+	elements.register(counterElement);
+	const registry = registerFrameworkElements(plugin as any, { registry: elements, pipeline: new ElementPipeline(deps) }, { viewAdoption: true });
+	const newLeaf = (): HTMLElement => document.body.appendChild(Object.assign(document.createElement('div'), { className: 'workspace-leaf' }));
+	const leaf = newLeaf();
+	/** Draw the i-th block of Note.md as a fresh section: built detached, as Obsidian does, then put at the end of `into` (null: left out of the page).
+	 *  A `docId` of its own never adopts (a Live Preview card is built anew). */
+	async function draw(index = 0, into: HTMLElement | null = leaf, docId?: string) {
+		const ctx = makeFakeContext(app, 'Note.md', index);
+		if (docId) (ctx as any).docId = docId;
+		await plugin.registeredProcessors.get('ds-counter')!(bodyOf(app.vault.getContent('Note.md')!, index), ctx.el, ctx as any);
+		ctx.addedChildren.forEach((c) => c.load());
+		into?.appendChild(ctx.el);
+		const root = ctx.el.firstElementChild as HTMLElement;
+		return { ctx, root, plus: root.querySelector<HTMLButtonElement>('button[aria-label^="Increase"]')! };
+	}
+	type Card = Awaited<ReturnType<typeof draw>>;
+	let generation = 0;
+	/** The section is drawn anew with a new card in the old one's place (Live Preview; an outside edit in Reading view). */
+	async function replace(old: Card, index = 0): Promise<Card> {
+		const next = await draw(index, null, `lp-${++generation}`);
+		old.ctx.el.replaceWith(next.ctx.el);
+		old.ctx.addedChildren[0].unload();
+		return next;
+	}
+	const values = (): number[] => [...app.vault.getContent('Note.md')!.matchAll(/^current_value: (\d+)$/gm)].map((m) => Number(m[1]));
+	const edit = (from: string, to: string): void => app.vault.setFile('Note.md', app.vault.getContent('Note.md')!.replace(from, to));
+	return { app, plugin, registry, leaf, newLeaf, draw, replace, values, edit };
+}
+
+const pointer = (target: EventTarget, type: string, init: PointerEventInit = {}): void => {
+	target.dispatchEvent(
+		new TestPointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerdown' ? 1 : 0, pointerId: 1, pointerType: 'mouse', ...init }),
+	);
+};
+const press = (el: Element, init?: PointerEventInit): void => pointer(el, 'pointerdown', init);
+const release = (init?: PointerEventInit): void => pointer(document.body, 'pointerup', init);
+/** Let the release settle, and any wait for the card run out. */
+const settle = (ms = 0): Promise<unknown> => jest.advanceTimersByTimeAsync(ms);
+/** Let the save debounce run out, so a click that landed is in the note. */
+const saved = (): Promise<unknown> => jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS + 50);
+
+describe('#342: a press on a card that is redrawn before the button comes up', () => {
+	test('Reading view, the card moved by its own save: one click on the same button, with `detail` 1', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		a.plus.click();
+		await saved();
+		added = [];
+		press(a.plus);
+		const b = await k.draw(); // the rebuild of the saved section: the card is moved into it
+		a.ctx.addedChildren[0].unload();
+		a.ctx.el.remove();
+		expect(b.root).toBe(a.root);
+		under = a.plus;
+		release();
+		await settle();
+		await saved();
+		expect(added).toHaveLength(1);
+		expect(added[0].target).toBe(a.plus);
+		expect(added[0].detail).toBe(1); // 0 would read as a keyboard press (focusHandoff.ts)
+		expect(k.values()).toEqual([12]);
+	});
+
+	test('Live Preview, the card replaced: the same button of the new card is clicked once', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		const b = await k.replace(a);
+		under = b.plus;
+		release();
+		await settle();
+		await saved();
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+		expect(k.values()).toEqual([11]);
+	});
+
+	test('nothing redrawn: the tracker adds nothing', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		under = a.plus;
+		press(a.plus);
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test("the browser's own click, on a card: nothing added (it comes after `pointerup`, in the same task)", async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		const b = await k.replace(a);
+		under = b.plus;
+		release();
+		browserClick(b.plus);
+		await settle(REDRAW_WAIT_MS);
+		await saved();
+		expect(added).toHaveLength(0);
+		expect(k.values()).toEqual([11]);
+	});
+
+	test("the browser's click on a container outside every card is no click on the button", async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		const b = await k.replace(a);
+		under = b.plus;
+		release();
+		browserClick(k.leaf);
+		await settle();
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+	});
+
+	test("a script's click in between is not the browser's: the press still counts", async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		const b = await k.replace(a);
+		under = b.plus;
+		release();
+		b.root.querySelector<HTMLButtonElement>('button[aria-label^="Decrease"]')!.click();
+		await settle();
+		expect(added.map((e) => e.target)).toContain(b.plus);
+	});
+
+	test('released on another control: no click', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		const b = await k.replace(a);
+		under = b.root.querySelector('button[aria-label^="Decrease"]');
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('released on the same control of another block: no click', async () => {
+		const k = await setup(NOTE(COUNTER('Twin'), COUNTER('Twin')));
+		const a = await k.draw(0);
+		const other = await k.draw(1);
+		press(a.plus);
+		await k.replace(a, 0);
+		under = other.plus;
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('the pressed node, still in the page, now draws an identical block: the click goes to the pressed block', async () => {
+		const k = await setup(NOTE(COUNTER('Twin'), COUNTER('Twin'), COUNTER('Twin')));
+		const cards = [await k.draw(0), await k.draw(1), await k.draw(2)];
+		press(cards[1].plus);
+		// Obsidian hands the pressed card's element to the third block and draws the second one anew.
+		const third = makeFakeContext(k.app, 'Note.md', 2);
+		cards[2].ctx.el.replaceWith(third.el);
+		k.registry.liveEntries().find((e) => e.root === cards[1].root)!.host.rebind(third.el, third);
+		third.el.appendChild(cards[1].root);
+		const second = await k.draw(1, null, 'lp-twin');
+		cards[1].ctx.el.replaceWith(second.ctx.el);
+		under = second.plus;
+		release();
+		await settle();
+		expect(added.map((e) => e.target)).toEqual([second.plus]);
+	});
+
+	test('two panes on one note: the click lands in the pane it was pressed in', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		await k.draw(0, k.newLeaf(), 'other-pane');
+		press(a.plus);
+		const b = await k.replace(a);
+		under = b.plus;
+		release();
+		await settle();
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+	});
+
+	test('a hidden card of the same block (the other view mode of the pane) does not count as a second one', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		const hidden = k.leaf.appendChild(Object.assign(document.createElement('div')));
+		hidden.setAttribute('data-hidden', '');
+		await k.draw(0, hidden, 'hidden-view');
+		press(a.plus);
+		const b = await k.replace(a);
+		under = b.plus;
+		release();
+		await settle();
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+	});
+
+	test('two visible cards of the block in one pane: which one is not known, no click', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		const b = await k.replace(a);
+		await k.draw(0, k.leaf, 'a-second-one');
+		under = b.plus;
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test.each([
+		['the pressed block renamed', (t: string) => t.replace('name: Alpha', 'name: Omega')],
+		['the pressed block deleted', (t: string) => t.replace(`${COUNTER('Alpha')}\n\nMID\n\n`, '')],
+		['the two blocks swapped', (t: string) => t.replace('name: Alpha', 'name: X').replace('name: Beta', 'name: Alpha').replace('name: X', 'name: Beta')],
+	])('an outside edit during the press, %s: no click', async (_what, change) => {
+		const k = await setup(NOTE(COUNTER('Alpha'), COUNTER('Beta')));
+		const a = await k.draw(0);
+		press(a.plus);
+		k.app.vault.setFile('Note.md', change(k.app.vault.getContent('Note.md')!));
+		const b = await k.replace(a, 0);
+		under = b.plus;
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('an outside edit during the press of only the value: one click', async () => {
+		const k = await setup(NOTE(COUNTER('Alpha'), COUNTER('Beta')));
+		const a = await k.draw(0);
+		press(a.plus);
+		k.edit('current_value: 10', 'current_value: 14');
+		const b = await k.replace(a, 0);
+		under = b.plus;
+		release();
+		await settle();
+		await saved();
+		expect(added).toHaveLength(1);
+		expect(k.values()).toEqual([15, 10]);
+	});
+
+	test('the card under the release shows something else: no click', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		const b = await k.replace(a);
+		b.root.appendChild(Object.assign(document.createElement('p'), { textContent: 'other words' }));
+		under = b.plus;
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('the control there now says something else (a toggle someone else flipped): no click', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		const b = await k.replace(a);
+		b.plus.setAttribute('aria-expanded', 'true');
+		under = b.plus;
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('a card with an unsaved edit: the click waits for the redraw that shows the edit', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		a.plus.click(); // 11, not written yet
+		added = [];
+		press(a.plus);
+		const stale = await k.replace(a); // releasing the old card writes its 11; this one is drawn from that
+		k.edit('current_value: 11', 'current_value: 10');
+		const staler = await k.replace(stale); // a redraw from before the edit
+		under = () => k.leaf.querySelector('button[aria-label^="Increase"]'); // whichever card is there when asked
+		release();
+		await settle(100);
+		expect(added).toHaveLength(0);
+		k.edit('current_value: 10', 'current_value: 11');
+		const fresh = await k.replace(staler);
+		await settle(50);
+		await saved();
+		expect(added.map((e) => e.target)).toEqual([fresh.plus]);
+		expect(k.values()).toEqual([12]);
+	});
+
+	test('no card yet at the release: it is waited for, and after 500 ms given up', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		a.ctx.el.remove();
+		a.ctx.addedChildren[0].unload();
+		under = () => k.leaf.querySelector('button[aria-label^="Increase"]');
+		release();
+		await settle(REDRAW_WAIT_MS - 100);
+		const b = await k.draw(0, k.leaf, 'late');
+		await settle(20);
+		expect(added.map((e) => e.target)).toEqual([b.plus]);
+
+		press(b.plus);
+		b.ctx.el.remove();
+		b.ctx.addedChildren[0].unload();
+		release();
+		await settle(REDRAW_WAIT_MS + 20);
+		await k.draw(0, k.leaf, 'too-late');
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(1);
+	});
+
+	test('a second press while the first waits for its card: each press counts once', async () => {
+		const k = await setup(NOTE(COUNTER('Alpha'), COUNTER('Beta')));
+		const a = await k.draw(0);
+		const other = await k.draw(1);
+		under = (x) => k.leaf.querySelector(`button[aria-label="Increase ${x === 1 ? 'Alpha' : 'Beta'}"]`);
+		press(a.plus);
+		a.ctx.el.remove();
+		a.ctx.addedChildren[0].unload();
+		release({ clientX: 1 });
+		await settle(50);
+		press(other.plus);
+		const otherNext = await k.replace(other, 1);
+		release({ clientX: 2 });
+		await settle();
+		const aNext = await k.draw(0, k.leaf, 'late');
+		await settle(20);
+		expect(added.map((e) => e.target)).toEqual([otherNext.plus, aNext.plus]);
+	});
+
+	test.each([
+		['a disabled button', (p: HTMLButtonElement) => (p.disabled = true), {}],
+		['the right button', () => undefined, { button: 2 }],
+		['a finger (the browser finds the tap’s target at its end: a click here would be a second one)', () => undefined, { pointerType: 'touch' }],
+	])('not tracked: a press with %s', async (_what, arrange, init) => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		arrange(a.plus);
+		press(a.plus, init);
+		const b = await k.replace(a);
+		under = b.plus;
+		release(); // a primary release, which would deliver the click were the press tracked
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('the button there now is disabled: no click', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		const b = await k.replace(a);
+		b.plus.disabled = true;
+		under = b.plus;
+		release();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('a control in the chrome panel of a card drawn anew (no hover yet, so click-through) is hit with the panel revealed', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const pencil = (root: HTMLElement): HTMLElement => {
+			const panel = root.appendChild(Object.assign(document.createElement('div'), { className: 'dse-chrome' }));
+			const button = panel.appendChild(document.createElement('button'));
+			button.setAttribute('aria-label', 'Edit');
+			return button;
+		};
+		const a = await k.draw();
+		const old = pencil(a.root);
+		press(old);
+		const b = await k.replace(a);
+		const next = pencil(b.root);
+		(document as any).elementFromPoint = () => (b.root.hasAttribute(CHROME_HOLD_ATTR) ? next : b.root);
+		release();
+		await settle();
+		expect(added.map((e) => e.target)).toEqual([next]);
+		expect(b.root.hasAttribute(CHROME_HOLD_ATTR)).toBe(false);
+	});
+});
+
+describe('#342: nothing of a press outlives it', () => {
+	/** The window capture listeners and the mutation observers a press has added and not taken away. */
+	function leftovers() {
+		const listeners = new Set<unknown>();
+		const observing = new Set<unknown>();
+		const add = window.addEventListener.bind(window);
+		const remove = window.removeEventListener.bind(window);
+		jest.spyOn(window, 'addEventListener').mockImplementation((type: string, fn: any, options?: any) => {
+			listeners.add(fn);
+			add(type, fn, options);
+		});
+		jest.spyOn(window, 'removeEventListener').mockImplementation((type: string, fn: any, options?: any) => {
+			listeners.delete(fn);
+			remove(type, fn, options);
+		});
+		const Original = window.MutationObserver;
+		window.MutationObserver = class extends Original {
+			observe(target: Node, options?: MutationObserverInit): void {
+				observing.add(this);
+				super.observe(target, options);
+			}
+			disconnect(): void {
+				observing.delete(this);
+				super.disconnect();
+			}
+		};
+		return {
+			count: () => ({ listeners: listeners.size, observers: observing.size }),
+			restore: () => (window.MutationObserver = Original),
+		};
+	}
+	const NONE = { listeners: 0, observers: 0 };
+
+	type Kit = Awaited<ReturnType<typeof setup>>;
+	type Card = Awaited<ReturnType<Kit['draw']>>;
+	const redrawn = async (k: Kit, a: Card): Promise<void> => {
+		under = (await k.replace(a)).plus;
+	};
+
+	test.each<[string, (k: Kit, a: Card) => Promise<unknown>]>([
+		["the browser's own click", async (_k, a) => (release(), browserClick(a.plus), settle())],
+		['nothing redrawn', async (_k, a) => ((under = a.plus), release(), settle())],
+		['the click delivered', async (k, a) => (await redrawn(k, a), release(), settle())],
+		['released elsewhere', async (k, a) => (await redrawn(k, a), (under = document.body), release(), settle())],
+		['the card never drawn again', async (_k, a) => (a.ctx.el.remove(), a.ctx.addedChildren[0].unload(), release(), settle(REDRAW_WAIT_MS + 20))],
+		['`pointercancel`', async () => pointer(document.body, 'pointercancel')],
+		['`contextmenu`', async () => pointer(document.body, 'contextmenu')],
+		['a move with no button down (the release never reached the page)', async () => pointer(document.body, 'pointermove', { buttons: 0 })],
+		['another press (the release never seen)', async () => press(document.body)],
+		['the plugin turned off before the release', async (k) => k.plugin.unload()],
+		['the plugin turned off between the release and the click', async (k, a) => (await redrawn(k, a), release(), k.plugin.unload())],
+		[
+			'a click handler that throws',
+			async (k, a) => {
+				const next = await k.replace(a);
+				under = next.plus;
+				next.plus.addEventListener('click', () => {
+					throw new Error('handler');
+				});
+				const swallow = (e: Event): void => e.preventDefault();
+				window.addEventListener('error', swallow);
+				release();
+				await settle();
+				window.removeEventListener('error', swallow);
+				expect(added).toHaveLength(1);
+			},
+		],
+	])('%s', async (_what, end) => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		const left = leftovers();
+		try {
+			expect(left.count()).toEqual(NONE);
+			press(a.plus);
+			expect(left.count().observers).toBe(1);
+			await end(k, a);
+			expect(left.count()).toEqual(NONE);
+		} finally {
+			left.restore();
+		}
+	});
+
+	test('a move with the button still down ends nothing', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		pointer(document.body, 'pointermove', { buttons: 1, button: -1 });
+		await redrawn(k, a);
+		release();
+		await settle();
+		expect(added).toHaveLength(1);
+	});
+
+	test('no click is added for a press whose plugin was turned off after the release', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		press(a.plus);
+		await redrawn(k, a);
+		release();
+		k.plugin.unload();
+		await settle(REDRAW_WAIT_MS);
+		expect(added).toHaveLength(0);
+	});
+
+	test('a released card no longer listens for presses', async () => {
+		const k = await setup(NOTE(COUNTER()));
+		const a = await k.draw();
+		const pressed = jest.spyOn(k.registry.presses as any, 'press');
+		press(a.plus);
+		expect(pressed).toHaveBeenCalledTimes(1);
+		a.ctx.addedChildren[0].unload();
+		press(a.plus);
+		expect(pressed).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('#342: `isDrawnFrom`, which card of the note as it is now answers for a press on block k of the note as it was', () => {
+	/** `'H4'` is a counter named H holding 4 (no digits: 5). `spaced`: a line of text after each block; without it they are separated by a blank line only. */
+	const note = (blocks: string[], spaced: boolean): string =>
+		`# ident\n\nTOP\n\n${blocks.map((x, i) => `${COUNTER(x.replace(/\d+$/, ''), Number(/\d+$/.exec(x)?.[0] ?? 5))}\n\n${spaced ? `after ${'x'.repeat(i + 1)}\n\n` : ''}`).join('')}BOTTOM\n`;
+
+	// The pairs measured on live cards in Obsidian 1.15.1 (Reading view and Live Preview gave the same answers). `yes[k]`: the cards that answer for block k.
+	test.each<[string, string[], string[], boolean, number[][]]>([
+		['same note', ['T', 'T', 'T'], ['T', 'T', 'T'], true, [[0], [1], [2]]],
+		['named, one added above', ['A', 'B'], ['N', 'A', 'B'], true, [[], []]],
+		['named, first removed', ['A', 'B', 'G'], ['B', 'G'], true, [[], [], []]],
+		['named, first two swapped', ['A', 'B', 'G'], ['B', 'A', 'G'], true, [[], [], [2]]],
+		['twins, own value changed on 0', ['T', 'T', 'T'], ['T6', 'T', 'T'], true, [[0], [1], [2]]],
+		['twins, 0 saved then 1 saved', ['T6', 'T', 'T'], ['T6', 'T6', 'T'], true, [[0], [1], [2]]],
+		['twins, one added above', ['T', 'T'], ['T', 'T', 'T'], true, [[], []]],
+		['twins, one removed', ['T', 'T', 'T'], ['T', 'T'], true, [[], [], []]],
+		['same name, other values, one added above', ['H4', 'H9'], ['H3', 'H4', 'H9'], true, [[], []]],
+		['same name, other values, first removed', ['H4', 'H9', 'H2'], ['H9', 'H2'], true, [[], [], []]],
+		['same name, other values, swapped', ['H4', 'H9', 'H2'], ['H9', 'H4', 'H2'], true, [[], [], [2]]],
+		['unique, then an identical one added above', ['T', 'A'], ['T', 'T', 'A'], true, [[], []]],
+		['value edited by another pane', ['H4', 'H9'], ['H4', 'H8'], true, [[0], [1]]],
+		['tight twins, own value changed on 1', ['T', 'T', 'T'], ['T', 'T6', 'T'], false, [[0], [1], [2]]],
+		['tight twins, one removed', ['T', 'T', 'T'], ['T', 'T'], false, [[], [], []]],
+		['tight twins, 0 saved and one removed', ['T', 'T', 'T'], ['T6', 'T'], false, [[], [], []]],
+		// A block replaced in place still answers yes; the press is refused by what the card shows.
+		['tight twins, one replaced by a named one', ['T', 'T', 'T'], ['T', 'N', 'T'], false, [[0], [1], [2]]],
+	])('%s', (_what, before, after, spaced, yes) => {
+		const app = new App();
+		const plugin = new Plugin(app);
+		const then = note(before, spaced);
+		app.vault.setFile('Note.md', note(after, spaced));
+		const hosts = after.map((_x, i) => {
+			const ctx = makeFakeContext(app, 'Note.md', i);
+			return new ReadingModeBlockHost(plugin as any, ctx.el, ctx as any, 'ds-counter');
+		});
+		const lines = then.split('\n');
+		const opens = lines.flatMap((l, i) => (l === '```ds-counter' ? [i] : []));
+		const answers = opens.map((o) => {
+			const position = { text: then, language: 'ds-counter', lineStart: o, lineEnd: o + 5, body: lines.slice(o + 1, o + 5).join('\n') };
+			return hosts.flatMap((host, i) => (host.isDrawnFrom(position, null) ? [i] : []));
+		});
+		expect(answers).toEqual(yes);
+	});
+});

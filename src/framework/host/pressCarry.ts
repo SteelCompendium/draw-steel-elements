@@ -1,4 +1,4 @@
-// GitHub #342 - deliver a mouse press whose card was redrawn between button down and button up. PROTOTYPE.
+// GitHub #342 - deliver a mouse press whose card was redrawn between button down and button up.
 //
 // Chromium drops the press's click target when that node leaves the document, even for an instant: the release then sends no `click`, or (when the
 // old node is back in the page, on another block or in a re-inserted section) one on the nearest common ancestor, outside every card. A save's redraw
@@ -8,6 +8,7 @@
 // So: at a primary mouse press on an owned card, remember which block and which control was pressed, and watch whether the pressed node is taken out of
 // the document. At the release, when it was and the browser sent no click into a card, find the same block's card again and, if the same control of it is
 // under the pointer, dispatch one click to it. Everything else (released elsewhere, another control there now, the block gone, two candidates): no click.
+// Cards nest (a card inside a card's text): the outer root's click shield (pipeline.ts) stops the press there, so only the outermost card tracks it.
 import type { ViewRegistryEntry } from './viewRegistry';
 import type { DrawnPosition } from './ReadingModeBlockHost';
 import { CHROME_HOLD_ATTR } from './adoptView';
@@ -86,8 +87,6 @@ type Found = Element | 'wait' | 'no';
 /** Presses not settled yet; `dispose` (registry unload) drops them all. */
 export class PressCarry {
 	private readonly live = new Set<() => void>();
-	/** Diagnostics (the gates read it). */
-	readonly stats = { presses: 0, delivered: 0, refused: 0, late: 0, lastWaitMs: 0 };
 
 	constructor(private readonly entries: () => readonly ViewRegistryEntry[]) {}
 
@@ -97,12 +96,13 @@ export class PressCarry {
 
 	/** Watch the presses on an owned card (called by ViewRegistry.own). */
 	watch(entry: ViewRegistryEntry): void {
-		entry.root.addEventListener('pointerdown', (evt) => this.press(entry, evt), { capture: true });
+		// Through the view, so the listener goes with it: a card Obsidian keeps past a plugin unload carries no dead one.
+		entry.view.registerDomEvent(entry.root, 'pointerdown', (evt) => this.press(entry, evt), { capture: true });
 	}
 
 	private press(entry: ViewRegistryEntry, down: PointerEvent): void {
 		// Touch: the browser finds the tap's target at the END of the tap, so nothing is lost there (measured) and a click of ours would be a second one.
-		if (entry.released || down.pointerType !== 'mouse' || down.button !== 0) return;
+		if (down.pointerType !== 'mouse' || down.button !== 0) return;
 		const root = entry.root;
 		const target = down.target as Element | null;
 		const win = root.ownerDocument.defaultView;
@@ -120,7 +120,6 @@ export class PressCarry {
 			exact,
 			shown: shownOn(root, exact),
 		};
-		this.stats.presses++;
 
 		const doc = root.ownerDocument;
 		let moved = false;
@@ -128,6 +127,7 @@ export class PressCarry {
 		let settling = false;
 		let clicked = false;
 		let released: PointerEvent | null = null;
+		let releasedAt = 0;
 		let timer: number | undefined;
 		const note = (records: MutationRecord[]): void => {
 			if (!moved) moved = records.some((r) => Array.from(r.removedNodes).some((n) => n.contains(target)));
@@ -144,21 +144,13 @@ export class PressCarry {
 		};
 		const attempt = (): void => {
 			const found = this.find(pressed, released!, doc, moved ? null : target);
-			const waited = win.performance.now() - released!.timeStamp;
-			if (found === 'wait' && waited < REDRAW_WAIT_MS) {
+			if (found === 'wait' && win.performance.now() - releasedAt < REDRAW_WAIT_MS) {
 				win.clearTimeout(timer);
 				timer = win.setTimeout(attempt, 16);
 				return;
 			}
-			drop();
-			if (found === 'wait' || found === 'no') {
-				this.stats.refused++;
-				return;
-			}
-			this.stats.delivered++;
-			this.stats.lastWaitMs = Math.round(waited);
-			if (waited > 16) this.stats.late++;
-			found.dispatchEvent(clickFrom(released!, win));
+			drop(); // before the click: its handlers may throw, redraw the card or start anything else
+			if (found !== 'wait' && found !== 'no') found.dispatchEvent(clickFrom(released!, win));
 		};
 		const listeners: Array<[string, (e: Event) => void]> = [
 			[
@@ -168,6 +160,7 @@ export class PressCarry {
 					if (released || up.pointerId !== down.pointerId || up.button !== 0) return;
 					note(watcher.takeRecords());
 					released = up;
+					releasedAt = win.performance.now();
 					// The browser's own click, if it sends one, comes in the same task as the release: look after it.
 					timer = win.setTimeout(() => {
 						if (clicked) return drop();
@@ -179,8 +172,10 @@ export class PressCarry {
 			// A click on the common ancestor outside every card is no click on the control; one inside any card is the browser's answer to this press.
 			['click', (e) => { if (e.isTrusted && released && (e.target as Element | null)?.closest?.(ROOT)) clicked = true; }],
 			['pointercancel', () => { if (!released) drop(); }],
+			// The button is up and no `pointerup` said so (a release the page never got): the press is over.
+			['pointermove', (e) => { const move = e as PointerEvent; if (!released && move.pointerId === down.pointerId && !(move.buttons & 1)) drop(); }],
 			['contextmenu', () => { if (!released) drop(); }],
-			// The release was never seen (outside the window, a debugger): the next press starts over.
+			// The release was never seen (outside the window, a debugger) and the mouse has not moved since: the next press starts over.
 			['pointerdown', (e) => { if (!released && e !== down) drop(); }],
 		];
 		for (const [type, fn] of listeners) win.addEventListener(type, fn, true);
