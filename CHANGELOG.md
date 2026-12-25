@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **A click on a card's button right after another click now counts** (#342).
+  Before: a click on a button could do nothing if it came just as the card was saving your last change, such as a second press of + on a counter. The press was lost without a word.
+  Now: it counts, once, as long as you release the mouse on the same button.
+
 - [FIX] **A moved compendium page is updated by Sync even when your folder differs in capital letters** (#366).
   Before: with a `Movement/` or `Negotiation/` folder left from an old compendium, the migration moved pages into it, then Sync added a second copy in `movement/` or `negotiation/`. Your links kept opening the old text.
   Now: the migration and Sync both use the folder you have, so there is one copy of each page. A copy left behind by an earlier version is not changed: delete the old file and Sync again.
