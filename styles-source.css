@@ -16440,8 +16440,8 @@ body.theme-light
    block derives from the app.css pinned in obsidian-app-css.pin.mjs (OBSIDIAN_APP_CSS_PIN)
    ONLY, so it regenerates only when THAT pin moves: bump it, `npm run host-css` to
    refetch, THEN `npm run gen-light-island`, commit the pin and the block together.
-   PINNED_OBSIDIAN in obsidian-host-pin.mjs (the floor for the hand-maintained button-rule
-   model in shoot.mjs) is an INDEPENDENT pin and needs no regeneration. The ENFORCED check is
+   PINNED_OBSIDIAN in obsidian-host-pin.mjs (the version the hand-maintained button-rule model
+   in shoot.mjs was extracted from) is INDEPENDENT and needs no regeneration. The ENFORCED check is
    two in-run `npm run shots` gates against the pinned sheet, not by memory —
    `visual-harness/shoot.mjs`'s `assertSc127LightIslandPinned`: completeness (every
    differing token is restated) and correctness, run TWICE — once at the pinned sheet's
@@ -17679,8 +17679,8 @@ body.theme-light [data-dse-theme='steel']:not([data-dse-print="on"]) .dse-chrome
    THE HOST RULES — every rule Obsidian's app.css aims at a plain plugin `<button>`, by
    selector and specificity. The DECLARATIONS are deliberately not transcribed here: the
    single honest copy is `visual-harness/shoot.mjs` → OBSIDIAN_HOST_BUTTON_CSS, which
-   `assertHostCopyPinnedToObsidian` re-extracts from the installed Obsidian on every
-   `npm run shots`.
+   `assertHostCopyPinnedToObsidian` compares with the pinned Obsidian (obsidian-lifecycle.pin.mjs)
+   on every `npm run shots`.
 
    SC-205: this listing used to carry the declarations, and it went stale exactly the way
    the shoot.mjs copy did — it was the output of the same `@media`-blind `document.styleSheets`
@@ -17787,11 +17787,11 @@ body.theme-light [data-dse-theme='steel']:not([data-dse-print="on"]) .dse-chrome
    turn one half of a pair into a resting sample.
 
    The host model itself is pinned: `assertHostCopyPinnedToObsidian` re-extracts the rules
-   and tokens from the installed Obsidian's own app.css each run and fails on any drift, so
-   "Obsidian does not have that rule" can no longer be asserted from a stale copy. It pins
-   the listing above too, and it will only compare against an Obsidian at least as new as the
-   one the model was extracted from — an older or unversioned install is a loud SKIP, never a
-   drift report that would tempt someone into re-extracting the model from a staler host.
+   and tokens from the pinned Obsidian's app.css (obsidian-lifecycle.pin.mjs) each full run and
+   fails on any drift, so "Obsidian does not have that rule" can no longer be asserted from a
+   stale copy. It pins the listing above too. The pinned version is never older than the one
+   the model was extracted from (PINNED_OBSIDIAN); without a readable asar of it the run
+   prints PARTIAL, never a drift report against some other installed Obsidian.
 */
 
 /* -- A. the declarations Obsidian makes on the bare `button` type that this sheet never

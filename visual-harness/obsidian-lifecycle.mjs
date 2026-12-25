@@ -8537,7 +8537,7 @@ const SCENARIOS = [
 		// for its source; on a foldable callout it also folded it). With the clip lifted the click reaches the button, but Obsidian's callout
 		// widget also listens for `click` and would move the cursor into the callout whatever was pressed; SC-540's interactive-child mark on the
 		// DSE root (armClickShield) keeps that handler off every click inside the root, the panel included, so nothing extra is needed for the buttons.
-		// Why lifecycle and not e2e: it runs the newest installed Obsidian (1.15.0), the Edit pencil needs `experimental` + `authoringControls`
+		// Why lifecycle and not e2e: it runs the pinned Obsidian (obsidian-lifecycle.pin.mjs), the Edit pencil needs `experimental` + `authoringControls`
 		// (no e2e control id), and the checks (widget height, `</>`, fold chevron) are Live Preview geometry like G-S44's.
 		id: 'G-S49',
 		async run(t) {
