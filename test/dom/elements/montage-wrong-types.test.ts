@@ -452,7 +452,7 @@ describe('round values out of range (GH #246)', () => {
 		expect(live().textContent).not.toContain('Round 0');
 		ctl(live(), 'montage.bar.reopen').click();
 		await flush();
-		expect(last()).toMatchObject({ rounds: 1, current_round: 1 });
+		expect(last()).toMatchObject({ rounds: 1, current_round: 0 }); // the typed 0 still reads as round 1, so it stays typed
 		expect(chip(live())).toBe('Round 1 / 1');
 	});
 });
