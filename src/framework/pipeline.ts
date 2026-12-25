@@ -40,6 +40,8 @@ import type { CollapseKeys } from './chrome/collapsedKey';
 import { CHROME_COLLAPSE_SLOT, ensureCollapseInvariant, mountChrome } from './chrome/mountChrome';
 import { watchPrefs } from './livePrefs';
 import { armChromeFocus, claimChromeFocus, formOpenerOf, holdChromeFocus, isKeyboardClick, settleChromeFocus } from './chrome/focusHandoff';
+import { settleChromeHold } from './host/adoptView';
+import { takeChromeHold } from './host/livePreviewChromeHold';
 import { takeCarriedState } from './host/livePreviewStateCarry';
 import type { ChromeHandle, ChromeMenuItem } from './chrome/types';
 import { iconButton } from './kit/iconButton';
@@ -886,6 +888,8 @@ export class ElementPipeline {
 				const carried = takeCarriedState(() => host.blockKey(), root);
 				if (carried !== undefined) view.receiveCarriedState(carried);
 			}
+			// GitHub #334: the same redraw keeps the menu panel shown if the pointer was on the old card. BEFORE mount as well.
+			if (host instanceof ReadingModeBlockHost) takeChromeHold(() => host.blockKey(), root);
 			await runStageAsync('render', () => view.mount(root, model));
 			// The first render's leg. `update()` runs the hook itself from here on.
 			mountPipelineChrome(model);
@@ -909,6 +913,9 @@ export class ElementPipeline {
 			// failure partway through onMount never leaves a half-mounted element behind
 			// the error card.
 			renderErrorCard(root, def, error);
+		} finally {
+			// GitHub #334: a card that took the menu hold has mounted, or failed to. No mouse event comes between its panel and this.
+			settleChromeHold(root);
 		}
 	}
 }

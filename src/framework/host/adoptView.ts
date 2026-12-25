@@ -97,15 +97,27 @@ export const CHROME_HOLD_ATTR = 'data-dse-chrome-hold';
 /** Ends a hold that no pointer event ended (a root that never comes back into the document, say). */
 export const CHROME_HOLD_BACKSTOP_MS = 10_000;
 
-/** The running holds, each with the function that ends it. */
-const chromeHolds = new WeakMap<HTMLElement, () => void>();
+/** Where the pointer was last seen, in viewport coordinates. */
+export interface PointerAt {
+	x: number;
+	y: number;
+}
+interface Hold {
+	end: () => void;
+	/** Is the panel there to be revealed? */
+	drawn: () => boolean;
+	at: PointerAt | null;
+}
+/** The running holds. */
+const chromeHolds = new Map<HTMLElement, Hold>();
 
 /** Is a hovering pointer on `root`? A running hold says yes too: no mouse event has ended it, so the pointer is taken not to have left. */
-function isUnderPointer(root: HTMLElement): boolean {
+export function isUnderPointer(root: HTMLElement): boolean {
 	const win = root.ownerDocument.defaultView;
 	// Touch: `:hover` stays on whatever was tapped last, so a tap on + must not hold the panel up.
 	if (!win || typeof win.matchMedia !== 'function' || !win.matchMedia('(hover: hover)').matches) return false;
-	return chromeHolds.has(root) || root.matches(':hover');
+	// Qualified: a popout window's document is in quirks mode, where a bare `:hover` matches links only.
+	return chromeHolds.has(root) || root.matches('[data-dse-element]:hover');
 }
 
 /**
@@ -114,32 +126,64 @@ function isUnderPointer(root: HTMLElement): boolean {
  * resting on the pencil could never bring it back, and a click there went to the text behind. The first `mousemove` or
  * `mouseover` after the root is back in the document hands over to the real `:hover`. `mouseover` as well, because scrolling
  * moves the card from under a still pointer and fires no `mousemove`, while the browser's own re-hover after the redraw does
- * fire `mouseover`. Reading view and hover previews only: a Live Preview pane rebuilds the card instead of moving it and is
- * not covered (#334).
+ * fire `mouseover`. A Live Preview pane rebuilds the card instead of moving it: `livePreviewChromeHold.ts` puts the same
+ * hold on the new root.
  *
  * `doc` is the document the root was in BEFORE the move (a popout's, perhaps), as in FocusState.
+ *
+ * `drawn`: a rebuilt card has no panel until it has mounted. Nothing is revealed before that, so a mouse event then ends nothing: it
+ * only says where the pointer is (`at`, which the caller may already know), and `settleChromeHold` judges that.
  */
-function holdChromeReveal(root: HTMLElement, doc: Document): void {
-	chromeHolds.get(root)?.();
+export function holdChromeReveal(root: HTMLElement, doc: Document, drawn: () => boolean = () => true, at: PointerAt | null = null): void {
+	endChromeHold(root);
 	const win = doc.defaultView;
 	if (!win) return;
 	const end = (): void => {
-		doc.removeEventListener('mousemove', onMove, true);
-		doc.removeEventListener('mouseover', onMove, true);
+		doc.removeEventListener('mousemove', onMouse, true);
+		doc.removeEventListener('mouseover', onMouse, true);
 		doc.documentElement.removeEventListener('mouseleave', end);
 		win.clearTimeout(timer);
 		chromeHolds.delete(root);
 		root.removeAttribute(CHROME_HOLD_ATTR);
 	};
-	const onMove = (): void => {
-		if (root.isConnected) end();
+	const hold: Hold = { end, drawn, at };
+	const onMouse = (e: MouseEvent): void => {
+		if (!drawn()) hold.at = { x: e.clientX, y: e.clientY };
+		else if (root.isConnected) end();
 	};
-	doc.addEventListener('mousemove', onMove, true);
-	doc.addEventListener('mouseover', onMove, true);
+	doc.addEventListener('mousemove', onMouse, true);
+	doc.addEventListener('mouseover', onMouse, true);
 	doc.documentElement.addEventListener('mouseleave', end); // the pointer left the window
 	const timer = win.setTimeout(end, CHROME_HOLD_BACKSTOP_MS);
-	chromeHolds.set(root, end);
+	chromeHolds.set(root, hold);
 	root.setAttribute(CHROME_HOLD_ATTR, '');
+}
+
+/** End `root`'s hold now, if it has one (its listeners and its timer go with it). Returns where it last saw the pointer. */
+export function endChromeHold(root: HTMLElement): PointerAt | null {
+	const hold = chromeHolds.get(root);
+	hold?.end();
+	return hold?.at ?? null;
+}
+
+/**
+ * A rebuilt card has mounted, or failed to: its hold stays only if it has its panel and the pointer, where it was last seen, is on
+ * the card. Never seen: no mouse event since the old card was under it.
+ */
+export function settleChromeHold(root: HTMLElement): void {
+	const hold = chromeHolds.get(root);
+	if (!hold) return;
+	if (hold.drawn()) {
+		if (!hold.at) return;
+		const under = root.ownerDocument.elementFromPoint(hold.at.x, hold.at.y);
+		if (under && root.contains(under)) return;
+	}
+	hold.end();
+}
+
+/** Plugin unload: no hold leaves its listeners or its timer behind. */
+export function endAllChromeHolds(): void {
+	for (const hold of Array.from(chromeHolds.values())) hold.end();
 }
 
 /**

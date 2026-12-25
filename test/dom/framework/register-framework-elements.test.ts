@@ -14,8 +14,10 @@ import type { ElementDefinition, ElementRegistry } from '../../../src/framework/
 import type { ElementPipeline } from '../../../src/framework/pipeline';
 import type { BlockHost } from '../../../src/framework/host/BlockHost';
 import { ReadingModeBlockHost } from '../../../src/framework/host/ReadingModeBlockHost';
+import * as ChromeHold from '../../../src/framework/host/livePreviewChromeHold';
 import * as FocusCarry from '../../../src/framework/host/livePreviewFocusCarry';
 import * as StateCarry from '../../../src/framework/host/livePreviewStateCarry';
+import * as AdoptView from '../../../src/framework/host/adoptView';
 import { App, Plugin, makeFakeContext } from '../../mocks/obsidian';
 
 /**
@@ -180,6 +182,7 @@ describe('SC-605: the release hook keeps the two carries independent, and unload
 			throw new Error('focus boom');
 		});
 		const state = jest.spyOn(StateCarry, 'carryOwnSaveState').mockReturnValue(false);
+		const hold = jest.spyOn(ChromeHold, 'carryOwnSaveChromeHold').mockReturnValue(false); // GitHub #334
 		const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 		try {
 			const registry = registerFrameworkElements(new Plugin(new App()) as any, { registry: fakeRegistry([]), pipeline: { run: jest.fn() } as unknown as ElementPipeline });
@@ -194,9 +197,18 @@ describe('SC-605: the release hook keeps the two carries independent, and unload
 			registry.beforeRelease!(entry, 'render-child-unload');
 			expect(focus).toHaveBeenCalledTimes(2);
 			expect(warn).toHaveBeenCalledTimes(2);
+			expect(hold).toHaveBeenCalledTimes(2);
+
+			state.mockImplementation(() => false);
+			hold.mockImplementation(() => {
+				throw new Error('hold boom');
+			});
+			expect(() => registry.beforeRelease!(entry, 'render-child-unload')).not.toThrow();
+			expect(warn).toHaveBeenCalledTimes(3);
 		} finally {
 			focus.mockRestore();
 			state.mockRestore();
+			hold.mockRestore();
 			warn.mockRestore();
 		}
 	});
@@ -205,12 +217,18 @@ describe('SC-605: the release hook keeps the two carries independent, and unload
 		const plugin = new Plugin(new App());
 		const unload = jest.spyOn(plugin, 'register');
 		const clear = jest.spyOn(StateCarry, 'clearCarriedState');
+		const clearHolds = jest.spyOn(ChromeHold, 'clearCarriedChromeHolds');
+		const endHolds = jest.spyOn(AdoptView, 'endAllChromeHolds'); // GitHub #334: running holds too
 		try {
 			registerFrameworkElements(plugin as any, { registry: fakeRegistry([]), pipeline: { run: jest.fn() } as unknown as ElementPipeline });
 			for (const [cb] of unload.mock.calls) (cb as () => void)();
 			expect(clear).toHaveBeenCalled();
+			expect(clearHolds).toHaveBeenCalled();
+			expect(endHolds).toHaveBeenCalled();
 		} finally {
 			clear.mockRestore();
+			clearHolds.mockRestore();
+			endHolds.mockRestore();
 		}
 	});
 });
@@ -235,6 +253,33 @@ describe('SC-605: the Live Preview state carry is wired', () => {
 			expect(state).toHaveBeenCalledWith(entry);
 		} finally {
 			build.mockRestore();
+			focus.mockRestore();
+			state.mockRestore();
+		}
+	});
+});
+
+describe('GitHub #334: the Live Preview menu hold is wired', () => {
+	test('its editor extension is registered, and the release hook hands it the released entry', () => {
+		const ext = [{ gh334: 'extension' }] as any;
+		const build = jest.spyOn(ChromeHold, 'livePreviewChromeHoldExtension').mockReturnValue(ext);
+		const hold = jest.spyOn(ChromeHold, 'carryOwnSaveChromeHold').mockReturnValue(false);
+		const focus = jest.spyOn(FocusCarry, 'carryOwnSaveFocus').mockReturnValue(false);
+		const state = jest.spyOn(StateCarry, 'carryOwnSaveState').mockReturnValue(false);
+		try {
+			const plugin = new Plugin(new App());
+			const registered = jest.spyOn(plugin, 'registerEditorExtension');
+
+			const registry = registerFrameworkElements(plugin as any, { registry: fakeRegistry([]), pipeline: { run: jest.fn() } as unknown as ElementPipeline });
+			const entry = { gh334: 'entry' } as any;
+			registry.beforeRelease!(entry, 'render-child-unload');
+
+			expect(build).toHaveBeenCalledWith(registry);
+			expect(registered).toHaveBeenCalledWith(ext);
+			expect(hold).toHaveBeenCalledWith(entry);
+		} finally {
+			build.mockRestore();
+			hold.mockRestore();
 			focus.mockRestore();
 			state.mockRestore();
 		}

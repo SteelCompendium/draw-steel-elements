@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **The menu panel above a card stays under the pointer after + or - in a Live Preview pane too** (#334).
+  Before: while editing a note in Live Preview, if you pressed + or - and moved straight up onto the panel, it disappeared from under the pointer about half a second after the press, when the change was saved. A click on one of its buttons then went to the text behind.
+  Now: the panel stays until you move the pointer off it, and its buttons work. In a popout window the panel also disappeared in Reading view and in a hover preview; it now stays there too.
+
 - [FIX] **Finishing a stopped compendium migration no longer lists the files already moved as having no 7.0.0 counterpart** (#353).
   Before: after you pressed Stop and ran the migration again, the files the first run had moved were counted and listed with the files that have no 7.0.0 counterpart, as if they had been left behind.
   Now: the window and the report note say how many files are already at their 7.0.0 path, and do not list them.

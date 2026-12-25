@@ -25,10 +25,11 @@ import { registerHoverLinks } from './host/hoverLinks';
 import { PreviewScrollPin } from './host/previewScrollPin';
 import { LivePreviewScrollHold } from './host/livePreviewScrollHold';
 import { ViewRegistry } from './host/viewRegistry';
-import { adoptView } from './host/adoptView';
+import { adoptView, endAllChromeHolds } from './host/adoptView';
 import { ReusedElementRemounter } from './host/remountReused';
 import { livePreviewReconcileExtension } from './host/livePreviewReconcile';
 import { ReplugRemounter } from './host/replugRemount';
+import { carryOwnSaveChromeHold, clearCarriedChromeHolds, livePreviewChromeHoldExtension } from './host/livePreviewChromeHold';
 import { carryOwnSaveFocus, livePreviewFocusCarryExtension } from './host/livePreviewFocusCarry';
 import { carryOwnSaveState, clearCarriedState, livePreviewStateCarryExtension } from './host/livePreviewStateCarry';
 
@@ -100,7 +101,9 @@ export function registerFrameworkElements(
 	plugin.registerEditorExtension(livePreviewFocusCarryExtension(registry));
 	// SC-605: and a view's opt-in session state (the initiative tracker's quick-add draft) across the same redraw.
 	plugin.registerEditorExtension(livePreviewStateCarryExtension(registry));
-	// Each carry in its own try/catch: a throw in one must not skip the other (ViewRegistry.release would catch and warn, but only once).
+	// GitHub #334: and the menu panel staying shown under a resting pointer, which the new root would lose.
+	plugin.registerEditorExtension(livePreviewChromeHoldExtension(registry));
+	// Each carry in its own try/catch: a throw in one must not skip the others (ViewRegistry.release would catch and warn, but only once).
 	registry.beforeRelease = (entry) => {
 		try {
 			carryOwnSaveFocus(entry);
@@ -112,8 +115,15 @@ export function registerFrameworkElements(
 		} catch (err) {
 			console.warn('[DSE] Live Preview state carry failed', err);
 		}
+		try {
+			carryOwnSaveChromeHold(entry);
+		} catch (err) {
+			console.warn('[DSE] Live Preview menu hold failed', err);
+		}
 	};
 	plugin.register(() => clearCarriedState());
+	plugin.register(() => clearCarriedChromeHolds());
+	plugin.register(() => endAllChromeHolds()); // running holds too, adoptView's included (GitHub #332)
 
 	for (const def of framework.registry.all()) {
 		for (const alias of def.aliases) {

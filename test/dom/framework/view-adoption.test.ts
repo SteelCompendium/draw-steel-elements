@@ -561,7 +561,8 @@ describe('GitHub #332: the chrome panel is held revealed across an adoption', ()
 		const root = ctx.el.firstElementChild as HTMLElement;
 		const pointer = { hovered };
 		const realMatches = root.matches.bind(root);
-		root.matches = (sel: string) => (sel === ':hover' ? pointer.hovered : realMatches(sel));
+		// A popout's quirks-mode document never matches a bare `:hover` on a div: only the qualified selector says where the pointer is.
+		root.matches = (sel: string) => (sel === '[data-dse-element]:hover' ? pointer.hovered : sel === ':hover' ? false : realMatches(sel));
 		const adopt = async (): Promise<HTMLElement> => {
 			(root.querySelector('button[aria-label^="Increase"]') as HTMLElement).click();
 			await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
@@ -597,6 +598,15 @@ describe('GitHub #332: the chrome panel is held revealed across an adoption', ()
 		expect(held()).toBe(true);
 		over();
 		expect(held()).toBe(false);
+	});
+
+	test('GitHub #334: the card is asked with a qualified selector, never a bare :hover (a popout document is in quirks mode)', async () => {
+		const { root, adopt, held } = await mounted(true);
+		const asked = jest.spyOn(root, 'matches');
+		await adopt();
+		expect(held()).toBe(true);
+		expect(asked).toHaveBeenCalledWith('[data-dse-element]:hover');
+		expect(asked).not.toHaveBeenCalledWith(':hover');
 	});
 
 	test('a root the pointer is not on gets no hold', async () => {
