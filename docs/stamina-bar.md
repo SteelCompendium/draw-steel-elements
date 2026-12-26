@@ -257,7 +257,7 @@ recoveries_max: 10
 
 | Field | What it is | Needed? | Example |
 |---|---|---|---|
-| `max_stamina` | Maximum Stamina. A whole number | Yes | `max_stamina: 48` |
+| `max_stamina` | Maximum Stamina. A whole number; with 0 the Stamina window changes nothing | Yes | `max_stamina: 48` |
 | `current_stamina` | Stamina right now. Starts at 0 if you leave it out | No, but write it | `current_stamina: 31` |
 | `temp_stamina` | Temporary Stamina, added on top. Starts at 0 | No | `temp_stamina: 5` |
 | `recoveries` | Recoveries left. If `recoveries_max` is set and this isn't, you start with none | No | `recoveries: 6` |
