@@ -271,7 +271,7 @@
 // GitHub #378 appends G-S378 (69 scenarios in all; it sits after G-S370 and before G-S56, which stays last, and runs in the first `--only` part, the shortest): two identical counters in two identical callouts of an
 // embedded or hover-previewed note. Once both read the same, Obsidian hands the lower card's element to the upper block, and a click on it was written into the lower block. (a)-(c): the issue's
 // order (lower, upper, upper, lower) in a Reading view embed, a Live Preview embed and a hover preview; (d) the block edit form of the handed card. Each cell proves the element moved and reads the
-// note after each step.
+// note after each step. (e), (f) an embed of one heading, where the handed card was refused every click (GitHub #376): callouts in Reading view, and #376's plain counters in Live Preview.
 //
 // SC-480 appends G-S73 (53 scenarios before G-S77; it sits after G-S49 and before G-S56, which stays last, and runs in the fifth `--only` part with G-S59 and G-S49): a card write whose pin
 // cannot be placed because its block was DELETED from outside is never written into an identical twin. Click + on one of two identical counters (Reading view and Live Preview),
@@ -3318,6 +3318,9 @@ function gs370Kit(t) {
 const GS378_CALLOUT = () => QUOTED(['[!note] Camp'], 5, 'Twin');
 const GS378_NOTES = {
 	whole: (id) => `# gs378 ${id}\n\nTOP\n\n${GS378_CALLOUT()}\n\nM1\n\n${GS378_CALLOUT()}\n\nM2\n`,
+	heading: (id) => `# gs378 ${id}\n\nTOP\n\n## Camp\n\n${GS378_CALLOUT()}\n\nM1\n\n${GS378_CALLOUT()}\n\nM2\n\n## Other\n\nEND\n`,
+	// GitHub #376: two identical counters, in no callout, under one heading
+	plain: (id) => `# gs378 ${id}\n\nTOP\n\n## Camp\n\n${COUNTER(5, 'Twin')}\n\nM1\n\n${COUNTER(5, 'Twin')}\n\nM2\n\n## Other\n\nEND\n`,
 };
 // id -> the note's layout, how it is shown, the mode, the steps (a step is a real + on card 0, the upper, or 1; 'form' is the pencil of card 0, its value set to 46, Save) and the note's values after each
 const GS378_ISSUE = { steps: [1, 0, 0, 1], want: [[5, 6], [6, 6], [7, 6], [7, 7]] };
@@ -3326,6 +3329,9 @@ const GS378_CELLS = [
 	{ id: 'b', note: 'whole', show: 'embed', mode: 'lp', ...GS378_ISSUE },
 	{ id: 'c', note: 'whole', show: 'hover', mode: 'rv', ...GS378_ISSUE },
 	{ id: 'd', note: 'whole', show: 'embed', mode: 'rv', steps: [1, 0, 'form'], want: [[5, 6], [6, 6], [46, 6]] },
+	// (e), (f): an embed of one heading, where the handed card must also be drawn again (`movedToTwin`) for its clicks to be saved; (f) is GitHub #376's own steps
+	{ id: 'e', note: 'heading', part: 'Camp', show: 'embed', mode: 'rv', ...GS378_ISSUE },
+	{ id: 'f', note: 'plain', part: 'Camp', show: 'embed', mode: 'lp', steps: [1, 0, 0, 1, 0, 1], want: [[5, 6], [6, 6], [7, 6], [7, 7], [8, 7], [8, 8]] },
 ];
 for (const c of GS378_CELLS) {
 	const src = `gs378-${c.id}-src`;
@@ -10459,7 +10465,7 @@ const SCENARIOS = [
 		// G-S378 (GitHub #378): two identical callouts, each with an identical counter, in a note another note embeds or a hover previews. A + on the lower counter and
 		// one on the upper bring both to the same number, and Obsidian hands the lower card's element to the upper block, with the card in it: further clicks must
 		// still change the counter they are made on. (a) the issue's order in a Reading view embed, (b) in Live Preview, (c) in a hover preview, (d) the block edit
-		// form of the card that was handed up. Each cell: the shape was reached (the element moved), after EACH step the note's values and each card showing
+		// form of the card that was handed up; (e), (f) an embed of one heading, with callouts and with plain counters (#376). Each cell: the shape was reached (the element moved), after EACH step the note's values and each card showing
 		// them, no Notice, and nothing outside the blocks changed. Before the fix the click after the hand-off is written into the lower block. One note per cell.
 		// Before G-S56, which runs last.
 		id: 'G-S378',
