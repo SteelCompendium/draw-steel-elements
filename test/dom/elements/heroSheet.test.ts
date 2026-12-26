@@ -690,4 +690,21 @@ describe('GH #379: a Recoveries pool that is not finite', () => {
 		expect(region(root, 'stamina')!.querySelector('.dse-stamina-rec')).not.toBeNull();
 		expect(markers(root)).toBe(count);
 	});
+
+	// An inline `class:` object is not resolved (resolve.ts takes refs only), so only the class note reaches the pool.
+	test.each([
+		['an inline class', 'class: { name: Endless, recoveries: .inf }'],
+		['a homebrew class note', 'class: homebrew.v1/class/endless'],
+	])('%s with recoveries: .inf draws the sheet with no Recoveries strip', async (_label, classLine) => {
+		const deps = makeDeps();
+		(deps.app.vault as any).setFile(
+			'Homebrew/Endless.md',
+			'---\ntype: class\nscc: homebrew.v1/class/endless\nname: Endless\nrecoveries: .inf\n---\n',
+		);
+		const { root } = await renderHero(HERO_SOURCE.replace(/^class: .*$/m, classLine), {}, deps);
+		expect(root.querySelector('.dse-error-card')).toBeNull();
+		expect(region(root, 'stamina')).not.toBeNull();
+		expect(root.querySelector('.dse-hero-ref-issue')).toBeNull();
+		expect(root.querySelector('.dse-stamina-rec')).toBeNull();
+	});
 });

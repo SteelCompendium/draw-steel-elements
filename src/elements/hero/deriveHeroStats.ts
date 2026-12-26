@@ -134,12 +134,13 @@ function deriveFromMax(
  * spec §1.1/§1.3 (RR §8): "Recoveries max = class value (Fury 10, Censor 12, Conduit 10,
  * Elementalist 8, …)." `Class.recoveries` — fury.md's `recoveries: 10`. No kit/ancestry
  * term in the spec's formula for this one (unlike Stamina) — recoveries count is a pure
- * class fact.
+ * class fact. A class note is not schema-checked, so a value that is not finite (`.inf`, which would draw
+ * markers without end) is no value (GH #379).
  */
 function deriveRecoveriesMax(defn: HeroDefn, resolved: ResolvedHeroDefinition): DerivedStat<number | null> {
 	if (defn.recoveries_max !== undefined) return { value: defn.recoveries_max, source: 'authored' };
 	const cls = resolved.class?.model;
-	if (!cls || typeof cls.recoveries !== 'number') return { value: null, source: 'unavailable' };
+	if (!cls || typeof cls.recoveries !== 'number' || !Number.isFinite(cls.recoveries)) return { value: null, source: 'unavailable' };
 	return { value: cls.recoveries, source: 'derived' };
 }
 

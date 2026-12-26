@@ -174,3 +174,13 @@ describe('D7 Task 8: deriveHeroStats (spec §1.1)', () => {
 		expect(stats.maxStamina).toEqual({ value: 21, source: 'derived' });
 	});
 });
+
+describe('GH #379: a class recoveries that is not finite', () => {
+	test.each([Infinity, -Infinity, NaN])('recoveries: %s is unavailable', (recoveries) => {
+		const stats = deriveHeroStats(
+			baseDefn(),
+			resolved({ class: { code: 'x', name: 'Fury', model: new Class({ name: 'Fury', recoveries }) } }),
+		);
+		expect(stats.recoveriesMax).toEqual({ value: null, source: 'unavailable' });
+	});
+});
