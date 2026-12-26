@@ -608,6 +608,11 @@ export class ReadingModeBlockHost implements BlockHost {
 	private takenFrom: ReadingModeBlockHost | null = null;
 	private undrawn: UndrawnWrite | null = null;
 	private lastLanded: Landed | null = null;
+	/**
+	 * GH #367: the cards that have left their elements in the redraws that led to this host (`ViewRegistry.adoptEdit`). None of them is taken back: with a
+	 * wrong answer about a block's place, cards would be moved to and fro for ever.
+	 */
+	leftBehind: readonly ViewRegistryEntry[] = [];
 	/** SC-340 fix round 1 (Important-1): true once the CURRENT render child has unloaded,
 	 *  even before a view exists to release — see onRenderChildUnload / makeRenderChild. */
 	private _renderChildGone = false;

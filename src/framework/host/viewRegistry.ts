@@ -86,7 +86,7 @@ export class ViewRegistry extends Component {
 	/** GH #367: released views whose last write has not settled yet, oldest first. */
 	private readonly leaving = new Set<ViewRegistryEntry>();
 	/** GH #367: draw the block an element is on now, in that element (`ReusedElementRemounter.redraw`; set by registerFrameworkElements). */
-	redraw: ((el: HTMLElement, ctx: MarkdownPostProcessorContext, alias: string) => void) | null = null;
+	redraw: ((el: HTMLElement, ctx: MarkdownPostProcessorContext, alias: string, leftBehind?: readonly ViewRegistryEntry[]) => void) | null = null;
 	/** GitHub #342 / #368: a mouse or Space press whose card is redrawn before it comes up (pressCarry.ts). */
 	readonly presses = new PressCarry(() => this.liveEntries());
 
@@ -279,6 +279,7 @@ export class ViewRegistry extends Component {
 			if (body === null || normalizeBody(body) === normalizeBody(position.body)) continue; // (the section shows it already)
 			if (!entry.host.isEditedBlock(position) || !entry.host.sharesPaneWith(host)) continue;
 			if (!entry.released && entry.host.isOnOwnBlock(position)) return null; // the view is still on the block: a second copy of it is being drawn
+			if (host.leftBehind.includes(entry)) continue;
 			found = { entry, body };
 		}
 		return found;
@@ -315,7 +316,7 @@ export class ViewRegistry extends Component {
 			this.release(entry, 'adopt-failed');
 			return false;
 		}
-		this.redraw?.(left.el, left.ctx, left.alias);
+		this.redraw?.(left.el, left.ctx, left.alias, [...host.leftBehind, entry]);
 		// Written now, not after the rest of its debounce: the redraw it caused is the moment the edit always was written (Obsidian threw the card away),
 		// and the section is behind the card until then, so an outside edit in between would cost the edit.
 		tracked(entry).flushPendingWrite?.();

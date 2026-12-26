@@ -79,7 +79,7 @@ export function registerFrameworkElements(
 	const registry = plugin.addChild(new ViewRegistry({ enabled: options.viewAdoption ?? false }));
 	// SC-481: redraws an element Obsidian reused for the next identical block (see remountReused.ts).
 	const remounter = new ReusedElementRemounter(plugin, framework, scrollPin, registry);
-	registry.redraw = (el, ctx, alias) => remounter.redraw(el, ctx, alias); // GH #367
+	registry.redraw = (el, ctx, alias, leftBehind) => remounter.redraw(el, ctx, alias, leftBehind); // GH #367
 	// SC-545: after a plugin off/on, Live Preview keeps its callout and embed widgets with the OLD instance's cards (no processor runs for
 	// them, and their view is unloaded). The old instance left each card's context on its element (ViewRegistry.onunload); draw them
 	// again once the layout is ready, then rebuild any note that still holds an undrawn or unowned block (replugRemount.ts).

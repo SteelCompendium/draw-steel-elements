@@ -24,7 +24,7 @@ import type { ElementPipeline } from '../pipeline';
 import { ReadingModeBlockHost, fenceOnElement, newPassMemo } from './ReadingModeBlockHost';
 import type { CmEditorView, LivePreviewScope } from './ReadingModeBlockHost';
 import type { PreviewScrollPin } from './previewScrollPin';
-import type { ViewRegistry } from './viewRegistry';
+import type { ViewRegistry, ViewRegistryEntry } from './viewRegistry';
 import { splitLines } from './lineEnding';
 
 /** What the remounter needs of the framework (the same narrow shape `registerFrameworkElements` takes). */
@@ -54,13 +54,14 @@ export class ReusedElementRemounter {
 	};
 
 	/** Draw a fresh view for `body` into `el`, which must be empty. Never rejects: a failed draw is logged. */
-	async mount(el: HTMLElement, ctx: MarkdownPostProcessorContext, alias: string, body: string): Promise<void> {
+	async mount(el: HTMLElement, ctx: MarkdownPostProcessorContext, alias: string, body: string, leftBehind: readonly ViewRegistryEntry[] = []): Promise<void> {
 		const def = this.framework.registry.get(alias);
 		if (!def) return;
 		try {
 			const host = new ReadingModeBlockHost(this.plugin, el, ctx, alias, this.scrollPin, this.registry);
 			// SC-343: the durable identity starts from the body this view is built from.
 			host.setMountedBody(body);
+			host.leftBehind = leftBehind;
 			await this.framework.pipeline.run(def, body, host);
 		} catch (error) {
 			console.error('Draw Steel Elements: redrawing a reused section failed.', error);
@@ -86,12 +87,12 @@ export class ReusedElementRemounter {
 	 * is drawn too (Reading view keeps scrolled-away sections and puts them back), but not a Live Preview widget: a destroyed one still answers with
 	 * its old section.
 	 */
-	redraw(el: HTMLElement, ctx: MarkdownPostProcessorContext, alias: string): void {
+	redraw(el: HTMLElement, ctx: MarkdownPostProcessorContext, alias: string, leftBehind?: readonly ViewRegistryEntry[]): void {
 		if (!el.isConnected && el.closest('.cm-embed-block')) return;
 		const now = new ReadingModeBlockHost(this.plugin, el, ctx, alias).drawnPosition();
 		if (!now) return;
 		el.replaceChildren();
-		void this.mount(el, ctx, alias, now.body);
+		void this.mount(el, ctx, alias, now.body, leftBehind);
 	}
 
 	/**

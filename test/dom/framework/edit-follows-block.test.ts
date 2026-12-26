@@ -279,6 +279,37 @@ function gate(t: Awaited<ReturnType<typeof setup>>) {
 	return g;
 }
 
+/** The redraws `adoptEdit` asks for, cut off at `limit`: a card that moves to and fro would otherwise never let jest go on. */
+function countRedraws(t: Awaited<ReturnType<typeof setup>>, limit = 20): () => number {
+	const real = t.registry.redraw!;
+	let count = 0;
+	t.registry.redraw = (...args) => {
+		if (++count <= limit) real(...args);
+	};
+	return () => count;
+}
+
+describe('GH #367: a card that left its element is never taken back to it', () => {
+	// Whatever the place rule gets wrong.
+	test('every block taken for the edited one, two cards with an edit: the moves come to an end', async () => {
+		const t = await setup(noteOf(counter(5), counter(5), counter(5), counter(5)));
+		const [a, b, c, d] = await t.paint();
+		const redraws = countRedraws(t);
+		t.hold();
+		t.click(b.els[0]);
+		t.click(c.els[0]);
+		await t.tick();
+		jest.spyOn(ReadingModeBlockHost.prototype, 'isEditedBlock').mockReturnValue(true);
+		await t.rebuild([a, b, c, 'fresh'], [d]);
+		await t.settle();
+
+		expect(redraws()).toBeLessThanOrEqual(2); // each card left its element once
+		await t.release();
+		await t.tick();
+		expect(t.values()).toEqual([5, 6, 6, 5]);
+	});
+});
+
 describe('GH #367 rule 9: an edit of a block deleted outside never reaches its identical twin', () => {
 	test('three identical counters, B deleted outside before its write, its card now on C, one more click: nothing of B reaches C', async () => {
 		const t = await setup(noteOf(counter(5), counter(5), counter(5)));
