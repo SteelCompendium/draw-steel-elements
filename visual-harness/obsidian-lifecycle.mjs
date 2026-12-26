@@ -260,6 +260,8 @@
 // Gates only, no timing: a cell fails if the write was not held or no redraw came between the clicks. Two identical counters, three, and two different counters in one callout, in Reading view and Live
 // Preview, and one counter alone in Live Preview. Before the fix the redrawn card starts from the note without the unsaved clicks, and they are lost. Two more cells keep a third save waiting behind
 // two slow ones: clicks on the first of two identical counters stay in it while the second one's save of the same number runs (Reading view), and a card replaced twice keeps every click (Live Preview).
+// The `inline` cells (both modes) put a line of inline code that starts with three backticks above each of three counters: before its fix the card was moved to and fro for ever and the page froze,
+// which the cell reports after the 30 s time limit of a command; the window is then loaded again so that the run goes on.
 //
 // SC-480 appends G-S73 (53 scenarios before G-S77; it sits after G-S49 and before G-S56, which stays last, and runs in the fifth `--only` part with G-S59 and G-S49): a card write whose pin
 // cannot be placed because its block was DELETED from outside is never written into an identical twin. Click + on one of two identical counters (Reading view and Live Preview),
@@ -3055,8 +3057,10 @@ const GS367_LAYOUTS = {
 	three: { start: [5, 5, 5], b: 1, note: GS367_NOTE(COUNTER(5, 'Twin'), COUNTER(5, 'Twin'), COUNTER(5, 'Twin')) },
 	callout: { start: [5, 3], b: 1, note: GS367_NOTE(QUOTED_XY(['[!note] Camp'])) },
 	one: { start: [5], b: 0, note: GS367_NOTE(COUNTER(5, 'Solo')) },
+	// A line of inline code with three backticks above each block: read as a fence it hid the blocks, and the card was moved to and fro for ever (a frozen page).
+	inline: { start: [5, 5, 5], b: 1, note: GS367_NOTE(...[1, 2, 3].map(() => `\`\`\`2d10\`\`\` is a power roll\n\n${COUNTER(5, 'Twin')}`)) },
 };
-const GS367_CELLS = [['two', 'rv'], ['two', 'lp'], ['three', 'rv'], ['three', 'lp'], ['callout', 'rv'], ['callout', 'lp'], ['one', 'lp']];
+const GS367_CELLS = [['two', 'rv'], ['two', 'lp'], ['three', 'rv'], ['three', 'lp'], ['callout', 'rv'], ['callout', 'lp'], ['one', 'lp'], ['inline', 'rv'], ['inline', 'lp']];
 for (const [id, mode] of GS367_CELLS) FIXTURES[`Lifecycle/gs367-${id}-${mode}.md`] = GS367_LAYOUTS[id].note;
 // Two more, on two identical counters A and B with saves so slow that a third one waits behind them (`gs367Slow`): `twin` (Reading view) and `again` (Live Preview).
 const GS367_SLOW = { twin: { mode: 'rv', want: [11, 8] }, again: { mode: 'lp', want: [6, 10] } };
@@ -3127,6 +3131,23 @@ async function gs367Slow({ click, held, letGo, watch, redrawn, shown, queued, ho
 	return after;
 }
 
+/**
+ * After a failed step (the time limit on every command, 30 s, is what ends a step on a stuck page): does the page still run script? A page in an endless
+ * loop answers nothing. Its script is then ended and the window loaded again, so that the run can go on (ending the script alone is not enough: the page
+ * is stuck again once the held writes are let go).
+ */
+async function gs367Frozen(t) {
+	if (await t.cdp.send('Runtime.evaluate', { expression: '1' }, 5000).then(() => true, () => false)) return false;
+	await t.cdp.send('Runtime.terminateExecution', {}, 5000).catch(() => {});
+	await t.ev('(() => { window.__gs367old = true; return true; })()');
+	await t.cdp.send('Page.reload', {}, 10000);
+	await t.sleep(3000);
+	await t.waitFor("!window.__gs367old && window.app?.workspace?.layoutReady === true && !!app.plugins?.plugins?.['draw-steel-elements']", 'the window loaded again', 45000);
+	await t.sleep(800);
+	await t.ev(PAGE_HELPERS);
+	return true;
+}
+
 /** Open the cell's note, play it with every write held, let everything go. `judge` gets what was seen, with `error` when a write was not held or no redraw came where one was due. */
 async function gs367Cell(t, { id, mode }, judge) {
 	const J = JSON.stringify;
@@ -3178,7 +3199,7 @@ async function gs367Cell(t, { id, mode }, judge) {
 		rec.values = t.counterValues(rel);
 		rec.notices = (await t.noticesSince(mk)).filter((x) => /Draw Steel Elements/.test(x));
 	} catch (e) {
-		rec.error = e.message;
+		rec.error = (await gs367Frozen(t)) ? `the page was frozen: it answered nothing (${e.message})` : e.message;
 	} finally {
 		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		await t.ev(GS367_CLEAN);
