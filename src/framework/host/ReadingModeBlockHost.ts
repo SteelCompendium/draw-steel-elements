@@ -845,8 +845,9 @@ export class ReadingModeBlockHost implements BlockHost {
 	twinBehindLostEdit(): string | null {
 		if (this.undrawn?.result !== null || !this.containerEl.isConnected) return null;
 		const now = this.drawnPosition();
-		// Nor can it go on when its own block holds another body than the one it knows, set back from outside: every later write would be refused.
-		return now && (!this.isEditedBlock(now) || !this.showsKnown(now)) ? now.body : null;
+		// Nor can it go on after a refused write when its own block holds another body than the one it knows, set back from outside: every later write would be
+		// refused. (After a write the disk failed it stays with its edit: another body there is only the section behind an earlier write.)
+		return now && (!this.isEditedBlock(now) || (this.reported && !this.showsKnown(now))) ? now.body : null;
 	}
 
 	/** Draw that twin. Asked when the write is refused; a card moved only after that is found by `ReusedElementRemounter.reconcile`. */

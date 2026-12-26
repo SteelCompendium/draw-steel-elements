@@ -258,17 +258,17 @@ afterEach(() => {
 	document.body.replaceChildren();
 });
 
-/** Writes one at a time. `slow` ones have changed the text (the host knows its new body) but reach the note only when let go: `step()` lets the oldest go. */
+/** Writes one at a time. `slow` ones have changed the text (the host knows its new body) but reach the note only when let go: `step()` lets the oldest go, `step(true)` has the disk refuse it. */
 function gate(t: Awaited<ReturnType<typeof setup>>) {
 	const app = t.app;
 	let chain: Promise<unknown> = Promise.resolve();
-	const held: Array<() => void> = [];
-	const g = { slow: false, before: false, step: async (): Promise<void> => { held.shift()!(); await t.settle(); }, held };
+	const held: Array<(refused?: boolean) => void> = [];
+	const g = { slow: false, before: false, step: async (refused?: boolean): Promise<void> => { held.shift()!(refused); await t.settle(); }, held };
 	app.vault.process = ((file: any, fn: (s: string) => string) => {
 		const run = async (): Promise<string> => {
-			if (g.before) await new Promise<void>((go) => held.push(go)); // waits for its turn: the host does not know the new body yet
+			if (g.before) await new Promise<void>((go) => held.push(() => go())); // waits for its turn: the host does not know the new body yet
 			const next = fn(app.vault.getContent(file.path)!);
-			if (g.slow) await new Promise<void>((go) => held.push(go));
+			if (g.slow && (await new Promise<boolean | undefined>((go) => held.push(go)))) throw new Error('disk refused');
 			app.vault.setFile(file.path, next);
 			return next;
 		};
@@ -423,6 +423,34 @@ describe('GH #367: a save that met an outside edit is not carried into another b
 		t.click(b.els[0]);
 		await t.tick();
 		expect(t.values()).toEqual([5, 6]);
+	});
+});
+
+describe('GH #367: a save the disk fails keeps its clicks, though the card\'s section is behind the save before it', () => {
+	test.each([['Reading view', {}], ['Live Preview', { lp: true }]])('%s: a save lands, the next fails on the disk before the note is drawn again: the next click saves them all', async (_mode, options) => {
+		const t = await setup(noteOf(counter(5), counter(5, 'Other')), options);
+		const [a] = await t.paint();
+		const g = gate(t);
+		g.slow = true;
+		const live = a.ctxs[0].getSectionInfo;
+		const drawn = live(a.els[0]);
+		a.ctxs[0].getSectionInfo = () => drawn; // Obsidian draws nothing of what is saved from here on
+		t.click(a.els[0]);
+		await t.tick(); // 6, on its way
+		t.click(a.els[0]);
+		await t.tick(); // 7, behind it
+		await g.step(); // 6 is in the note
+		await g.step(true); // 7 fails
+		await t.tick();
+		a.ctxs[0].getSectionInfo = live;
+
+		expect(t.shown(a.els[0])).toBe('7'); // the card stays, with its clicks
+		t.click(a.els[0]);
+		await t.tick();
+		while (g.held.length > 0) await g.step();
+		await t.tick();
+		expect(t.values()).toEqual([8, 5]);
+		expect(dropped()).toEqual([]);
 	});
 });
 
