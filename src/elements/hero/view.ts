@@ -71,6 +71,8 @@ import { HeroModel } from './model';
 import type { Condition } from './model';
 
 const READ_ONLY_TOOLTIP = 'Read-only in this context';
+/** #181: why the Stamina bar is read-only with no usable max (Draw Steel's own capitalised terms, so a constant). */
+const NO_MAX_REASON = "Max Stamina is not set, so Stamina cannot be changed here. Fix the hero's class, or add max_stamina to the block.";
 
 /** SC-141 fix round (M3): display text for the compact row's action-type chip, keyed to
  *  `actionTypeOf`'s spine vocabulary (renderFeature.ts). `main` reads "Main action" so a
@@ -307,10 +309,17 @@ export class HeroSheetView extends ElementView<HeroModel> {
 		}
 	}
 
+	/** #181: the max Stamina this sheet can use: a finite number above 0, else null (the class does not resolve, or `max_stamina` is
+	 *  0 or less). With null, Stamina is not changed from this sheet's bar, its window or Respite. */
+	private usableMax(): number | null {
+		const max = this.stats.maxStamina.value;
+		return max !== null && Number.isFinite(max) && max > 0 ? max : null;
+	}
+
 	private respite(): void {
 		if (this.readOnly) return;
 		const model = this.model;
-		const max = this.stats.maxStamina.value;
+		const max = this.usableMax();
 		if (max !== null) model.state.stamina.current = max;
 		model.state.stamina.temp = 0;
 		const recMax = this.stats.recoveriesMax.value;
@@ -360,16 +369,22 @@ export class HeroSheetView extends ElementView<HeroModel> {
 	 *
 	 * This is the one theme-agnostic change in SC-132 — a deleted node is deleted under
 	 * Legacy too — so it is also the only part of the redesign that moves a frozen shot.
+	 *
+	 * #181: with no usable max (`usableMax`) the bar is read-only, whatever the host: the window's
+	 * clamp, heals and preview all need a max. A line under the bar says why.
 	 */
 	private renderStaminaRegion(container: HTMLElement, model: HeroModel): void {
 		const region = this.region(container, 'stamina', 'Stamina');
 
+		const noMax = this.usableMax() === null;
+		const canEdit = !this.readOnly && !noMax;
 		this.staminaBarEl = renderStaminaBar(region, this.staminaValues(model), {
-			canPersist: !this.readOnly,
+			canPersist: canEdit,
 			owner: this,
-			onClick: this.readOnly ? undefined : () => this.openStaminaModal(),
-			readOnlyTooltip: READ_ONLY_TOOLTIP,
+			onClick: canEdit ? () => this.openStaminaModal() : undefined,
+			readOnlyTooltip: this.readOnly ? READ_ONLY_TOOLTIP : NO_MAX_REASON,
 		});
+		if (noMax) region.createDiv({ cls: 'dse-hero__stamina-reason', text: NO_MAX_REASON });
 
 		const recMax = this.stats.recoveriesMax.value;
 		if (recMax !== null) this.renderRecoveries(region, model, recMax);
@@ -400,15 +415,18 @@ export class HeroSheetView extends ElementView<HeroModel> {
 	 *      class features move it; without the override the modal would heal the book
 	 *      rate while the Catch Breath button two inches away healed the real one;
 	 *    * `spendRecovery: false` when the sheet tracks NO pool at all (an unresolved
-	 *      class), because a control that spends from nothing is the same bug again. */
+	 *      class with no authored `recoveries_max`), because a control that spends from
+	 *      nothing is the same bug again. */
 	private openStaminaModal(): void {
+		const max = this.usableMax();
+		if (max === null) return; // #181: defensive, the click is not wired without one
 		const model = this.model;
 		const recoveriesMax = this.stats.recoveriesMax.value;
 		const tracked = recoveriesMax !== null;
 		const bridge = new StaminaBar(
 			false,
 			false,
-			this.stats.maxStamina.value ?? 0,
+			max,
 			model.state.stamina.current,
 			model.state.stamina.temp,
 			1,
@@ -439,8 +457,9 @@ export class HeroSheetView extends ElementView<HeroModel> {
 		);
 	}
 
+	/** The bar's numbers. An unavailable max goes in as NaN so the bar writes "?" (#181); a typed 0 stays 0. */
 	private staminaValues(model: HeroModel): StaminaBarValues {
-		return { current: model.state.stamina.current, temp: model.state.stamina.temp, max: this.stats.maxStamina.value ?? 0 };
+		return { current: model.state.stamina.current, temp: model.state.stamina.temp, max: this.stats.maxStamina.value ?? NaN };
 	}
 
 	/** SC-132: the shared kit strip (framework/kit/RecoveriesStrip.ts), the same widget

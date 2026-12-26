@@ -6586,7 +6586,9 @@ Shared globals
 		gap: 0.25em;
 	}
 
-	.dse-hero-ref-issue {
+	/* #181: the line under a hero's Stamina bar saying why it cannot be changed looks like a ref issue. */
+	.dse-hero-ref-issue,
+	.dse-hero__stamina-reason {
 		font-size: var(--dse-fs-label);
 		color: var(--dse-fg-muted);
 		border: 1px solid var(--dse-border);

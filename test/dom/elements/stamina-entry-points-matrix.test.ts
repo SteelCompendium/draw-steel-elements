@@ -55,9 +55,9 @@ function heroDeps(): ElementPipelineDeps {
 	return { ...deps, roll: stubService([5, 6]) };
 }
 
-async function mountHero(source: string) {
+async function mountHero(source: string, overrides: { canPersist?: boolean } = {}) {
 	jest.useFakeTimers();
-	const host = makeHost('ds-hero');
+	const host = makeHost('ds-hero', overrides);
 	await new ElementPipeline(heroDeps()).run(heroElement, source, host);
 	const root = host.containerEl.firstElementChild as HTMLElement;
 	const staminaRegion = root.querySelector<HTMLElement>('[data-dse-hero-region="stamina"]')!;
@@ -70,39 +70,62 @@ const heroState = (host: { replaceSource: jest.Mock }) => parseYaml(lastWrite(ho
 const heroBar = (region: HTMLElement) => region.querySelector<HTMLElement>('.dse-stamina')!;
 const heroCatchBreath = (region: HTMLElement) => region.querySelector<HTMLButtonElement>('button:has([data-icon="wind"])')!;
 
-describe('[E06] ds-hero with an unresolved class (max Stamina unavailable)', () => {
-	test('the bar still opens the modal, showing "/ 0" as its max', async () => {
-		const { staminaRegion } = await mountHero(heroSource(NO_SUCH_CLASS, 31));
-		expect(heroBar(staminaRegion).hasClass('dse-stamina--clickable')).toBe(true);
-		heroBar(staminaRegion).click();
-		const modal = lastModal();
-		expect(modal.querySelector('.dse-sedit__max')?.textContent).toContain('0');
-		expect(modal.querySelector('button[aria-label="Damage"]')).not.toBeNull();
+// #181: with no usable max Stamina (an unresolved class, or a typed `max_stamina` of 0 or less) the sheet's bar is read-only.
+const NO_MAX_REASON = "Max Stamina is not set, so Stamina cannot be changed here. Fix the hero's class, or add max_stamina to the block.";
+/** `heroSource` with an extra definition line (`max_stamina: N`). */
+const withMax = (source: string, max: number) => source.replace('state:', `max_stamina: ${max}\nstate:`);
+const barNumbers = (region: HTMLElement) => region.querySelector('.dse-stamina__num .dse-stamina__pill')!.textContent;
+const reasonLine = (region: HTMLElement) => region.querySelector<HTMLElement>('.dse-hero__stamina-reason');
+const openWindows = () => document.querySelectorAll('.dse-modal').length;
+
+describe('[E06] ds-hero with no usable max Stamina: the bar is read-only and says why', () => {
+	test.each([
+		{ name: 'unresolved class', source: heroSource(NO_SUCH_CLASS, 31), numbers: '(31/?)' },
+		{ name: 'typed max_stamina: 0', source: withMax(heroSource(FURY, 31), 0), numbers: '(31/0)' },
+		{ name: 'typed max_stamina: -5', source: withMax(heroSource(FURY, 31), -5), numbers: '(31/-5)' },
+	])('[E06] $name: no click, no tab stop, no window, nothing written; the reason is visible under the bar', async ({ source, numbers }) => {
+		const { host, staminaRegion } = await mountHero(source);
+		const bar = heroBar(staminaRegion);
+		expect(bar.hasClass('dse-stamina--clickable')).toBe(false);
+		expect(bar.hasAttribute('tabindex')).toBe(false);
+		bar.click();
+		bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+		expect(openWindows()).toBe(0);
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		expect(host.replaceSource).not.toHaveBeenCalled();
+		expect(reasonLine(staminaRegion)?.textContent).toBe(NO_MAX_REASON);
+		expect(bar.nextElementSibling).toBe(reasonLine(staminaRegion));
+		expect(bar.getAttribute('aria-label')).toBe(NO_MAX_REASON);
+		expect(barNumbers(staminaRegion)).toBe(numbers);
 	});
 
-	test.failing('[E06] Damage 5 then Apply persists current 26, never 0 [known bug SC-425]', async () => {
-		const { host, staminaRegion } = await mountHero(heroSource(NO_SUCH_CLASS, 31));
+	test.each([
+		{ name: 'unresolved class', source: heroSource(NO_SUCH_CLASS, 31) },
+		{ name: 'typed max_stamina: 0', source: withMax(heroSource(FURY, 31), 0) },
+	])('[E06] $name: Respite leaves the current Stamina alone', async ({ source }) => {
+		const { host, root } = await mountHero(source.replace('temp: 0', 'temp: 3'));
+		root.querySelector<HTMLButtonElement>('.dse-hero__actions button:has([data-icon="sparkles"])')!.click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		expect(heroState(host).stamina).toEqual({ current: 31, temp: 0 });
+	});
+
+	test('[E06] unresolved class WITH an authored max_stamina: 48: the window opens and Damage 5 writes 26', async () => {
+		const { host, staminaRegion } = await mountHero(withMax(heroSource(NO_SUCH_CLASS, 31), 48));
+		expect(reasonLine(staminaRegion)).toBeNull();
+		expect(heroBar(staminaRegion).getAttribute('tabindex')).toBe('0');
 		heroBar(staminaRegion).click();
 		const modal = lastModal();
 		modal.querySelector<HTMLInputElement>('.dse-sedit__apply-input')!.value = '5';
 		modal.querySelector<HTMLButtonElement>('button[aria-label="Damage"]')!.click();
-		expect(applyBtn(modal).textContent).toBe('Lose 5 Stamina'); // the label is right today
 		applyBtn(modal).click();
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 		expect(heroState(host).stamina).toEqual({ current: 26, temp: 0 });
 	});
 
-	// SC-427 (F2) side effect: Full Heal no longer stages a negative change, so with max 0 Apply stays
-	// disabled and nothing is written. Only this half of SC-425's finding closes; Damage above is still open.
-	test('[E06] Full Heal then Apply does not write current 0 (closed incidentally by SC-427 F2)', async () => {
-		const { host, staminaRegion } = await mountHero(heroSource(NO_SUCH_CLASS, 31));
-		heroBar(staminaRegion).click();
-		const modal = lastModal();
-		modal.querySelector<HTMLButtonElement>('button[aria-label="Full Heal"]')!.click();
-		expect(applyBtn(modal).disabled).toBe(true); // nothing to apply
-		applyBtn(modal).click();
-		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
-		expect(host.replaceSource).not.toHaveBeenCalled(); // so nothing is written (it used to write current 0)
+	test('[E06] read-only host: the usual read-only tooltip wins, the reason line stays', async () => {
+		const { staminaRegion } = await mountHero(heroSource(NO_SUCH_CLASS, 31), { canPersist: false });
+		expect(heroBar(staminaRegion).getAttribute('aria-label')).toBe('Read-only in this context');
+		expect(reasonLine(staminaRegion)?.textContent).toBe(NO_MAX_REASON);
 	});
 });
 
@@ -113,8 +136,8 @@ describe('[Q14] ds-hero: Spend Recovery is rendered only when the sheet tracks a
 		expect(spendRecoveryBtn(lastModal())).not.toBeNull();
 	});
 
-	test('unresolved class (no pool): the control is NOT rendered, the other quick actions are', async () => {
-		const { staminaRegion } = await mountHero(heroSource(NO_SUCH_CLASS, 31));
+	test('unresolved class with an authored max_stamina (no pool): the control is NOT rendered, the other quick actions are', async () => {
+		const { staminaRegion } = await mountHero(withMax(heroSource(NO_SUCH_CLASS, 31), 48));
 		heroBar(staminaRegion).click();
 		const modal = lastModal();
 		expect(spendRecoveryBtn(modal)).toBeNull();
@@ -158,7 +181,7 @@ describe('[R01][R02][R03] ds-hero Catch Breath across positions (resolved fury, 
 	});
 
 	// SC-428 review LOW-1: with an unresolved class the recovery value is UNKNOWN, not 0. An authored
-	// `recoveries_max` keeps the strip (and the modal's Spend Recovery) on screen.
+	// `recoveries_max` keeps the strip on screen.
 	const unresolvedWithPool = (current: number) => heroSource(NO_SUCH_CLASS, current).replace('state:', 'recoveries_max: 8\nstate:');
 
 	test('[R03] unresolved class + authored recoveries_max: Catch Breath is disabled and says Max Stamina is unknown (not "Recovery value is 0")', async () => {
@@ -169,14 +192,6 @@ describe('[R01][R02][R03] ds-hero Catch Breath across positions (resolved fury, 
 		cb.click();
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 		expect(host.replaceSource).not.toHaveBeenCalled();
-	});
-
-	test('[Q16] unresolved class + authored recoveries_max: the modal\'s Spend Recovery says the same', async () => {
-		const { staminaRegion } = await mountHero(unresolvedWithPool(31));
-		heroBar(staminaRegion).click();
-		const spend = spendRecoveryBtn(lastModal())!;
-		expect(spend.disabled).toBe(true);
-		expect(spend.getAttribute('aria-label')).toBe('Spend Recovery: Max Stamina unknown');
 	});
 });
 
