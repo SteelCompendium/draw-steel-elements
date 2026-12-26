@@ -14,6 +14,9 @@ const repoRoot = path.resolve(__dirname, '../../..');
 const helper = path.join(repoRoot, 'scripts/cdp-owned.mjs');
 const OURS = '11111111-1111-4111-8111-111111111111';
 const THEIRS = '22222222-2222-4222-8222-222222222222';
+// GH #361: two cases read the machine's real /proc, which macOS and Windows lack, so they are skipped off Linux.
+// The check is on the platform, not on /proc existing: a Linux runner without /proc should fail, not skip them.
+const testOnLinux = process.platform === 'linux' ? test : test.skip;
 
 let dir: string;
 let sibling: ChildProcess; // a live process of ours that is NOT a descendant of the subprocess each case runs in
@@ -227,7 +230,7 @@ describe('SC-551: proveCdpOwned', () => {
 		expect([out.nothing, out.unreadable, out.noFds]).toEqual(['foreign-listener', 'unverifiable', 'unverifiable']);
 	});
 
-	test('with the real /proc: a listener held by this process is ours when child.pid is this process, and foreign when child.pid is a process that is not its ancestor-or-self (a sibling)', () => {
+	testOnLinux('with the real /proc: a listener held by this process is ours when child.pid is this process, and foreign when child.pid is a process that is not its ancestor-or-self (a sibling)', () => {
 		const out = run(`
 			const p = await serve(OURS); out.servedPort = p;
 			writeReport(p, OURS);
@@ -261,7 +264,7 @@ describe('SC-551: proveCdpOwned', () => {
 		expect(out.unreadableReason).toBe('foreign-listener');
 	});
 
-	test('with the real /proc, a non-exec bash wrapper whose child holds the DevTools socket is accepted', () => {
+	testOnLinux('with the real /proc, a non-exec bash wrapper whose child holds the DevTools socket is accepted', () => {
 		const out = run(`
 			const { spawn } = await import('node:child_process');
 			const server = ${JSON.stringify("const http=require('http'),fs=require('fs');const s=http.createServer((q,r)=>{r.setHeader('content-type','application/json');r.end(JSON.stringify({webSocketDebuggerUrl:'ws://127.0.0.1:'+s.address().port+'/devtools/browser/' + process.argv[2]}))});setTimeout(()=>process.exit(0),60000);s.listen(0,'127.0.0.1',()=>fs.writeFileSync(process.argv[1]+'/DevToolsActivePort',s.address().port+'\\n/devtools/browser/'+process.argv[2]));")};
