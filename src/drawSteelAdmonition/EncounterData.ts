@@ -155,6 +155,8 @@ export interface EnemyGroup {
     name: string;
     creatures: Creature[];
     has_taken_turn?: boolean;
+    /** A creature shown first (`<creature index>-<instance id>`), written by older versions of the plugin. Read, written back as it
+     *  was, cleared by Reset encounter; the tracker never sets it (GH #200: the selection is view state). */
     selectedInstanceKey?: string;
     is_squad?: boolean;
     /** The shared minion pool of a group holding exactly ONE minion squad — the

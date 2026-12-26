@@ -603,8 +603,8 @@ describe('[S] roster selection across row kinds', () => {
 		['0-2', 'Goblin #2', true, null],
 		['1-1', 'Captain #1', false, 'init.captain.relieve'],
 		['2-1', 'Rider #1', false, 'init.captain.make'],
-	])('[S01] selecting cell %s opens %j (squad checklist %s, captain control %s) and persists the key', async (key, name, squadChecklist, captainControl) => {
-		const { root, flush, last } = await mount(MIXED);
+	])('[S01] selecting cell %s opens %j (squad checklist %s, captain control %s) and writes nothing', async (key, name, squadChecklist, captainControl) => {
+		const { root, flush, writes } = await mount(MIXED);
 		const group = root.querySelectorAll<HTMLElement>('.dse-init__groupbody')[0];
 		group.querySelector<HTMLElement>(`[data-instance-key="${key}"]`)!.click();
 		const detail = group.querySelector('.dse-init__detail') as HTMLElement;
@@ -618,17 +618,18 @@ describe('[S] roster selection across row kinds', () => {
 		expect(cells.filter((c) => c.hasAttribute('data-selected')).map((c) => c.getAttribute('data-instance-key'))).toEqual([key]);
 		expect(cells.filter((c) => /^Selected — /.test(c.getAttribute('aria-label')!))).toHaveLength(1);
 		await flush();
-		expect(last().enemy_groups[0].selectedInstanceKey).toBe(key);
+		expect(writes()).toEqual([]); // GH #200
 	});
 
 	test('[S01] a selection in one group does not touch the other group\'s selection', async () => {
-		const { root, flush, last } = await mount(MIXED);
+		const { root, flush, writes } = await mount(MIXED);
 		const groups = root.querySelectorAll<HTMLElement>('.dse-init__groupbody');
 		groups[1].querySelector<HTMLElement>('[data-instance-key="0-2"]')!.click();
 		await flush();
-		expect(last().enemy_groups[1].selectedInstanceKey).toBe('0-2');
-		expect(last().enemy_groups[0].selectedInstanceKey).toBeUndefined();
+		expect(writes()).toEqual([]);
+		expect(groups[1].querySelector('.dse-init__detail')!.getAttribute('data-detail-key')).toBe('0-2');
 		expect(groups[0].querySelector('.dse-init__detail')!.getAttribute('data-detail-key')).toBe('0-1');
+		expect(groups[0].querySelector('[aria-pressed="true"][data-instance-key]')).toBeNull();
 	});
 
 	test.each(keys)('[S01] the selection of cell %s survives the rebuild Advance round causes', async (key) => {
@@ -1340,7 +1341,7 @@ describe('[X] Reset encounter state: what a confirm clears, what every other way
 	};
 
 	test('[X05] after Reset the tracker still shows the enemy roster and the heroes at full stamina, as a fresh parse of the written note would [SC-576]', async () => {
-		const { root, flush, last } = await mount(src(
+		const { root, flush, writes, last } = await mount(src(
 			['heroes:', '  - name: "Alice"', '    max_stamina: 30', '    current_stamina: -4', '  - name: "Bruno"', '    max_stamina: 40', '    current_stamina: 12'],
 			OGRES,
 		));
@@ -1358,10 +1359,17 @@ describe('[X] Reset encounter state: what a confirm clears, what every other way
 		// What was written is the reset model as it stood when Reset ran: no stamina, no instances.
 		expect(last().heroes[0]).toEqual({ name: 'Alice', max_stamina: 30 });
 		expect(last().enemy_groups[0].creatures[0].instances).toBeUndefined();
-		// The rebuilt tracker is live: a click on the rebuilt cells writes the new selection onto a full roster.
+		// The rebuilt tracker is live: a click on a rebuilt cell selects it (no write), and the next save writes a full roster.
 		cells()[1].click();
 		await flush();
-		expect(last().enemy_groups[0].selectedInstanceKey).toBe('0-2');
+		expect(ctl(view, 'init.detail.stamina', 0).closest('.dse-init__detail')!.getAttribute('data-detail-key')).toBe('0-2');
+		expect(writes()).toHaveLength(1); // the reset's own write
+		ctl(view, 'init.group.turn').click();
+		await flush();
+		expect(writes()).toHaveLength(2);
+		expect(last().enemy_groups[0].creatures[0].amount).toBe(3);
+		expect(cells()).toHaveLength(3);
+		expect(ctl(view, 'init.detail.stamina', 0).textContent).toBe('60/60');
 	});
 
 	test('[X05] after Reset a minion squad is back at its full shared pool, with all of its cells [SC-576]', async () => {

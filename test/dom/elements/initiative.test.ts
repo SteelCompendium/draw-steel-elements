@@ -649,7 +649,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, with th
 		trollCell.click();
 		expect(root.querySelector('.dse-init__detail .dse-init__name')!.textContent).toBe('Troll #1');
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
-		expect(host.replaceSource).toHaveBeenCalledTimes(1);
+		expect(host.replaceSource).not.toHaveBeenCalled(); // GH #200: selecting writes nothing
 
 		// Edit the troll's stamina from the detail row.
 		(root.querySelector('.dse-init__detail .dse-init__stamina') as HTMLElement).click();
@@ -665,16 +665,15 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, with th
 		).toBe('40/40');
 
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
-		expect(host.replaceSource).toHaveBeenCalledTimes(2);
-		expect(host.replaceSource.mock.calls[1][0]).toBe(
+		expect(host.replaceSource).toHaveBeenCalledTimes(1);
+		expect(host.replaceSource.mock.calls[0][0]).toBe(
 			expectedBytes(quickStart, (m) => {
-				m.enemy_groups[0].selectedInstanceKey = '1-1';
 				m.enemy_groups[0].creatures[1].instances![0].current_stamina = 100;
 			}),
 		);
 	});
 
-	test('instance-cell select: aria-pressed/[data-selected] repaint in place, detail row rebuilt, one write persisting selectedInstanceKey', async () => {
+	test('instance-cell select: aria-pressed/[data-selected] repaint in place, detail row rebuilt, no write (GH #200)', async () => {
 		jest.useFakeTimers();
 		const { root, host } = await renderInit(quickStart);
 
@@ -692,12 +691,7 @@ describe('T-9: persisted mutations — exactly ONE debounced write each, with th
 
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 
-		expect(host.replaceSource).toHaveBeenCalledTimes(1);
-		expect(host.replaceSource.mock.calls[0][0]).toBe(
-			expectedBytes(quickStart, (m) => {
-				m.enemy_groups[0].selectedInstanceKey = '0-2';
-			}),
-		);
+		expect(host.replaceSource).not.toHaveBeenCalled();
 	});
 
 	// SC-196 round 4 (HIGH-1): the selection ring ([data-selected]) is otherwise a
@@ -2507,8 +2501,8 @@ describe('SC-183 round 3 / GH #67: several minion squads in one group, and chang
 
 			badge.click(); // relieve
 
-			jest.advanceTimersByTime(PERSIST_DEBOUNCE_MS + 5);
-			await Promise.resolve();
+			// Async: the relieve rebuilds first and schedules its write after that await.
+			await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS + 5);
 			expect(host.replaceSource).toHaveBeenCalledTimes(1);
 			const written = host.replaceSource.mock.calls[0][0] as string;
 			expect(written).toContain('squad_role: attached');

@@ -494,7 +494,8 @@ enemy_groups:
 		});
 		const liveReadout = readout(live.root);
 		expect(liveReadout).toContain('12/16 (6)');
-		const reloaded = await drive(lastWrite(live.writes), () => {});
+		// The reload opens the same creature the live tracker has open (GH #200: the note does not say which).
+		const reloaded = await drive(lastWrite(live.writes), (root) => q(root, '.dse-init__cell[data-squad-role="captain"]').click());
 		expect(readout(reloaded.root)).toEqual(liveReadout);
 	});
 

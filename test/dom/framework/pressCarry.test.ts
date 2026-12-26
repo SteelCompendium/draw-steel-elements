@@ -738,7 +738,8 @@ describe('#342: never the control of another row', () => {
 	const hero = (name: string, more = ''): string => `  - name: ${name}\n    max_stamina: 30\n    conditions: [bleeding]\n${more}`;
 	const ogre = (ids: number[]): string =>
 		`      - name: Ogre\n        max_stamina: 60\n        amount: ${ids.length}\n        instances:\n${ids.map((id) => `          - id: ${id}\n            current_stamina: 60\n            conditions: [grabbed]\n`).join('')}`;
-	/** `selected`: the roster cell another pane picked (`<creature>-<instance id>`), saved in the block. */
+	/** `selected`: the roster cell the redrawn card opens (`<creature>-<instance id>`). It stands for another pane's pick, which the
+	 *  redraw reads from the session (GH #200); here it is given as the block's `selectedInstanceKey`, which is still read. */
 	const TRACKER = (creatures: string, heroes = hero('Hero 1') + hero('Hero 2'), selected?: string): string =>
 		NOTE(
 			`\`\`\`ds-initiative\nheroes:\n${heroes}enemy_groups:\n  - name: Ogres\n${selected ? `    selectedInstanceKey: ${selected}\n` : ''}    creatures:\n${creatures}malice:\n  value: 1\n\`\`\``,

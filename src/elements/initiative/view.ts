@@ -39,7 +39,8 @@
 //    stepper value, condition-icon container rebuild — immediate feedback; persist()
 //    just saves;
 //  - mid-level: instance-cell select rebuilds only the detail-row sub-container and
-//    repaints cell selection through the kit handles;
+//    repaints cell selection through the kit handles. It writes nothing: which creature is
+//    open is view state, kept on the view and in cx.session (GH #200, `shownInstance`);
 //  - coarse rebuilds (Reset Round / squad-pool edits from the grid or the detail row) go
 //    through rebuildAndPersist(): framework default update() (unload owned children
 //    + onMount against this.model), then persist — the negotiation resetNegotiation
@@ -157,6 +158,20 @@ function instanceName(creature: Creature, instance: CreatureInstance): string {
 	return `${creature.name} #${instance.id}`;
 }
 
+/** GH #200: the session slot (one per block) that holds the roster selection of each enemy group. View state: never in the note. */
+const SELECTION_SLOT = 'init.selected';
+
+/** One remembered selection: the creature, by name and place among the group's creatures of that name, and its instance id. */
+interface RosterPick {
+	creature: string;
+	nth: number;
+	id: number;
+}
+
+/** `item`'s place among the entries of `list` that share its name (GH #200: how a selection addresses a group and a creature, so
+ *  adding, moving or removing another entry does not hand it to the wrong one). */
+const nthNamed = <T extends { name: string }>(list: T[], item: T): number => list.filter((x) => x.name === item.name).indexOf(item);
+
 const QUICKADD_AMOUNT = 'init.malice.quickadd.amount';
 const QUICKADD_LABEL = 'init.malice.quickadd.label';
 
@@ -180,6 +195,10 @@ export class InitiativeView extends ElementView<EncounterData> {
 	/** SC-615 — the roster cell a mouse press began on, and whether focus was inside the tracker at that moment (see `recordCellPress`).
 	 *  Per press: every pointerdown replaces it, and the cell's click consumes it. */
 	private cellPress: { cell: Element; focusInside: boolean } | null = null;
+
+	/** GH #200 — this view's roster selections, keyed by `groupAddress`. Here so every in-place rebuild of the view keeps them, and in
+	 *  `cx.session` under the block key for a fresh view of the block (`rememberSelections`). Read from there on first use. */
+	private selections: Map<string, RosterPick> | undefined;
 
 	constructor(cx: RenderContext) {
 		super(cx);
@@ -340,6 +359,57 @@ export class InitiativeView extends ElementView<EncounterData> {
 	 *  in the boxes exactly as after any rebuild, so the hint, Add and the validation styling start from the same empty state. */
 	receiveCarriedState(state: unknown): void {
 		if (isQuickAddDraft(state)) this.quickAddDraft = state;
+	}
+
+	// ------------------------------------------------------------------- selection
+
+	private groupAddress(group: EnemyGroup): string {
+		return JSON.stringify([group.name, nthNamed(this.model.enemy_groups, group)]);
+	}
+
+	private storedSelections(key: string): Map<string, RosterPick> | undefined {
+		return this.cx.session.get<Map<string, RosterPick>>(key, SELECTION_SLOT);
+	}
+
+	private ownSelections(): Map<string, RosterPick> {
+		return (this.selections ??= new Map(this.storedSelections(this.cx.host.blockKey())));
+	}
+
+	/** GH #200 — put this view's selections in the session under the block's CURRENT key, on a click and on every save: the key holds
+	 *  the block's line, which moves when text is added above, and the save draws a fresh view that looks under the new one. Merged
+	 *  over what is there, and a view with none writes nothing, so a second pane's save does not drop them. */
+	private rememberSelections(): void {
+		if (!this.selections?.size) return;
+		const key = this.cx.host.blockKey();
+		this.cx.session.set(key, SELECTION_SLOT, new Map([...(this.storedSelections(key) ?? []), ...this.selections]));
+	}
+
+	/** GH #200 — Reset encounter: the rebuilt tracker shows the first creature. */
+	private forgetSelections(): void {
+		this.selections = new Map();
+		this.cx.session.set(this.cx.host.blockKey(), SELECTION_SLOT, undefined);
+	}
+
+	protected persist(): Promise<boolean> {
+		this.rememberSelections();
+		return super.persist();
+	}
+
+	/** GH #200 — the creature `group` shows, for its detail row and its roster cells alike: this session's selection if it still names
+	 *  a drawable instance, else the note's `selectedInstanceKey` (read, never written here), else the first instance, with `picked`
+	 *  false so that no cell is drawn pressed. Null when the group has no instance to draw. */
+	private shownInstance(group: EnemyGroup): { creature: Creature; instance: CreatureInstance; key: string; picked: boolean } | null {
+		const drawable = group.creatures.flatMap((creature, creatureIndex) =>
+			refusalOf(creature) !== undefined // SC-393
+				? []
+				: (creature.instances ?? []).map((instance) => ({ creature, instance, key: `${creatureIndex}-${instance.id}` })),
+		);
+		const own = this.ownSelections().get(this.groupAddress(group));
+		const found =
+			(own && drawable.find((d) => d.instance.id === own.id && d.creature.name === own.creature && nthNamed(group.creatures, d.creature) === own.nth)) ??
+			drawable.find((d) => d.key === group.selectedInstanceKey);
+		if (found) return { ...found, picked: true };
+		return drawable.length > 0 ? { ...drawable[0], picked: false } : null;
 	}
 
 	protected onMount(root: HTMLElement, model: EncounterData): void {
@@ -565,6 +635,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 					this.openModal(
 						new ResetEncounterModal(this.cx.app, () => {
 							resetEncounter(this.model);
+							this.forgetSelections(); // GH #200
 							void this.rebuildFromWrittenReset(focus);
 						}),
 						false, // SC-603: hands focus back itself, once its async re-parse has rebuilt (and un-inerted) the tracker
@@ -1948,45 +2019,13 @@ export class InitiativeView extends ElementView<EncounterData> {
 		// Detailed Creature Row Container
 		const detailRowContainer = groupEl.createDiv({ cls: 'dse-init__detail' });
 
-		// Determine the selected creature instance. The creature INDEX is tracked so the
-		// detail row knows its data-instance-key.
-		let selectedInstance: { creature: Creature; instance: CreatureInstance; key: string } | null =
-			null;
-		if (group.selectedInstanceKey != null) {
-			for (let creatureIndex = 0; creatureIndex < group.creatures.length; creatureIndex++) {
-				const creature = group.creatures[creatureIndex];
-				if (refusalOf(creature) !== undefined) continue; // SC-393
-				if (creature.instances) {
-					const instance = creature.instances.find((inst) => {
-						const instanceKey = `${creatureIndex}-${inst.id}`;
-						return instanceKey === group.selectedInstanceKey;
-					});
-					if (instance) {
-						selectedInstance = { creature, instance, key: group.selectedInstanceKey };
-						break;
-					}
-				}
-			}
-		}
-		if (!selectedInstance) {
-			// If no selected instance, default to the first instance
-			for (let creatureIndex = 0; creatureIndex < group.creatures.length; creatureIndex++) {
-				const creature = group.creatures[creatureIndex];
-				if (refusalOf(creature) !== undefined) continue; // SC-393
-				if (creature.instances && creature.instances.length > 0) {
-					const instance = creature.instances[0];
-					selectedInstance = { creature, instance, key: `${creatureIndex}-${instance.id}` };
-					break;
-				}
-			}
-		}
-
-		if (selectedInstance) {
+		const shown = this.shownInstance(group);
+		if (shown) {
 			this.buildDetailedCreatureRow(
 				detailRowContainer,
-				selectedInstance.creature,
-				selectedInstance.instance,
-				selectedInstance.key,
+				shown.creature,
+				shown.instance,
+				shown.key,
 				group,
 				groupEl,
 				owner,
@@ -2012,7 +2051,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 			if (refusalOf(creature) !== undefined) return; // SC-393: no cell, no key, nothing to select
 			creature.instances?.forEach((instance) => {
 				const instanceKey = `${creatureIndex}-${instance.id}`;
-				const selected = group.selectedInstanceKey === instanceKey;
+				const selected = !!shown?.picked && shown.key === instanceKey;
 				// SC-196 round 4 (HIGH-1): Obsidian's `setTooltip` has no storage of its
 				// own — it only ever writes `aria-label`, and the hover renderer reads
 				// the tooltip text back off that same attribute at hover time. Tooltip
@@ -2073,8 +2112,9 @@ export class InitiativeView extends ElementView<EncounterData> {
 								// still draw it when the user was using the keyboard just before.
 								if (focusWasInside && focusIsFree(handle.buttonEl.ownerDocument)) focusControl(handle.buttonEl, isKeyboardClick(evt));
 
-								group.selectedInstanceKey = instanceKey;
-								void this.persist();
+								// GH #200: remembered for this session, not written to the note.
+								this.ownSelections().set(this.groupAddress(group), { creature: creature.name, nth: nthNamed(group.creatures, creature), id: instance.id });
+								this.rememberSelections();
 							},
 						},
 						owner,
@@ -2295,7 +2335,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 				// path (same as the grid's dblclick route), never a detail-row-only
 				// repaint — that left the other minions' cells on the old pool and the
 				// killed minion's cell without DEAD (SC-417). The selected instance
-				// survives (cell clicks persist `selectedInstanceKey`).
+				// survives (the view remembers it: `shownInstance`, GH #200).
 				this.openModal(
 					new MinionStaminaPoolModal(
 						this.cx.app,
