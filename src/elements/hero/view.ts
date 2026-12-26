@@ -73,6 +73,10 @@ import type { Condition } from './model';
 const READ_ONLY_TOOLTIP = 'Read-only in this context';
 /** #181: why the Stamina bar is read-only with no usable max (Draw Steel's own capitalised terms, so a constant). */
 const NO_MAX_REASON = "Max Stamina is not set, so Stamina cannot be changed here. Fix the hero's class, or add max_stamina to the block.";
+const RESPITE_LABEL = 'Respite: Restore Stamina + Recoveries; clear Surges, temp Stamina, and end-of-encounter conditions';
+/** #181: with no usable max Respite leaves Stamina alone, so its label does not promise it. */
+const RESPITE_NO_MAX_LABEL =
+	'Respite: Restore Recoveries; clear Surges, temp Stamina, and end-of-encounter conditions. Stamina stays as it is: max Stamina is not set';
 
 /** SC-141 fix round (M3): display text for the compact row's action-type chip, keyed to
  *  `actionTypeOf`'s spine vocabulary (renderFeature.ts). `main` reads "Main action" so a
@@ -220,7 +224,9 @@ export class HeroSheetView extends ElementView<HeroModel> {
 				// SC-324: label IS the hover tooltip (one aria-label) — leads with the name.
 				label: this.readOnly
 					? labelWithReason('Respite', READ_ONLY_TOOLTIP)
-					: 'Respite: Restore Stamina + Recoveries; clear Surges, temp Stamina, and end-of-encounter conditions',
+					: this.usableMax() === null
+						? RESPITE_NO_MAX_LABEL
+						: RESPITE_LABEL,
 				text: 'Respite',
 				variant: 'ghost',
 				disabled: this.readOnly,
@@ -310,7 +316,8 @@ export class HeroSheetView extends ElementView<HeroModel> {
 	}
 
 	/** #181: the max Stamina this sheet can use: a finite number above 0, else null (the class does not resolve, or `max_stamina` is
-	 *  0 or less). With null, Stamina is not changed from this sheet's bar, its window or Respite. */
+	 *  0 or less, or not finite such as `.inf`). With null, Stamina is not changed from this sheet's bar, its window, Respite or Catch
+	 *  Breath. */
 	private usableMax(): number | null {
 		const max = this.stats.maxStamina.value;
 		return max !== null && Number.isFinite(max) && max > 0 ? max : null;
@@ -495,12 +502,13 @@ export class HeroSheetView extends ElementView<HeroModel> {
 	/** SC-428: why Catch Breath is unavailable (null = available). Same inputs the heal itself
 	 *  uses (catchBreath below), so the gate and the press cannot disagree. */
 	private catchBreathBlock(model: HeroModel): string | null {
+		const max = this.usableMax();
 		return catchBreathBlockedReason({
 			remaining: model.state.recoveries ?? 0,
 			dying: this.woundState(model).dying,
-			recoveryValue: this.stats.recoveryValue.value, // null (unresolved class) reads "unknown", not 0
+			recoveryValue: max === null ? null : this.stats.recoveryValue.value, // null (no usable max) reads "unknown", not 0
 			current: model.state.stamina.current,
-			max: this.stats.maxStamina.value ?? model.state.stamina.current,
+			max: max ?? model.state.stamina.current, // not read when max is null: the null recovery value blocks first
 		});
 	}
 
@@ -539,10 +547,11 @@ export class HeroSheetView extends ElementView<HeroModel> {
 	private catchBreath(): void {
 		const model = this.model;
 		const remaining = model.state.recoveries ?? 0;
-		if (this.catchBreathBlock(model) !== null) return; // defensive: the button is disabled too
+		const max = this.usableMax();
+		const recoveryValue = this.stats.recoveryValue.value;
+		// Defensive: the button is disabled too. The null checks repeat catchBreathBlock's own, for the types.
+		if (max === null || recoveryValue === null || this.catchBreathBlock(model) !== null) return;
 
-		const max = this.stats.maxStamina.value ?? model.state.stamina.current;
-		const recoveryValue = this.stats.recoveryValue.value ?? 0;
 		const beforeStamina = model.state.stamina.current;
 		const healed = recoveryHealAmount(recoveryValue, model.state.stamina.current, max);
 		model.state.recoveries = remaining - 1;

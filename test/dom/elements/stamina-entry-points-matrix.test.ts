@@ -73,7 +73,7 @@ const heroCatchBreath = (region: HTMLElement) => region.querySelector<HTMLButton
 // #181: with no usable max Stamina (an unresolved class, or a typed `max_stamina` of 0 or less) the sheet's bar is read-only.
 const NO_MAX_REASON = "Max Stamina is not set, so Stamina cannot be changed here. Fix the hero's class, or add max_stamina to the block.";
 /** `heroSource` with an extra definition line (`max_stamina: N`). */
-const withMax = (source: string, max: number) => source.replace('state:', `max_stamina: ${max}\nstate:`);
+const withMax = (source: string, max: number | string) => source.replace('state:', `max_stamina: ${max}\nstate:`);
 const barNumbers = (region: HTMLElement) => region.querySelector('.dse-stamina__num .dse-stamina__pill')!.textContent;
 const reasonLine = (region: HTMLElement) => region.querySelector<HTMLElement>('.dse-hero__stamina-reason');
 const openWindows = () => document.querySelectorAll('.dse-modal').length;
@@ -126,6 +126,27 @@ describe('[E06] ds-hero with no usable max Stamina: the bar is read-only and say
 		const { staminaRegion } = await mountHero(heroSource(NO_SUCH_CLASS, 31), { canPersist: false });
 		expect(heroBar(staminaRegion).getAttribute('aria-label')).toBe('Read-only in this context');
 		expect(reasonLine(staminaRegion)?.textContent).toBe(NO_MAX_REASON);
+	});
+
+	test.each(['.inf', '0'])('[E06] max_stamina: %s with Recoveries left: Catch Breath is disabled, says Max Stamina unknown, and writes nothing', async (max) => {
+		const source = withMax(heroSource(FURY, 31), max).replace('state:', 'recoveries_max: 8\nstate:');
+		const { host, staminaRegion } = await mountHero(source);
+		const cb = heroCatchBreath(staminaRegion);
+		expect(cb.disabled).toBe(true);
+		expect(cb.getAttribute('aria-label')).toBe('Catch Breath: Max Stamina unknown');
+		cb.click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		expect(host.replaceSource).not.toHaveBeenCalled();
+	});
+
+	test('[E06] the Respite label does not promise to restore Stamina without a usable max', async () => {
+		const respiteLabel = (root: HTMLElement) => root.querySelector('.dse-hero__actions button:has([data-icon="sparkles"])')!.getAttribute('aria-label');
+		const noMax = await mountHero(heroSource(NO_SUCH_CLASS, 31));
+		expect(respiteLabel(noMax.root)).toBe(
+			'Respite: Restore Recoveries; clear Surges, temp Stamina, and end-of-encounter conditions. Stamina stays as it is: max Stamina is not set',
+		);
+		const withUsableMax = await mountHero(heroSource(FURY, 31));
+		expect(respiteLabel(withUsableMax.root)).toBe('Respite: Restore Stamina + Recoveries; clear Surges, temp Stamina, and end-of-encounter conditions');
 	});
 });
 
