@@ -14,7 +14,12 @@ const title = (modal: Awaited<ReturnType<typeof dse.modal>>) => modal.control({ 
 
 describe('minion pool: opening', () => {
 	it('[POOL-E01] a real double-click on a roster cell opens the squad pool modal on the full pool, with focus on the damage box (SC-429)', async () => {
-		const { modal } = await openPoolModal(SQUAD, 'cell', 2);
+		// A save still waiting out its debounce (the group's turn toggle; the cell clicks write nothing, GH #200) lands with the modal open.
+		await dse.openNote(SQUAD);
+		const root = dse.block(INIT);
+		await dse.click(root.control('init.group.turn'));
+		await dse.dblclick(root.control('init.cell.stamina', { nth: 2 }));
+		const modal = await dse.modal('minion-pool');
 		await expect(title(modal)).toHaveText('Goblin Squad - Minion Stamina Pool', { ignoreCase: true });
 		await expect(modal.control('pool.stamina.input')).toHaveValue('20');
 		await expect(modal.control({ css: '.dse-sedit__max' })).toHaveText('/ 20');
@@ -22,8 +27,9 @@ describe('minion pool: opening', () => {
 		await expect(modal.control('pool.apply')).toBeDisabled();
 		// SC-429 item 2: the first control is the Apply box, never "Decrease Stamina pool".
 		expect(await dse.focusedControl()).toBe('pool.damage-amount');
-		await dse.settle(); // the cell click's selection write lands with the modal open; the modal survives it
+		await dse.settle(); // the toggle's write has landed with the modal open; the modal survives it
 		await expect(modal.root).toBeExisting();
+		await dse.expectNoteBlock(SQUAD, INIT).toMatchObject({ enemy_groups: [{ has_taken_turn: true }] });
 		await dse.expectNoWrite(SQUAD, () => dse.click(modal.control('modal.close')));
 	});
 
@@ -33,7 +39,7 @@ describe('minion pool: opening', () => {
 		await dse.press('Enter');
 		await expect(modal.control('pool.stamina.input')).toHaveValue('20');
 		await expectPoolApply(modal, 'No Stamina Change');
-		await dse.settle(); // the cell click's selection write lands before the no-write check starts
+		await dse.settle(); // write-idle before the no-write check starts
 		await dse.expectNoWrite(SQUAD, () => dse.click(modal.control('modal.close')));
 	});
 
@@ -140,7 +146,7 @@ describe('minion pool: opening', () => {
 			// height: a screen shorter than the window would fail that for a reason that is not GH #239)
 			expect(g.rowBottom).toBeLessThanOrEqual(g.modalBottom + 0.5);
 			expect(g.rowTop).toBeGreaterThanOrEqual(g.modalTop - 0.5);
-			await dse.settle(); // the cell click's selection write lands before the no-write check starts (as in E01, E02, E05)
+			await dse.settle(); // write-idle before the no-write check starts (as in E02, E05)
 			const opened = modal; // a const, so the closure below keeps the narrowed (assigned) type
 			await dse.expectNoWrite(SQUAD, () => dse.click(opened.control('modal.close')));
 			await expect(opened.root).not.toBeExisting(); // on this path it is gone before the finally probes, so the probe finds no window
@@ -224,7 +230,7 @@ describe('minion pool: titles in a group of several squads', () => {
 	async function titleOfSquadAt(nth: number): Promise<string> {
 		const { modal } = await openPoolModal(TWO_SQUADS, 'cell', nth);
 		const text = (await title(modal).getProperty('textContent')) as string; // the real text; the Steel theme upper-cases it on screen
-		await dse.settle(); // the cell click's selection write lands with the modal open
+		await dse.settle(); // write-idle with the modal open
 		await dse.click(modal.control('modal.close'));
 		await expect(modal.root).not.toBeExisting();
 		return text;

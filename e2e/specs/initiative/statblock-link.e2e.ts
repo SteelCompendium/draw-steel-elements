@@ -57,7 +57,7 @@ describe('initiative: statblock link (GH #78)', () => {
 		const root = await openTracker();
 		await dse.dblclick(root.control('init.cell.stamina', { nth: 1 }));
 		const modal = await dse.modal('stamina-edit');
-		await dse.settle(); // the double-click's selection write lands first (INIT-STAM-E20)
+		await dse.settle(); // write-idle before the no-write check starts
 		await expect(modal.control('sedit.statblock')).toHaveAttribute('aria-label', 'Open statblock: Bandit');
 		await dse.expectNoWrite(NOTE, () => dse.click(modal.control('sedit.statblock')));
 		await expect(modal.root).not.toBeExisting();
@@ -68,7 +68,7 @@ describe('initiative: statblock link (GH #78)', () => {
 		const root = await openTracker();
 		await dse.dblclick(root.control('init.cell.stamina', { nth: 2 }));
 		const modal = await dse.modal('minion-pool');
-		await dse.settle(); // the double-click's selection write lands first
+		await dse.settle(); // write-idle before the no-write check starts
 		await expect(modal.control('pool.statblock')).toHaveAttribute('aria-label', 'Open statblock: Rat');
 		await dse.expectNoWrite(NOTE, () => dse.click(modal.control('pool.statblock')));
 		await expect(modal.root).not.toBeExisting();
