@@ -518,8 +518,8 @@ interface Place {
 }
 
 /**
- * The place of the block whose fence opens at `lineStart`. The outline is each block's language and how many lines outside the blocks stand before it. While
- * it is the same, no block and no line was added, removed or moved since, so the same number is the same block, twins included.
+ * The place of the block whose fence opens at `lineStart`. The outline is each block's language and how many lines outside the blocks stand before it. A block
+ * or a line added or removed changes it, and then the number says nothing. Two blocks swapped with the same spacing do not change it.
  */
 function placeIn(text: string, lineStart: number): Place {
 	const fences = listFences(text, null);
@@ -772,8 +772,9 @@ export class ReadingModeBlockHost implements BlockHost {
 	}
 
 	/**
-	 * Does the block at `at` stand where the block of this host's unsaved edits stood? Null when the note cannot say: blocks or lines were added, removed or
-	 * moved from outside meanwhile, and identical blocks can no longer be told apart. Then nothing of #367 applies and the card behaves as before it.
+	 * Does the block at `at` stand where the block of this host's unsaved edits stood? Null when the note cannot say: blocks or lines were added or removed
+	 * from outside meanwhile, and identical blocks can no longer be told apart. Then there is no hand-over and the pin is the section's own, as before #367
+	 * (`isTwin` still holds a claim back while the card's write runs).
 	 */
 	private isSamePlace(at: Landed): boolean | null {
 		if (!this.edited) return null;

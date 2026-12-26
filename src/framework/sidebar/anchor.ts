@@ -288,7 +288,7 @@ export function isFenceClose(open: { fenceChar: string; fenceLen: number; prefix
  * Shared fence scanner: yields every CLOSED fence block found in `content`, top-down, with
  * its alias/position/body text, regardless of alias — `findAnchoredBlock`/`listFences`
  * filter by alias afterward. Uniform bracket matching (review finding #4, CRITICAL): opens
- * on ANY fence-marker line, whatever its language token, and only treats the region as
+ * on ANY fence-marker line, whatever its language token (but see the backtick rule below), and only treats the region as
  * closed when a bracket-matching close (same char, length >= open length, no info string)
  * is found — mirroring registration.ts's `aliasAtLine`. This is what makes a
  * fence-marker-looking line INSIDE an already-open region (wrong char, too short, or
