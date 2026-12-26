@@ -252,6 +252,27 @@ afterEach(() => {
 	document.body.replaceChildren();
 });
 
+/** Writes one at a time. `slow` ones have changed the text (the host knows its new body) but reach the note only when let go: `step()` lets the oldest go. */
+function gate(t: Awaited<ReturnType<typeof setup>>) {
+	const app = t.app;
+	let chain: Promise<unknown> = Promise.resolve();
+	const held: Array<() => void> = [];
+	const g = { slow: false, before: false, step: async (): Promise<void> => { held.shift()!(); await t.settle(); }, held };
+	app.vault.process = ((file: any, fn: (s: string) => string) => {
+		const run = async (): Promise<string> => {
+			if (g.before) await new Promise<void>((go) => held.push(go)); // waits for its turn: the host does not know the new body yet
+			const next = fn(app.vault.getContent(file.path)!);
+			if (g.slow) await new Promise<void>((go) => held.push(go));
+			app.vault.setFile(file.path, next);
+			return next;
+		};
+		const p = chain.then(run, run);
+		chain = p.catch(() => undefined);
+		return p;
+	}) as never;
+	return g;
+}
+
 describe('GH #367 rule 9: an edit of a block deleted outside never reaches its identical twin', () => {
 	test('three identical counters, B deleted outside before its write, its card now on C, one more click: nothing of B reaches C', async () => {
 		const t = await setup(noteOf(counter(5), counter(5), counter(5)));
@@ -447,6 +468,30 @@ describe('GH #367 rules 4, 5 and 12: which card gets which block', () => {
 		expect(written.els[0].firstElementChild).toBe(card);
 		expect(t.registry.stats.claims).toBe(1);
 		expect([t.shown(inserted.els[0]), t.shown(written.els[0])]).toEqual(['5', '6']);
+	});
+});
+
+describe('GH #367: saves that are still on their way', () => {
+	test('a card whose write is still on its way is not given the twin that reads the same: clicks on A stay in A', async () => {
+		const t = await setup(noteOf(counter(5), counter(5)));
+		const g = gate(t);
+		const [a, b] = await t.paint();
+		t.click(b.els[0]);
+		await t.tick(); // B: 6
+		t.click(a.els[0], 2);
+		await t.tick(); // A: 7
+		g.slow = true;
+		t.click(b.els[0]);
+		await t.tick(); // B: 7, on its way
+		expect(t.values()).toEqual([7, 6]); // what Obsidian read before B's second write
+		const [top] = await t.rebuild(['fresh', 'fresh'], [a, b]);
+		t.click(top.els[0], 2); // the user clicks A
+		await t.tick();
+		g.slow = false;
+		await g.step();
+		await t.tick();
+		await t.tick();
+		expect(t.values()).toEqual([9, 7]);
 	});
 });
 

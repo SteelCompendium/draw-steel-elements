@@ -756,9 +756,14 @@ export class ReadingModeBlockHost implements BlockHost {
 		return this.placedUniquely(position.text, { text, lineStart: from.lineStart }, position.lineStart);
 	}
 
-	/** Does the block at `position` read the same as another one, and is it not the one this host's edits are of? (A body the note holds once needs no place.) */
+	/**
+	 * Does the block at `position` read the same as another one, and is it not the one this host's edits are of? A body the note holds once needs no
+	 * place, unless this host's write of it is still on its way: the note cannot show that write yet, so the block that reads the same is a twin.
+	 */
 	isTwin(position: DrawnPosition): boolean {
-		return this.edited !== null && countByBody(position.text, this.knownLanguage ?? this.alias, position.body) > 1 && !this.isEditedBlock(position);
+		if (!this.edited || this.isEditedBlock(position)) return false;
+		const onItsWay = this.undrawn !== null && this.undrawn.result === undefined;
+		return onItsWay || countByBody(position.text, this.knownLanguage ?? this.alias, position.body) > 1;
 	}
 
 	/** Is this card still drawn, on the block at `position`? */
