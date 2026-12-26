@@ -55,7 +55,7 @@ function shownOn(root: HTMLElement, exact: boolean): string {
 
 /**
  * What the user typed or ticked in the card that no write carries (the party's "Victories to award", the project's roll form): a card drawn anew has these
- * boxes as they start, and the pressed button would act on that. A stepper's box is left out: it shows a value of the note, which another pane may change.
+ * boxes filled in again (draftBoxes.ts) or, when it cannot, as they start, and the pressed button would act on that. A stepper's box is left out: it shows a value of the note, which another pane may change.
  */
 function draftsOf(root: HTMLElement): string {
 	return Array.from(root.querySelectorAll<HTMLInputElement>('input, textarea'), (i) => (i.closest('.dse-stepper') ? '' : `${i.checked} ${i.value}`)).join('\n');

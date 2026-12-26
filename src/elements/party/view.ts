@@ -24,12 +24,16 @@ import { Component, Notice } from 'obsidian';
 import { ElementView } from '@/framework/view';
 import { cardHead, iconButton, stepper } from '@/framework/kit';
 import type { StepperHandle } from '@/framework/kit';
+import { DraftBoxes } from '@/framework/host/draftBoxes';
 import type { PartyMember, PartyModel } from './model';
 import { WEALTH_MIN, WEALTH_MAX, followerCount, echelonForLevel } from './model';
 
 const ECHELON_ORDINAL: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th' };
 
 export class PartyView extends ElementView<PartyModel> {
+	/** GitHub #370: "Victories to award" as typed, kept when the card is drawn again. */
+	private readonly drafts = new DraftBoxes(this, this.cx);
+
 	protected async onMount(root: HTMLElement, model: PartyModel): Promise<void> {
 		// Per-mount listener owner (F1 §4.5): torn down by the framework's default
 		// update() (unloadOwnedChildren + rootEl.empty() + onMount again) before the next
@@ -224,6 +228,7 @@ export class PartyView extends ElementView<PartyModel> {
 		const form = parent.createDiv({ cls: 'dse-party__award-form' });
 		const input = form.createEl('input', { cls: 'dse-party__award-input', type: 'number', value: '1' });
 		input.setAttribute('aria-label', 'Victories to award');
+		this.drafts.keep('award', input, owner);
 
 		iconButton(
 			form,
@@ -237,6 +242,7 @@ export class PartyView extends ElementView<PartyModel> {
 					for (const member of model.members) {
 						member.victories = (member.victories ?? 0) + amount;
 					}
+					this.drafts.reset('award');
 					void this.update(this.model);
 					void this.persist();
 				},

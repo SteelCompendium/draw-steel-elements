@@ -28,6 +28,7 @@
 import { Component } from 'obsidian';
 import { ElementView } from '@/framework/view';
 import { cardHead, iconButton } from '@/framework/kit';
+import { DraftBoxes } from '@/framework/host/draftBoxes';
 import { normalizeSccTarget } from '@/refs/SccResolver';
 import type { RollService } from '@/framework/roll/service';
 import type { ProjectModel, ProjectRoll } from './model';
@@ -72,6 +73,9 @@ interface ResolvedGoal {
 }
 
 export class ProjectView extends ElementView<ProjectModel> {
+	/** GitHub #370: the roll form as filled in, kept when the card is drawn again. */
+	private readonly drafts = new DraftBoxes(this, this.cx);
+
 	protected async onMount(root: HTMLElement, model: ProjectModel): Promise<void> {
 		const cycleOwner = this.addChild(new Component());
 		const canPersist = this.cx.host.canPersist;
@@ -215,6 +219,10 @@ export class ProjectView extends ElementView<ProjectModel> {
 		breakthroughInput.setAttribute('aria-label', 'Breakthrough (natural 19-20)');
 		breakthroughLabel.createSpan({ text: 'Breakthrough' });
 
+		this.drafts.keep('roll', rollInput, owner);
+		this.drafts.keep('points', pointsInput, owner);
+		this.drafts.keep('breakthrough', breakthroughInput, owner);
+
 		iconButton(
 			form,
 			{
@@ -224,6 +232,7 @@ export class ProjectView extends ElementView<ProjectModel> {
 				onClick: () => {
 					const roll = Number(rollInput.value) || 0;
 					const points = Number(pointsInput.value) || 0;
+					this.drafts.reset('roll', 'points', 'breakthrough');
 					this.addRoll(roll, points, breakthroughInput.checked);
 				},
 			},
@@ -251,6 +260,9 @@ export class ProjectView extends ElementView<ProjectModel> {
 		skillInput.setAttribute('aria-label', 'Applicable skill (+2)');
 		skillLabel.createSpan({ text: 'Skill (+2)' });
 
+		this.drafts.keep('characteristic', charInput, owner);
+		this.drafts.keep('skill', skillInput, owner);
+
 		iconButton(
 			parent,
 			{
@@ -263,6 +275,7 @@ export class ProjectView extends ElementView<ProjectModel> {
 						characteristic: Number(charInput.value) || 0,
 						skillBonus: skillInput.checked ? 2 : 0,
 					});
+					this.drafts.reset('characteristic', 'skill');
 					this.addRoll(result.natural, result.total, result.isNat);
 				},
 			},

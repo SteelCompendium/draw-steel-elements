@@ -304,6 +304,53 @@ describe('T-8: party-wide "award N victories" (spec §6.2, fed from Encounter/Mo
 	});
 });
 
+describe('#370: what is typed in "Victories to award"', () => {
+	afterEach(() => {
+		jest.useRealTimers();
+		Notice.notices.length = 0;
+	});
+
+	test('stays over Convert victories and an award of 0; an award resets it to 1', async () => {
+		jest.useFakeTimers();
+		const { root } = await renderParty();
+		const type = (value: string) => {
+			awardInput(root)!.value = value;
+			awardInput(root)!.dispatchEvent(new Event('input'));
+		};
+
+		type('0');
+		awardBtn(root)!.click();
+		convertBtn(root)!.click();
+		await flush();
+		expect(awardInput(root)!.value).toBe('0');
+
+		type('5');
+		convertBtn(root)!.click();
+		await flush();
+		expect(awardInput(root)!.value).toBe('5');
+
+		awardBtn(root)!.click();
+		await flush();
+		expect(awardInput(root)!.value).toBe('1');
+	});
+
+	test('stays when a host that is no note section (the pinned sidebar) refreshes the card', async () => {
+		let view!: PartyView;
+		const { root } = await renderParty(partyYaml, {
+			addChild: (<T,>(child: T): T => {
+				view = child as unknown as PartyView;
+				return child;
+			}) as BlockHost['addChild'],
+		});
+		awardInput(root)!.value = '5';
+		awardInput(root)!.dispatchEvent(new Event('input'));
+
+		await view.refreshFromOutside(partyElement.parse(parseYaml(partyYaml), partyYaml));
+
+		expect(awardInput(root)!.value).toBe('5');
+	});
+});
+
 describe('T-8: "Convert victories to XP (respite)" (spec §6.1, OD-2(a) — tracks the event, never invents a rate)', () => {
 	afterEach(() => {
 		jest.useRealTimers();

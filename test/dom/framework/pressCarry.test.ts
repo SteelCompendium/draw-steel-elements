@@ -901,6 +901,25 @@ describe('#342: never a button whose typed boxes the redraw has reset', () => {
 		expect(added).toHaveLength(clicks);
 	});
 
+	test('#370: a typed award that the new card takes over (draftBoxes.ts): one click, awarding that number', async () => {
+		const k = await setup(PARTY);
+		const a = await k.draw();
+		const award = box(a.root, 'Victories to award');
+		award.value = '5';
+		award.dispatchEvent(new Event('input'));
+		press(button(a.root, AWARD));
+		a.ctx.el.remove();
+		a.ctx.getSectionInfo = () => null; // Reading view: the old section has no place any more when the new one is built
+		const b = await k.draw();
+		a.ctx.addedChildren[0].unload();
+		under = button(b.root, AWARD);
+		release();
+		await settle();
+		await saved();
+		expect(added).toHaveLength(1);
+		expect([...k.app.vault.getContent('Note.md')!.matchAll(/victories: (\d+)/g)].map((m) => Number(m[1]))).toEqual([6, 6]);
+	});
+
 	test('a textarea holds what was typed too', async () => {
 		const k = await setup(NOTE(COUNTER()));
 		const a = await k.draw();

@@ -447,6 +447,40 @@ describe('T-7: "Log respite" — increments current_respite', () => {
 	});
 });
 
+describe('#370: a button resets the boxes it uses and no others', () => {
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	test('Log respite keeps all five, Roll resets Characteristic and Skill, Add project roll resets Roll, Points and Breakthrough', async () => {
+		jest.useFakeTimers();
+		const { root } = await renderProject('accrued: 0\ngoal_points: 1000', {}, { roll: stubRollService([2, 3]) });
+		const skillBox = () => root.querySelector('.dse-prj__skill-label input') as HTMLInputElement;
+		const boxes = () => [rollInput(root), pointsInput(root), breakthroughCheckbox(root), charInput(root)!, skillBox()];
+		const shows = () => boxes().map((b) => (b.type === 'checkbox' ? b.checked : b.value));
+		const fill = (b: HTMLInputElement, value: string | true) => {
+			if (value === true) b.checked = true;
+			else b.value = value;
+			b.dispatchEvent(new Event('input'));
+		};
+		(['15', '17', true, '2', true] as const).forEach((value, i) => fill(boxes()[i], value));
+
+		logRespiteBtn(root)!.click();
+		await flush();
+		expect(shows()).toEqual(['15', '17', true, '2', true]);
+
+		rollerBtn(root)!.click();
+		await flush();
+		expect(shows()).toEqual(['15', '17', true, '0', false]);
+
+		fill(charInput(root)!, '3');
+		fill(skillBox(), true);
+		addRollBtn(root)!.click();
+		await flush();
+		expect(shows()).toEqual(['', '', false, '3', true]);
+	});
+});
+
 describe('T-7: canPersist=false — read-only renders WITHOUT write affordances, zero writes (F1 §4.4)', () => {
 	afterEach(() => {
 		jest.useRealTimers();
