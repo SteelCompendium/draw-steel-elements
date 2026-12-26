@@ -524,6 +524,23 @@ describe('GH #367: saves that are still on their way', () => {
 		expect(dropped()).toEqual([]);
 	});
 
+	test('a click is saved just when Obsidian has given the card\'s element to the next twin: it lands where the card\'s earlier save did', async () => {
+		const t = await setup(noteOf(counter(5), counter(5), counter(5)));
+		const [a, b] = await t.paint();
+		const before = b.ctxs[0].getSectionInfo(b.els[0]);
+		t.click(a.els[0]);
+		t.click(b.els[0]);
+		await t.tick(); // 6, 6, 5
+		const live = b.ctxs[0].getSectionInfo;
+		b.ctxs[0].getSectionInfo = () => before; // not drawn again yet
+		t.click(b.els[0]);
+		b.ctxs[0].getSectionInfo = live;
+		t.at.set(b.els[0], 2);
+		await t.tick();
+
+		expect(t.values()).toEqual([6, 7, 5]);
+	});
+
 	test('the save of a card that is gone, its element last on an identical twin: it lands in its own block', async () => {
 		const t = await setup(noteOf(counter(5), counter(5)));
 		const g = gate(t);
