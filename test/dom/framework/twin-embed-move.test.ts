@@ -211,6 +211,46 @@ describe('GH #378: a card handed to an identical twin in an embed or preview wri
 	}
 	const plusOne = (v: number[], i: number): number[] => v.map((n, k) => (k === i ? n + 1 : n));
 
+	test('a line added from outside while the section is behind the card\'s write: its own write still counts', async () => {
+		const t = await open(noteOf(callout(counter(5), counter(6))));
+		t.cards()[0].querySelector<HTMLElement>(INC)!.click(); // the edit begins in the note without the line
+		t.app.vault.setFile('Note.md', t.note().replace('intro', 'intro\n\nadded'));
+		t.catchUp();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS + 10);
+		expect(t.values()).toEqual([6, 6]);
+
+		await t.click(0);
+
+		expect(t.values()).toEqual([7, 6]);
+	});
+
+	test('outside an embed or preview, a card handed to a twin is not drawn again', async () => {
+		const t = await open(two(callout));
+		t.embed.className = 'markdown-preview-view'; // a plain Reading view: no embed around the cards, no link
+		t.embed.removeAttribute('src');
+		await t.click(1);
+		await t.redrawn();
+		const card = t.cards()[1].firstElementChild;
+		await t.click(0);
+		await t.redrawn();
+
+		expect(t.cards()[0].firstElementChild === card).toBe(true);
+	});
+
+	test('a card handed to a twin with a click of its own not saved yet is not drawn again: it keeps showing the click', async () => {
+		const t = await open(noteOf(callout(counter(5)), callout(counter(6)), callout(counter(6))), 'heading embed');
+		const card = t.cards()[1].firstElementChild;
+		t.cards()[1].querySelector<HTMLElement>(INC)!.click(); // not saved yet
+		t.app.vault.setFile('Note.md', t.note().replace('current_value: 5', 'current_value: 6')); // the upper block reads the same now
+		await t.redraw(); // its element goes to the upper block
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS + 10);
+
+		// the card itself is on its own block again (GH #367), with its click: not thrown away for a new one that does not have it
+		// (whether that click can then be saved is another rule: with an identical block and an outside edit it is refused here, as before #378)
+		expect(t.cards()[1].firstElementChild === card).toBe(true);
+		expect(t.shown()).toEqual([6, 7, 6]);
+	});
+
 	test.each([
 		['two callouts, whole-note embed', 'whole embed', two(callout), 1],
 		['two quotes, whole-note embed', 'whole embed', two(quote), 1],
