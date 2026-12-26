@@ -6596,6 +6596,10 @@ Shared globals
 		padding: 0.25em 0.5em;
 	}
 
+	.dse-hero__stamina-reason {
+		margin-top: 0.5em;
+	}
+
 	/* spec §3.2: a wide multi-column grid that collapses to one column on narrow width —
 	   a container query (no JS), matching F1 §1.4's "responsive by CSS" convention.
 
