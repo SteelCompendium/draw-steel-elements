@@ -493,6 +493,26 @@ describe('GH #367: saves that are still on their way', () => {
 		await t.tick();
 		expect(t.values()).toEqual([9, 7]);
 	});
+
+	test('Live Preview, every save slow: the second hand-over still starts from the latest edit', async () => {
+		const t = await setup(noteOf(counter(5), counter(5, 'Other')), { lp: true });
+		const g = gate(t);
+		const [, b] = await t.paint();
+		g.before = true;
+		t.click(b.els[0]);
+		await t.tick(); // 6 on its way
+		t.click(b.els[0]);
+		await t.tick(); // 7 waits for it
+		t.click(b.els[0]); // 8, in its debounce
+		await g.step(); // 6 lands
+		const [v2] = await t.redrawLp([b], [1]);
+		expect(t.shown(v2.els[0])).toBe('8');
+		t.click(v2.els[0]); // 9
+		await g.step(); // 7 lands
+		expect(t.values()).toEqual([5, 7]);
+		const [v3] = await t.redrawLp([v2], [1]);
+		expect(t.shown(v3.els[0])).toBe('9');
+	});
 });
 
 describe('GH #367 rules 7, 8, 11 and 17: a write that does not land', () => {

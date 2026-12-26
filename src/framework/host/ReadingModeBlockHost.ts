@@ -578,6 +578,8 @@ export class ReadingModeBlockHost implements BlockHost {
 	 */
 	private edited: (DrawnPosition & { scope: Element | null; inEditor: boolean }) | null = null;
 	private replacedBodies: string[] = [];
+	/** The host this card took its edits over from: its writes may still be landing one after another, each a body of this block (`isOwnBody`). */
+	private takenFrom: ReadingModeBlockHost | null = null;
 	private undrawn: UndrawnWrite | null = null;
 	private lastLanded: Landed | null = null;
 	/** GH #367: the edits this card took over did not reach the note (`dropLostEdit`). */
@@ -707,7 +709,11 @@ export class ReadingModeBlockHost implements BlockHost {
 	/** Is `body` what this host knows its block holds, or what it held before a write of this host's that a drawn section may not show yet? */
 	private isOwnBody(body: string): boolean {
 		const wanted = normalizeBody(body);
-		return (this.knownBody !== null && normalizeBody(this.knownBody) === wanted) || this.replacedBodies.some((b) => normalizeBody(b) === wanted);
+		return (
+			(this.knownBody !== null && normalizeBody(this.knownBody) === wanted) ||
+			this.replacedBodies.some((b) => normalizeBody(b) === wanted) ||
+			this.takenFrom?.isOwnBody(body) === true
+		);
 	}
 
 	/** Where the block is drawn now. A section that shows this host's last write, once that has settled, ends the record of it: nothing is behind it any more. */
@@ -716,6 +722,7 @@ export class ReadingModeBlockHost implements BlockHost {
 		// After a write that did not land, what this host knows is what an identical twin holds too: only its own block's section counts then.
 		if (now && this.showsKnown(now) && this.undrawn?.result !== undefined && (this.undrawn.result !== null || this.isOnEditedBlock())) {
 			this.replacedBodies = [];
+			this.takenFrom = null;
 			this.undrawn = null;
 			this.lastLanded = null;
 		}
@@ -794,6 +801,7 @@ export class ReadingModeBlockHost implements BlockHost {
 	continueFrom(from: ReadingModeBlockHost, body: string, position: DrawnPosition, settled: Promise<boolean>): void {
 		const el = this.containerEl;
 		this.replacedBodies = [...from.replacedBodies, ...(from.knownBody === null ? [] : [from.knownBody]), position.body];
+		this.takenFrom = from;
 		this.knownBody = body;
 		this.knownLanguage ??= this.alias;
 		this.lastWriteLine = position.lineStart;
@@ -806,6 +814,7 @@ export class ReadingModeBlockHost implements BlockHost {
 			if (at === null) {
 				this.knownBody = position.body;
 				this.replacedBodies = [];
+				this.takenFrom = null;
 				this.lostEdit = true;
 			}
 			this.dropLostEdit();
