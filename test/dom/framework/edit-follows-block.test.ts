@@ -397,6 +397,32 @@ describe('GH #367: a save that met an outside edit is not carried into another b
 
 		expect(t.values()).toEqual([6, 5, 5]); // never [6, 10, 5]
 		expect(dropped()).toHaveLength(1);
+		expect(t.shown(second.els[0])).toBe('5');
+	});
+
+	test('the clicked block removed and an identical one added above: the card is drawn again, and a later click is saved', async () => {
+		const t = await setup(noteOf(counter(5), counter(5)));
+		const [, b] = await t.paint();
+		const g = gate(t);
+		g.slow = true;
+		t.click(b.els[0]);
+		await t.tick(); // 6, on its way
+		t.click(b.els[0], 3); // 9
+		await t.tick(); // its write is behind the first
+		g.before = true;
+		await g.step(); // [5, 6]; the next write waits for its turn
+		t.app.vault.setFile(PATH, noteOf(counter(5), counter(5))); // the 6 is gone, and a new 5 stands above the other one
+		g.before = false;
+		g.slow = false;
+		await g.step(); // refused
+		await t.tick();
+		expect(t.values()).toEqual([5, 5]);
+		expect(dropped()).toHaveLength(1);
+		expect(t.shown(b.els[0])).toBe('5'); // drawn again from the note
+
+		t.click(b.els[0]);
+		await t.tick();
+		expect(t.values()).toEqual([5, 6]);
 	});
 });
 
