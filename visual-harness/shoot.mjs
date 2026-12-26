@@ -3811,6 +3811,10 @@ const HOSTLEAK_MODALS_UNREACHABLE = {
 	CompendiumMigrationModal:
 		'opened only by main.ts\'s 7.0.0 compendium-migration flow (needs a real migration plan); ' +
 		'its controls are footer() kit buttons, whose variants the openable modals already sweep',
+	OldCompendiumFolderModal:
+		'opened only by main.ts after a Sync into a new Destination that left compendium files in the old folder ' +
+		'(GH #277: needs a real vault, sync record and Sync); its controls are footer() kit buttons, whose ' +
+		'variants the openable modals already sweep',
 };
 /** Base classes: never opened themselves, every subclass is swept (or declared) on its own. */
 const HOSTLEAK_MODAL_BASES = ['DseModal'];

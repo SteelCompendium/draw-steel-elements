@@ -38,6 +38,22 @@ export interface SyncReport {
 	keptEdited: string[];
 	/** Incoming paths rejected as unsafe (absolute, or containing a ".." segment) — never written. */
 	rejectedPaths: string[];
+	/**
+	 * GH #277: set when this Sync went into a Destination other than the one the old manifest names, and the
+	 * old folder still holds compendium files whose release copy is now tracked in the new one. While the
+	 * Destination stays elsewhere, no Sync updates or removes them.
+	 * - `files` maps each one the user has certainly not changed to its recorded hash. The trash hashes each file
+	 *   again before it moves it.
+	 * - `maybeEdited` counts the others: those whose bytes differ from the recorded hash, and those the 7.0
+	 *   migration recorded (with any edit made before it) whose bytes are not this release's.
+	 *
+	 * Both leave out a file that could not be read. Never listed: a path with no
+	 * entry in the new manifest (so a file skipped for a conflict in the new folder), an unsafe recorded
+	 * path, or a path the new manifest tracks (compared without case). `leftInOldRoot` is undefined when the
+	 * old root is the new one but for case, is the vault root, or is not a plain in-vault path. Files the
+	 * release dropped were handled by Phase 2 (`trashed` / `keptModified`).
+	 */
+	leftInOldRoot?: { root: string; files: Record<string, string>; maybeEdited: number };
 }
 
 export type RequestUrlFn = (params: RequestUrlParam) => Promise<RequestUrlResponse>;
@@ -104,6 +120,15 @@ export class CompendiumSyncService {
 	 * A throw propagates: the Sync fails and saves nothing.
 	 */
 	public beforeManifestSave: (() => Promise<void>) | null = null;
+
+	/** GH #277: the paths the 7.0 migration moved since the last real Sync (main.ts wires it to
+	 *  `CompendiumMigrationService.movedPaths`). Their recorded hashes are of the files as the migration found them. */
+	public movedPaths: (() => Promise<readonly string[]>) | null = null;
+
+	/** GH #277: called after a Sync that set `SyncReport.leftInOldRoot`: compendium files left in the previous
+	 *  Destination folder, including when only changed ones are left (`files` empty). The caller decides
+	 *  whether to open a window (main.ts opens none when `files` is empty). */
+	public afterSyncLeftOldRoot: ((report: SyncReport, newRoot: string) => void) | null = null;
 
 	constructor(
 		private app: App,
@@ -310,10 +335,25 @@ export class CompendiumSyncService {
 		// Files never in any manifest are NEVER considered here: homebrew is safe
 		// by construction — it never enters `oldManifest.files` in the first place.
 		const oldRoot = normalizePath(oldManifest?.root ?? options.root);
+		// GH #277: the vault paths the new manifest tracks. After a Destination change (`!installedHere`) with one
+		// Destination inside the other, an old path can be a file Phase 1 just installed or adopted under the new root:
+		// that file is never trashed, and it is reported nowhere, since it is simply the new manifest's (deliberate).
+		// Compared without case: on macOS and Windows "DS Compendium" and "ds compendium" are one folder, so a
+		// Destination changed only in case must never offer the new copy's own files for the trash. A Sync into the
+		// same folder does not use it, so Phase 2 there is as before (a file whose own name the release changed only in
+		// case is still trashed on Linux, where the two names are two files; a folder's case is `handled`'s). After a Destination
+		// changed only in case on Linux, such a file in the old folder is kept rather than trashed (the skip errs
+		// toward keeping).
+		const nowTracked = new Set(Object.keys(newFiles).map((rel) => pathKey(`${options.root}/${rel}`)));
+		// GH #277 / #366: after a Destination change, a file whose folder the release only spells in another letter case is
+		// one it still has: not trashed here, but offered below, by the release's own path for it.
+		const releasePathOf = releasePathFinder(entries.map(([path]) => path));
 		for (const relativePath of Object.keys(oldManifest?.files ?? {})) {
 			if (incoming.has(relativePath)) continue;
+			if (!installedHere && releasePathOf(relativePath) !== undefined) continue;
 			const vaultPath = locate(oldRoot, relativePath);
 			if (handled.has(vaultPath)) continue; // the same file under its new key
+			if (!installedHere && nowTracked.has(pathKey(vaultPath))) continue;
 			const existing = this.app.vault.getAbstractFileByPath(vaultPath);
 			if (!(existing instanceof TFile)) continue; // already gone — nothing to do
 			const currentHash = await sha256Hex(await this.app.vault.readBinary(existing));
@@ -323,6 +363,53 @@ export class CompendiumSyncService {
 			} else {
 				report.keptModified.push(shown(oldRoot, relativePath, vaultPath)); // user modified it — leave in place
 			}
+		}
+
+		// GH #277: after a Destination change, the old folder's files the release still has were never looked at:
+		// Phase 2 only handles those it dropped. Collect what is left there for the caller to offer to trash.
+		// Only a file whose copy Phase 1 created, updated or found identical in the new folder (`newFiles`) is
+		// collected: a file skipped there for a conflict keeps its only installed copy in the old folder. (Phase 1's
+		// arm for a file the user edited needs `installedHere`, so it is not reached on this path.) Never collected: a
+		// path the new manifest tracks (one Destination inside the other), an unsafe recorded path, or an old root
+		// that is the vault root or not a plain in-vault path.
+		// A Destination changed only in case is not `installedHere` (which compares with case), but on macOS and
+		// Windows it is the same folder, so it is skipped here outright, not left to `nowTracked` path by path. On
+		// Linux the two names are two folders, and the old one is not offered (it stays, as it did before GH #277).
+		if (!installedHere && oldManifest !== null && typeof oldManifest.root === "string"
+			&& pathKey(oldRoot) !== pathKey(options.root)
+			&& !isVaultRootPath(oldManifest.root) && !isUnsafeRelativePath(oldManifest.root)) {
+			const left: Record<string, string> = {};
+			let maybeEdited = 0;
+			let looked = 0;
+			// The 7.0 migration recorded each file it moved as it was on disk, with any edit the user had made. Such a file
+			// is untouched for certain only when it holds this release's own text. The `migrated:` tag marks a manifest with
+			// nothing else in it; a migration run again after a real Sync adds its files to that Sync's manifest, which
+			// keeps its release tag, so those are known by the migration's own list. (A list from another folder's
+			// migration can only make this keep more.)
+			const allMigrated = typeof oldManifest.releaseTag === "string" && oldManifest.releaseTag.startsWith("migrated:");
+			const migrated = new Set(this.movedPaths === null ? [] : await this.movedPaths());
+			for (const [relativePath, recordedHash] of Object.entries(oldManifest.files ?? {})) {
+				const newHash = newFiles[releasePathOf(relativePath) ?? relativePath];
+				if (newHash === undefined || isUnsafeRelativePath(relativePath)) continue;
+				const vaultPath = locate(oldRoot, relativePath);
+				if (nowTracked.has(pathKey(vaultPath))) continue;
+				const existing = this.app.vault.getAbstractFileByPath(vaultPath);
+				if (!(existing instanceof TFile)) continue;
+				try {
+					const currentHash = await sha256Hex(await this.app.vault.readBinary(existing));
+					const provenUntouched = currentHash === recordedHash
+						&& (!(allMigrated || migrated.has(relativePath)) || currentHash === newHash);
+					if (provenUntouched) left[relativePath] = recordedHash;
+					else maybeEdited++;
+				} catch (error) {
+					// one unreadable file must not fail a Sync that has already written the new copy: it stays where it is,
+					// is never offered for the trash, and is left out of both counts (nothing is known about its text)
+					console.error(`Draw Steel Elements: could not read "${vaultPath}" while checking the old compendium folder:`, error);
+				}
+				// A whole compendium is thousands of files: yield to the UI every BATCH_SIZE files read, as Phase 1 does.
+				if (++looked % BATCH_SIZE === 0) await new Promise((resolve) => window.setTimeout(resolve, 0));
+			}
+			if (Object.keys(left).length > 0 || maybeEdited > 0) report.leftInOldRoot = { root: oldRoot, files: left, maybeEdited };
 		}
 
 		const manifest: CompendiumManifest = {
@@ -338,6 +425,102 @@ export class CompendiumSyncService {
 		if (this.beforeManifestSave !== null) await this.beforeManifestSave();
 		await this.store.save(manifest);
 		return { report, manifest };
+	}
+
+	/**
+	 * GH #277: move the previous Destination's untouched compendium files (`SyncReport.leftInOldRoot.files`) to the
+	 * trash with `fileManager.trashFile`, as Phase 2 does for a file the release dropped (it follows Obsidian's
+	 * "Deleted files" option; each file holds exactly the bytes the plugin installed). Each file is hashed again
+	 * first, right before its own move: one changed since the Sync stays (an edit that lands between that read and the
+	 * move is the only window left). A path the CURRENT manifest tracks is never trashed: a Sync that ran while the
+	 * window was open may have taken the folder back, or moved the Destination elsewhere. Nor is a file whose new copy
+	 * is gone (the current manifest does not list it, or no file is at its path, e.g. deleted on another device while
+	 * the window was open): the old one may be the only copy left, so it stays, counted in `noCopy`. A file the trash refuses is
+	 * counted in `failed` (so is one that cannot be read) and the rest go on. Busy-locked like a Sync (the "sync" kind,
+	 * as the legacy window's trash); `null` when another operation runs. A Sync takes the same lock, so no Sync can
+	 * change the tracked paths read at the start; a running migration holds no lock yet (SC-357), so one that
+	 * saves a manifest meanwhile is not seen by this loop.
+	 */
+	public async trashOldRootFiles(
+		left: { root: string; files: Record<string, string> },
+	): Promise<{ trashed: number; changed: number; failed: number; noCopy: number } | null> {
+		if (isVaultRootPath(left.root) || isUnsafeRelativePath(left.root)) {
+			// never collected by applySync; a defence for any other caller
+			console.error(`Draw Steel Elements: refusing to trash files under "${left.root}": not a plain folder in the vault.`);
+			return { trashed: 0, changed: 0, failed: 0, noCopy: 0 };
+		}
+		const token = this.beginOperation("sync");
+		if (token === null) return null;
+		let notice: Notice | null = null;
+		try {
+			const total = Object.keys(left.files).length;
+			if (total === 0) return { trashed: 0, changed: 0, failed: 0, noCopy: 0 };
+			notice = new Notice(`Draw Steel Elements: moving old compendium files to the trash… 0/${total}`, 0);
+			const current = await this.store.load();
+			const tracked = new Set(current !== null && typeof current.root === "string"
+				? Object.keys(current.files ?? {}).map((rel) => pathKey(`${current.root}/${rel}`))
+				: []);
+			// GH #366: both copies are looked for where their folders are, whatever their letter case, as the Sync does
+			const caseIndex = buildFolderCaseIndex(this.app);
+			const locate = (under: string, relativePath: string): string =>
+				resolveFolderCase(caseIndex, normalizePath(`${under}/${relativePath}`), normalizePath(under));
+			const releasePathOf = releasePathFinder(Object.keys(current?.files ?? {}));
+			let trashed = 0;
+			let changed = 0;
+			let failed = 0;
+			let noCopy = 0;
+			let done = 0;
+			for (const [relativePath, recordedHash] of Object.entries(left.files)) {
+				// the count before this file; between batches, yield so the Notice repaints (as the Sync's own loops do)
+				if (done > 0 && done % BATCH_SIZE === 0) {
+					notice.setMessage(`Draw Steel Elements: moving old compendium files to the trash… ${done}/${total}`);
+					await new Promise((resolve) => window.setTimeout(resolve, 0));
+				}
+				done++;
+				if (isUnsafeRelativePath(relativePath)) continue;
+				const vaultPath = locate(left.root, relativePath);
+				if (tracked.has(pathKey(vaultPath))) continue;
+				const existing = this.app.vault.getAbstractFileByPath(vaultPath);
+				if (!(existing instanceof TFile)) continue;
+				const copyKey = releasePathOf(relativePath);
+				const copyPath = current !== null && typeof current.root === "string" && copyKey !== undefined
+					? locate(current.root, copyKey)
+					: null;
+				if (copyPath === null || !(this.app.vault.getAbstractFileByPath(copyPath) instanceof TFile)) {
+					noCopy++;
+					continue;
+				}
+				try {
+					if (await sha256Hex(await this.app.vault.readBinary(existing)) !== recordedHash) {
+						changed++;
+						continue;
+					}
+					// A file renamed or moved while it was read keeps its TFile, now at a path the user did not agree to
+					// trash: it is kept, and counted with the files that changed since the Sync.
+					if (existing.path !== vaultPath) {
+						changed++;
+						continue;
+					}
+					// the new copy is looked at again too: deleted during the read, the old file is its only copy
+					if (!(this.app.vault.getAbstractFileByPath(copyPath) instanceof TFile)) {
+						noCopy++;
+						continue;
+					}
+					await this.app.fileManager.trashFile(existing);
+					trashed++;
+				} catch (error) {
+					console.error(`Draw Steel Elements: could not move "${vaultPath}" to the trash:`, error);
+					failed++;
+				}
+			}
+			return { trashed, changed, failed, noCopy };
+		} finally {
+			try {
+				notice?.hide();
+			} finally {
+				this.endOperation(token); // released even if the Notice could not be made or hidden
+			}
+		}
 	}
 
 	/**
@@ -414,6 +597,15 @@ export class CompendiumSyncService {
 						`Draw Steel Elements: syncing compendium… ${done}/${total}`));
 				notice.hide();
 				this.showSummary(report);
+				if (report.leftInOldRoot !== undefined && this.afterSyncLeftOldRoot !== null) {
+					// The Sync succeeded and its manifest is saved: a failure to OFFER the cleanup is logged, never
+					// reported as a failed Sync.
+					try {
+						this.afterSyncLeftOldRoot(report, options.root);
+					} catch (error) {
+						console.error("Draw Steel Elements: offering to trash the old compendium folder failed:", error);
+					}
+				}
 				return report;
 			} catch (error) {
 				notice.hide();
@@ -628,6 +820,22 @@ export function keptNoteNames(relativePaths: string[]): string[] {
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 	return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+
+/** GH #277 / #366: finds the path among `paths` that names the same compendium file as a given one: that very path,
+ *  else one whose folders differ from it only in letter case. */
+function releasePathFinder(paths: string[]): (relativePath: string) => string | undefined {
+	const exact = new Set<string>(paths);
+	const byFolderCase = new Map<string, string>();
+	for (const path of paths) byFolderCase.set(folderCaseKey(path), path);
+	return (relativePath) => exact.has(relativePath) ? relativePath : byFolderCase.get(folderCaseKey(relativePath));
+}
+
+/** GH #277: a vault path as a key for "is this the same file": normalised, and without case (one file on macOS and
+ *  Windows). Used only to SKIP a file, so on a case-sensitive file system it can only keep more files, never trash
+ *  one more. */
+function pathKey(path: string): string {
+	return normalizePath(path).toLowerCase();
 }
 
 /**

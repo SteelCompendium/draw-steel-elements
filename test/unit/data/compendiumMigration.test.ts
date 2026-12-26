@@ -582,6 +582,26 @@ describe("the handoff to the sync engine", () => {
 		expect(vault.text("B/career/disciple.md")).toBe(MINE);
 	});
 
+	test("GH #277: a file edited before a migration that ran again after a real Sync is not offered for the trash (the manifest keeps the Sync's release tag)", async () => {
+		const { app, vault, store, service } = await setup();
+		vault.setText("A/Rules/Careers/Disciple.md", "disciple text");
+		await service.execute(await service.plan("A"), { writeReportNote: false });
+		const sync = new CompendiumSyncService(app, store);
+		sync.beforeManifestSave = () => service.forgetMovedPaths();
+		sync.movedPaths = () => service.movedPaths();
+		const release = new Map([["career/disciple.md", bytes("v4 disciple")]]);
+		await sync.applySync(release, await store.load(), { root: "A", locale: "en" }, "v4.latest");
+		// a second legacy file turns up, with the user's edits, and is migrated into the synced folder
+		vault.setText("A/Rules/Careers/Sage.md", "sage text WITH MY OWN NOTES");
+		await service.execute(await service.plan("A"), { writeReportNote: false });
+		const manifest = (await store.load())!;
+		expect(manifest.releaseTag).toBe("v4.latest");
+		expect(manifest.files["career/sage.md"]).toBe(await sha256Hex(bytes("sage text WITH MY OWN NOTES")));
+		const { report } = await sync.applySync(new Map([["career/disciple.md", bytes("v5 disciple")], ["career/sage.md", bytes("v5 sage")]]), manifest, { root: "B", locale: "en" }, "v5.latest");
+		// the disciple file is offered although the release changed it: the first Sync took it off the moved list
+		expect(report.leftInOldRoot).toEqual({ root: "A", files: { "career/disciple.md": manifest.files["career/disciple.md"] }, maybeEdited: 1 });
+	});
+
 	test("SC-706: reconcile(root, rekey) adopts nothing from a state recorded for ANOTHER folder (the manifest stays put)", async () => {
 		const { store, stateStore, service, vault } = await setup();
 		const manifest: CompendiumManifest = {
