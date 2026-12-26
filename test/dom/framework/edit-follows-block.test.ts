@@ -452,6 +452,69 @@ describe('GH #367: a save the disk fails keeps its clicks, though the card\'s se
 		expect(t.values()).toEqual([8, 5]);
 		expect(dropped()).toEqual([]);
 	});
+
+	// What was refused is recorded on the save itself: a flag of the card's host is reset and set by whichever save began or ended last.
+	test('a save refused after the next one began, and that next one failed by the disk: the card keeps its clicks', async () => {
+		const t = await setup(noteOf(counter(5), counter(5, 'Other')));
+		const [a] = await t.paint();
+		const g = gate(t);
+		g.slow = true;
+		const live = a.ctxs[0].getSectionInfo;
+		const drawn = live(a.els[0]);
+		a.ctxs[0].getSectionInfo = () => drawn;
+		t.click(a.els[0]);
+		await t.tick(); // 6, on its way
+		await g.step(); // 6 is in the note
+		g.before = true; // the next saves wait for their turn
+		t.click(a.els[0]);
+		await t.tick(); // 7
+		t.click(a.els[0]);
+		await t.tick(); // 8, behind it
+		const note = t.app.vault.getContent(PATH)!;
+		t.app.vault.setFile(PATH, note.replace('current_value: 6', 'current_value: 12'));
+		await g.step(); // 7 gets its turn: it meets the 12 and changes nothing
+		await g.step(); // and is refused, after 8 began
+		t.app.vault.setFile(PATH, note); // the outside edit is undone
+		await g.step(); // 8 gets its turn
+		await g.step(true); // and the disk fails it
+		await t.tick();
+		a.ctxs[0].getSectionInfo = live;
+
+		expect(t.shown(a.els[0])).toBe('8');
+		expect(dropped()).toHaveLength(1); // the 7
+		g.slow = false;
+		g.before = false;
+		t.click(a.els[0]);
+		await t.tick();
+		expect(t.values()).toEqual([9, 5]);
+	});
+
+	test('a card that took an edit over, off the page when that save is refused: it is drawn again from the note once it is back', async () => {
+		const t = await setup(noteOf(counter(5), counter(5)), { lp: true });
+		const [, b] = await t.paint();
+		const g = gate(t);
+		g.slow = true;
+		t.click(b.els[0]);
+		await t.tick(); // 6, on its way
+		t.click(b.els[0]);
+		await t.tick(); // 7, behind it
+		g.before = true;
+		await g.step(); // 6 is in the note; 7 waits for its turn
+		const [next] = await t.redrawLp([b], [1]);
+		next.box.remove(); // Live Preview takes the widget off the page
+		t.app.vault.setFile(PATH, noteOf(counter(5), counter(5))); // set back from outside: the 7 is refused
+		g.before = false;
+		g.slow = false;
+		await g.step();
+		await t.tick();
+		t.container.appendChild(next.box); // and back again
+		await t.draw(0); // any processor call looks at every card of the note
+		await t.settle();
+
+		expect(t.shown(next.els[0])).toBe('5');
+		expect(t.values()).toEqual([5, 5]);
+		expect(dropped()).toHaveLength(1);
+	});
 });
 
 describe('GH #367 rule 9: an edit of a block deleted outside never reaches its identical twin', () => {

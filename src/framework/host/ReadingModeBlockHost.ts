@@ -509,6 +509,8 @@ interface UndrawnWrite {
 	result: Landed | null | undefined;
 	/** Made by the view this card took the edits over from. */
 	taken: boolean;
+	/** Refused, with a Notice: the note held another body. Not so when the disk failed it. Kept per write: the host's `reported` is that of its latest one. */
+	refused?: boolean;
 }
 
 /** GH #367: the place of a block in a note, whatever the blocks hold: its number among the fenced blocks, and an outline of the note without their bodies. */
@@ -833,7 +835,8 @@ export class ReadingModeBlockHost implements BlockHost {
 			// It can have landed in another block that read the same, or was moved from outside. It is saved there, so a later edit made here must not carry it.
 			write.result = where && this.isSamePlace(where) === false ? null : where;
 			// Only a write the disk failed is carried by a later edit made here. A refused one (`lastWriteReported`) met another body: that is an outside edit.
-			if (where === null && !from.lastWriteReported) this.knownBody = position.body;
+			write.refused = where === null && from.lastWriteReported;
+			if (where === null && !write.refused) this.knownBody = position.body;
 			this.dropLostEdit();
 		});
 	}
@@ -847,7 +850,7 @@ export class ReadingModeBlockHost implements BlockHost {
 		const now = this.drawnPosition();
 		// Nor can it go on after a refused write when its own block holds another body than the one it knows, set back from outside: every later write would be
 		// refused. (After a write the disk failed it stays with its edit: another body there is only the section behind an earlier write.)
-		return now && (!this.isEditedBlock(now) || (this.reported && !this.showsKnown(now))) ? now.body : null;
+		return now && (!this.isEditedBlock(now) || (this.undrawn.refused && !this.showsKnown(now))) ? now.body : null;
 	}
 
 	/** Draw that twin. Asked when the write is refused; a card moved only after that is found by `ReusedElementRemounter.reconcile`. */
@@ -1608,6 +1611,7 @@ export class ReadingModeBlockHost implements BlockHost {
 		const writing = this.writeBlock(newSource, options).then(
 			(ok) => {
 				write.result = ok ? this.lastLanded : null;
+				write.refused = !ok && this.reported;
 				return ok;
 			},
 			(error: unknown) => {
