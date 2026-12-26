@@ -45,7 +45,7 @@ What each line shows:
 | Compendium reference | the entry's type and real name | KIT: Panther |
 | Initiative tracker | type, title, the round, and heroes against enemy groups | Initiative: Ambush at the Ford (round 2 · 2v1) |
 | Negotiation tracker | type, name, and the Interest and Patience levels | Negotiation: Trade Talks (Interest 3 · Patience 4) |
-| Montage test tracker | type, title, the round and successes against the limit | Montage: Cross the Ashfall Wastes (round 2 · 3/6) |
+| Montage test tracker | type, title, the round (or "complete") and successes against the limit | Montage: Cross the Ashfall Wastes (round 2 · 3/6) |
 | Stamina bar | type and Stamina | Stamina (15/20) |
 | Characteristics | type and the five scores, in order | Characteristics (2/3/2/3/2) |
 | Skills | type and how many are selected | Skills (12 selected) |

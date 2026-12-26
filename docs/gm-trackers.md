@@ -373,7 +373,8 @@ delete it.
 - A montage inside a callout. Clicking saves back into the callout. See
   [Blocks inside callouts and quotes](writing-blocks.md#blocks-inside-callouts-and-quotes).
 - [Collapsing](common-element-fields.md) to one line, which reads like
-  `MONTAGE: Cross the Ashfall Wastes (round 2 · 3/6)`.
+  `MONTAGE: Cross the Ashfall Wastes (round 2 · 3/6)`. A finished montage says `complete` in
+  place of the round: `MONTAGE: Cross the Ashfall Wastes (complete · 6/6)`.
 - Extra lines you add to the block (a note to yourself, say). The tracker keeps them when it
   saves.
 - Montages written by hand, with no logged actions yet. The board fills in as you play.

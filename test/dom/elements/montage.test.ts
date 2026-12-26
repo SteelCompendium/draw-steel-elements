@@ -2828,3 +2828,69 @@ describe('SC-627: Add a hero refuses a name already on the board', () => {
 		expect(pageErrors).toEqual([]);
 	});
 });
+
+// GH #372: the folded line of a finished montage says "complete", not a round number.
+describe('GH #372: the folded line of a finished montage', () => {
+	afterEach(() => {
+		jest.useRealTimers();
+		document.body.innerHTML = '';
+	});
+
+	const block = (over: Record<string, string | number> = {}) => {
+		const d: Record<string, string | number> = {
+			title: 'Cross the Gap',
+			rounds: 2,
+			success_limit: 6,
+			failure_limit: 3,
+			successes: 3,
+			failures: 1,
+			current_round: 3,
+			...over,
+		};
+		return Object.entries(d)
+			.filter(([, v]) => v !== '')
+			.map(([k, v]) => `${k}: ${v}`)
+			.join('\n');
+	};
+	const press = (root: HTMLElement, selector: string) => (root.querySelector(selector) as HTMLButtonElement).click();
+	const fold = (root: HTMLElement): string => {
+		press(root, '[data-dse-control="chrome.collapse"]');
+		expect(root.getAttribute('data-dse-collapsed')).toBe('on');
+		return root.querySelector('.dse-chrome-summary__text')?.textContent ?? '';
+	};
+
+	test.each<[string, Record<string, string | number>, string]>([
+		['out of rounds', {}, 'Montage: Cross the Gap (complete · 3/6)'],
+		['out of rounds, typed past the end', { current_round: 99 }, 'Montage: Cross the Gap (complete · 3/6)'],
+		['success limit reached mid-round', { successes: 6, current_round: 1 }, 'Montage: Cross the Gap (complete · 6/6)'],
+		['failure limit reached mid-round', { failures: 3, current_round: 1 }, 'Montage: Cross the Gap (complete · 3/6)'],
+		['the last round still in play', { current_round: 2 }, 'Montage: Cross the Gap (round 2 · 3/6)'],
+		['no title', { title: '' }, 'Montage (complete · 3/6)'],
+	])('%s', async (_name, over, line) => {
+		const { root } = await renderMontage(block(over));
+		expect(fold(root)).toBe(line);
+	});
+
+	test('a finished montage that is drawn already folded (`collapsed: true`) says complete', async () => {
+		const { root } = await renderMontage(`collapsed: true\n${block()}`);
+		expect(root.getAttribute('data-dse-collapsed')).toBe('on');
+		expect(root.querySelector('.dse-chrome-summary__text')?.textContent).toBe('Montage: Cross the Gap (complete · 3/6)');
+	});
+
+	test('the line follows the model: End round on the last round says complete, Reopen names a round again', async () => {
+		jest.useFakeTimers();
+		const { host } = await renderMontage(block({ current_round: 2 }));
+		const card = () => host.containerEl.firstElementChild as HTMLElement;
+		expect(fold(card())).toBe('Montage: Cross the Gap (round 2 · 3/6)');
+		press(card(), '[data-dse-control="chrome.expand"]');
+
+		press(card(), '.dse-mt__actionrow button[aria-label="End round 2"]');
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		expect(fold(card())).toBe('Montage: Cross the Gap (complete · 3/6)');
+		press(card(), '[data-dse-control="chrome.expand"]');
+
+		press(card(), '.dse-mt__actionrow button[aria-label="Reopen"]');
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		expect(fold(card())).toBe('Montage: Cross the Gap (round 3 · 3/6)');
+	});
+});

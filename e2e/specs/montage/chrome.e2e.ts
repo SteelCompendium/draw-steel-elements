@@ -1,9 +1,10 @@
 // SC-438 [C]: the montage's chrome panel items (a hover panel, hidden until the pointer is over the montage or focus is inside it): Add a round,
 // Add a hero, Remove a hero (SC-690) and Set limits... (open their modal), Reset progress. Each by pointer and by keyboard. Montage/fresh.md: Kira and Bram, nothing
 // logged, round 1 of 3, limits 3 / 2. Montage/mid.md: round 2 with entries, a title and limits 4 / 3.
+// Also the folded one-line form (GH #372): Montage/exhausted.md (out of rounds) says "complete", Montage/mid.md names its round.
 import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
-import { blockOf, dismiss, EMPTY, expectText, FRESH, MID, MONTAGE, modalsOpen, roundChip, TABS, verdict } from '../../driver/montage';
+import { blockOf, clickChrome, dismiss, EMPTY, EXHAUSTED, expectText, FRESH, MID, MONTAGE, modalsOpen, openMontage, roundChip, TABS, verdict } from '../../driver/montage';
 
 describe('montage: the chrome panel items', () => {
 	it('[MONT-C01] Add a round by click: one write, rounds 3 to 4, a fourth round column, the round in play unchanged', async () => {
@@ -108,5 +109,25 @@ describe('montage: the chrome panel items', () => {
 		await dse.openNote(EMPTY);
 		await expect(dse.block(MONTAGE).control('montage.chrome.add-hero')).toBeExisting();
 		await expect(dse.block(MONTAGE).control('montage.chrome.remove-hero')).not.toBeExisting();
+	});
+
+	it('[MONT-C08] the folded line of a montage that ran out of rounds says "complete"; a live one names its round', async () => {
+		// Folding is session-only (no note write) and outlives the test, so each card is expanded again.
+		const expectFolded = async (note: string, line: string, openChip: string) => {
+			const root = await openMontage(note);
+			await expectText(roundChip(root), openChip);
+			await dse.expectNoWrite(note, async () => {
+				await clickChrome(root, 'chrome.collapse');
+				try {
+					await expect(root.root).toHaveAttribute('data-dse-collapsed', 'on');
+					await expectText(root.control({ css: '.dse-chrome-summary__text' }), line);
+				} finally {
+					await dse.click(root.control('chrome.expand'));
+					await expect(root.root).not.toHaveAttribute('data-dse-collapsed', 'on');
+				}
+			});
+		};
+		await expectFolded(EXHAUSTED, 'Montage: Beat the Tide (complete \u00b7 3/5)', 'Complete');
+		await expectFolded(MID, 'Montage: Cross the Ashfall (round 2 \u00b7 1/4)', 'Round 2 / 3');
 	});
 });

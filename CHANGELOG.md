@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **A finished montage's folded line says "complete"** (#372).
+  Before: a montage that ran out of rounds folded to a round that does not exist, such as "round 3" on a 2-round montage, while the open card said Complete.
+  Now: the folded line reads "complete" in place of the round, for example "Montage: Cross the Gap (complete · 3/6)". A montage that ended by reaching its success or failure limit reads "complete" too. A montage still in play names its round as before.
+
 - [FIX] **A narrow statblock shows all of its stats and characteristics** (#356).
   Before: in a narrow pane, such as a sidebar, a split pane or a phone, a statblock was cut off at the right edge: Free Strike and Presence were partly or wholly off the card, and so were values in the "Ledger" secondary stats.
   Now: on a narrow card both rows wrap, usually three above two, and ledger or centred secondary stats go one to a line where two do not fit. A wide card looks as before. Printing is unchanged.

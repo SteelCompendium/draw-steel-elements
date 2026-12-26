@@ -28,7 +28,7 @@ registerHarnessElementDefinitions(registry);
 /**
  * [element id, fixture name, the collapsed line].
  *
- * Every element that declares a `chrome` slot AND has a harness fixture appears exactly
+ * Every element that declares a `chrome` slot AND has a harness fixture appears at least
  * once — the completeness check at the bottom of this file enforces that, so adding an
  * element without deciding on its summary fails here rather than shipping a blank line.
  */
@@ -59,6 +59,9 @@ const SUMMARIES: [id: string, fixture: string, line: string][] = [
 	['skills', 'default', 'Skills (3 selected)'],
 	['encounter', 'default', 'Encounter: Ambush at the ford (EV 0)'],
 	['montage', 'default', 'Montage: Cross the Ashfall Wastes (round 1 · 0/5)'],
+	['montage', 'mid', 'Montage: Cross the Ashfall Wastes (round 3 · 5/6)'],
+	['montage', 'done', 'Montage: Cross the Ashfall Wastes (complete · 6/6)'],
+	['montage', 'failed', 'Montage: Hold the Ferry Landing (complete · 3/6)'],
 	['project', 'default', 'Project: Craft Teleportation Platform (340/1500)'],
 	['party', 'default', 'Party (2 heroes)'],
 	['initiative', 'default', 'Initiative: The Ford of Bruinen (round 1 · 2v1)'], // SC-377: the example now carries a name
