@@ -1,18 +1,18 @@
 // visual-harness/lifecycle-parts.mjs — GitHub #323.
 //
-// The seven parts the 68 lifecycle scenarios are run in (one CI job each, or `--part=N/7` locally), the
+// The seven parts the 69 lifecycle scenarios are run in (one CI job each, or `--part=N/7` locally), the
 // drift guard over them, and the command-line parser of obsidian-lifecycle.mjs. Pure: importing this
 // file launches nothing and touches nothing (obsidian-lifecycle.mjs itself runs main() at import, which
 // is why jest could not import it; test/unit/build/lifecycleParts.test.ts runs this module in a node
 // subprocess because the jest config has no ESM support).
 //
 // The parts are sized by measured seconds (183 / 324 / 403 / 294 / 391 / 292 / 203 on one machine), not by
-// topic; part 4 is not contiguous (G-S56 is last in SCENARIOS). `checkParts` makes a scenario that is in
+// topic; parts 1 and 4 are not contiguous (G-S370, G-S378 and G-S56 are late in SCENARIOS). `checkParts` makes a scenario that is in
 // no part a failure: obsidian-lifecycle.mjs calls it on EVERY run, and `--check-parts` (a step of the
 // `test` job) calls it without needing Obsidian. After adding a scenario, add its id to a part here.
 
 export const LIFECYCLE_PARTS = [
-	['G-S7a', 'G-S7b', 'G-S6a', 'G-S6b', 'G-S6u', 'G-S28', 'G-S5n', 'G-S1', 'G-S2', 'G-S3', 'G-S4', 'G-S5', 'G-S6c', 'G-S6d', 'G-S6e', 'G-S6f', 'G-S6g', 'G-S6h', 'G-S6i', 'G-S8', 'G-S9a', 'G-S370'],
+	['G-S7a', 'G-S7b', 'G-S6a', 'G-S6b', 'G-S6u', 'G-S28', 'G-S5n', 'G-S1', 'G-S2', 'G-S3', 'G-S4', 'G-S5', 'G-S6c', 'G-S6d', 'G-S6e', 'G-S6f', 'G-S6g', 'G-S6h', 'G-S6i', 'G-S8', 'G-S9a', 'G-S370', 'G-S378'],
 	['G-S9b', 'G-S9d', 'G-S9e', 'G-S9f', 'G-S9c', 'G-S10', 'G-S11', 'G-S12', 'G-S13', 'G-S15', 'G-S14', 'G-S18', 'G-S32', 'G-S36', 'G-S33', 'G-S40'],
 	['G-S45', 'G-S44', 'G-S42', 'G-S50', 'G-S53', 'G-S54', 'G-S52', 'G-S63', 'G-S64'],
 	['G-S57', 'G-S62', 'G-S61', 'G-S56'],

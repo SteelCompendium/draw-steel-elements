@@ -268,6 +268,11 @@
 // (G-S342's held write), (4) identical plain project blocks, the upper one saved in another pane, (5) Live Preview, typed while the card's own save is on its way. 1-4 in Reading view and Live Preview. Without draftBoxes.ts 1-5 are red.
 // (6), (7) guard the other side (green without it): away and back, deleted and put back, and an identical card added elsewhere before the typed one is deleted all give fresh boxes.
 //
+// GitHub #378 appends G-S378 (69 scenarios in all; it sits after G-S370 and before G-S56, which stays last, and runs in the first `--only` part, the shortest): two identical counters in two identical callouts of an
+// embedded or hover-previewed note. Once both read the same, Obsidian hands the lower card's element to the upper block, and a click on it was written into the lower block. (a)-(c): the issue's
+// order (lower, upper, upper, lower) in a Reading view embed, a Live Preview embed and a hover preview; (d) the block edit form of the handed card. Each cell proves the element moved and reads the
+// note after each step.
+//
 // SC-480 appends G-S73 (53 scenarios before G-S77; it sits after G-S49 and before G-S56, which stays last, and runs in the fifth `--only` part with G-S59 and G-S49): a card write whose pin
 // cannot be placed because its block was DELETED from outside is never written into an identical twin. Click + on one of two identical counters (Reading view and Live Preview),
 // delete that block from outside at once, then leave the note (the unload flush) or wait out the 400 ms debounce: nothing is written, the note stays as the outside edit left it, and
@@ -276,7 +281,7 @@
 // SC-480 r6: swap-solo (a twin-free block swapped with a different block by the outside edit): the click lands in it, no Notice.
 // Controls: the same deletion with no twin (one Notice, as before), and the race (the outside edit only MOVES the clicked block, the twin above or below it): the + lands in the clicked block.
 //
-// Usage: npm run obsidian-lifecycle   (builds the plugin first; all 68 scenarios, about 35 min)
+// Usage: npm run obsidian-lifecycle   (builds the plugin first; all 69 scenarios, about 35 min)
 //        npm run obsidian-lifecycle -- --part=3/7        (one of the seven parts in visual-harness/lifecycle-parts.mjs; CI runs one per job)
 //        npm run obsidian-lifecycle -- --only=G-S7a,G-S6a   (named scenarios; every argument needs its `=`, a bare `--only` is a usage error)
 //        npm run obsidian-lifecycle -- --check-parts     (prints the part table and checks it against SCENARIOS; launches nothing)
@@ -3307,6 +3312,91 @@ function gs370Kit(t) {
 		}
 	};
 	return { mouse, down, up, cards, find, button, point, click, type, fill, boxes, count, still, tag, redrawn, idle, show, open };
+}
+
+// ---- G-S378 (GitHub #378) fixtures and cell ----
+const GS378_CALLOUT = () => QUOTED(['[!note] Camp'], 5, 'Twin');
+const GS378_NOTES = {
+	whole: (id) => `# gs378 ${id}\n\nTOP\n\n${GS378_CALLOUT()}\n\nM1\n\n${GS378_CALLOUT()}\n\nM2\n`,
+};
+// id -> the note's layout, how it is shown, the mode, the steps (a step is a real + on card 0, the upper, or 1; 'form' is the pencil of card 0, its value set to 46, Save) and the note's values after each
+const GS378_ISSUE = { steps: [1, 0, 0, 1], want: [[5, 6], [6, 6], [7, 6], [7, 7]] };
+const GS378_CELLS = [
+	{ id: 'a', note: 'whole', show: 'embed', mode: 'rv', ...GS378_ISSUE },
+	{ id: 'b', note: 'whole', show: 'embed', mode: 'lp', ...GS378_ISSUE },
+	{ id: 'c', note: 'whole', show: 'hover', mode: 'rv', ...GS378_ISSUE },
+	{ id: 'd', note: 'whole', show: 'embed', mode: 'rv', steps: [1, 0, 'form'], want: [[5, 6], [6, 6], [46, 6]] },
+];
+for (const c of GS378_CELLS) {
+	const src = `gs378-${c.id}-src`;
+	const link = c.part ? `${src}#${c.part}` : src;
+	FIXTURES[`Lifecycle/${src}.md`] = GS378_NOTES[c.note](c.id);
+	FIXTURES[`Lifecycle/gs378-${c.id}-host.md`] = c.show === 'embed' ? `# gs378 ${c.id} host\n\n![[${link}]]\n\nafter\n` : `# gs378 ${c.id} host\n\nsee [[${link}]] here\n\nfiller\n`;
+}
+/** The note without what is inside its blocks: every byte of it must stay. */
+const gs378Around = (note) => note.replace(/```ds-counter[\s\S]*?```/g, '@@BLOCK@@');
+
+/**
+ * Play one cell. After each step: the note's values, what the two cards show and the Notices. `moved`: after the second step the upper card is drawn in the element
+ * the lower card was drawn in after the first, i.e. Obsidian handed it to the twin (without that the cell tests nothing).
+ */
+async function gs378Cell(t, { id, show, mode, steps }, judge) {
+	const K = gs83Kit(t);
+	const J = JSON.stringify;
+	const SRC = `Lifecycle/gs378-${id}-src.md`;
+	const HOST = `Lifecycle/gs378-${id}-host.md`;
+	const scope = show === 'hover' ? `document.querySelector('.popover.hover-popover')` : `app.workspace.getMostRecentLeaf().view.containerEl.querySelector(${J(mode === 'lp' ? '.markdown-source-view' : '.markdown-reading-view')})`;
+	const CARDS = `Array.from((${scope})?.querySelectorAll('.markdown-embed [data-dse-element="counter"]') ?? []).filter((r) => r.isConnected && r.getClientRects().length > 0)`;
+	const prefs = `app.plugins.plugins['draw-steel-elements'].frameworkV2.services.prefs`;
+	const rec = { steps: [] };
+	try {
+		if (steps.includes('form')) await t.ev(`${prefs}.set('authoringControls', true)`); // the Edit pencil
+		await t.reset(SRC);
+		await t.reset(HOST);
+		if (show === 'hover') {
+			const link = await K.openHost(HOST, mode);
+			rec.hover = await K.hover(link, SRC);
+			await t.sleep(400);
+			await K.moveTo(`(${CARDS})[0]`);
+		} else {
+			await t.ev(`(async () => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); const leaf = app.workspace.getLeavesOfType('markdown')[0] ?? app.workspace.getMostRecentLeaf(); await leaf.setViewState({ type: 'markdown', state: { file: 'Lifecycle/other.md', mode: 'preview' }, active: true }); await leaf.setViewState({ type: 'markdown', state: { file: ${J(HOST)}, mode: ${J(mode === 'lp' ? 'source' : 'preview')}, source: false }, active: true }); if (${J(mode)} === 'lp') leaf.view.editor.setCursor({ line: 0, ch: 0 }); return true; })()`);
+		}
+		await t.waitFor(`(${CARDS}).length === 2`, `${id}: both cards are drawn`, 15000);
+		await t.sleep(900);
+		rec.around = gs378Around(t.read(SRC));
+		const mk = await t.mark();
+		for (let i = 0; i < steps.length; i++) {
+			const before = t.read(SRC);
+			if (steps[i] === 'form') {
+				await K.clickRevealed(`(${CARDS})[0].querySelector('.dse-chrome button[data-dse-chrome-item="edit"], button[aria-label^="Edit "]')`, `${id} pencil`);
+				await t.waitFor(`!!${K.RAW}`, `${id}: the form is open`, 5000);
+				await t.ev(`(() => { const box = ${K.RAW}; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, box.value.replace(/current_value: \\d+/, 'current_value: 46')); box.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+				await K.click(K.SAVE);
+			} else {
+				await K.click(`(${CARDS})[${steps[i]}].querySelector('button[aria-label^="Increase"]')`);
+			}
+			const t0 = Date.now();
+			while (Date.now() - t0 < 3000 && t.read(SRC) === before) await t.sleep(50);
+			await t.sleep(1500);
+			rec.steps.push({
+				values: t.counterValues(SRC),
+				shown: await t.ev(`(${CARDS}).map((r) => Number(r.querySelector('input.dse-counter__value')?.value))`),
+				notices: (await t.noticesSince(mk)).filter((x) => /Draw Steel Elements/.test(x)),
+			});
+			if (i === 0) await t.ev(`(() => { window.__gs378el = (${CARDS})[1]?.parentElement ?? null; return true; })()`);
+			if (i === 1) rec.moved = await t.ev(`!!window.__gs378el && (${CARDS})[0]?.parentElement === window.__gs378el`);
+		}
+		rec.outsideBlocks = gs378Around(t.read(SRC));
+	} catch (e) {
+		rec.error = e.message;
+	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
+		await K.cleanup();
+		await t.ev(`(() => { delete window.__gs378el; app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
+		if (steps.includes('form')) await t.ev(`${prefs}.set('authoringControls', false)`);
+		rethrow();
+	}
+	return rec;
 }
 
 const SCENARIOS = [
@@ -10358,6 +10448,51 @@ const SCENARIOS = [
 			} finally {
 				await t.ev(`(() => { document.getElementById('lc-gs370-notice')?.remove(); app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
 				for (const rel of [GS370_CALLOUT, GS370_PARTY, GS370_TWINS]) await t.reset(rel);
+				await t.open('Lifecycle/other.md');
+			}
+			t.expect(problems.length === 0, `${problems.join(' | ')} -- passed: ${outcomes.join('; ')}`);
+			t.expect((await t.errorsSince(m)).length === 0, `page errors ${J(await t.errorsSince(m))}`);
+			return outcomes.join('; ');
+		},
+	},
+	{
+		// G-S378 (GitHub #378): two identical callouts, each with an identical counter, in a note another note embeds or a hover previews. A + on the lower counter and
+		// one on the upper bring both to the same number, and Obsidian hands the lower card's element to the upper block, with the card in it: further clicks must
+		// still change the counter they are made on. (a) the issue's order in a Reading view embed, (b) in Live Preview, (c) in a hover preview, (d) the block edit
+		// form of the card that was handed up. Each cell: the shape was reached (the element moved), after EACH step the note's values and each card showing
+		// them, no Notice, and nothing outside the blocks changed. Before the fix the click after the hand-off is written into the lower block. One note per cell.
+		// Before G-S56, which runs last.
+		id: 'G-S378',
+		async run(t) {
+			const m = await t.mark();
+			const J = JSON.stringify;
+			const problems = t.problems();
+			const outcomes = [];
+			await t.ev(`(() => { if (!document.getElementById('lc-gs378-notice')) { const st = document.createElement('style'); st.id = 'lc-gs378-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
+			try {
+				for (const cell of GS378_CELLS) {
+					const label = `(${cell.id}) ${cell.show}${cell.part ? ' of a heading' : ''} ${cell.mode} ${cell.steps.join(',')}`;
+					const bad = t.cellProblems();
+					const r = await gs378Cell(t, cell, (r) => {
+						if (r.error) bad.push(`error: ${r.error}`);
+						if (r.moved !== true) bad.push('the lower card was not handed to the upper block (the shape was not reached)');
+						r.steps.forEach((s, i) => {
+							const step = `after step ${i + 1} (${cell.steps[i]})`;
+							if (J(s.values) !== J(cell.want[i])) bad.push(`${step} note values ${J(s.values)}, want ${J(cell.want[i])}`);
+							if (J(s.shown) !== J(s.values)) bad.push(`${step} the cards show ${J(s.shown)}, the note ${J(s.values)}`);
+							if (s.notices.length) bad.push(`${step} unexpected Notice ${J(s.notices)}`);
+						});
+						if (!r.error && r.outsideBlocks !== r.around) bad.push(`the note changed outside its blocks: ${J(r.outsideBlocks)}`);
+					});
+					if (bad.length) problems.push(`${label}: ${bad.join('; ')}`);
+					else outcomes.push(`${label}: card handed up, values ${J(r.steps.map((s) => s.values))}, cards show the same, no Notice`);
+				}
+			} finally {
+				await t.ev(`document.getElementById('lc-gs378-notice')?.remove()`);
+				for (const { id } of GS378_CELLS) {
+					await t.reset(`Lifecycle/gs378-${id}-src.md`);
+					await t.reset(`Lifecycle/gs378-${id}-host.md`);
+				}
 				await t.open('Lifecycle/other.md');
 			}
 			t.expect(problems.length === 0, `${problems.join(' | ')} -- passed: ${outcomes.join('; ')}`);
