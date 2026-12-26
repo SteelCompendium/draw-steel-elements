@@ -378,7 +378,7 @@ export class HeroSheetView extends ElementView<HeroModel> {
 	 * Legacy too — so it is also the only part of the redesign that moves a frozen shot.
 	 *
 	 * #181: with no usable max (`usableMax`) the bar is read-only, whatever the host: the window's
-	 * clamp, heals and preview all need a max. A line under the bar says why.
+	 * clamp, heals and preview all need a max. A line under the bar and its Recoveries strip says why.
 	 */
 	private renderStaminaRegion(container: HTMLElement, model: HeroModel): void {
 		const region = this.region(container, 'stamina', 'Stamina');
@@ -391,10 +391,11 @@ export class HeroSheetView extends ElementView<HeroModel> {
 			onClick: canEdit ? () => this.openStaminaModal() : undefined,
 			readOnlyTooltip: this.readOnly ? READ_ONLY_TOOLTIP : NO_MAX_REASON,
 		});
-		if (noMax) region.createDiv({ cls: 'dse-hero__stamina-reason', text: NO_MAX_REASON });
 
 		const recMax = this.stats.recoveriesMax.value;
 		if (recMax !== null) this.renderRecoveries(region, model, recMax);
+		// After the strip: the strip closes the bar's plate, so nothing may sit between them.
+		if (noMax) region.createDiv({ cls: 'dse-hero__stamina-reason', text: NO_MAX_REASON });
 	}
 
 	/** The sheet's write path for Stamina, now that the stepper row is gone: the same

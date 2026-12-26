@@ -94,9 +94,18 @@ describe('[E06] ds-hero with no usable max Stamina: the bar is read-only and say
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 		expect(host.replaceSource).not.toHaveBeenCalled();
 		expect(reasonLine(staminaRegion)?.textContent).toBe(NO_MAX_REASON);
-		expect(bar.nextElementSibling).toBe(reasonLine(staminaRegion));
+		expect(staminaRegion.lastElementChild).toBe(reasonLine(staminaRegion));
 		expect(bar.getAttribute('aria-label')).toBe(NO_MAX_REASON);
 		expect(barNumbers(staminaRegion)).toBe(numbers);
+	});
+
+	test('[E06] the reason comes after the Recoveries strip, so nothing sits between the bar and its strip', async () => {
+		const withStrip = await mountHero(withMax(heroSource(FURY, 31), 0));
+		const strip = heroBar(withStrip.staminaRegion).nextElementSibling!;
+		expect(strip.classList.contains('dse-stamina-rec')).toBe(true);
+		expect(strip.nextElementSibling).toBe(reasonLine(withStrip.staminaRegion));
+		const noStrip = await mountHero(heroSource(NO_SUCH_CLASS, 31));
+		expect(heroBar(noStrip.staminaRegion).nextElementSibling).toBe(reasonLine(noStrip.staminaRegion));
 	});
 
 	test.each([
