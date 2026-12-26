@@ -258,7 +258,8 @@
 // GitHub #367 appends G-S367 (67 scenarios in all; it sits after G-S342 and before G-S56, which stays last, and runs in the seventh `--only` part): the first + write of a note is held (its `fsPromises.writeFile`
 // promise), a second counter is clicked three times, the write is let go, and once Obsidian has drawn the cards again that counter is clicked twice more while its own write is held. Every click is in the note.
 // Gates only, no timing: a cell fails if the write was not held or no redraw came between the clicks. Two identical counters, three, and two different counters in one callout, in Reading view and Live
-// Preview, and one counter alone in Live Preview. Before the fix the redrawn card starts from the note without the unsaved clicks, and they are lost.
+// Preview, and one counter alone in Live Preview. Before the fix the redrawn card starts from the note without the unsaved clicks, and they are lost. Two more cells keep a third save waiting behind
+// two slow ones: clicks on the first of two identical counters stay in it while the second one's save of the same number runs (Reading view), and a card replaced twice keeps every click (Live Preview).
 //
 // SC-480 appends G-S73 (53 scenarios before G-S77; it sits after G-S49 and before G-S56, which stays last, and runs in the fifth `--only` part with G-S59 and G-S49): a card write whose pin
 // cannot be placed because its block was DELETED from outside is never written into an identical twin. Click + on one of two identical counters (Reading view and Live Preview),
@@ -3057,19 +3058,80 @@ const GS367_LAYOUTS = {
 };
 const GS367_CELLS = [['two', 'rv'], ['two', 'lp'], ['three', 'rv'], ['three', 'lp'], ['callout', 'rv'], ['callout', 'lp'], ['one', 'lp']];
 for (const [id, mode] of GS367_CELLS) FIXTURES[`Lifecycle/gs367-${id}-${mode}.md`] = GS367_LAYOUTS[id].note;
+// Two more, on two identical counters A and B with saves so slow that a third one waits behind them (`gs367Slow`): `twin` (Reading view) and `again` (Live Preview).
+const GS367_SLOW = { twin: { mode: 'rv', want: [11, 8] }, again: { mode: 'lp', want: [6, 10] } };
+for (const id of Object.keys(GS367_SLOW)) FIXTURES[`Lifecycle/gs367-${id}-${GS367_SLOW[id].mode}.md`] = GS367_LAYOUTS.two.note;
 
 /** Page side: from now on every write of the note is done, but its `writeFile` promise settles only when released. */
 const gs367Hold = (rel) => `(() => { const fsp = app.vault.adapter.fsPromises; const orig = fsp.writeFile; const g = (window.__gs367w = { held: [], open: false, restore: () => { fsp.writeFile = orig; } }); fsp.writeFile = function (...a) { const p = orig.apply(this, a); if (g.open || !String(a[0]).endsWith(${JSON.stringify(rel.split('/').pop())})) return p; return p.then((v) => new Promise((r) => g.held.push(() => r(v)))); }; return true; })()`;
+/**
+ * Page side: what `Vault.read` / `cachedRead` return for the note waits until `letReads()`. The read itself is done and out of the way of the next write, so Obsidian draws a text it read before
+ * a write that is running by then.
+ */
+const gs367HoldReads = (rel) => `(() => { const g = window.__gs367w; const held = []; let on = true; for (const n of ['read', 'cachedRead']) { const orig = app.vault[n]; app.vault[n] = function (f, ...x) { const p = orig.call(this, f, ...x); return on && f.name === ${JSON.stringify(rel.split('/').pop())} ? p.then((v) => new Promise((r) => (on ? held.push(() => r(v)) : r(v)))) : p; }; } g.letReads = () => { on = false; delete app.vault.read; delete app.vault.cachedRead; held.splice(0).forEach((f) => f()); }; return true; })()`;
 const GS367_OPEN_ALL = `(() => { const g = window.__gs367w; g.open = true; g.held.splice(0).forEach((f) => f()); return true; })()`;
-const GS367_CLEAN = `(() => { const g = window.__gs367w; if (g) { g.open = true; g.held.splice(0).forEach((f) => f()); g.restore(); } delete window.__gs367w; delete window.__gs367at; return true; })()`;
+const GS367_CLEAN = `(() => { const g = window.__gs367w; if (g) { g.letReads?.(); g.open = true; g.held.splice(0).forEach((f) => f()); g.restore(); } delete window.__gs367w; delete window.__gs367at; return true; })()`;
 
 /**
  * + once on card 0 (its write is held), + three times on card `b`, let the write go, wait until Obsidian has drawn card 0 again, + twice more on card `b`
- * while its own write is held, then let everything go. `judge` gets what was seen, with `error` when the write was not held or no redraw came between the clicks.
+ * while its own write is held. Returns what the cards show right after the redraw.
  */
+async function gs367Play({ click, held, letGo, watch, redrawn, shown }, b) {
+	await click(0);
+	await held('the first write');
+	for (let i = 0; i < 3; i++) await click(b);
+	await watch(0);
+	await letGo();
+	await redrawn(0);
+	const after = await shown();
+	await held(`after the redraw, the write of card ${b}'s three clicks`);
+	for (let i = 0; i < 2; i++) await click(b);
+	return after;
+}
+
+/**
+ * The slow cells. A and B are clicked in one debounce, so B is written first and A right behind it, held. Obsidian's read of the note waits behind A. B is clicked again and that write
+ * (`queued`) waits behind the read: the redraw that follows A's write is drawn while B's second write runs, held, from a note without it.
+ * - `twin`: A then reads the number B's running write holds. B's card must not be put on A: three clicks on A stay in A.
+ * - `again`: B's card is thrown away with a click that is in no write yet, and its successor is clicked and thrown away in turn, by B's second write: the third card shows every click.
+ */
+async function gs367Slow({ click, held, letGo, watch, redrawn, shown, queued, holdReads, letReads }, id) {
+	const [onA, onB] = id === 'twin' ? [3, 2] : [1, 1];
+	for (let i = 0; i < onA; i++) await click(0);
+	for (let i = 0; i < onB; i++) await click(1);
+	await held("B's first write");
+	if (id === 'twin') await holdReads(); // the read B's first write asks for, too: it waits behind A's write
+	await letGo();
+	await held("A's write");
+	await click(1);
+	await queued(1, 5 + onB + 1);
+	if (id === 'again') await click(1);
+	await watch(id === 'twin' ? 0 : 1);
+	if (id === 'twin') {
+		await letGo();
+		await held("B's second write");
+		await letReads(); // drawn now: a note without the write that is running
+		await redrawn(0);
+		for (let i = 0; i < 3; i++) await click(0);
+		return shown();
+	}
+	await letGo();
+	await redrawn(1);
+	await held("B's second write");
+	await click(1);
+	await watch(1);
+	await letGo();
+	await redrawn(1);
+	const after = await shown();
+	await click(1);
+	return after;
+}
+
+/** Open the cell's note, play it with every write held, let everything go. `judge` gets what was seen, with `error` when a write was not held or no redraw came where one was due. */
 async function gs367Cell(t, { id, mode }, judge) {
 	const J = JSON.stringify;
-	const { start, b } = GS367_LAYOUTS[id];
+	const slow = id in GS367_SLOW;
+	const { start, b } = GS367_LAYOUTS[slow ? 'two' : id];
 	const rel = `Lifecycle/gs367-${id}-${mode}.md`;
 	const SCOPE = `app.workspace.getMostRecentLeaf().view.containerEl.querySelector(${J(mode === 'lp' ? '.markdown-source-view' : '.markdown-reading-view')})`;
 	const CARDS = `Array.from((${SCOPE}).querySelectorAll('[data-dse-element="counter"]')).filter((r) => r.isConnected && r.getClientRects().length > 0)`;
@@ -3082,7 +3144,22 @@ async function gs367Cell(t, { id, mode }, judge) {
 		await mouse('mousePressed', p, { button: 'left', buttons: 1, clickCount: 1 });
 		await mouse('mouseReleased', p, { button: 'left', buttons: 0, clickCount: 1 });
 	};
-	const held = (what) => t.waitFor('window.__gs367w.held.length === 1', `${what} is held`, 5000);
+	const at = (k) => `(${CARDS})[${k}]?.parentElement`;
+	const on = {
+		click,
+		shown,
+		held: (what) => t.waitFor('window.__gs367w.held.length === 1', `${what} is held`, 5000),
+		letGo: () => t.ev('(() => { window.__gs367w.held.shift()(); return true; })()'),
+		/** Card `k` has handed over its save of `value` (it holds that claim ticket), behind the write that is held. */
+		queued: (k, value) => t.waitFor(`(() => { const root = (${CARDS})[${k}]; const e = ${t.reg}.liveEntries().find((x) => x.root === root); return !!e && e.tickets.some((x) => x.body.includes('current_value: ${value}')); })()`, `card ${k}'s save of ${value} is waiting`, 5000),
+		holdReads: () => t.ev(gs367HoldReads(rel)),
+		letReads: () => t.ev('(() => { window.__gs367w.letReads(); return true; })()'),
+		watch: (k) => t.ev(`(() => { window.__gs367at = ${at(k)}; return !!window.__gs367at; })()`),
+		redrawn: async (k) => {
+			await t.waitFor(`(${CARDS}).length === ${start.length} && ${at(k)} !== window.__gs367at`, `card ${k} drawn again`, 5000);
+			await t.ev('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))');
+		},
+	};
 	const rec = {};
 	await mouse('mouseMoved', { x: 5, y: 5 });
 	await t.reset(rel);
@@ -3092,15 +3169,7 @@ async function gs367Cell(t, { id, mode }, judge) {
 		await t.sleep(900);
 		const mk = await t.mark();
 		await t.ev(gs367Hold(rel));
-		await click(0);
-		await held('the first write');
-		for (let i = 0; i < 3; i++) await click(b);
-		await t.ev(`(() => { window.__gs367at = (${CARDS})[0].parentElement; window.__gs367w.held.shift()(); return true; })()`);
-		await t.waitFor(`(${CARDS}).length === ${start.length} && (${CARDS})[0].parentElement !== window.__gs367at`, 'card 0 drawn again after its write', 5000);
-		await t.ev('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))');
-		rec.redrawn = await shown();
-		await held(`after the redraw, the write of card ${b}'s three clicks`);
-		for (let i = 0; i < 2; i++) await click(b);
+		rec.redrawn = slow ? await gs367Slow(on, id) : await gs367Play(on, b);
 		await t.ev(GS367_OPEN_ALL);
 		await t.sleep(900); // the 400 ms save debounce of the last clicks
 		await t.waitFor(`${t.reg}.pendingWrites().length === 0`, 'write idle', 5000);
@@ -9992,13 +10061,14 @@ const SCENARIOS = [
 			const J = JSON.stringify;
 			const problems = t.problems();
 			const outcomes = [];
+			const cells = [...GS367_CELLS, ...Object.keys(GS367_SLOW).map((id) => [id, GS367_SLOW[id].mode])];
 			await t.ev(`(() => { if (!document.getElementById('lc-gs367-notice')) { const st = document.createElement('style'); st.id = 'lc-gs367-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
 			try {
-				for (const [id, mode] of GS367_CELLS) {
-					const { start, b } = GS367_LAYOUTS[id];
+				for (const [id, mode] of cells) {
+					const { start, b } = GS367_LAYOUTS[id in GS367_SLOW ? 'two' : id];
 					// card 0 gets one +; card `b` three before the redraw and two after it (all six on the card that is alone)
-					const want = start.map((v, i) => v + (i === 0 ? 1 : 0) + (i === b ? 5 : 0));
-					const onRedraw = start[b] + 3 + (b === 0 ? 1 : 0);
+					const want = GS367_SLOW[id]?.want ?? start.map((v, i) => v + (i === 0 ? 1 : 0) + (i === b ? 5 : 0));
+					const onRedraw = id === 'twin' ? 8 : id === 'again' ? 9 : start[b] + 3 + (b === 0 ? 1 : 0);
 					const bad = t.cellProblems();
 					const r = await gs367Cell(t, { id, mode }, (r) => {
 						if (r.error) bad.push(`error: ${r.error}`);
@@ -10014,7 +10084,7 @@ const SCENARIOS = [
 				}
 			} finally {
 				await t.ev(`document.getElementById('lc-gs367-notice')?.remove()`);
-				for (const [id, mode] of GS367_CELLS) await t.reset(`Lifecycle/gs367-${id}-${mode}.md`);
+				for (const [id, mode] of cells) await t.reset(`Lifecycle/gs367-${id}-${mode}.md`);
 				await t.open('Lifecycle/other.md');
 			}
 			t.expect(problems.length === 0, `${problems.join(' | ')} -- passed: ${outcomes.join('; ')}`);
