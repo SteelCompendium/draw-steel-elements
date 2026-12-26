@@ -1,12 +1,12 @@
 // SC-438 [W]: hand-written values that are not what the product expects, and a state the band words badly. SC-628 is fixed: W01 and W02 are plain tests
 // and W04..W10 pin its rulings (a number or boolean title or description is shown as text and written back as typed; a quoted number is read as a number and a write that
 // changes it writes a plain number; a map or list as the title or description, and a block that is not a map of keys, is a plain error card that writes nothing). SC-629 (the verdict word and the rule line
-// below it must agree, in whatever words) is still a marker.
+// below it must agree, in whatever words) is still a marker. W13 (GH #377): a limit typed `.inf` draws the card as "no limit set" and stays `.inf` in the note.
 // Montage/wrong-title.md (`title: 2024`), wrong-title-bool.md (`title: true`), wrong-title-map.md (a map as the title), quoted-rounds.md (`rounds: "3"`),
-// quoted-current-round.md (`current_round: "1"`), quoted-successes.md (`successes: "2"`), wrong-entries.md (logged actions, GH #244), wrong-description.md (`description: 5`), wrong-block.md (the block is the text `hello`), no-action.md, past-end.md (`current_round: 99`, GH #246).
+// quoted-current-round.md (`current_round: "1"`), quoted-successes.md (`successes: "2"`), wrong-entries.md (logged actions, GH #244), wrong-description.md (`description: 5`), wrong-block.md (the block is the text `hello`), no-action.md, past-end.md (`current_round: 99`, GH #246), inf-limit.md (`success_limit: .inf`, GH #377).
 import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
-import { blockOf, expectText, MONTAGE, roundChip } from '../../driver/montage';
+import { blockOf, expectText, MONTAGE, roundChip, trackTail } from '../../driver/montage';
 
 describe('montage: values the Director typed by hand', () => {
 	it('[MONT-W01] a title that is a YAML number (`title: 2024`) renders the montage, not an error card', async () => {
@@ -144,6 +144,21 @@ describe('montage: values the Director typed by hand', () => {
 		await expectText(roundChip(dse.block(MONTAGE)), 'Round 3 / 3');
 		await expect(dse.block(MONTAGE).control('montage.bar.reopen')).not.toBeExisting();
 		await expect(dse.block(MONTAGE).control('montage.cell.socket', { nth: 0 })).toBeExisting();
+	});
+
+	it('[MONT-W13] `success_limit: .inf` draws the card with "no limit set", and a quick success writes the tally and leaves `.inf` in the note, after the redraw too (GH #377)', async () => {
+		const note = 'Montage/inf-limit.md';
+		await dse.openNote(note);
+		const root = dse.block(MONTAGE);
+		const successTrack = { css: '.dse-mt__prog[data-kind="success"] .dse-mt__track-empty' };
+		await expectText(root.control(successTrack), 'no limit set');
+		await expectText(trackTail(root, 'success'), 'no success limit set');
+		await dse.waitForWrite(note, () => dse.click(root.control('montage.quick.success', { nth: 0 })));
+		expect((await blockOf(note)).successes).toBe(1);
+		expect(await dse.noteText(note)).toMatch(/^success_limit: \.inf$/m);
+		await dse.page(`(app.workspace.getMostRecentLeaf().view.previewMode.rerender(true), true)`);
+		await expectText(dse.block(MONTAGE).control(successTrack), 'no limit set');
+		await expectText(roundChip(dse.block(MONTAGE)), 'Round 1 / 2');
 	});
 
 	it('[MONT-W03] a montage whose rounds ran out with nothing logged reads "Final result" / "Total Failure", and the rule line says the same', async () => {

@@ -528,11 +528,21 @@ describe('SC-436 census: the ConditionsModal', () => {
 
 describe('SC-438 census: the montage tracker and its four modals, scoped by container', () => {
 	// The hand-written fixture holds an unrecognised result on purpose: the model warns about it, which is not what is under test.
+	// GH #377: the inf-limit note drew track slots without end. The cap stops the drawing, so a regression is a red test, not a hang.
+	let slotsDrawn = 0;
 	beforeEach(() => {
 		jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+		const createSpan = HTMLElement.prototype.createSpan;
+		slotsDrawn = 0;
+		jest.spyOn(HTMLElement.prototype, 'createSpan').mockImplementation(function (this: HTMLElement, ...args: Parameters<typeof createSpan>) {
+			const info = args[0];
+			if (typeof info === 'object' && info.cls === 'dse-mt__track-slot' && ++slotsDrawn > 2000) throw new Error('more than 2000 track slots');
+			return createSpan.apply(this, args);
+		});
 	});
 	afterEach(() => {
 		jest.restoreAllMocks();
+		expect(slotsDrawn).toBeLessThanOrEqual(2000);
 	});
 
 	/** Mount `source` through the real pipeline; `canPersist` false is the read-only (canvas) host. */

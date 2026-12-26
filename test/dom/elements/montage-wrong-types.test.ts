@@ -456,3 +456,70 @@ describe('round values out of range (GH #246)', () => {
 		expect(chip(live())).toBe('Round 1 / 1');
 	});
 });
+
+describe('a limit that is not finite (GH #377)', () => {
+	// An infinite limit used to draw slots without end. This stops the drawing, so a regression is a red test and never a hang.
+	const SLOT_CAP = 2000;
+	beforeEach(() => {
+		const createSpan = HTMLElement.prototype.createSpan;
+		let drawn = 0;
+		jest.spyOn(HTMLElement.prototype, 'createSpan').mockImplementation(function (this: HTMLElement, ...args: Parameters<typeof createSpan>) {
+			const info = args[0];
+			if (typeof info === 'object' && info.cls === 'dse-mt__track-slot' && ++drawn > SLOT_CAP) throw new Error(`more than ${SLOT_CAP} track slots`);
+			return createSpan.apply(this, args);
+		});
+	});
+
+	const limits = (success: string, failure: string): string =>
+		block('title: T', `rounds: 3\nsuccess_limit: ${success}\nfailure_limit: ${failure}\nsuccesses: 1\nfailures: 1\ncurrent_round: 1`);
+	const row = (root: Element, kind: 'success' | 'failure') => {
+		const el = root.querySelector(`.dse-mt__prog[data-kind="${kind}"]`)!;
+		return { empty: text(el, '.dse-mt__track-empty'), slots: el.querySelectorAll('.dse-mt__track-slot').length, tail: text(el, '.dse-mt__prog-tail') };
+	};
+	const unlimited = (kind: 'success' | 'failure') => ({ empty: 'no limit set', slots: 0, tail: `no ${kind} limit set` });
+
+	test.each([
+		['.inf', '3'],
+		['3', '.inf'],
+		['.inf', '.inf'],
+		['-.inf', '-.inf'],
+		['.nan', '.nan'],
+	])('success_limit: %s / failure_limit: %s draws, says no limit is set and is not Complete', async (success, failure) => {
+		const { live } = await mount(limits(success, failure));
+		expect(live().querySelector('.dse-error-card')).toBeNull();
+		if (success === '3') expect(row(live(), 'success')).toMatchObject({ empty: undefined, slots: 3 });
+		else expect(row(live(), 'success')).toEqual(unlimited('success'));
+		if (failure === '3') expect(row(live(), 'failure')).toMatchObject({ empty: undefined, slots: 3 });
+		else expect(row(live(), 'failure')).toEqual(unlimited('failure'));
+		expect(text(live(), '.dse-head__eyebrow--right')).toBe('Round 1 / 3');
+		expect(live().querySelector('.dse-mt__actionrow')!.getAttribute('data-complete')).toBe('off');
+	});
+
+	test('a write that does not touch the limits keeps `.inf` as typed, and the redrawn card still says no limit', async () => {
+		const { live, flush, lastText } = await mount(limits('.inf', '.inf'));
+		ctl(live(), 'montage.chrome.add-round').click();
+		await flush();
+		expect(lastText()).toMatch(/^success_limit: \.inf$/m);
+		expect(lastText()).toMatch(/^failure_limit: \.inf$/m);
+		const redrawn = await mount(lastText());
+		expect(row(redrawn.live(), 'success')).toEqual(unlimited('success'));
+	});
+
+	test('Set limits saved untouched writes plain numbers for both', async () => {
+		const { live, flush, last } = await mount(limits('.inf', '.nan'));
+		ctl(live(), 'montage.chrome.set-limits').click();
+		expect((ctl(document.body, 'montage.limits.success') as HTMLInputElement).value).toBe('0');
+		ctl(document.body, 'montage.limits.save').click();
+		await flush();
+		expect(last()).toMatchObject({ success_limit: 0, failure_limit: 0 });
+	});
+
+	test('a tally typed .inf becomes 1 on the first success', async () => {
+		const { live, flush, last } = await mount(block('title: T', 'rounds: 3\nsuccess_limit: 3\nfailure_limit: 2\nsuccesses: .inf\ncurrent_round: 1'));
+		expect(live().querySelectorAll('.dse-mt__track-slot[data-filled="on"]')).toHaveLength(0);
+		ctl(live(), 'montage.quick.success', 0).click();
+		await flush();
+		expect(last().successes).toBe(1);
+		expect(live().querySelectorAll('.dse-mt__track-slot[data-filled="on"]')).toHaveLength(1);
+	});
+});

@@ -551,3 +551,47 @@ describe('round values out of range', () => {
 		expect(offered).toBeGreaterThan(50);
 	});
 });
+
+// GH #377 — `.inf` / `.nan` in a limit or a tally (YAML's infinity and not-a-number) reads as 0, which a limit shows as "no limit set".
+// An infinite limit used to draw boxes without end. The drawn card is in test/dom/elements/montage-wrong-types.test.ts.
+describe('a limit or a tally that is not finite', () => {
+	const KEYS = ['success_limit', 'failure_limit', 'successes', 'failures'] as const;
+
+	test.each(KEYS.flatMap((key) => ['.inf', '-.inf', '.nan', '".inf"', '"Infinity"', '1e999'].map((typed) => [key, typed] as const)))(
+		'%s: %s reads as 0',
+		(key, typed) => {
+			expect(parseLikePipeline(`${key}: ${typed}`)[key]).toBe(0);
+		},
+	);
+
+	test.each(KEYS.flatMap((key) => ['.inf', '-.inf', '.nan'].map((typed) => [key, typed] as const)))(
+		'%s: %s is written back as typed by writes that leave it alone',
+		(key, typed) => {
+			const model = parseLikePipeline(`${key}: ${typed}`);
+			addMontageHero(model, 'Ash');
+			expect(serialize(model).split('\n')).toContain(`${key}: ${typed}`);
+			addMontageRound(model);
+			expect(serialize(model).split('\n')).toContain(`${key}: ${typed}`);
+		},
+	);
+
+	test('Set limits writes plain numbers over both, even the 0 they were read as', () => {
+		const model = parseLikePipeline('success_limit: .inf\nfailure_limit: .nan');
+		setMontageLimits(model, 0, 0);
+		expect(written(model)).toEqual({ success_limit: 0, failure_limit: 0 });
+	});
+
+	test('a tally typed .inf becomes 1 on the first success, and the typed limit stays', () => {
+		const model = parseLikePipeline('success_limit: .inf\nsuccesses: .inf\nparticipants:\n  - name: Kira');
+		logMontageEntry(model, { hero: 'Kira', round: 1, result: 'success' });
+		expect(model.successes).toBe(1);
+		expect(written(model)).toMatchObject({ success_limit: Infinity, successes: 1 });
+	});
+
+	test.each(KEYS.flatMap((key) => ([['6', 6], ['"6"', 6], ['-3', -3], ['2.5', 2.5]] as const).map(([typed, read]) => [key, typed, read] as const)))(
+		'%s: %s still reads as %p',
+		(key, typed, read) => {
+			expect(parseLikePipeline(`${key}: ${typed}`)[key]).toBe(read);
+		},
+	);
+});

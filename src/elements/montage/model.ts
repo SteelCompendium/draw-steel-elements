@@ -367,14 +367,15 @@ function readText(key: TextKey, raw: unknown, typed: TypedValues): string | unde
 	return raw as string | undefined;
 }
 
-/** What a typed (not absent) number key reads as: a number as that number, a quoted number likewise, anything else (`banana`, `''`,
- *  a boolean, a map, a list) as the default an absent key gets. GH #246: the two round keys are also held to what the board can
- *  draw. `rounds` is a whole number of 0 or more, `current_round` one from 1 to `rounds` + 1 (`rounds` + 1 = the rounds have run
- *  out, what End round on the last round writes); a fraction is rounded down first, and `.inf` / `.nan` is the default. */
+/** What a typed (not absent) number key reads as: a finite number as that number, a quoted one likewise, anything else (`banana`, `''`,
+ *  a boolean, a map, a list, and for all six keys `.inf` / `-.inf` / `.nan`, GH #377) as the default an absent key gets. GH #246:
+ *  the two round keys are also held to what the board can draw. `rounds` is a whole number of 0 or more, `current_round` one from 1
+ *  to `rounds` + 1 (`rounds` + 1 = the rounds have run out, what End round on the last round writes); a fraction is rounded down first. */
 function readAs(key: NumberKey, raw: unknown, rounds: number): number {
-	const n = typeof raw === 'number' ? raw : ((typeof raw === 'string' ? numberFromText(raw) : undefined) ?? NUMBER_DEFAULTS[key]);
+	const read = typeof raw === 'string' ? numberFromText(raw) : raw;
+	const n = typeof read === 'number' && Number.isFinite(read) ? read : NUMBER_DEFAULTS[key];
 	if (key !== 'rounds' && key !== 'current_round') return n;
-	const whole = Number.isFinite(n) ? Math.floor(n) : NUMBER_DEFAULTS[key];
+	const whole = Math.floor(n);
 	return key === 'rounds' ? Math.max(0, whole) : Math.min(Math.max(1, whole), rounds + 1);
 }
 
