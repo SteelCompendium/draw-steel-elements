@@ -573,6 +573,8 @@ export class ReadingModeBlockHost implements BlockHost {
 	private lastOrdinal = -1;
 	/** SC-481: the fence line this host's last write landed at (null until it writes). */
 	private lastWriteLine: number | null = null;
+	/** GH #378: the card is being drawn again because Obsidian handed it to a twin (`movedToTwin`): an open block form stays open. */
+	private handedOn = false;
 	/**
 	 * SC-584: this host's own last write to its block while it was drawn inside an embed or a hover preview: the body it wrote, the note
 	 * as that write left it, and the line of the block's fence in it. A form opened right after a + on the card (the card's own write)
@@ -692,11 +694,14 @@ export class ReadingModeBlockHost implements BlockHost {
 	 * close on the registry. That is the redraw case (an identical twin took the block's text; the block is still in the note on screen). Null
 	 * when the note is no longer shown in any pane (the leaf was closed or navigated away: the form closes with its view as it always did,
 	 * F1 section 4.5), when the plugin is going away (the registry has unloaded or is unloading), and for a host with no registry.
+	 * GH #378: also the registry when this card is drawn again because it was handed to a twin (`handedOn`). Its section was not thrown away and the block
+	 * is on screen, in an embed or hover preview, whose pane shows the embedding note, not this one.
 	 */
 	keepFormOpenOn(): Component | null {
 		const registry = this.registry;
-		if (!registry || !this._renderChildGone) return null;
+		if (!registry || !(this._renderChildGone || this.handedOn)) return null;
 		if (!(registry as unknown as { _loaded: boolean })._loaded) return null;
+		if (this.handedOn) return registry;
 		const shown = this.plugin.app.workspace
 			.getLeavesOfType('markdown')
 			.some((leaf) => (leaf.view as MarkdownView).file?.path === this.ctx.sourcePath);
@@ -1057,9 +1062,10 @@ export class ReadingModeBlockHost implements BlockHost {
 	}
 
 	/**
-	 * SC-481: the body of the fence this host's element sits on NOW, when that is not the block this host knows -
+	 * SC-481: the body of the fence this host's element sits on NOW, when the card there must be drawn again -
 	 * Obsidian moved the element to another block (an identical twin below the one this host wrote) without calling a
-	 * processor. null when the element is where its block is. Read-only: it does not refresh the durable position.
+	 * processor, and that block holds another body than this host knows, or (GH #378, `movedToTwin`) the same one in another place.
+	 * null when the card may stay. It does not refresh the durable position; the one thing it can set is `handedOn` (GH #378).
 	 *  - the fence on the element is read by `fenceOnElement` (plain section or quote/callout window; an unterminated fence, or a
 	 *    window with several blocks and no ordinal, is never judged);
 	 *  - an element still on the line this host's last write landed at is the host's own block, whose rebuild has not
@@ -1084,6 +1090,10 @@ export class ReadingModeBlockHost implements BlockHost {
 		}
 		const fence = fenceOnElement(this.ctx, this.el, this.alias, linesOf, section, scope);
 		if (!fence) return null;
+		if (this.movedToTwin(fence)) {
+			this.handedOn = true; // `reconcile` releases the view next
+			return fence.body;
+		}
 		if (this.lastWriteLine !== null && fence.lineStart === this.lastWriteLine) return null;
 		return normalizeBody(fence.body) === normalizeBody(this.knownBody) ? null : fence.body;
 	}
@@ -1252,10 +1262,14 @@ export class ReadingModeBlockHost implements BlockHost {
 
 	/** SC-607: a pin of this host's own write in an embed or hover preview of PART of a note is mapped strictly (`strictPins`). */
 	private strictIfPart(pin: BlockPin | null): BlockPin | null {
-		if (pin === null) return null;
-		const link = this.embedSrc() ?? hoverLinkOf(this.plugin.app, this.containerEl)?.linktext;
-		if (typeof link !== 'string' || link.includes('#')) strictPins.add(pin);
+		if (pin !== null && this.drawnInPart()) strictPins.add(pin);
 		return pin;
+	}
+
+	/** Is the embed or hover preview around this card one of PART of a note, or one whose link cannot be told? (The link: the embed's `src`, a preview's `hover-link`.) */
+	private drawnInPart(): boolean {
+		const link = this.embedSrc() ?? hoverLinkOf(this.plugin.app, this.containerEl)?.linktext;
+		return typeof link !== 'string' || link.includes('#');
 	}
 
 	/** SC-596: a pin that places nothing (see `refusingPins`). */
@@ -1276,6 +1290,23 @@ export class ReadingModeBlockHost implements BlockHost {
 		const now = this.lastWrite && this.drawnPosition();
 		if (!now) return this.lastWrite;
 		return (this.isSamePlace(now, this.lastWrite!.place) ?? !this.showsKnown(now)) ? this.lastWrite : null;
+	}
+
+	/**
+	 * GH #378 / #376: has Obsidian handed this element, with the card in it, to another block that reads the same, in an embed or hover preview of PART of a
+	 * note? The card is then drawn again where it is (`reconcile`). `ownWrite` already keeps its clicks out of the wrong block; this is for them to be saved
+	 * at all. In a part, a card drawn from another block than the one the link now names is refused every click (#376), and a click refused on it could later
+	 * be saved into the block that takes its place. A whole note needs no redraw (its pins are the note's own), and there many cards can be handed on at
+	 * once. Judged by where the card was drawn (`drawn.part`), so a card that never wrote counts too. `fence`: the block the element is on now.
+	 */
+	private movedToTwin(fence: { lineStart: number; body: string }): boolean {
+		const from = this.drawn?.part;
+		if (!from || hasPendingEdit(this.entry) || this.containerEl.closest('.markdown-embed, .internal-embed') === null || !this.drawnInPart()) return false;
+		if (this.knownBody === null || normalizeBody(fence.body) !== normalizeBody(this.knownBody)) return false;
+		const text = this.ctx.getSectionInfo(this.el)?.text;
+		// (`reconcile` asks every view of the note at every processor call: a card that has not moved is answered before any outline is read)
+		if (text === undefined || (text === from.text && fence.lineStart === from.line)) return false;
+		return this.isSamePlace({ text, lineStart: fence.lineStart }, placeIn(from.text, from.line)) === false;
 	}
 
 	/** SC-584: a pin of the note as this host's own last write left it, when that write is of the body this host knows now; else null. */

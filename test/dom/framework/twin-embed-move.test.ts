@@ -16,12 +16,13 @@ import { resetDroppedWriteNotices } from '../../../src/framework/host/droppedWri
 import { Notice, makeFakeContext } from '../../mocks/obsidian';
 import { makeEnv } from './_adoptionEnv';
 
-const counter = (value: number, name = 'Twin'): string[] => ['```ds-counter', `name: ${name}`, `current_value: ${value}`, 'max_value: 90', 'min_value: 0', '```'];
+// (the key order a save writes, so that a saved block and a hand-typed one of the same numbers are the same text)
+const counter = (value: number): string[] => ['```ds-counter', 'max_value: 90', `current_value: ${value}`, 'min_value: 0', 'name: Twin', '```'];
 const surges = (value: number): string[] => ['```ds-surges', `surges: ${value}`, '```'];
 const quote = (...blocks: string[][]): string[] => blocks.flatMap((b, i) => [...(i ? ['>'] : []), ...b.map((l) => `> ${l}`)]);
 const callout = (...blocks: string[][]): string[] => ['> [!note] Camp', ...quote(...blocks)];
-/** The blocks under the heading `Camp`, a paragraph after each, with text above the heading: a heading embed's lines are not the note's. */
-const noteOf = (...units: string[][]): string => ['# N', '', 'intro', '', '## Camp', '', ...units.flatMap((u) => [...u, '', 'after', '']), '## Other', '', 'END'].join('\n');
+/** The blocks under the heading `Camp`, a paragraph after each (M1, M2, ...), with text above the heading: a heading embed's lines are not the note's. */
+const noteOf = (...units: string[][]): string => ['# N', '', 'intro', '', '## Camp', '', ...units.flatMap((u, i) => [...u, '', `M${i + 1}`, '']), '## Other', '', 'END'].join('\n');
 
 type Where = 'whole embed' | 'heading embed' | 'whole hover';
 /** The text Obsidian gives the preview: the note, or the lines of the `Camp` heading. */
@@ -257,7 +258,7 @@ describe('GH #378: a card handed to an identical twin in an embed or preview wri
 
 	test.each([
 		['text added above the blocks', (note: string): string => note.replace('intro', 'intro\n\nadded')],
-		['an identical callout added above', (note: string): string => note.replace('## Camp\n', `## Camp\n\n${callout(counter(6)).join('\n')}\n\nafter\n`)],
+		['an identical callout added above', (note: string): string => note.replace('## Camp\n', `## Camp\n\n${callout(counter(6)).join('\n')}\n\nM0\n`)],
 	])('the card moved and the outline changed (%s): the click is written into the block the card is on', async (_name, edit) => {
 		const t = await open(two(callout));
 		await t.click(1);
@@ -319,7 +320,7 @@ describe('GH #378: a card handed to an identical twin in an embed or preview wri
 		await t.click(0);
 		t.catchUp();
 		t.hand(1, 0);
-		t.app.vault.setFile('Note.md', t.note().replace('after', 'after, edited')); // the part drawn is no longer the note's
+		t.app.vault.setFile('Note.md', t.note().replace('M1', 'M1, edited')); // the part drawn is no longer the note's
 		const note = t.note();
 
 		await t.click(card);
@@ -329,20 +330,93 @@ describe('GH #378: a card handed to an identical twin in an embed or preview wri
 	});
 
 	test.each([
-		['callouts', two(callout)],
-		['quotes', two(quote)],
-		['plain counters', noteOf(counter(5), counter(5))],
-	])('heading embed, %s: the card that was handed up cannot be placed through the link: refused with the Notice, nothing written', async (_name, note) => {
+		['callouts', two(callout), 1],
+		['quotes', two(quote), 1],
+		['plain counters (GH #376)', noteOf(counter(5), counter(5)), 1],
+	] as const)('heading embed, %s: the card that was handed up is drawn again, so every click is saved in its own block', async (_name, note, lower) => {
 		const t = await open(note, 'heading embed');
+		await issueOrder(t, lower, plusOne);
+	});
+
+	test('heading embed: a card that never wrote, handed to a twin, is drawn again too', async () => {
+		const t = await open(noteOf(counter(5), counter(5), counter(6)), 'heading embed');
+		const third = t.cards()[2];
+		await t.click(0);
+		await t.redrawn();
+		expect(t.cards()[0] === third).toBe(true); // the shape was reached
+
+		await t.click(0);
+
+		expect(t.values()).toEqual([7, 5, 6]);
+		expect(Notice.notices).toEqual([]);
+	});
+
+	test('a card that was not handed on is not drawn again, also after the outline changed', async () => {
+		const t = await open(noteOf(callout(counter(5)), callout(counter(9))), 'heading embed');
+		t.app.vault.setFile('Note.md', t.note().replace('## Camp', '## Camp\n\nadded'));
+		await t.redrawn();
+		const lower = t.cards()[1].firstElementChild;
+
+		await t.click(0);
+		await t.redrawn();
+
+		expect(t.cards()[1].firstElementChild === lower).toBe(true);
+	});
+
+	test('whole-note embed: the handed card is not drawn again, it needs no redraw to write the block it is on', async () => {
+		const t = await open(two(callout));
+		await t.click(1);
+		await t.redrawn();
+		const card = t.cards()[1].firstElementChild;
+		await t.click(0);
+		await t.redrawn();
+
+		expect(t.cards()[0].firstElementChild === card).toBe(true);
+	});
+
+	test('a block edit form stays open when its card is drawn again for a twin, and Save writes the block it was opened on', async () => {
+		const t = await open(two(callout), 'heading embed');
+		await t.deps.prefs.set('authoringControls', true);
+		await t.redraw();
 		await t.click(1);
 		await t.redraw();
+		let form: { body: HTMLElement; containerEl: HTMLElement; save(): Promise<void> } | undefined;
+		const real = jest.requireActual('../../../src/authoring/FormModal').openFormEditor;
+		jest.spyOn(FormModal, 'openFormEditor').mockImplementation((...a: unknown[]) => (form = real(...a)));
+		t.cards()[1].querySelector<HTMLElement>('.dse-btn[aria-label^="Edit "]')!.click();
+		const box = form!.body.querySelector<HTMLTextAreaElement>('textarea.dse-form__raw')!;
+		box.value = box.value.replace('current_value: 6', 'current_value: 46');
+		box.dispatchEvent(new Event('input'));
+		const [upper, lower] = [...t.note().matchAll(/> ```ds-counter\n([\s\S]*?)\n> ```/g)].map((m) => m[1]);
+		t.app.vault.setFile('Note.md', t.note().replace(upper, lower)); // Sync brings the upper block to the same number
+		const handed = t.cards()[1];
+		await t.redrawn();
+		expect(t.cards()[0] === handed).toBe(true); // the form's card went to the upper block
+
+		expect(document.body.contains(form!.containerEl)).toBe(true);
+		const saving = form!.save();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		await saving;
+		expect(t.values()).toEqual([6, 46]);
+		expect(Notice.notices).toEqual([]);
+	});
+
+	test('the accepted cost: heading embed, the upper of two identical blocks deleted from outside: a click on the one left is refused, not written wrong', async () => {
+		// hand-typed blocks, as in the probe (without `movedToTwin` the old card can still be placed by where it was drawn, and saves here: the cost is its redraw)
+		const typed = callout(['```ds-counter', 'name: Twin', 'current_value: 5', 'max_value: 90', 'min_value: 0', '```']);
+		const t = await open(noteOf(typed, typed), 'heading embed');
+		await t.click(1);
+		await t.redrawn();
 		await t.click(0);
-		await t.redraw();
-		const before = t.note();
+		await t.redrawn();
+		t.app.vault.setFile('Note.md', t.note().replace(/> \[!note\] Camp[\s\S]*?> ```\n\n/, '')); // the callout alone
+		await t.redrawn();
+		const note = t.note();
 
 		await t.click(0);
 
-		expect(t.note()).toBe(before);
+		expect(t.values()).toEqual([6]);
+		expect(t.note()).toBe(note);
 		expect(Notice.notices).toEqual([REFUSED]);
 	});
 });

@@ -16,7 +16,8 @@
 //   - `remountVacated`: the adopted writer's old element, vacated by the adoption, when Obsidian still uses it.
 //   - `reconcile`: any other live view whose element now resolves to a fence (a plain section, or inside a quote/callout window) with a body other than the one the
 //     view knows (the claim missed - adoption off, the block edit form's Save, Live Preview - so the writer is still
-//     in the reused element).
+//     in the reused element), and, in an embed or hover preview of part of a note, one whose element was handed to a block that
+//     reads the same in another place (GH #378, `ReadingModeBlockHost.movedToTwin`).
 // Both build a normal view, bound to the twin's own body and lines, so the twin writes through its own section.
 import type { MarkdownPostProcessorContext, Plugin } from 'obsidian';
 import type { ElementRegistry } from '../registry';
@@ -106,7 +107,8 @@ export class ReusedElementRemounter {
 
 	/**
 	 * Release and redraw every live view of this note whose element now sits on a different block than the one the view
-	 * knows. Cheap when nothing moved: one section read per live view and no string work unless a body differs.
+	 * knows. Cheap when nothing moved: one section read per live view and no string work unless a body differs. (In an embed or
+	 * hover preview of part of a note, a view whose section text or line changed has its place in the outline read too, GH #378.)
 	 * Scoped by path, not by docId: Live Preview gives every code-block widget its own random docId, so the writer's widget
 	 * never shares one with the new widget whose processor call this is. Each view is judged against its OWN context, so a
 	 * view in another pane or embed of the same note (its renderer may not have re-parsed yet) is judged by its own state.

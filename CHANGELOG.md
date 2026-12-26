@@ -10,6 +10,10 @@
   Before: on a stamina bar with `max_stamina: 0`, the Stamina window opened as usual, and pressing Damage and then the apply button wrote `current_stamina: 0` over your Stamina.
   Now: the window says that max Stamina is not set and changes nothing, temporary Stamina included. Set `max_stamina` above 0 to edit the bar again. Catch Breath is also off on a bar with `max_stamina: .inf`, where it wrote `.inf` over your Stamina.
 
+- [FIX] **Identical cards in an embedded heading keep every click** (#376).
+  Before: in a note that embeds one heading (`![[note#Heading]]`), once two identical counters read the same, clicks on one of them could show on the card without being saved, with a notice that the block had changed on disk.
+  Now: both cards keep saving.
+
 - [FIX] **Clicking a creature in the initiative tracker no longer changes your note** (#200).
   Before: clicking a creature to see its details added a `selectedInstanceKey:` line to the block.
   Now: the click only shows the details. The choice is remembered until you restart Obsidian, and does not follow the note to another device. A `selectedInstanceKey` already in a note still works: that creature is shown first.
