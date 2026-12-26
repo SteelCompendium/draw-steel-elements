@@ -3,7 +3,7 @@ import type {Editor, MarkdownFileInfo, MarkdownView} from 'obsidian';
 import {DseSettingTab} from "@views/SettingsTab";
 import {LegacyCompendiumModal} from "@views/LegacyCompendiumModal";
 import {DSESettings, migrateSettings} from "@model/Settings";
-import {DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_IN_DOWNLOAD_NOTICE, FOLDER_CHANGED_NOTICE, destinationIsFileNotice, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
+import {DESTINATION_CHANGED_AFTER_MOVE_NOTICE, DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_IN_DOWNLOAD_NOTICE, FOLDER_CHANGED_NOTICE, destinationIsFileNotice, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
 import {CompendiumSyncService, SyncOptions, SYNC_BUSY_NOTICE} from "@/data/CompendiumSyncService";
 import {CompendiumMigrationService} from "@/data/CompendiumMigration";
 import type {MigrationPlan, MigrationReport} from "@/data/CompendiumMigration";
@@ -1000,6 +1000,13 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     try {
                         const latest = this.requireSyncOptions();
                         if (latest === null) return;
+                        // GH #278: the window was about `root`. If the setting names another folder now, sync nothing
+                        // and settle nothing here: the next Sync checks that folder for itself, and `root` is still
+                        // offered the move if the setting comes back to it.
+                        if (latest.root !== root) {
+                            new Notice(DESTINATION_CHANGED_NOTICE, 8000);
+                            return;
+                        }
                         // SC-710: adopt what the interrupted run moved BEFORE the Sync; the Sync then
                         // forgets the migration's list (`beforeManifestSave`), so anything still
                         // un-adopted here would stay legacy for good.
@@ -1016,16 +1023,19 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
             syncAfter: (report) => {
                 this.announceMigration(report);
                 const latest = this.requireSyncOptions();
+                if (latest === null) return;
+                if (latest.root !== root) { // GH #278: as in `syncAnyway`
+                    new Notice(DESTINATION_CHANGED_AFTER_MOVE_NOTICE, 8000);
+                    return;
+                }
                 // SC-710: reconcile first (the Sync forgets the migration's list), then sync. A failure of
                 // `sync` is reported by `sync` itself (SC-646); one before it is logged, not swallowed.
-                if (latest !== null) {
-                    let syncStarted = false;
-                    (async () => {
-                        await this.migrationService.reconcile(latest.root);
-                        syncStarted = true;
-                        await this.syncService.sync(latest);
-                    })().catch((error: unknown) => logUnlessSyncReported(error, syncStarted));
-                }
+                let syncStarted = false;
+                (async () => {
+                    await this.migrationService.reconcile(latest.root);
+                    syncStarted = true;
+                    await this.syncService.sync(latest);
+                })().catch((error: unknown) => logUnlessSyncReported(error, syncStarted));
             },
             dismissed: (report) => {
                 if (report === null) { declined(); return; }
