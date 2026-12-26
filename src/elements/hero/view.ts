@@ -414,9 +414,9 @@ export class HeroSheetView extends ElementView<HeroModel> {
 	 *    * `recoveryValue` — the sheet's comes from deriveHeroStats, where kits and
 	 *      class features move it; without the override the modal would heal the book
 	 *      rate while the Catch Breath button two inches away healed the real one;
-	 *    * `spendRecovery: false` when the sheet tracks NO pool at all (an unresolved
-	 *      class with no authored `recoveries_max`), because a control that spends from
-	 *      nothing is the same bug again. */
+	 *    * `spendRecovery: false` when the sheet tracks NO pool at all (no `recoveries_max`
+	 *      authored and none from the class), because a control that spends from nothing
+	 *      is the same bug again. */
 	private openStaminaModal(): void {
 		const max = this.usableMax();
 		if (max === null) return; // #181: defensive, the click is not wired without one
