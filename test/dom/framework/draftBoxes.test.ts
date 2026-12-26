@@ -136,7 +136,7 @@ async function setup(note: string, compendium?: unknown) {
 		modify();
 		change(to);
 	};
-	return { app: app as App, rv, editor, surface, start, draw, lp, redrawLP, redrawRV, modify, change, edit };
+	return { listeners, app: app as App, rv, editor, surface, start, draw, lp, redrawLP, redrawRV, modify, change, edit };
 }
 
 describe('#370: the boxes are kept when the card is drawn again', () => {
@@ -157,7 +157,7 @@ describe('#370: the boxes are kept when the card is drawn again', () => {
 		expect(shows(b.root)).toEqual(FILLED);
 	});
 
-	test('a card built one task after the old view was released takes nothing (closed, navigated away, deleted and typed again)', async () => {
+	test('a card built after a timer has run since the old view was released takes nothing (a block deleted and typed again)', async () => {
 		const k = await setup(NOTE(PROJECT()));
 		const a = await k.draw(k.lp());
 		fillIn(a.root);
@@ -165,6 +165,26 @@ describe('#370: the boxes are kept when the card is drawn again', () => {
 		await jest.advanceTimersByTimeAsync(0);
 		const b = await k.draw(k.lp());
 		expect(shows(b.root)).toEqual(UNTOUCHED);
+	});
+
+	test('a card whose note left the pane hands nothing over, even while timers are held back', async () => {
+		const k = await setup(NOTE(PROJECT()));
+		const a = await k.draw();
+		fillIn(a.root);
+		a.ctx.el.remove();
+		a.ctx.getSectionInfo = () => null;
+		a.release();
+		const b = await k.draw(); // no timer has run
+		expect(shows(b.root)).toEqual(UNTOUCHED);
+	});
+
+	test('a card drawn after the plugin was turned off leaves no vault listener', async () => {
+		const k = await setup(NOTE(PROJECT()));
+		await k.draw();
+		plugins.forEach((p) => p.unload());
+		expect(k.listeners.size).toBe(0);
+		await k.draw();
+		expect(k.listeners.size).toBe(0);
 	});
 
 	test('a box emptied by hand stays empty', async () => {

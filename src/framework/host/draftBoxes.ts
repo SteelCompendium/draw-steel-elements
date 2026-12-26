@@ -7,9 +7,9 @@
 //
 // WHEN there is an old one to take from (measured, Obsidian 1.15.1). Reading view, an embed, a hover preview: the new card is constructed while the old
 // view is still loaded (its render child unloads 10-20 ms later). Live Preview: the old view unloads first, and the new card is constructed in the SAME
-// task. So a view hands over while it is loaded and until the end of the task it unloaded in, never later. That is what keeps a draft from coming back
-// after the note was closed, or left and opened again, or the block deleted and typed again: in all of those the old view unloads tasks before a new card.
-// No clock is involved. A view whose parse waits for the disk is constructed in a later task: in Live Preview it takes nothing (empty boxes, as before).
+// task. So a view hands over while it is loaded and, once unloaded, until the next timer (Chromium can hold it back until the next frame after a key press
+// or click), or not at all when its card has no place any more: the note was closed, or the pane shows another. That keeps a draft from coming back after
+// that, or after the block was deleted and typed again. A view whose parse waits for the disk is built later: in Live Preview it may take nothing.
 //
 // WHICH one: the card of the same block, in the same Reading view, editor or embed. The same block is the one at the same place (`isDrawnFrom`), or the
 // one that moved but reads the same and is the only one of the note that does, before and after. Identical blocks that cannot be told apart: none.
@@ -29,7 +29,7 @@ interface Filled {
 const read = (box: HTMLInputElement): Filled => ({ value: box.value, checked: box.checked });
 const fill = (box: HTMLInputElement, to: Filled): void => void Object.assign(box, to);
 
-/** The cards something was typed in that are drawn, or were until this task. */
+/** The cards something was typed in that are drawn, or can still hand over (see the header). */
 const holders = new Set<DraftBoxes>();
 
 /** The embed, editor or Reading view `el` is drawn in. (Not the pane: it can hold an editor and a Reading view of the note, one of them hidden.) */
@@ -52,12 +52,18 @@ export class DraftBoxes {
 	private readonly host: ReadingModeBlockHost | null;
 
 	constructor(view: Component, cx: RenderContext) {
-		const host = cx.host instanceof ReadingModeBlockHost ? cx.host : null;
+		// A card drawn while the plugin is being turned off (its registry has unloaded) is never loaded, so nothing registered on it is ever undone.
+		const host = cx.host instanceof ReadingModeBlockHost && (cx.host.registry as unknown as { _loaded: boolean } | null)?._loaded !== false ? cx.host : null;
 		this.host = host;
 		if (!host) return;
 		this.takeOver(host);
 		view.registerEvent(cx.app.vault.on('modify', (file) => void (file.path === host.sourcePath && this.follow(host))));
-		view.register(() => window.setTimeout(() => holders.delete(this), 0));
+		view.register(() => {
+			// Not redrawn but gone (the pane shows another note, or was closed): no place any more. Nothing to wait for: right after a key press or a
+			// click Chromium holds timers back until the next frame (measured: up to 51 ms), and the note can be back in that time.
+			if (!host.drawnPosition()) holders.delete(this);
+			else window.setTimeout(() => holders.delete(this), 0);
+		});
 	}
 
 	/** A box has just been built, as it is without a draft: put the draft called `name` in it, if there is one, and follow what is typed. */
