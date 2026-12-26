@@ -94,9 +94,8 @@ export function createFailShots({ capture, gate, keep = KEEP_SHOTS, timeoutMs = 
 		for (let i = shots.length - 1; i >= 0; i--) {
 			for (const [said, at] of shots[i].texts) {
 				if (!quotes(text, said)) continue;
-				// The very same words NOT one level up are a new failure (the next cell). A check that repeats a text already
-				// on the scenario's list is the final assertion of a list with one entry.
-				if (said !== text || level > at || (level === 0 && at === 2)) return shots[i];
+				// The very same words NOT one level up are a new failure (the next cell): take its picture now, and let pick() choose.
+				if (said !== text || level > at) return shots[i];
 			}
 		}
 		return undefined;
@@ -116,9 +115,6 @@ export function createFailShots({ capture, gate, keep = KEEP_SHOTS, timeoutMs = 
 			const last = shots[shots.length - 1];
 			if (!shot && last && last.sentAt === gate.sent) shot = last;
 			if (!shot) {
-				// An earlier picture of the very same check that no list ever reported: that check was swallowed.
-				const swallowed = shots.findIndex((s) => s.texts.size === 1 && s.texts.get(text) === 0);
-				if (swallowed >= 0) shots.splice(swallowed, 1);
 				if (shots.length >= keep) return null;
 				shot = { texts: new Map(), sentAt: gate.sent, png: take(text) };
 				shots.push(shot);
@@ -132,7 +128,11 @@ export function createFailShots({ capture, gate, keep = KEEP_SHOTS, timeoutMs = 
 		},
 		/** The pictures of the failures the final error quotes, first failure first. */
 		pick(finalMessage) {
-			return shots.filter((s) => [...s.texts.keys()].some((x) => quotes(String(finalMessage), x)));
+			// A check no list reported, whose words another picture carries too: the final assertion of a one-entry list (the
+			// listed one is the failure), or a swallowed check that failed again later (the last one is the failure).
+			const only = (s) => (s.texts.size === 1 && [...s.texts.values()][0] === 0 ? [...s.texts.keys()][0] : null);
+			const stale = (s, i) => only(s) !== null && shots.some((o, j) => j !== i && (only(o) === null ? o.texts.has(only(s)) : j > i && only(o) === only(s)));
+			return shots.filter((s, i) => !stale(s, i) && [...s.texts.keys()].some((x) => quotes(String(finalMessage), x)));
 		},
 	};
 }

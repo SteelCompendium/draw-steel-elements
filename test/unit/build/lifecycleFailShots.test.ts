@@ -78,6 +78,24 @@ describe('GitHub #324: the command gate', () => {
 		).toEqual([['sent', null], ['sent', null], ['sent', null]]);
 	});
 
+	it('holds until the LAST of two pictures is done', () => {
+		expect(
+			run(`
+				const gate = m.createCommandGate();
+				const log = [];
+				const done = [];
+				gate.hold(new Promise((r) => done.push(r)));
+				gate.hold(new Promise((r) => done.push(r)));
+				const sent = gate.pass(() => { log.push('send'); return Promise.resolve(); });
+				const tick = () => new Promise((r) => setImmediate(r));
+				done[0](); await tick(); log.push('first done');
+				done[1](); await tick(); log.push('second done');
+				await sent;
+				return log;
+			`),
+		).toEqual(['first done', 'send', 'second done']);
+	});
+
 	it('rejects the waiting commands when the connection goes, without sending them', () => {
 		expect(
 			run(`
@@ -166,7 +184,7 @@ describe('GitHub #324: which pictures are kept and picked', () => {
 		).toEqual({ captures: 4, picked: ['png1', 'png2', 'png3', 'png4'] });
 	});
 
-	it('takes no second picture for a final assertion that is just the one listed text', () => {
+	it('writes no second picture for a final assertion that is just the one listed text', () => {
 		expect(
 			run(`
 				const s = setup();
@@ -179,7 +197,50 @@ describe('GitHub #324: which pictures are kept and picked', () => {
 				s.rec.failed(fails.join(' | '));
 				return { captures: s.captures(), picked: await s.names(s.rec.pick(fails.join(' | '))) };
 			`),
-		).toEqual({ captures: 1, picked: ['png1'] });
+		).toEqual({ captures: 2, picked: ['png1'] });
+	});
+
+	it('takes the picture at the check, before the cleanup, when a later phase fails with the very same words', () => {
+		expect(
+			run(`
+				const s = setup();
+				const fails = m.createFailList(() => s.rec);
+				for (const phase of ['A', 'B']) {
+					await s.drive('open ' + phase);
+					s.rec.failed('the tracker is not drawn');
+					const cleaned = s.drive('cleanup ' + phase);
+					await s.release();
+					await cleaned;
+					fails.push('the tracker is not drawn');
+					await s.release();
+				}
+				return { log: s.log, picked: await s.names(s.rec.pick(fails.join(' | '))) };
+			`),
+		).toEqual({
+			log: ['send open A', 'capture png1', 'send cleanup A', 'send open B', 'capture png2', 'send cleanup B'],
+			picked: ['png1', 'png2'],
+		});
+	});
+
+	it('writes the real failure, not a swallowed one with the same words, listed or not', () => {
+		expect(
+			run(`
+				const out = [];
+				for (const listed of [true, false]) {
+					const s = setup();
+					const fails = m.createFailList(() => s.rec);
+					s.rec.failed('timed out waiting for the form');
+					await s.release();
+					await s.drive('carry on');
+					s.rec.failed('timed out waiting for the form');
+					await s.release();
+					await s.drive('cleanup');
+					if (listed) fails.push('timed out waiting for the form');
+					out.push(await s.names(s.rec.pick('timed out waiting for the form')));
+				}
+				return out;
+			`),
+		).toEqual([['png2'], ['png2']]);
 	});
 
 	it('joins a further failure to the last picture when no command was sent since', () => {
@@ -232,6 +293,21 @@ describe('GitHub #324: which pictures are kept and picked', () => {
 	});
 });
 
+describe('GitHub #324: createFailList (a failure list is the gate: it loses nothing)', () => {
+	it('puts every item on the list, with a recorder or without one', () => {
+		expect(
+			run(`
+				const s = setup();
+				return [() => s.rec, () => null].map((recorder) => {
+					const list = m.createFailList(recorder);
+					const length = list.push('a', 'b');
+					return [length, [...list]];
+				});
+			`),
+		).toEqual([[2, ['a', 'b']], [2, ['a', 'b']]]);
+	});
+});
+
 describe('GitHub #324: judgeNow (a trial is judged before it cleans up)', () => {
 	it('runs the judging code at once, and holds its throw until the caller has cleaned up', () => {
 		expect(
@@ -273,6 +349,19 @@ describe('GitHub #324: writeFailShots', () => {
 			made: true,
 			files: ['G-X-FAIL-2.png=b', 'G-X-FAIL-3.png=c', 'G-X-FAIL-4.png=d', 'G-X-FAIL-5.png=e', 'G-X-FAIL.png=a'],
 		});
+	});
+
+	it('does not let a file that cannot be written escape', () => {
+		expect(
+			run(`
+				const base = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-failshots-test-'));
+				fs.writeFileSync(path.join(base, 'a-file'), '');
+				const shots = [{ png: Promise.resolve(Buffer.from('a')) }];
+				const line = await m.writeFailShots({ id: 'G-X', shots, dir: path.join(base, 'a-file', 'shots') });
+				fs.rmSync(base, { recursive: true, force: true });
+				return line;
+			`),
+		).toBe(' [no shot of the failing state]');
 	});
 
 	it('says so when there is no picture of the failure, and then creates nothing', () => {
