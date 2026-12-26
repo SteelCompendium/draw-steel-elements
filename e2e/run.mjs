@@ -39,6 +39,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parkPointer } from './x11-pointer.mjs';
 import { displayRange, startOwnedXvfb, XvfbSpawnError } from '../scripts/xvfb-owned.mjs';
+import { obsidianCacheDir } from '../visual-harness/obsidian-host-pin.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.dirname(here);
@@ -461,7 +462,7 @@ async function main() {
 
 	const cores = os.cpus().length;
 	const shards = args.headed ? 1 : (args.shards ?? Math.max(1, Math.min(4, Math.floor(cores / 3))));
-	const cache = path.resolve(process.env.OBSIDIAN_CACHE ?? path.join(process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), '.cache'), 'dse-e2e-obsidian'));
+	const cache = obsidianCacheDir();
 	fs.mkdirSync(cache, { recursive: true });
 
 	runId = `${new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-')}-${randomBytes(2).toString('hex')}`;
