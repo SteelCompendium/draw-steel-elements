@@ -37,6 +37,9 @@ import type { StaminaPreviewBarHandle, StatblockLink } from './StaminaEditModal'
 /** The comparison form of a squad's creature name (SC-569 r3): case-folded, whitespace collapsed and trimmed. `String()` first: a YAML `name: 300` is a number at runtime, whatever its type says. */
 const squadNameKey = (name: unknown): string => String(name).replace(/\s+/g, ' ').trim().toLocaleLowerCase();
 
+/** Whether the roster draws this squad: it has at least one minion cell (SC-569 r3, below). */
+export const isDrawnSquad = (creature: Creature): boolean => (creature.instances?.length ?? creature.amount) > 0;
+
 /**
  * SC-569: the pool modal's title. A group holding ONE minion squad keeps `"<group> - Minion Stamina Pool"`.
  * With two or more squads the title also names this squad's creature, so two modals opened from one group
@@ -54,13 +57,17 @@ const squadNameKey = (name: unknown): string => String(name).replace(/\s+/g, ' '
  * would look identical on screen; the title still shows the creature's own name as written.
  */
 export function minionPoolModalTitle(group: EnemyGroup, creature: Creature): string {
-	const squads = minionCreatures(group).filter((c) => (c.instances?.length ?? c.amount) > 0);
-	if (squads.length < 2) return `${group.name} - Minion Stamina Pool`;
+	if (minionCreatures(group).filter(isDrawnSquad).length < 2) return `${group.name} - Minion Stamina Pool`;
+	return `${group.name} - ${squadLabel(group, creature)} - Minion Stamina Pool`;
+}
+
+/** A squad's name on screen: its creature's name, with the `(squad N)` described above when another drawn
+ *  squad has the same name. Also names the squads on the captain buttons (GH #238). Never written to the note. */
+export function squadLabel(group: EnemyGroup, creature: Creature): string {
 	const key = squadNameKey(creature.name);
-	const sameName = squads.filter((c) => squadNameKey(c.name) === key);
+	const sameName = minionCreatures(group).filter((c) => isDrawnSquad(c) && squadNameKey(c.name) === key);
 	const position = sameName.indexOf(creature);
-	const label = sameName.length > 1 && position >= 0 ? `${creature.name} (squad ${position + 1})` : creature.name;
-	return `${group.name} - ${label} - Minion Stamina Pool`;
+	return sameName.length > 1 && position >= 0 ? `${creature.name} (squad ${position + 1})` : String(creature.name); // a number for a YAML `name: 300`
 }
 
 export class MinionStaminaPoolModal extends DseModal {

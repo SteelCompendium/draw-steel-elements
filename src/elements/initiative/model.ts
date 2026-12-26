@@ -83,6 +83,7 @@ export {
 	applyCaptainBonusTransition,
 	captainOfSquad,
 	captainStaminaBonus,
+	changeCaptain,
 	foldedCaptainStaminaBonus,
 	initMinionPool,
 	isCaptainDown,
@@ -94,7 +95,7 @@ export {
 	reconcileOrphanedCaptainBonus,
 	relieveCaptain,
 	setMinionPool,
-	squadOfCaptain,
+	squadsOfCaptain,
 	validateSquad,
 	validateSquadCaptains,
 	withCaptainStaminaN,
@@ -550,7 +551,7 @@ export function parse(input: unknown, _raw: string): EncounterData {
 		// whether or not a resolveRefs follows.
 		// GH #129 / #297: with ONE minion entry the binding can change too, but only when that minion's name is still to come from its
 		// statblock AND a captain names it with captain_of: until resolveRefs merges the name, that captain is bound to nothing and the pool
-		// would be built without its "With Captain" bonus (with that one entry unnamed, no captain_of can match a name yet). A captain
+		// would be built without its "With Captain" bonus (until then a captain_of can match only a squad_id; that shape waits too, for the same result). A captain
 		// with no captain_of leads the first squad whatever its name, so that shape derives here as before; only the captain_of shape
 		// waits for resolveRefs.
 		const deferSquadDerivations =

@@ -77,7 +77,10 @@ properties:
                 enum: [minion, captain, attached]
               captain_of:
                 type: string
-                description: For a captain in a group with more than one squad, the name of the minion creature they lead.
+                description: For a captain in a group with more than one squad, the name of the minion creature they lead, or its squad_id when two squads share a name.
+              squad_id:
+                type: string
+                description: On a minion, an id of your choice for its squad. Lets a captain's captain_of name this squad when two squads share a name.
               with_captain_stamina:
                 type: integer
                 description: Extra Stamina each minion gets while its squad has a captain. Overrides the number read from the statblock.

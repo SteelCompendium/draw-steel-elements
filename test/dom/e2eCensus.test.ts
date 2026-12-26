@@ -340,6 +340,7 @@ describe('SC-437 census: the initiative tracker, scoped by container', () => {
 		['the quick-start tracker (a hero, three Ogres, Malice)', () => TRACKER],
 		['every variant: a title, two heroes, conditions, round gain + log, a grid group and a single-creature group', () => initFixture('rich')],
 		['a captained minion squad with an attached creature', () => initFixture('captain')],
+		['GH #238: a captain who leads two squads of one name', () => initFixture('shared-name')],
 		['a hurt minion squad (dead minions, conditions)', () => initFixture('squad-hurt')],
 		['the squad fixture of the stamina suites (a captain, minions)', () => squadYaml],
 		['SC-393: "Stamina not set" rows (a hand-typed 0 on two heroes) beside a numeric hero and an Ogre group', () => initFixture('unset-stamina')],
@@ -364,6 +365,7 @@ describe('SC-437 census: the initiative tracker, scoped by container', () => {
 			[initFixture('squad-hurt'), {}],
 			[TRACKER, {}],
 			[initFixture('statblock-links'), statblockNotes()], // GH #78: the statblock link
+			[initFixture('shared-name'), {}], // GH #238: the pick-a-squad buttons
 		] as const) {
 			const root = await mountTracker(source, true, notes);
 			idsIn(root).forEach((id) => seen.add(id));

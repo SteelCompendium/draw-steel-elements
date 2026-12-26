@@ -96,10 +96,15 @@ export interface Creature {
      *  (never rendered, never fabricated, left byte-for-byte if an old block has them). */
     actions?: SquadActions;
     /** SC-183 r3 / GH #67 — WHICH squad this captain leads, by the minion creature's
-     *  `name`. ABSENT (the only shape old YAML has) means "the group's first minion
-     *  creature", which is what a one-squad group has always meant. Only written when a
-     *  group holds more than one squad, so single-squad blocks keep their exact bytes. */
+     *  `squad_id` or `name` (GH #238, see `squadsNamedBy`). ABSENT (the only shape old YAML
+     *  has) means "the group's first minion creature", which is what a one-squad group has
+     *  always meant. Only written when a group holds more than one squad, so single-squad
+     *  blocks keep their exact bytes. */
     captain_of?: string;
+    /** GH #238 — on a `minion` creature: an id for this squad, unique in its group, that a
+     *  captain's `captain_of` can name when two squads share a `name`. Optional: the tracker
+     *  writes one only on a squad it needs to tell apart (`promoteCaptain`). */
+    squad_id?: string;
     /** SC-183 r3 / GH #67 — this minion squad's own shared Stamina pool. ABSENT means
      *  "use the group's `minion_stamina_pool`", which is where a one-squad group has
      *  always kept it and still keeps it — so an existing block never grows this key.
@@ -212,21 +217,45 @@ export function setMinionPool(group: EnemyGroup, creature: Creature, value: numb
     }
 }
 
-/** The captain attached to ONE squad. A captain names its squad with `captain_of`; a
- *  captain with no `captain_of` (every pre-#67 block) leads the group's first squad. */
+/** GH #238: the minion squads a `captain_of` value names: the squad with that `squad_id`, else every
+ *  squad with that `name`. A plain name that several squads share names all of them, which is what it
+ *  has meant since #67: nothing in such a note says which squad was meant. Refused entries count, so
+ *  the answer is the same before and after resolveRefs marks refusals. */
+function squadsNamedBy(group: EnemyGroup, captainOf: unknown): Creature[] {
+    const minions = group.creatures.filter((c) => c.squad_role === "minion");
+    // a list or a mapping names no squad: `String(["a"])` would read as the id "a"
+    const byId = typeof captainOf !== "string" && typeof captainOf !== "number" ? [] : minions.filter((m) => m.squad_id != null && String(m.squad_id) === String(captainOf));
+    return byId.length > 0 ? byId : minions.filter((m) => m.name === captainOf);
+}
+
+/** The captain attached to ONE squad. A captain names its squad with `captain_of` (see
+ *  `squadsNamedBy`); a captain with no `captain_of` (every pre-#67 block) leads the group's
+ *  first squad. */
 export function captainOfSquad(group: EnemyGroup, minion: Creature): Creature | undefined {
     if (!group.is_squad) return undefined;
     const captains = group.creatures.filter((c) => c.squad_role === "captain" && !isExcludedCreature(c));
-    const named = captains.find((c) => c.captain_of === minion.name);
+    const named = captains.find((c) => c.captain_of != null && squadsNamedBy(group, c.captain_of).includes(minion));
     if (named) return named;
     return minionCreatures(group)[0] === minion
         ? captains.find((c) => c.captain_of == null)
         : undefined;
 }
 
-/** Which squad a captain leads (the inverse of `captainOfSquad`). */
-export function squadOfCaptain(group: EnemyGroup, captain: Creature): Creature | undefined {
-    return minionCreatures(group).find((minion) => captainOfSquad(group, minion) === captain);
+/** The squads a captain leads (the inverse of `captainOfSquad`). More than one only when its
+ *  `captain_of` is a plain name that several squads share (GH #238): the tracker then asks which. */
+export function squadsOfCaptain(group: EnemyGroup, captain: Creature): Creature[] {
+    return minionCreatures(group).filter((minion) => captainOfSquad(group, minion) === captain);
+}
+
+/** GH #238: a new `squad_id` for `minion`: its name in lower case with dashes, and its place among the
+ *  squads of that name (`flow-2`), raised until no name or id in the group is the same. The number only
+ *  makes the id unique: it can differ from the `(squad N)` on screen, which skips squads that are not drawn. */
+function newSquadId(group: EnemyGroup, minion: Creature): string {
+    const taken = new Set(group.creatures.flatMap((c) => [c.name, c.squad_id]).filter((v) => v != null).map(String));
+    const base = String(minion.name).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "squad";
+    let n = group.creatures.filter((c) => c.squad_role === "minion" && c.name === minion.name).indexOf(minion) + 1;
+    while (taken.has(`${base}-${n}`)) n++;
+    return `${base}-${n}`;
 }
 
 /* ---------------------------------------------------------------- SC-195: the "With
@@ -371,7 +400,9 @@ export function applyCaptainBonusTransition(group: EnemyGroup, minion: Creature)
     const nowActive = captainStaminaBonus(group, minion) > 0;
     if (wasActive === nowActive) return false;
 
-    const n = withCaptainStaminaN(minion) ?? 0;
+    // off: what the pool really holds, which the minion's text may no longer say (GH #238: picking a squad takes the
+    // bonus from the others)
+    const n = nowActive ? withCaptainStaminaN(minion) ?? 0 : foldedCaptainStaminaBonus(minion);
     const alive = (minion.instances ?? []).filter((inst) => !inst.isDead).length;
     const delta = n * alive * (nowActive ? 1 : -1);
 
@@ -429,7 +460,11 @@ export function reconcileOrphanedCaptainBonus(group: EnemyGroup, minion: Creatur
 /** SC-183 r3 — promote `creature` to captain of `minion`'s squad, one call, no other
  *  side effects: the squad's previous captain (if any, and if not `creature` itself) is
  *  relieved to `attached`, and `captain_of` is written only when the group holds more
- *  than one squad (so a one-squad group's YAML keeps its exact pre-#67 key set).
+ *  than one squad (so a one-squad group's YAML keeps its exact pre-#67 key set). It is the
+ *  squad's name when no other squad has it, else its `squad_id`, given to it now if it has
+ *  none (GH #238). `creature` may already be the captain: that is how a captain whose plain
+ *  `captain_of` names several squads is put on one of them. A previous captain who led several
+ *  is relieved from all: keeping the others would take an id on a squad nobody picked.
  *  Returns false when the promotion is not legal (not a squad group, or the target is
  *  itself a minion — "a captain is any non-Mount, non-minion creature", Draw Steel
  *  Monsters, "Using Minions"). */
@@ -445,7 +480,11 @@ export function promoteCaptain(group: EnemyGroup, creature: Creature, minion: Cr
     // would double-book it.
     delete creature.captain_of;
     creature.squad_role = "captain";
-    if (minionCreatures(group).length > 1) creature.captain_of = minion.name;
+    if (minionCreatures(group).length > 1) {
+        const nameIsShared = group.creatures.some((c) => c !== minion && c.squad_role === "minion" && c.name === minion.name);
+        if (nameIsShared) minion.squad_id ??= newSquadId(group, minion);
+        creature.captain_of = nameIsShared ? minion.squad_id : minion.name;
+    }
     return true;
 }
 
@@ -453,6 +492,18 @@ export function promoteCaptain(group: EnemyGroup, creature: Creature, minion: Cr
 export function relieveCaptain(creature: Creature): void {
     creature.squad_role = "attached";
     delete creature.captain_of;
+}
+
+/** Runs a promotion or a relief for `target`'s squad, then settles the captain Stamina bonus
+ *  (`applyCaptainBonusTransition`) of `target` and of every other squad whose captain it changed:
+ *  a captain who led several same-named squads (GH #238) leaves the others too. */
+export function changeCaptain(group: EnemyGroup, target: Creature, change: () => void): void {
+    const squads = minionCreatures(group);
+    const before = squads.map((squad) => captainOfSquad(group, squad));
+    change();
+    squads.forEach((squad, i) => {
+        if (squad === target || captainOfSquad(group, squad) !== before[i]) applyCaptainBonusTransition(group, squad);
+    });
 }
 
 /** GH #27: the default for a creature with no `amount`: the number of instances the block already
@@ -536,9 +587,9 @@ export function validateSquadCaptains(group: EnemyGroup): void {
     // minion entry counts, refused or not (a raw filter, not `minionCreatures`, on purpose),
     // so the result is the same before and after resolveRefs marks refusals.
     const minions = group.creatures.filter((c) => c.squad_role === "minion");
-    const minionNames = new Set(minions.map((m) => m.name));
+    validateSquadIds(group, minions);
     for (const captain of group.creatures.filter((c) => c.squad_role === "captain")) {
-        if (captain.captain_of != null && !minionNames.has(captain.captain_of)) {
+        if (captain.captain_of != null && squadsNamedBy(group, captain.captain_of).length === 0) {
             throw new Error(
                 `Captain '${captain.name}' in squad '${group.name}' names a 'captain_of' minion ('${captain.captain_of}') that is not in this group.`
             );
@@ -549,11 +600,32 @@ export function validateSquadCaptains(group: EnemyGroup): void {
     validateUnattachedCaptains(group);
     for (const minion of minions) {
         const named = group.creatures.filter(
-            (c) => c.squad_role === "captain" && c.captain_of === minion.name
+            (c) => c.squad_role === "captain" && c.captain_of != null && squadsNamedBy(group, c.captain_of).includes(minion)
         );
         if (named.length > 1) {
             throw new Error(
-                `Squad '${group.name}' can have at most one captain per minion squad ('${minion.name}' has ${named.length}).`
+                `Squad '${group.name}' can have at most one captain per minion squad ('${minion.squad_id ?? minion.name}' has ${named.length}).`
+            );
+        }
+    }
+}
+
+/** GH #238: a `squad_id` is text, unique in its group, and never another squad's name, so a
+ *  `captain_of` cannot mean two things. */
+function validateSquadIds(group: EnemyGroup, minions: Creature[]): void {
+    for (const minion of minions) {
+        const id: unknown = minion.squad_id;
+        if (id == null) continue;
+        if ((typeof id !== "string" && typeof id !== "number") || String(id).trim() === "") {
+            throw new Error(`Minion '${minion.name}' in squad '${group.name}' has a 'squad_id' that is empty or not text.`);
+        }
+        const others = minions.filter((m) => m !== minion);
+        if (others.some((m) => m.squad_id != null && String(m.squad_id) === String(id))) {
+            throw new Error(`Squad '${group.name}' has more than one minion squad with the 'squad_id' '${id}'.`);
+        }
+        if (others.some((m) => String(m.name) === String(id))) {
+            throw new Error(
+                `Minion '${minion.name}' in squad '${group.name}' has the 'squad_id' '${id}', which is the name of another minion squad in this group.`
             );
         }
     }
