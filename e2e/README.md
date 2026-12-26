@@ -108,6 +108,10 @@ title drives `--only`. Do per-test setup inside the test (`openBarModal`, `dse.o
 `beforeEach` (a throwing hook makes mocha skip the rest of the suite). After every test: no page
 errors, no orphaned modal, notes intact outside their blocks, registry collisions 0.
 
+Session state (collapsed blocks, open disclosures) outlives `openNote`, which only restores the notes. The one exception:
+opening an `Initiative/` note also empties the session store, so no creature picked by an earlier test is still open
+(`dse.forgetSession()` does the same for a tracker drawn another way, such as a pinned sidebar panel).
+
 ```ts
 import { dse } from '../../driver/dse';
 import { applyAmount, applyAndWrite, expectApplyLabel, openBarModal } from '../../driver/stamina';

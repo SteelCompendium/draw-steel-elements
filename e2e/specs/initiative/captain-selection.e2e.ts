@@ -1,7 +1,8 @@
 // SC-437 [S][K]: selecting a roster cell and the captain badge. The row-kind x selection and promote / relieve tables live in the
 // jsdom matrix (test/dom/elements/initiative-matrix.test.ts); here real clicks drive the cells and the badge, and the note + screen are read.
 // Initiative/tracker.md: three Ogres (cells 0-1..0-3). Initiative/captain.md: Goblins #1-#3 (0-1..0-3), the Goblin Captain (1-1, selected),
-// an attached Warg Rider (2-1).
+// an attached Warg Rider (2-1). Selecting is view state (GH #200): a click writes nothing, and captain.md's own `selectedInstanceKey: "1-1"`
+// comes back from every save as it was.
 import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 
@@ -16,14 +17,13 @@ type Group = { selectedInstanceKey?: string; creatures: Array<{ name: string; sq
 const group = async (note: string): Promise<Group> => ((await dse.expectNoteBlock(note, INIT).value()) as { enemy_groups: Group[] }).enemy_groups[0];
 
 describe('initiative: selecting a roster cell', () => {
-	it('[INIT-S01] clicking Ogre #3\'s cell selects it: the ring and label move, the detail row switches, the key is written', async () => {
+	it('[INIT-S01] clicking Ogre #3\'s cell selects it: the ring and label move, the detail row switches, nothing is written', async () => {
 		await dse.openNote(MIN);
 		const root = dse.block(INIT);
 		await expect(detailName(root)).toHaveText('Ogre #1');
 		await expect(cell(root, '0-1')).toHaveAttribute('aria-pressed', 'false'); // the default selection is not recorded as a click
-		const w = await dse.waitForWrite(MIN, () => dse.click(root.control('init.cell.stamina', { nth: 2 })));
-		expect(w.count).toBe(1);
-		expect((await group(MIN)).selectedInstanceKey).toBe('0-3');
+		await dse.expectNoWrite(MIN, () => dse.click(root.control('init.cell.stamina', { nth: 2 })));
+		expect((await group(MIN)).selectedInstanceKey).toBeUndefined();
 		await expect(detailName(root)).toHaveText('Ogre #3');
 		await expect(cell(root, '0-3')).toHaveAttribute('aria-pressed', 'true');
 		await expect(cell(root, '0-3')).toHaveAttribute('aria-label', 'Selected — Ogre #3');
@@ -44,7 +44,8 @@ describe('initiative: the captain badge', () => {
 		await dse.settle();
 		const g = await group(CAP);
 		expect(g.creatures.map((c) => [c.name, c.squad_role])).toEqual([['Goblin', 'minion'], ['Goblin Captain', 'attached'], ['Warg Rider', 'captain']]);
-		expect(g.selectedInstanceKey).toBe('2-1');
+		expect(g.selectedInstanceKey).toBe('1-1'); // the note's own key, not the Warg Rider that was clicked
+		await expect(detailName(root)).toHaveElementProperty('textContent', expect.stringContaining('Warg Rider #1'));
 		await expect(root.control('init.captain.relieve')).toHaveAttribute('aria-label', 'Relieve Warg Rider as captain');
 		await expect(root.control('init.captain.make')).not.toBeExisting();
 		await expect(root.control({ css: '.dse-init__groupbody' })).toHaveAttribute('data-captain', 'up');

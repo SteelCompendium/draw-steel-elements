@@ -38,7 +38,7 @@ describe('initiative: keyboard focus after a mouse press on a roster cell, from 
 		const root = dse.block(INIT);
 		await dse.type(root.control(AMOUNT), '7', { replace: true });
 		expect(await focusState()).toEqual({ ctl: AMOUNT, cell: null, surface: 'reading' });
-		await dse.waitForWrite(TRACKER, () => dse.click(root.control('init.cell.stamina', { nth: 2 })));
+		await dse.expectNoWrite(TRACKER, () => dse.click(root.control('init.cell.stamina', { nth: 2 })));
 		await dse.settle();
 		await expect(root.control('init.detail.stamina')).toHaveAttribute('aria-label', 'Edit Stamina: Ogre #3'); // the detail row was swapped
 		expect(await focusState()).toEqual({ ctl: 'init.cell.stamina', cell: '0-3', surface: 'reading' });
@@ -51,7 +51,7 @@ describe('initiative: keyboard focus after a mouse press on a roster cell, from 
 		await dse.type(root.control(AMOUNT), '2', { replace: true });
 		await dse.type(root.control(LABEL), 'Feyt', { replace: true });
 		expect(await focusState()).toEqual({ ctl: LABEL, cell: null, surface: 'reading' });
-		await dse.waitForWrite(TRACKER, () => dse.click(root.control('init.cell.stamina', { nth: 1 })));
+		await dse.expectNoWrite(TRACKER, () => dse.click(root.control('init.cell.stamina', { nth: 1 })));
 		await dse.settle();
 		await expect(root.control('init.detail.stamina')).toHaveAttribute('aria-label', 'Edit Stamina: Ogre #2');
 		expect(await focusState()).toEqual({ ctl: 'init.cell.stamina', cell: '0-2', surface: 'reading' });
@@ -82,7 +82,7 @@ describe('initiative: keyboard focus after a mouse press on a roster cell, from 
 		await dse.type(root.control(AMOUNT), '7', { replace: true });
 		await blurToBody();
 		expect((await focusState()).surface).toBe('body');
-		await dse.waitForWrite(TRACKER, () => dse.click(root.control('init.cell.stamina', { nth: 2 })));
+		await dse.expectNoWrite(TRACKER, () => dse.click(root.control('init.cell.stamina', { nth: 2 })));
 		await dse.settle();
 		await expect(root.control('init.detail.stamina')).toHaveAttribute('aria-label', 'Edit Stamina: Ogre #3');
 		expect(await focusState()).toEqual({ ctl: null, cell: null, surface: 'body' });
@@ -101,6 +101,7 @@ describe('initiative: the same press in the pinned sidebar tracker', () => {
 	async function pin(): Promise<void> {
 		await dse.openNote(OTHER);
 		await closeSidebar();
+		await dse.forgetSession(); // GH #200: the panel's selection outlives the note reset
 		await dse.page(`(async () => {
 			const leaf = app.workspace.getRightLeaf(false);
 			await leaf.setViewState({ type: 'dse-sidebar', active: true });
@@ -109,14 +110,14 @@ describe('initiative: the same press in the pinned sidebar tracker', () => {
 			return true;
 		})()`);
 		await dse.waitFor(`document.querySelectorAll('.dse-sidebar [data-dse-control="init.cell.stamina"]').length === 3`, 'the pinned tracker to render in the sidebar');
-		dse.embeddedTarget(PINNED, INIT); // the press writes the selection into the PINNED note's block, not the open note's
+		dse.embeddedTarget(PINNED, INIT); // the tracker on screen is the PINNED note's block, not the open note's
 	}
 
 	it('[INIT-F20] click into the quick-add amount of the pinned tracker, type, then a mouse press on a roster cell: the cell holds focus and the amount stays typed', async () => {
 		await pin();
 		await dse.type(dse.control(AMOUNT), '7', { replace: true });
 		expect(await focusState()).toEqual({ ctl: AMOUNT, cell: null, surface: 'sidebar' });
-		await dse.waitForWrite(PINNED, () => dse.click(dse.control('init.cell.stamina', { nth: 2 })));
+		await dse.expectNoWrite(PINNED, () => dse.click(dse.control('init.cell.stamina', { nth: 2 })));
 		await dse.settle();
 		await expect(dse.control('init.detail.stamina')).toHaveAttribute('aria-label', 'Edit Stamina: Ogre #3');
 		expect(await focusState()).toEqual({ ctl: 'init.cell.stamina', cell: '0-3', surface: 'sidebar' });
@@ -128,7 +129,7 @@ describe('initiative: the same press in the pinned sidebar tracker', () => {
 		await dse.type(dse.control(AMOUNT), '2', { replace: true });
 		await dse.type(dse.control(LABEL), 'Feyt', { replace: true });
 		expect(await focusState()).toEqual({ ctl: LABEL, cell: null, surface: 'sidebar' });
-		await dse.waitForWrite(PINNED, () => dse.click(dse.control('init.cell.stamina', { nth: 2 })));
+		await dse.expectNoWrite(PINNED, () => dse.click(dse.control('init.cell.stamina', { nth: 2 })));
 		await dse.settle();
 		await expect(dse.control('init.detail.stamina')).toHaveAttribute('aria-label', 'Edit Stamina: Ogre #3');
 		expect(await focusState()).toEqual({ ctl: 'init.cell.stamina', cell: '0-3', surface: 'sidebar' });
@@ -140,7 +141,7 @@ describe('initiative: the same press in the pinned sidebar tracker', () => {
 		await pin();
 		await dse.type(dse.control(AMOUNT), '7', { replace: true });
 		await blurToBody();
-		await dse.waitForWrite(PINNED, () => dse.click(dse.control('init.cell.stamina', { nth: 1 })));
+		await dse.expectNoWrite(PINNED, () => dse.click(dse.control('init.cell.stamina', { nth: 1 })));
 		await dse.settle();
 		await expect(dse.control('init.detail.stamina')).toHaveAttribute('aria-label', 'Edit Stamina: Ogre #2');
 		expect(await focusState()).toEqual({ ctl: null, cell: null, surface: 'body' });

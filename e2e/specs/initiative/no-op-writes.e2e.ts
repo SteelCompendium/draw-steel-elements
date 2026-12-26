@@ -8,8 +8,8 @@ describe('initiative: actions that change nothing', () => {
 	it('[INIT-NOOP-E01] clicking the roster cell that is already selected writes nothing', async () => {
 		await dse.openNote(NOTE);
 		const root = dse.block(INIT);
-		// the first click records the selection (a real change: the key was not in the note)
-		await dse.waitForWrite(NOTE, () => dse.click(root.control('init.cell.stamina', { nth: 0 })));
+		// GH #200: the first click on it writes nothing either (the selection is not note content)
+		await dse.expectNoWrite(NOTE, () => dse.click(root.control('init.cell.stamina', { nth: 0 })));
 		await dse.expectNoWrite(NOTE, () => dse.click(root.control('init.cell.stamina', { nth: 0 })));
 	});
 

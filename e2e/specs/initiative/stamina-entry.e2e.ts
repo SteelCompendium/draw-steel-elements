@@ -102,27 +102,26 @@ describe('initiative: creatures', () => {
 		await dse.expectNoWrite(NOTE, () => dse.click(modal.control('modal.close')));
 	});
 
-	it('[INIT-STAM-E11] a single click on a roster cell selects that instance: the detail row switches and the selection is saved', async () => {
+	it('[INIT-STAM-E11] a single click on a roster cell selects that instance: the detail row switches and nothing is written', async () => {
 		const root = await openTracker();
 		const cell = root.control('init.cell.stamina', { nth: 1 });
-		const w = await dse.waitForWrite(NOTE, () => dse.click(cell));
-		expect(w.count).toBe(1);
+		await dse.expectNoWrite(NOTE, () => dse.click(cell));
 		await expect(root.control('init.detail.stamina')).toHaveAttribute('aria-label', 'Edit Stamina: Ogre #2');
-		await dse.expectNoteBlock(NOTE, INIT).toMatchObject({ enemy_groups: [{ selectedInstanceKey: '0-2' }] });
 	});
 
 	// E20 / S1: a REAL double-click is press, release, press, release - the first click selects the
-	// cell and schedules a debounced write, the second opens the modal. That selection write lands
-	// (and the view is adopted) while the modal is open; the modal must stay open and edit the
-	// instance that was double-clicked.
-	it('[INIT-STAM-E20] a real double-click on a roster cell opens the modal for THAT instance, and the selection write does not disturb it', async () => {
+	// cell, the second opens the modal. A save still waiting out its debounce (here the group's turn
+	// toggle; a selection writes nothing, GH #200) lands, and the view is adopted, while the modal is
+	// open; the modal must stay open and edit the instance that was double-clicked.
+	it('[INIT-STAM-E20] a real double-click on a roster cell opens the modal for THAT instance, and a write landing meanwhile does not disturb it', async () => {
 		const root = await openTracker();
+		await dse.click(root.control('init.group.turn'));
 		await dse.dblclick(root.control('init.cell.stamina', { nth: 1 }));
 		const modal = await dse.modal('stamina-edit');
 		await expect(modalTitle(modal)).toHaveText('Ogre #2 Stamina', { ignoreCase: true });
-		await dse.settle(); // the selection write (and any rebuild) lands now, with the modal open
+		await dse.settle(); // the toggle's write (and any rebuild) has landed, with the modal open
 		await expect(modal.root).toBeExisting();
-		await dse.expectNoteBlock(NOTE, INIT).toMatchObject({ enemy_groups: [{ selectedInstanceKey: '0-2' }] });
+		await dse.expectNoteBlock(NOTE, INIT).toMatchObject({ enemy_groups: [{ has_taken_turn: true }] });
 		await applyAmount(modal, '7', 'sedit.damage');
 		expect(await applyAndWrite(modal, NOTE)).toBe(1);
 		await dse.expectNoteBlock(NOTE, INIT).toMatchObject({

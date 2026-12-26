@@ -129,7 +129,7 @@ describe('initiative: keyboard focus after a modal whose save replaces its opene
 		const root = dse.block(INIT);
 		const cell = root.control('init.cell.stamina', { nth: 1 }); // Ogre #2
 		await dse.tabTo(cell, TABS);
-		await dse.waitForWrite(TRACKER, () => dse.press('Enter', cell));
+		await dse.expectNoWrite(TRACKER, () => dse.press('Enter', cell)); // GH #200: selecting writes nothing
 		const numeric = root.control('init.detail.stamina');
 		await expect(numeric).toHaveAttribute('aria-label', 'Edit Stamina: Ogre #2');
 		await dse.tabTo(numeric, TABS);

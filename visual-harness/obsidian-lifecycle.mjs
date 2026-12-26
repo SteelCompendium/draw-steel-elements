@@ -21,7 +21,7 @@
 // again by body (G-S6u), and the Notice on a dropped write.
 // SC-340 (Task 8) appends 13 view-adoption scenarios to FIXTURES/SCENARIOS — 19 total:
 // G-S1 (ConditionsModal open across 5 writes + pool modal), G-S2 (stamina modal survives
-// selection write), G-S3 (fast typing + a half-typed editable-stepper draft survive the
+// a write that lands as it opens), G-S3 (fast typing + a half-typed editable-stepper draft survive the
 // adoption blur), G-S4 (pane+embed / two panes — writer-only adoption, leaked copy refused),
 // G-S5 (external edit / revert rebuilds fresh), G-S6c (Reading<->Live Preview/Source with a
 // pending write), G-S6d (previewMode.rerender), G-S6e (plugin disable/enable), G-S6f (embed
@@ -2831,9 +2831,13 @@ const gs342Probe = (down, up) => `(() => {
 })()`;
 const GS342_CLEAN = `(() => { window.__gs342w?.open(); window.__gs342w?.restore(); const P = window.__gs342p; if (P) { P.drop(); window.removeEventListener('click', P.onClick, true); } delete window.__gs342w; delete window.__gs342p; return true; })()`;
 
+/** GH #200: the tracker's selected creature is session state, so resetting a note does not put it back to the first one. */
+const forgetSession = (t) => t.ev(`app.plugins.plugins['draw-steel-elements'].frameworkV2.services.session.clear()`);
+
 /**
- * The tracker open in two panes. Pane A picks the roster cell of Ogre #2 (the selection is saved); while that write is in flight, a press in pane B, which
- * still shows Ogre #1, on "Remove condition". The redraw puts Ogre #2 under the pointer. Returns what was seen.
+ * The tracker open in two panes. Pane A picks the roster cell of Ogre #2 (no write, GH #200) and then saves (Malice +); while that write is in flight, a press
+ * in pane B, which still shows Ogre #1, on "Remove condition". The redraw reads pane A's pick from the session and puts Ogre #2 under the pointer. Returns
+ * what was seen.
  */
 async function gs342TwoPanes(t, mode, judge) {
 	const J = JSON.stringify;
@@ -2851,6 +2855,7 @@ async function gs342TwoPanes(t, mode, judge) {
 	const shownName = () => t.ev(`(${IN_PANE(1, '.dse-init__detail .dse-init__name')})[0]?.textContent`);
 	await mouse('mouseMoved', { x: 5, y: 5 });
 	await t.reset(rel);
+	await forgetSession(t); // the Reading view trial's pick would otherwise show in the Live Preview one before pane A clicks
 	try {
 		await t.ev(`(async () => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); for (const leaf of [app.workspace.getLeavesOfType('markdown')[0] ?? app.workspace.getMostRecentLeaf(), null]) { const l = leaf ?? app.workspace.getLeaf('split', 'vertical'); await l.setViewState(${state}); if (${J(mode)} === 'lp') l.view.editor.setCursor({ line: 0, ch: 0 }); } })()`);
 		await t.waitFor(`[0, 1].every((i) => app.workspace.getLeavesOfType('markdown')[i]) && (${IN_PANE(0, '.dse-init__detail')}).length === 1 && (${IN_PANE(1, '.dse-init__detail')}).length === 1`, `${mode}: the tracker in two panes`, 15000);
@@ -2862,7 +2867,11 @@ async function gs342TwoPanes(t, mode, judge) {
 		await mouse('mouseMoved', cell);
 		await down(cell);
 		await up(cell);
-		await t.waitFor('window.__gs342w.held === true', `${mode}: the selection's write is held`, 5000);
+		const plus = await point(0, '[data-dse-control="init.malice.inc"]');
+		await mouse('mouseMoved', plus);
+		await down(plus);
+		await up(plus);
+		await t.waitFor('window.__gs342w.held === true', `${mode}: pane A's save is held`, 5000);
 		const at = await point(1, '.dse-init__detail [data-dse-control="init.cond.remove"]');
 		await mouse('mouseMoved', at);
 		await t.ev(gs342Probe('pointerdown', 'pointerup'));
@@ -2877,11 +2886,13 @@ async function gs342TwoPanes(t, mode, judge) {
 		const seen = await t.ev(`({ removed: window.__gs342p.removed, clicks: window.__gs342p.clicks.slice() })`);
 		const note = t.read(rel);
 		const grabbed = [1, 2].map((id) => new RegExp(`- id: ${id}\\b(?:(?!- id:|\\nmalice:)[\\s\\S])*grabbed`).test(note));
-		const rec = { ...seen, before, after: await shownName(), selected: /selectedInstanceKey: \S*0-2/.test(note), grabbed, notices: await t.noticesSince(mk) };
+		const paneA = await t.ev(`(${IN_PANE(0, '.dse-init__detail .dse-init__name')})[0]?.textContent`);
+		const rec = { ...seen, before, after: await shownName(), selected: paneA === 'Ogre #2' && !/selectedInstanceKey/.test(note), saved: /malice:\s*\n\s*value: 2\b/.test(note), grabbed, notices: await t.noticesSince(mk) };
 		judge(rec); // #324: judged before the second pane goes
 		return rec;
 	} finally {
 		await t.ev(GS342_CLEAN);
+		await forgetSession(t);
 		await t.ev(`(() => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
 	}
 }
@@ -3418,26 +3429,32 @@ const SCENARIOS = [
 		},
 	},
 	{
-		// Spec G-S2 (SC-339): select a creature, open its stamina modal 150/380 ms later.
+		// Spec G-S2 (SC-339): select a creature, save (the group's turn toggle; a selection itself writes nothing, GH #200), open the creature's stamina modal
+		// 150/380 ms later, so that the write lands as it opens.
 		id: 'G-S2',
 		async run(t) {
 			const rel = 'Lifecycle/ogres.md';
 			await t.open(rel);
 			for (const gap of [150, 380]) {
 				await t.reset(rel);
+				await forgetSession(t);
 				await t.ev(`${t.root(TRACKER)}.querySelectorAll('.dse-init__group--enemies .dse-init__cell')[1].click()`);
+				await t.ev(`${t.root(TRACKER)}.querySelector('.dse-init__group--enemies [data-dse-control="init.group.turn"]').click()`);
 				await t.sleep(gap);
 				await t.ev(`${t.root(TRACKER)}.querySelector('.dse-init__group--enemies .dse-init__detail .dse-init__stamina').click()`);
 				await t.sleep(1500);
 				t.expect(await t.ev(`!!document.querySelector('.modal-container .dse-modal')`), `stamina modal closed (gap ${gap})`);
-				t.expect(/selectedInstanceKey: 0-2/.test(t.read(rel)), `selection write did not land (gap ${gap})`);
+				const title = await t.ev(`document.querySelector('.modal-container .dse-modal .dse-modal__title-text')?.textContent`);
+				t.expect(/Ogre #2/.test(title ?? ''), `the window is not Ogre #2's (gap ${gap}): ${title}`);
+				t.expect(/has_taken_turn: true/.test(t.read(rel)), `the turn toggle's write did not land (gap ${gap})`);
 				await t.key('Escape', 'Escape', 27);
 				await t.sleep(400);
 			}
 			const stats2 = await t.stats();
 			t.expect(stats2.collisions === 0 && stats2.ambiguous === 0, `collisions=${stats2.collisions} ambiguous=${stats2.ambiguous}`);
 			await t.reset(rel);
-			return 'stamina modal survives the selection write at 150 and 380 ms; collisions=0 ambiguous=0';
+			await forgetSession(t); // later scenarios open this note with the first creature, as before
+			return "Ogre #2's stamina modal survives the turn toggle's write at 150 and 380 ms; collisions=0 ambiguous=0";
 		},
 	},
 	{
@@ -10045,7 +10062,7 @@ const SCENARIOS = [
 					const bad = t.cellProblems();
 					const judge = (r) => {
 						if (!r.removed) bad.push('the pressed node never left the page during the press (the redraw did not fall inside it: nothing was tested)');
-						if (r.before !== 'Ogre #1' || r.after !== 'Ogre #2' || !r.selected) bad.push(`the pane pressed showed ${J(r.before)} then ${J(r.after)}, selection saved: ${r.selected} (the shape was not reached)`);
+						if (r.before !== 'Ogre #1' || r.after !== 'Ogre #2' || !r.selected || !r.saved) bad.push(`the pane pressed showed ${J(r.before)} then ${J(r.after)}, pane A open on Ogre #2 and no key in the note: ${r.selected}, pane A's save landed: ${r.saved} (the shape was not reached)`);
 						if (J(r.grabbed) !== J([true, true])) bad.push(`Grabbed is left on [Ogre #1, Ogre #2] = ${J(r.grabbed)}, want both`);
 						if (r.clicks.length) bad.push(`${r.clicks.length} click(s) reached a card (${r.clicks.join(', ')}), want none`);
 						if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);

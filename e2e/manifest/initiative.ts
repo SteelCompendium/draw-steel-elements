@@ -60,7 +60,7 @@ export default surface('initiative', {
 
 		// -- S. A roster cell (repeated: nth) selects its instance. The id kept its SC-408 name, `init.cell.stamina`, because
 		//    the cell's double-click was the first thing driven (the stamina modals' reach row); a click is selection.
-		'init.cell.stamina': c(['click', 'press:Enter'], ['S01', 'SC-603', 'F17', 'F18', 'F19', 'F20', 'F21', 'F22', 'F23', 'F24', 'F25']),
+		'init.cell.stamina': c(['click', 'press:Enter'], ['S01', 'S02', 'S03', 'S04', 'S05', 'SC-603', 'F17', 'F18', 'F19', 'F20', 'F21', 'F22', 'F23', 'F24', 'F25']),
 
 		// -- SB. GH #78: the statblock link beside a hero's or creature's name (repeated: nth), only where the entry's `statblock:` string
 		//    resolved to a note. It opens that note; it writes nothing, so a read-only host has it too.

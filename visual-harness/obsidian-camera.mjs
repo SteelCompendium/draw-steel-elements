@@ -2120,13 +2120,14 @@ async function main() {
 						// `pre` clicks reach a control that only exists after another one is
 						// used (the minion pool lives in a detail row you have to open first).
 						//
-						// The long settle is load-bearing, not padding: a pre-click on a
-						// persisted tracker (selecting a creature writes `selectedInstanceKey`)
-						// schedules a DEBOUNCED write-behind, and the write re-renders the
-						// element — unloading the view's children, which closes any modal
-						// opened in the meantime. Clicking the trigger too early therefore
+						// The long settle is load-bearing, not padding: a pre-click that SAVES
+						// (a persisted element) schedules a DEBOUNCED write-behind, and the write
+						// re-renders the element — unloading the view's children, which closes any
+						// modal opened in the meantime. Clicking the trigger too early therefore
 						// opens a modal that vanishes between the `ready` wait and the shot
 						// (observed: an error frame showing the tracker with no modal at all).
+						// Selecting a creature no longer saves (GH #200); the settle stays for
+						// the pre-clicks that do.
 						for (const sel of entry.pre ?? []) {
 							await waitFor(cdp, `!!document.querySelector('${sel}')`, { what: `pre-click ${sel}` });
 							await evaluate(cdp, `document.querySelector('${sel}').click()`);

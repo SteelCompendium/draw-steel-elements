@@ -185,6 +185,13 @@ async function resetFixtures(): Promise<void> {
 	})()`);
 }
 
+/** GH #200: which creature a tracker has open is session state, not note content, so putting the fixtures back does not reset it.
+ *  Drops the plugin's whole session store. `openNote` does it for `Initiative/` notes; a spec that draws a tracker another way (the
+ *  pinned sidebar) calls it itself. */
+async function forgetSession(): Promise<void> {
+	await ev(`app.plugins.plugins['draw-steel-elements'].frameworkV2.services.session.clear()`);
+}
+
 /**
  * Reset the vault to fixture state, close anything a previous test left behind, open `rel` in
  * Reading view (or, with `{ mode: 'live-preview' }`, in Live Preview with the cursor parked on
@@ -199,6 +206,7 @@ async function openNote(rel: string, opts: { mode?: 'reading' | 'live-preview'; 
 	const errorCard = opts.errorCard === true;
 	await closeEverything();
 	await resetFixtures();
+	if (rel.startsWith('Initiative/')) await forgetSession();
 	state.touched.add(rel);
 	state.currentNote = rel;
 	state.viewMode = mode;
@@ -623,6 +631,7 @@ export const dse = {
 	openNote,
 	block,
 	embeddedTarget,
+	forgetSession,
 	editedFences,
 	modal,
 	toast,

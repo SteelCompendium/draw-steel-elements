@@ -28,7 +28,7 @@ describe('initiative: keyboard focus after a mouse press on a roster cell', () =
 		const root = dse.block(INIT);
 		await dse.tabTo(root.control('init.detail.stamina'), TABS);
 		expect(await focusState()).toMatchObject({ ctl: 'init.detail.stamina', inTracker: true });
-		await dse.waitForWrite(TRACKER, () => dse.click(root.control('init.cell.stamina', { nth: 2 })));
+		await dse.expectNoWrite(TRACKER, () => dse.click(root.control('init.cell.stamina', { nth: 2 }))); // GH #200
 		await dse.settle();
 		await expect(root.control('init.detail.stamina')).toHaveAttribute('aria-label', 'Edit Stamina: Ogre #3'); // the detail row was swapped
 		expect(await focusState()).toEqual({ ctl: 'init.cell.stamina', cell: '0-3', inTracker: true });
@@ -46,7 +46,7 @@ describe('initiative: keyboard focus after a mouse press on a roster cell', () =
 		expect(await dse.page<boolean>('document.activeElement === document.body')).toBe(true);
 		const before = await focusState();
 		expect(before.inTracker).toBe(false);
-		await dse.waitForWrite(TRACKER, () => dse.click(root.control('init.cell.stamina', { nth: 2 })));
+		await dse.expectNoWrite(TRACKER, () => dse.click(root.control('init.cell.stamina', { nth: 2 })));
 		await dse.settle();
 		await expect(root.control('init.detail.stamina')).toHaveAttribute('aria-label', 'Edit Stamina: Ogre #3');
 		const after = await focusState();

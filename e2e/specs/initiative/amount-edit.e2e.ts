@@ -1,5 +1,5 @@
 // SC-600: hand-editing a creature's `amount` keeps the instances it can. Initiative/amount-edit.md: three Ogres, #2 grabbed at 25/60.
-// The note is edited on disk (a plain vault.process), the card follows it, and a normal click on ANOTHER Ogre's cell saves the block:
+// The note is edited on disk (a plain vault.process), the card follows it, and a normal save (the group's turn toggle) rewrites the block:
 // Ogre #2 must still be grabbed at 25, new Ogres are appended at the end at full stamina, removed ones are cut from the end.
 import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
@@ -16,7 +16,7 @@ describe('initiative: editing a creature amount by hand keeps the existing creat
 		await dse.externalEdit(NOTE, `c.replace('amount: 3', 'amount: 4')`);
 		await dse.waitFor(`document.querySelectorAll('${CELLS}').length === 4`, 'the card to follow the outside change to four Ogres');
 		const root = dse.block(INIT);
-		const w = await dse.waitForWrite(NOTE, () => dse.click(root.control('init.cell.stamina', { nth: 2 })));
+		const w = await dse.waitForWrite(NOTE, () => dse.click(root.control('init.group.turn')));
 		expect(w.count).toBe(1);
 		await dse.expectNoteBlock(NOTE, INIT).toMatchObject({
 			enemy_groups: [
@@ -42,7 +42,7 @@ describe('initiative: editing a creature amount by hand keeps the existing creat
 		await dse.externalEdit(NOTE, `c.replace('amount: 3', 'amount: 2')`);
 		await dse.waitFor(`document.querySelectorAll('${CELLS}').length === 2`, 'the card to follow the outside change to two Ogres');
 		const root = dse.block(INIT);
-		const w = await dse.waitForWrite(NOTE, () => dse.click(root.control('init.cell.stamina', { nth: 0 })));
+		const w = await dse.waitForWrite(NOTE, () => dse.click(root.control('init.group.turn')));
 		expect(w.count).toBe(1);
 		await dse.expectNoteBlock(NOTE, INIT).toMatchObject({
 			enemy_groups: [{ creatures: [{ amount: 2, instances: [ogre(1, 60), ogre(2, 25, { conditions: ['grabbed'] })] }] }],
