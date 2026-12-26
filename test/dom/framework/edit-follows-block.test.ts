@@ -337,6 +337,22 @@ describe('GH #367: a note whose blocks the fence list cannot number never moves 
 		await t.tick();
 		expect(t.values()).toEqual([5, 6, 5]);
 	});
+
+	test('a line of inline code above each block: the block still follows its edit, as in any note', async () => {
+		const t = await setup(under(INLINE, counter(5), counter(5)), { lp: true });
+		const [, b] = await t.paint();
+		t.hold();
+		t.click(b.els[0]);
+		await t.tick();
+		const [next] = await t.redrawLp([b], [1]);
+		expect(t.shown(next.els[0])).toBe('6');
+		t.click(next.els[0]);
+		await t.release();
+		await t.tick();
+
+		expect(t.values()).toEqual([5, 7]);
+		expect(dropped()).toEqual([]);
+	});
 });
 
 describe('GH #367 rule 9: an edit of a block deleted outside never reaches its identical twin', () => {

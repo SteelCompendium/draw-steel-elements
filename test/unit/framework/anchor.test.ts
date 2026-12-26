@@ -544,3 +544,25 @@ describe('SC-460: anchor.ts numbers lines the way Obsidian does (a lone CR is a 
 		expect(listFences(lf, 'ds-counter')).toEqual(listFences(NOTE, 'ds-counter'));
 	});
 });
+
+// GH #367: CommonMark's rule. Read as a fence, such a line swallowed the blocks after it, up to the next closing fence.
+describe('a line that starts with inline code in three backticks', () => {
+	const block = ['```ds-counter', 'current_value: 1', '_dse_anchor: abc123', '```'];
+	const found = { language: 'ds-counter', lineStart: 2, lineEnd: 5 };
+
+	test('has a second backtick, so it opens no fence, and the block after it is found', () => {
+		const note = ['```2d10``` is a power roll', '', ...block].join('\n');
+		expect(listFences(note, null)).toEqual([found]);
+		expect(findAnchoredBlock(note, 'ds-counter', 'abc123')).toEqual(found);
+	});
+
+	test('a tilde fence may have a backtick in its info string: it still opens, and the block after it is found', () => {
+		const note = ['~~~md `x`', '```', '~~~', '', ...block].join('\n');
+		// (Had the tilde line opened nothing, the lone fence inside it would open one that swallows the counter.)
+		expect(listFences(note, null)).toEqual([
+			{ language: 'md', lineStart: 0, lineEnd: 2 },
+			{ language: 'ds-counter', lineStart: 4, lineEnd: 7 },
+		]);
+		expect(findAnchoredBlock(note, 'ds-counter', 'abc123')).toEqual({ language: 'ds-counter', lineStart: 4, lineEnd: 7 });
+	});
+});

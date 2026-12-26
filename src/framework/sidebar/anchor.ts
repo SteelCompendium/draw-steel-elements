@@ -319,7 +319,8 @@ function* iterateFences(content: string, alias: string | null): Generator<{ info
 	let i = 0;
 	while (i < lines.length) {
 		const openMatch = matchFenceLine(lines[i]);
-		if (!openMatch) {
+		// A backtick fence has no backtick in its info string (CommonMark): such a line is inline code, and it opens nothing.
+		if (!openMatch || (openMatch.marker[0] === '`' && openMatch.rest.includes('`'))) {
 			i++;
 			continue;
 		}
