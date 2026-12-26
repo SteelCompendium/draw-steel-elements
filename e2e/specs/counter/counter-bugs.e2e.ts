@@ -5,8 +5,8 @@
 // nothing; GH #262 = SC-680, fixed).
 // CTR-W01 / CTR-W02 stay beside SC-672's own CTR-W03.. (counter-wrong-block.e2e.ts): they pin the ruled outcome any fix must give, with the raw-JS-error check.
 import { $, browser, expect } from '@wdio/globals';
-import type { ChainablePromiseElement } from 'webdriverio';
 import { dse } from '../../driver/dse';
+import { wheelOver } from '../../driver/wheel';
 
 const COUNTER = 'ds-counter';
 const away = () => $('.workspace-leaf.mod-active .markdown-reading-view h1');
@@ -97,12 +97,6 @@ describe('counter: blocks the product cannot read as a counter, and keys it does
 		expect(String(block.current_value)).toBe('6');
 	});
 });
-
-/** A real wheel notch over `box` (not a synthetic WheelEvent), then two frames for the page to act on it. */
-async function wheelOver(box: ChainablePromiseElement, deltaY: number): Promise<void> {
-	await browser.action('wheel').scroll({ origin: await box, deltaX: 0, deltaY, duration: 0 }).perform();
-	await dse.page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
-}
 
 describe('counter: the mouse wheel over the number box (Counter/unbounded.md and Counter/scroll.md: Torches 5)', () => {
 	// Chromium steps a FOCUSED number field on the wheel through its spin button, when the page has nowhere to scroll, and the click away commits that

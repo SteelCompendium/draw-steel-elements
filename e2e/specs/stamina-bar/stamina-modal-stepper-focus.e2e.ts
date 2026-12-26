@@ -6,6 +6,7 @@
 import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import { openBarModal } from '../../driver/stamina';
+import { wheelOver } from '../../driver/wheel';
 
 const NOTE = 'Stamina/basic.md';
 
@@ -76,8 +77,7 @@ describe('stamina-edit-modal: a stepper keeps keyboard focus when "-" / "+" disa
 				await dse.type(input, f.typed, { replace: true });
 				const label = await modal.control('sedit.apply').getText();
 				for (const deltaY of [120, -120]) {
-					await browser.action('wheel').scroll({ deltaX: 0, deltaY, origin: await input, duration: 0 }).perform();
-					await dse.page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+					await wheelOver(input, deltaY);
 					await expect(input).toHaveValue(f.reads);
 				}
 				expect(await dse.focusedControl()).toBe(f.id);
