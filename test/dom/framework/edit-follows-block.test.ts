@@ -289,6 +289,12 @@ function countRedraws(t: Awaited<ReturnType<typeof setup>>, limit = 20): () => n
 	return () => count;
 }
 
+/** A line that starts with inline code in three backticks: it opens no fence. */
+const INLINE = '```2d10``` is a power roll';
+/** A lone backtick fence inside a comment: the plugin's fence list reads it as a fence that the block below closes, and so does not list that block. */
+const HIDING = '%%\n```\n%%';
+const under = (line: string, ...blocks: string[]): string => noteOf(...blocks.map((b) => `${line}\n\n${b}`));
+
 describe('GH #367: a card that left its element is never taken back to it', () => {
 	// Whatever the place rule gets wrong.
 	test('every block taken for the edited one, two cards with an edit: the moves come to an end', async () => {
@@ -307,6 +313,29 @@ describe('GH #367: a card that left its element is never taken back to it', () =
 		await t.release();
 		await t.tick();
 		expect(t.values()).toEqual([5, 6, 6, 5]);
+	});
+});
+
+describe('GH #367: a note whose blocks the fence list cannot number never moves a card to and fro', () => {
+	test.each([
+		['a line of inline code above each block', INLINE],
+		['blocks the fence list does not see', HIDING],
+	])('%s, a save held: another block is drawn and every card keeps its own number', async (_name, line) => {
+		const note = under(line, counter(5), counter(5), counter(5));
+		const t = await setup(note);
+		const [a, b, c] = await t.paint();
+		const redraws = countRedraws(t);
+		t.hold();
+		t.click(b.els[0]);
+		await t.tick();
+		const [, , third] = await t.rebuild([a, b, 'fresh'], [c]);
+
+		expect(redraws()).toBe(0); // the card of B stays on B: nothing is handed over
+		expect(t.shown(third.els[0])).toBe('5');
+		expect(t.shown(b.els[0])).toBe('6');
+		await t.release();
+		await t.tick();
+		expect(t.values()).toEqual([5, 6, 5]);
 	});
 });
 

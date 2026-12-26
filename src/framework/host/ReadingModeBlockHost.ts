@@ -765,8 +765,10 @@ export class ReadingModeBlockHost implements BlockHost {
 		this.edited = now && this.placeOf(now);
 	}
 
-	private placeOf(position: DrawnPosition): NonNullable<typeof this.edited> {
-		return { ...placeIn(position.text, position.lineStart), scope: scopeOf(this.containerEl) };
+	/** Null when the block is not among the blocks `listFences` reads (a fence it takes to open earlier hides it): two such blocks have no number to tell them apart by. */
+	private placeOf(position: DrawnPosition): typeof this.edited {
+		const place = placeIn(position.text, position.lineStart);
+		return place.index < 0 ? null : { ...place, scope: scopeOf(this.containerEl) };
 	}
 
 	/**
