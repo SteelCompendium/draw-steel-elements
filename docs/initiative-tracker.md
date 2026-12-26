@@ -1,7 +1,7 @@
 # Initiative Tracker
 
 Run a fight at the table. The initiative tracker keeps turn order, Stamina, conditions,
-minion squads and Malice for you, and saves every click back into your note.
+minion squads and Malice for you, and saves every change back into your note.
 
 ![The initiative tracker in use: the encounter is named, two heroes are marked as having acted, Malice goes up by two, a Malice gain is logged, and the round advances](Media/initiative-tracker.gif)
 
@@ -71,10 +71,13 @@ Every hero, and every creature you open, has the same row:
 - **four small action buttons** in the row's top-right corner;
 - a **Stamina bar**, with the Stamina number (for example **80 / 80**) at its right end.
 
-!!! info "Every click is saved in your note"
+!!! info "The fight is saved in your note"
     The tracker writes its state (Stamina, conditions, turns, Malice, the round) back into
     the block's text. Close Obsidian and reopen it, or open the note on another device that
     syncs your vault, and the fight is exactly where you left it.
+
+Clicking a creature shows its details. That choice is remembered until you restart Obsidian
+and is never written into your note.
 
 ### Mark who has acted
 
@@ -671,7 +674,7 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 | `is_squad` | `true` makes the group a minion squad. Off if missing | No | `is_squad: true` |
 | `minion_stamina_pool` | The squad's shared Stamina, for a group with **one** squad. (A group with several squads keeps each pool on its minion creature instead, and leaves this unset) | Tracker | |
 | `has_taken_turn` | Whether the group has acted this round | Tracker | |
-| `selectedInstanceKey` | Which creature's details are open | Tracker | |
+| `selectedInstanceKey` | A creature whose details are shown first (`0-2` is #2 of the group's first creature). Older versions of the plugin wrote it; the tracker no longer does. **Reset encounter** removes it | No | `selectedInstanceKey: 0-2` |
 
 ### Creatures
 

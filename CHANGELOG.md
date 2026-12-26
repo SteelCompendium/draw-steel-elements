@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **Clicking a creature in the initiative tracker no longer changes your note** (#200).
+  Before: clicking a creature to see its details added a `selectedInstanceKey:` line to the block.
+  Now: the click only shows the details. The choice is remembered until you restart Obsidian, and does not follow the note to another device. A `selectedInstanceKey` already in a note still works: that creature is shown first.
+
 - [FIX] **Quick clicks on one card are no longer lost while another card is still saving** (#367).
   Before: with two identical counters in a note, two cards in one callout, or a single card in Live Preview, a card could be redrawn before your clicks on it were saved. It then showed an older number, and your next click saved over the earlier ones.
   Now: the card keeps your unsaved clicks and shows them after the redraw. Edits made to the note from outside still win.
