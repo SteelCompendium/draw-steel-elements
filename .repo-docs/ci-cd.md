@@ -65,8 +65,8 @@ reports.
 - **Artifact:** on failure or cancellation a cell uploads `lifecycle-out-part<N>-<run attempt>` (14 days): its log, and the
   FAIL screenshots when a scenario failed. `<id>-FAIL.png` is the page at the moment the first check failed, before the
   scenario cleaned up. `<id>-FAIL-2.png` and up (five pictures at most) are further failing cells. `<id>-FAIL-end.png` is
-  the page after the scenario. A check that looks at a cleanup (a modal left open) shows the page after it. The `FAIL:` line names each file, or says `no shot of the failing state`. Only the main window is in the
-  picture, not a popout.
+  the page after the scenario. A check that looks at a cleanup (a modal left open) shows the page after it. The `FAIL:`
+  line names each file, or says `no shot of the failing state`. Only the main window is in the picture, not a popout.
 - **Times on GitHub:** 3.8 to 7.9 minutes per cell (40 runs of each part). The matrix takes as long as its longest cell, about
   7.5 to 8 minutes when all seven start at once, and a run uses about 42 runner-minutes.
 

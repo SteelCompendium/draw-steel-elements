@@ -3697,13 +3697,13 @@ const SCENARIOS = [
 			try {
 				await t.ev(`${t.reg}.enabled = false`);
 				off = await writeOnce((off) => {
-				t.expect(off.present, 'adoption off: no tracker is rendered after the write');
-				t.expect(off.rebuilt, 'adoption off: the write did not rebuild the tracker — the phase cannot reach the SC-198 clamp');
-				t.expect(off.mhMin < off.st0, `adoption off: the rebuild never collapsed the sizer below the scroll position (inline min-height min ${off.mhMin}px, scrollTop ${off.st0}) — nothing to pin against; re-measure SC-198 (SC-459)`);
-				t.expect(off.pinAtCollapse === true, `adoption off: data-dse-scroll-pin was not on the scroller when the sizer collapsed to ${off.mhMin}px (pin frames ${off.pinFrames}, scrollTop min ${off.stMin} of start ${off.st0})`);
-				t.expect(off.stMin === off.st0 && off.stMax === off.st0, `adoption off: scrollTop moved: start ${off.st0} min ${off.stMin} max ${off.stMax} (sizer inline min-height fell to ${off.mhMin}px, pin present ${off.pinAtCollapse})`);
-				t.expect(off.released, `adoption off: the pin was never seen released within ${off.ms}ms (pin frames ${off.pinFrames}) — the release cannot be checked`);
-				t.expect(off.mhAtRelease >= off.st0, `adoption off: the sizer's inline min-height was ${off.mhAtRelease}px when the pin was released, below scrollTop ${off.st0} — the release would clamp`);
+					t.expect(off.present, 'adoption off: no tracker is rendered after the write');
+					t.expect(off.rebuilt, 'adoption off: the write did not rebuild the tracker — the phase cannot reach the SC-198 clamp');
+					t.expect(off.mhMin < off.st0, `adoption off: the rebuild never collapsed the sizer below the scroll position (inline min-height min ${off.mhMin}px, scrollTop ${off.st0}) — nothing to pin against; re-measure SC-198 (SC-459)`);
+					t.expect(off.pinAtCollapse === true, `adoption off: data-dse-scroll-pin was not on the scroller when the sizer collapsed to ${off.mhMin}px (pin frames ${off.pinFrames}, scrollTop min ${off.stMin} of start ${off.st0})`);
+					t.expect(off.stMin === off.st0 && off.stMax === off.st0, `adoption off: scrollTop moved: start ${off.st0} min ${off.stMin} max ${off.stMax} (sizer inline min-height fell to ${off.mhMin}px, pin present ${off.pinAtCollapse})`);
+					t.expect(off.released, `adoption off: the pin was never seen released within ${off.ms}ms (pin frames ${off.pinFrames}) — the release cannot be checked`);
+					t.expect(off.mhAtRelease >= off.st0, `adoption off: the sizer's inline min-height was ${off.mhAtRelease}px when the pin was released, below scrollTop ${off.st0} — the release would clamp`);
 				});
 			} finally {
 				await t.ev(`${t.reg}.enabled = ${JSON.stringify(prevEnabled)}`);
