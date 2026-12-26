@@ -149,6 +149,7 @@ it('[STAM-X01] what a user sees happen', async () => {
   | `Counter/wrong-tagged.md` | four `ds-counter` blocks an explicit YAML tag turns into a Set (`!!set`), a Date (`!!timestamp`), a Uint8Array (`!!binary`) and a Map (`!!omap`): each a plain error card, nothing written |
   | `Counter/only-unknown-keys.md` | one `ds-counter` whose whole block is `note_to_self: x` (a key the counter does not read), `ABOVE` / `BELOW` text around it: a counter at 0, and a write keeps the key (SC-671 with SC-672) |
   | `Counter/unbounded.md` | one `ds-counter` (Torches, 5) with no `max_value` and no `min_value` (the floor defaults to 0): "+" never disables (SC-442) |
+  | `Counter/scroll.md` | `unbounded.md`'s counter (Torches, 5) above enough filler that the note scrolls, for the mouse wheel over the number box (#262) |
   | `Counter/at-max.md` | one `ds-counter` (Health 3, min 0, max 3): "+" starts disabled (SC-442) |
   | `Counter/at-min.md` | one `ds-counter` (Health 0, min 0, max 3): "-" starts disabled (SC-442) |
   | `Counter/signed.md` | one `ds-counter` (Morale 0, min -5, max 5): a typed negative value is allowed (SC-442) |

@@ -54,13 +54,36 @@ describe('stamina-edit-modal: a stepper keeps keyboard focus when "-" / "+" disa
 		await expect(dec).toBeDisabled();
 		const input = modal.control('sedit.temp.input');
 		await expect(input).toHaveValue('0');
-		// A pointer press never hands focus to the field (a focused number field takes the wheel, and on a
-		// phone a focused field raises the soft keyboard).
+		// A pointer press never hands focus to the field (on a phone a focused field raises the soft keyboard).
+		// The focus check is what carries this test: a wheel changes no number field of ours, focused or not (SF04).
 		expect(await dse.focusedControl()).not.toBe('sedit.temp.input');
 		const label = await modal.control('sedit.apply').getText();
 		for (let i = 0; i < 3; i++) await browser.action('wheel').scroll({ deltaY: -120, origin: await input, duration: 0 }).perform();
 		await expect(input).toHaveValue('0');
 		await expect(modal.control('sedit.apply')).toHaveText(label);
 		await dse.click(modal.control('modal.close'));
+	});
+
+	it('[STAM-SF04] a wheel over a focused number field in the window, down and up, changes nothing: Temporary Stamina stays 5, a typed Apply amount stays 3', async () => {
+		const modal = await openBarModal(NOTE);
+		const fields = [
+			{ id: 'sedit.temp.input', typed: '', reads: '5' }, // click and select-all only: the stored value
+			{ id: 'sedit.apply-amount', typed: '3', reads: '3' },
+		];
+		await dse.expectNoWrite(NOTE, async () => {
+			for (const f of fields) {
+				const input = modal.control(f.id);
+				await dse.type(input, f.typed, { replace: true });
+				const label = await modal.control('sedit.apply').getText();
+				for (const deltaY of [120, -120]) {
+					await browser.action('wheel').scroll({ deltaX: 0, deltaY, origin: await input, duration: 0 }).perform();
+					await dse.page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+					await expect(input).toHaveValue(f.reads);
+				}
+				expect(await dse.focusedControl()).toBe(f.id);
+				await expect(modal.control('sedit.apply')).toHaveText(label);
+			}
+			await dse.click(modal.control('modal.close'));
+		});
 	});
 });

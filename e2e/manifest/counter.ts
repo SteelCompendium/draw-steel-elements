@@ -17,9 +17,8 @@ export default surface('counter', {
 		// -- T. The value: an <input type=number> on a writable counter. Typing only edits a draft; Enter or leaving the field (blur) commits it
 		//    once (a decimal is cut toward zero, a value past a limit is clamped, an empty or unreadable box reverts, a commit that changes
 		//    nothing writes nothing), Escape reverts a dirty draft, and ArrowUp / ArrowDown are the browser's own number stepping (they only
-		//    change the draft: the commit is the same Enter or blur). The mouse WHEEL over the focused box also steps the draft in Chromium and the next
-		//    click away saves it, but it is deliberately NOT a pair: SC-680 expects the wheel to do nothing (marker CTR-N01); if the wheel keeps stepping, a `wheel`
-		//    pair is added then.
+		//    change the draft: the commit is the same Enter or blur). The mouse WHEEL over the focused box does nothing to it (GH #262: the plugin removes
+		//    the spin button Chromium steps it through; CTR-N01, CTR-N02), so there is no `wheel` pair.
 		'counter.input': c(['type', 'press:Enter', 'press:Escape', 'blur', 'press:ArrowUp', 'press:ArrowDown'], ['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'E01', 'E02', 'E03', 'E04', 'E05', 'X01']),
 		// -- The value as plain text on a read-only counter (a Canvas card, print / export, a nested render: any host that cannot persist). A programmatic focus target
 		//    (tabindex -1) that nothing clicks or types into, so it lists no interaction (the way `init.malice.value` does).

@@ -1,13 +1,12 @@
 // SC-442: the counter's wrong-value and out-of-range behaviour in real Obsidian. CTR-U01 (a write keeps the keys the counter does not know; SC-671, fixed),
 // CTR-W01 / CTR-W02 (a block that is not a map keeps the user's text; an empty block never shows a raw JavaScript error; SC-672, fixed) and CTR-Q01 (a
 // quoted number steps as a number; SC-674 / #258, fixed) are plain tests, and so are
-// CTR-V01 / CTR-V02 (leaving the untouched box writes nothing; GH #257, fixed). The knownBug tests encode the CORRECT behaviour (each passes while its
-// ticket's bug exists and fails the moment a fix lands: remove the marker then); each asserts only the outcome any reasonable fix must produce.
-//   SC-680 a mouse-wheel notch over the focused number box changes the value, and the click away saves it
-// Every marker pins WHY it fails today (`failsWith`), so a different failure (a timeout, a missing control) is a red test, not a hidden "known bug".
+// CTR-V01 / CTR-V02 (leaving the untouched box writes nothing; GH #257, fixed), and CTR-N01 / CTR-N02 (the mouse wheel over the number box changes
+// nothing; GH #262 = SC-680, fixed).
 // CTR-W01 / CTR-W02 stay beside SC-672's own CTR-W03.. (counter-wrong-block.e2e.ts): they pin the ruled outcome any fix must give, with the raw-JS-error check.
 import { $, browser, expect } from '@wdio/globals';
-import { dse, knownBug } from '../../driver/dse';
+import type { ChainablePromiseElement } from 'webdriverio';
+import { dse } from '../../driver/dse';
 
 const COUNTER = 'ds-counter';
 const away = () => $('.workspace-leaf.mod-active .markdown-reading-view h1');
@@ -99,20 +98,57 @@ describe('counter: blocks the product cannot read as a counter, and keys it does
 	});
 });
 
-describe('counter: the mouse wheel over the number box (Counter/unbounded.md: Torches 5)', () => {
-	// A real wheel action, not a synthetic WheelEvent: Chromium steps a FOCUSED number field on the wheel, and the click away commits that draft.
-	// The wheel is deliberately not a manifest pair (see manifest/counter.ts): the wheel records no pair; the type and blur drives record the declared counter.input pairs.
-	knownBug('SC-680', '[CTR-N01] one wheel notch over the focused number box changes nothing: the click away after it writes nothing and the note keeps 5', async () => {
+/** A real wheel notch over `box` (not a synthetic WheelEvent), then two frames for the page to act on it. */
+async function wheelOver(box: ChainablePromiseElement, deltaY: number): Promise<void> {
+	await browser.action('wheel').scroll({ origin: await box, deltaX: 0, deltaY, duration: 0 }).perform();
+	await dse.page('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+}
+
+describe('counter: the mouse wheel over the number box (Counter/unbounded.md and Counter/scroll.md: Torches 5)', () => {
+	// Chromium steps a FOCUSED number field on the wheel through its spin button, when the page has nowhere to scroll, and the click away commits that
+	// draft. The plugin removes the spin button (GH #262). The wheel records no manifest pair: it must do nothing (see manifest/counter.ts).
+	it('[CTR-N01] a wheel notch over the focused number box, down or up, changes nothing: the click away after it writes nothing and the note keeps 5', async () => {
 		const note = 'Counter/unbounded.md';
 		await dse.openNote(note);
 		const input = dse.block(COUNTER).control('counter.input');
 		await dse.type(input, '', { replace: true }); // a real click into the box and select-all: the draft stays the stored 5
-		const box = await input;
 		await dse.expectNoWrite(note, async () => {
-			await browser.action('wheel').scroll({ origin: box, deltaX: 0, deltaY: 300, duration: 100 }).perform();
+			await wheelOver(input, 300);
+			await expect(input).toHaveValue('5');
+			await wheelOver(input, -300);
+			await expect(input).toHaveValue('5');
+			expect(await dse.focusedControl()).toBe('counter.input');
 			await dse.blur(input, away());
 		});
 		await dse.expectNoteBlock(note, COUNTER).toEqual({ name: 'Torches', current_value: 5 });
 		await expect(input).toHaveValue('5');
-	}, { failsWith: /expected no write to Counter\/unbounded\.md, saw 1/ });
+	});
+
+	it('[CTR-N02] over a half-typed 7 the wheel scrolls the note both ways, and at the top does nothing: the box keeps 7 and focus, and clicking away writes 7 once', async () => {
+		const note = 'Counter/scroll.md';
+		await dse.openNote(note);
+		const input = dse.block(COUNTER).control('counter.input');
+		await dse.type(input, '7', { replace: true }); // no Enter: the draft is not saved yet
+		const scroller = `document.querySelector('.workspace-leaf.mod-active .markdown-reading-view .markdown-preview-view')`;
+		const scrollTop = (): Promise<number> => dse.page<number>(`${scroller}.scrollTop`);
+		const expectUntouched = async (): Promise<void> => {
+			await expect(input).toHaveValue('7');
+			expect(await dse.focusedControl()).toBe('counter.input');
+		};
+		expect(await scrollTop()).toBe(0);
+		await dse.expectNoWrite(note, async () => {
+			await wheelOver(input, 120);
+			await browser.waitUntil(async () => (await scrollTop()) > 0, { timeoutMsg: 'the note did not scroll down under the wheel' });
+			await expectUntouched();
+			await wheelOver(input, -120);
+			await browser.waitUntil(async () => (await scrollTop()) === 0, { timeoutMsg: 'the note did not scroll back up under the wheel' });
+			await expectUntouched();
+			await wheelOver(input, -120); // nothing left to scroll: the notch the box used to take
+			await expectUntouched();
+		});
+		const w = await dse.waitForWrite(note, () => dse.blur(input, away()));
+		expect(w.count).toBe(1);
+		await dse.expectNoteBlock(note, COUNTER).toEqual({ name: 'Torches', current_value: 7 });
+		await expect(input).toHaveValue('7');
+	});
 });

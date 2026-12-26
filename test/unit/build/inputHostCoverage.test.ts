@@ -176,3 +176,39 @@ describe('every plugin input/textarea class is re-grounded against the host', ()
 function escapeRegex(s: string): string {
 	return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+/**
+ * GH #262: Chromium steps a focused number input on the mouse wheel through its spin button, even
+ * an unseen one. The sheet removes that button by TYPE, not by class, so a new number input inside a
+ * card or a DseModal window is covered without anyone listing it. What this pins: the rule keeps that
+ * shape, nothing gives the button a box back, and no number input is built somewhere the rule's two
+ * ancestors do not reach. The behaviour itself is e2e CTR-N01 / CTR-N02 / STAM-SF04.
+ */
+describe('no plugin number input keeps a spin button for the mouse wheel to step (#262)', () => {
+	const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+	const arm = (side: string): string =>
+		`:is\\(\\[data-dse-element\\], \\.dse-modal\\) input\\[type='number'\\]::-webkit-${side}-spin-button`;
+
+	test('both spin buttons are removed for every number input in a card or a window, print preview included', () => {
+		expect(css).toMatch(new RegExp(`\\}\\s*${arm('inner')},\\s*${arm('outer')}\\s*\\{\\s*display: none;\\s*\\}`));
+	});
+
+	test('no rule gives a spin button a box back', () => {
+		const displays = [...css.matchAll(/([^{}]*-spin-button[^{}]*)\{([^}]*)\}/g)]
+			.map((m) => /(?:^|;)\s*display\s*:\s*([^;]+)/.exec(m[2])?.[1].trim())
+			.filter((v) => v !== undefined);
+		expect(displays).toEqual(['none']);
+	});
+
+	test('every number input the plugin creates is in a card or a DseModal window', () => {
+		const creation = /type:\s*['"]number['"]|\.type\s*=\s*['"]number['"]|setAttribute\(\s*['"]type['"]\s*,\s*['"]number['"]/g;
+		const sites = walk(SRC_DIR).flatMap((file) => {
+			const text = fs.readFileSync(file, 'utf8');
+			return [...text.matchAll(creation)].map(() => ({ file: path.relative(SRC_DIR, file), text }));
+		});
+		expect(sites.length).toBeGreaterThanOrEqual(12); // non-vacuous: the stepper, the project trio, the Stamina windows...
+		// A bare Obsidian Modal or settings tab has neither `.dse-modal` nor `[data-dse-element]` above its inputs.
+		const outside = sites.filter((s) => /extends\s+(Modal|PluginSettingTab)\b/.test(s.text)).map((s) => s.file);
+		expect(outside).toEqual([]);
+	});
+});
