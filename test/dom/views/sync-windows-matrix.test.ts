@@ -166,8 +166,8 @@ describe('the migration window: Escape and the X, in every phase', () => {
 	const EXPECTED: Record<Phase, Record<string, number>> = {
 		// at the preview a dismissal is an answer, the conservative one: `dismissed(null)` (main.ts turns it into "declined")
 		preview: { ...ZERO, dismissed: 1 },
-		// mid-run a dismissal tells the engine to stop; the report arrives later (see "mid-run" below)
-		running: { ...ZERO, run: 1, dismissed: 1 },
+		// #269: mid-run a dismissal tells the engine to stop and reports nothing yet; the run's report arrives later (see "mid-run" below)
+		running: { ...ZERO, run: 1 },
 		summary: { ...ZERO, run: 1, dismissed: 1 },
 		stopped: { ...ZERO, run: 1, dismissed: 1 },
 		// the error was already reported by `failed`: leaving the screen is quiet
@@ -198,7 +198,9 @@ describe('the migration window: Escape and the X, in every phase', () => {
 		escape(rig.modal);
 		expect(rig.aborted()).toBe(true);
 		await rig.finish(report(true));
-		expect(rig.cb.dismissed).toHaveBeenLastCalledWith(report(true));
+		escape(rig.modal);
+		rig.modal.close(); // leaving again after the report fires nothing more
+		expect(rig.cb.dismissed.mock.calls).toEqual([[report(true)]]); // #269: once, never with null (a decline)
 		for (const never of ['syncAnyway', 'syncAfter', 'finishRemaining', 'decline'] as CbName[]) expect(rig.cb[never]).not.toHaveBeenCalled();
 	});
 
@@ -215,6 +217,7 @@ describe('the migration window: Escape and the X, in every phase', () => {
 		rejectRun(new Error('late failure'));
 		await settle();
 		expect(cb.failed).toHaveBeenCalledTimes(1);
+		expect(cb.dismissed).not.toHaveBeenCalled();
 		for (const never of ['syncAnyway', 'syncAfter', 'finishRemaining', 'decline'] as const) expect(cb[never]).not.toHaveBeenCalled();
 	});
 });
