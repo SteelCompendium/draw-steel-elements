@@ -128,6 +128,7 @@ it('[STAM-X01] what a user sees happen', async () => {
   | `Stamina/recoveries.md` | 12/30, temp 0, 3 of 6 Recoveries (recovery value 10) |
   | `Stamina/recoveries-full.md` | 30/30, 3 of 6 Recoveries |
   | `Stamina/recoveries-zero.md` | 12/30, 0 of 6 Recoveries |
+  | `Stamina/inf-recoveries.md` | `recoveries_max: .inf` typed by hand: an error card, no markers (GH #379) |
   | `Stamina/dying.md` | -2/30, 3 of 6 Recoveries |
   | `Stamina/legacy-low.md` | 2/30, Recoveries not tracked |
   | `Stamina/info-string.md` | one `ds-stamina-bar` whose fence line is ` ```ds-stamina-bar  extra words ` (12/30, 3 of 6 Recoveries; SC-290) |

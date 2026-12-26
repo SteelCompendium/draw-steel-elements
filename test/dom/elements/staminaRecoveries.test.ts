@@ -665,3 +665,51 @@ describe('SC-570: popover steppers then Catch breath — write count and content
 		expect(written(writes)).toEqual([[4, 12], [3, 22]]);
 	});
 });
+
+describe('GH #379: a Recoveries pool that is not finite', () => {
+	// An infinite pool used to draw markers without end. The cap stops the drawing, so a regression is a red test and never a hang.
+	const PIP_CAP = 2000;
+	let spy: jest.SpyInstance;
+	beforeEach(() => {
+		const createDiv = HTMLElement.prototype.createDiv;
+		let drawn = 0;
+		spy = jest.spyOn(HTMLElement.prototype, 'createDiv').mockImplementation(function (this: HTMLElement, ...args: Parameters<typeof createDiv>) {
+			const info = args[0];
+			if (typeof info === 'object' && info.cls === 'dse-stamina-rec__pip' && ++drawn > PIP_CAP) throw new Error(`more than ${PIP_CAP} recovery markers`);
+			return createDiv.apply(this, args);
+		});
+	});
+	afterEach(() => spy.mockRestore());
+
+	const draw = async (...lines: string[]): Promise<HTMLElement> => {
+		const host = makeHost();
+		await new ElementPipeline(makeDeps()).run(staminaBarElement, ['max_stamina: 30', 'current_stamina: 12', ...lines].join('\n'), host);
+		return host.containerEl.firstElementChild as HTMLElement;
+	};
+	const markers = (root: HTMLElement): number => root.querySelectorAll('.dse-stamina-rec__pip').length;
+
+	test.each(['.inf', '-.inf', '.nan', '1e999'])('recoveries_max: %s is a schema error card with no markers', async (typed) => {
+		const root = await draw('recoveries: 3', `recoveries_max: ${typed}`);
+		expect(root.getAttribute('data-dse-error-stage')).toBe('schema');
+		expect(root.querySelector('.dse-error-card')!.textContent).toContain('recoveries_max must be a whole, non-negative number');
+		expect(markers(root)).toBe(0);
+	});
+
+	test.each([
+		['recoveries_max: 0', 0, true],
+		['recoveries_max: 10', 10, true],
+		['recoveries_max: 10.0', 10, true],
+		['', 0, false],
+	])('"%s" draws as before: %i markers', async (line, count, strip) => {
+		const root = await draw(line);
+		expect(root.querySelector('.dse-error-card')).toBeNull();
+		expect(root.querySelector('.dse-stamina-rec') !== null).toBe(strip);
+		expect(markers(root)).toBe(count);
+	});
+
+	test('recoveries: .inf with a finite pool still draws that pool', async () => {
+		const root = await draw('recoveries: .inf', 'recoveries_max: 6');
+		expect(root.querySelector('.dse-error-card')).toBeNull();
+		expect(markers(root)).toBe(6);
+	});
+});

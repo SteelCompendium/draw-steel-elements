@@ -4,6 +4,7 @@
 //   recoveries-full.md  30/30, 3 of 6      recoveries-zero.md  12/30, 0 of 6
 //   dying.md            -2/30, 3 of 6      legacy-low.md       2/30, Recoveries not tracked
 //   info-string.md      12/30, 3 of 6, fence line "```ds-stamina-bar  extra words" (SC-290)
+//   inf-recoveries.md   `recoveries_max: .inf`, an error card (GH #379)
 import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import { applyAmount, applyAndWrite, expectApplyLabel, noticeTexts, openBarModal } from '../../driver/stamina';
@@ -398,5 +399,16 @@ describe('ds-stamina-bar: the optional Recoveries popover editor (preference on)
 		await expect(bar.control('recov.catch-breath')).toHaveAttribute('aria-label', 'Catch Breath: No Recoveries remaining');
 		await dse.expectNoWrite(note, () => dse.click(bar.control('recov.pop.catch-breath')));
 		await expect(dse.control({ css: '.dse-stamina-rec__pop' })).toBeDisplayed(); // a no-op leaves the popover open
+	});
+});
+
+describe('ds-stamina-bar: a Recoveries pool typed by hand', () => {
+	it('[STAM-W01] `recoveries_max: .inf` is an error card with no markers, and the text below the block is on the page (GH #379)', async () => {
+		const note = 'Stamina/inf-recoveries.md';
+		await dse.openNote(note, { errorCard: true });
+		const card = `.markdown-reading-view [data-dse-element="stamina-bar"][data-dse-error-stage="schema"] .dse-error-card`;
+		expect(await dse.page<string>(`document.querySelector('${card}')?.textContent`)).toContain('recoveries_max must be a whole, non-negative number');
+		expect(await dse.page<number>(`document.querySelectorAll('.dse-stamina-rec__pip').length`)).toBe(0);
+		await dse.waitFor(`[...document.querySelectorAll('.markdown-reading-view p')].some((p) => p.textContent === 'BELOW')`, 'the text below the block');
 	});
 });

@@ -652,3 +652,42 @@ describe('D7 Task 9: read-only mount (canPersist=false) disables every write aff
 		jest.useRealTimers();
 	});
 });
+
+describe('GH #379: a Recoveries pool that is not finite', () => {
+	// An infinite pool used to draw markers without end. The cap stops the drawing, so a regression is a red test and never a hang.
+	const PIP_CAP = 2000;
+	let spy: jest.SpyInstance;
+	beforeEach(() => {
+		const createDiv = HTMLElement.prototype.createDiv;
+		let drawn = 0;
+		spy = jest.spyOn(HTMLElement.prototype, 'createDiv').mockImplementation(function (this: HTMLElement, ...args: Parameters<typeof createDiv>) {
+			const info = args[0];
+			if (typeof info === 'object' && info.cls === 'dse-stamina-rec__pip' && ++drawn > PIP_CAP) throw new Error(`more than ${PIP_CAP} recovery markers`);
+			return createDiv.apply(this, args);
+		});
+	});
+	afterEach(() => spy.mockRestore());
+
+	const withPool = (typed: string): string => HERO_SOURCE.replace('level: 3\n', `level: 3\nrecoveries_max: ${typed}\n`);
+	const markers = (root: HTMLElement): number => root.querySelectorAll('.dse-stamina-rec__pip').length;
+
+	test.each(['.inf', '-.inf', '.nan', '1e999', '-3'])('recoveries_max: %s is a schema error card with no markers', async (typed) => {
+		const { root } = await renderHero(withPool(typed));
+		expect(root.getAttribute('data-dse-error-stage')).toBe('schema');
+		expect(root.querySelector('.dse-error-card')!.textContent).toContain('recoveries_max must be a whole, non-negative number');
+		expect(markers(root)).toBe(0);
+	});
+
+	test.each([
+		['recoveries_max: 0', withPool('0'), 0],
+		['recoveries_max: 10', withPool('10'), 10],
+		['recoveries_max: 10.0', withPool('10.0'), 10],
+		['no recoveries_max (the class gives 10)', HERO_SOURCE, 10],
+		['state.recoveries: .inf', HERO_SOURCE.replace('  recoveries: 6', '  recoveries: .inf'), 10],
+	])('%s: the sheet draws its markers', async (_label, source, count) => {
+		const { root } = await renderHero(source);
+		expect(root.querySelector('.dse-error-card')).toBeNull();
+		expect(region(root, 'stamina')!.querySelector('.dse-stamina-rec')).not.toBeNull();
+		expect(markers(root)).toBe(count);
+	});
+});

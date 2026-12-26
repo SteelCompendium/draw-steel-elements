@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **A Recoveries pool typed as `.inf` no longer crashes Obsidian** (#379).
+  Before: with `recoveries_max: .inf` in a stamina bar or a hero sheet, the Obsidian tab crashed as soon as it showed the note.
+  Now: the block is an error card that says "recoveries_max must be a whole, non-negative number". A hero sheet says the same for a negative number.
+
 - [FIX] **The mouse wheel no longer changes a number box** (#262).
   Before: after you clicked into a number box, such as a counter's value or an amount in the Stamina window, the mouse wheel over it could change the number, for example when the note could not scroll any further. In a note, the next click somewhere else saved the changed value.
   Now: the wheel leaves the number as it is and scrolls the page as usual. ArrowUp and ArrowDown still step the number.

@@ -261,7 +261,7 @@ recoveries_max: 10
 | `current_stamina` | Stamina right now. Starts at 0 if you leave it out | No, but write it | `current_stamina: 31` |
 | `temp_stamina` | Temporary Stamina, added on top. Starts at 0 | No | `temp_stamina: 5` |
 | `recoveries` | Recoveries left. If `recoveries_max` is set and this isn't, you start with none | No | `recoveries: 6` |
-| `recoveries_max` | The size of the Recoveries pool. Writing it turns on the markers and **Catch Breath** | No | `recoveries_max: 10` |
+| `recoveries_max` | The size of the Recoveries pool, a whole number, 0 or more. Writing it turns on the markers and **Catch Breath** | No | `recoveries_max: 10` |
 | `height` | A multiplier for how thick the bar is. Defaults to 1 | No | `height: 1.5` |
 | `style` | `default`, or `sheet`. Defaults to `default`. `sheet` isn't available yet: see below | No | `style: default` |
 | `collapsible` | `false` stops the bar from collapsing. See [the element menu](common-element-fields.md) | No | `collapsible: false` |
