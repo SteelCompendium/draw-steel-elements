@@ -181,8 +181,9 @@ function escapeRegex(s: string): string {
  * GH #262: Chromium steps a focused number input on the mouse wheel through its spin button, even
  * an unseen one. The sheet removes that button by TYPE, not by class, so a new number input inside a
  * card or a DseModal window is covered without anyone listing it. What this pins: the rule keeps that
- * shape, nothing gives the button a box back, and no number input is built somewhere the rule's two
- * ancestors do not reach. The behaviour itself is e2e CTR-N01 / CTR-N02 / STAM-SF04.
+ * shape, nothing gives the button a box back, and no file that creates a number input also holds a bare
+ * `extends Modal` or `extends PluginSettingTab` class. WHERE an input is attached is not checked (one
+ * put on `document.body` passes). The behaviour itself is e2e CTR-N01 / CTR-N02 / STAM-SF04.
  */
 describe('no plugin number input keeps a spin button for the mouse wheel to step (#262)', () => {
 	const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -200,8 +201,8 @@ describe('no plugin number input keeps a spin button for the mouse wheel to step
 		expect(displays).toEqual(['none']);
 	});
 
-	test('every number input the plugin creates is in a card or a DseModal window', () => {
-		const creation = /type:\s*['"]number['"]|\.type\s*=\s*['"]number['"]|setAttribute\(\s*['"]type['"]\s*,\s*['"]number['"]/g;
+	test('no file that creates a number input has a bare Modal or settings tab class', () => {
+		const creation = /type:\s*['"]number['"]|\.type\s*=\s*['"]number['"]|setAttr(?:ibute)?\(\s*['"]type['"]\s*,\s*['"]number['"]/g;
 		const sites = walk(SRC_DIR).flatMap((file) => {
 			const text = fs.readFileSync(file, 'utf8');
 			return [...text.matchAll(creation)].map(() => ({ file: path.relative(SRC_DIR, file), text }));

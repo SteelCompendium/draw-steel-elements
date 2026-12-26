@@ -5170,11 +5170,10 @@ async function assertInputHostLeak(page) {
 			}
 		}
 
-		// ::-webkit-inner-spin-button (MED-B) — same "not a DOM state" shape as placeholder.
-		// Unlike placeholder, this one CAN differ across the same navigation for a reason
-		// that is not a leak: comparing the bare pass (before injection) against the host
-		// pass (after) is exactly the point, since the pseudo-element itself only exists at
-		// all while `-webkit-appearance` has not been set to `none`.
+		// ::-webkit-inner-spin-button (MED-B) — same "not a DOM state" shape as placeholder:
+		// its width is compared, bare pass (before injection) against host pass (after).
+		// `-webkit-appearance: none` does not remove the pseudo-element: it is still there,
+		// 0 px wide, and takes the mouse wheel (#262: the sheet sets `display: none` on it).
 		const hostSpinner = await page.evaluate(readSpinnerWidths);
 		const hostSpinByKey = new Map(hostSpinner.map((r) => [r.key, r]));
 		for (const b of bareSpinner) {
