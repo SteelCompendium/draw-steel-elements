@@ -355,6 +355,51 @@ describe('GH #367: a note whose blocks the fence list cannot number never moves 
 	});
 });
 
+/** B's save of 6 is on its way and B is clicked three times more (9); the save lands, then the note is changed from outside, and Live Preview draws the second block again. */
+async function outsideDuringSave(note: string) {
+	const t = await setup(noteOf(counter(5), counter(5), counter(5)), { lp: true });
+	const [a, b] = await t.paint();
+	const g = gate(t);
+	g.slow = true;
+	t.click(b.els[0]);
+	await t.tick();
+	t.click(b.els[0], 3);
+	await g.step(); // [5, 6, 5]
+	t.app.vault.setFile(PATH, note);
+	const [top, second] = await t.redrawLp([a, b], [0, 1]);
+	/** Let every held write go, and every debounce end. */
+	const drain = async (): Promise<void> => {
+		for (let i = 0; i < 6; i++) {
+			while (g.held.length > 0) await g.step();
+			await t.tick();
+		}
+	};
+	return { t, top, second, drain };
+}
+
+describe('GH #367: a save that met an outside edit is not carried into another block', () => {
+	// The block as a write has put it in the note, keys in the plugin's own order: swapped as it stands, the running save finds it at its new place.
+	const written = (value: number): string => `\`\`\`ds-counter\nmax_value: 20\ncurrent_value: ${value}\nmin_value: 0\nname: Twin\n\`\`\``;
+
+	// The second card shows B's 9 until the save settles, and is clicked then: that click may follow B's block or be refused, never reach the other one.
+	test('the first two blocks swapped from outside, the save lands in the moved block: nothing of it is saved into the other one', async () => {
+		const { t, second, drain } = await outsideDuringSave(noteOf(written(6), counter(5), counter(5)));
+		t.click(second.els[0]);
+		await drain();
+
+		expect(t.values()).toEqual([10, 5, 5]); // never [9, 10, 5]: B's clicks twice, in both blocks
+	});
+
+	test('the first two blocks swapped from outside, the moved block rewritten so that the save is refused: the other one does not get its clicks', async () => {
+		const { t, second, drain } = await outsideDuringSave(noteOf(counter(6), counter(5), counter(5)));
+		t.click(second.els[0]);
+		await drain();
+
+		expect(t.values()).toEqual([6, 5, 5]); // never [6, 10, 5]
+		expect(dropped()).toHaveLength(1);
+	});
+});
+
 describe('GH #367 rule 9: an edit of a block deleted outside never reaches its identical twin', () => {
 	test('three identical counters, B deleted outside before its write, its card now on C, one more click: nothing of B reaches C', async () => {
 		const t = await setup(noteOf(counter(5), counter(5), counter(5)));

@@ -829,9 +829,10 @@ export class ReadingModeBlockHost implements BlockHost {
 		const write: UndrawnWrite = { landed, result: undefined, taken: true };
 		this.undrawn = write;
 		void landed.then((where) => {
-			const at = where && this.isSamePlace(where) === false ? null : where; // it can have landed in another block that read the same
-			write.result = at;
-			if (at === null) this.knownBody = position.body;
+			// It can have landed in another block that read the same, or was moved from outside. It is saved there, so a later edit made here must not carry it.
+			write.result = where && this.isSamePlace(where) === false ? null : where;
+			// Only a write the disk failed is carried by a later edit made here. A refused one (`lastWriteReported`) met another body: that is an outside edit.
+			if (where === null && !from.lastWriteReported) this.knownBody = position.body;
 			this.dropLostEdit();
 		});
 	}
