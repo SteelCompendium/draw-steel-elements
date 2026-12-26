@@ -61,7 +61,6 @@ export class ReusedElementRemounter {
 			const host = new ReadingModeBlockHost(this.plugin, el, ctx, alias, this.scrollPin, this.registry);
 			// SC-343: the durable identity starts from the body this view is built from.
 			host.setMountedBody(body);
-			if (this.registry.adoptEdit(host)) return; // GH #367
 			await this.framework.pipeline.run(def, body, host);
 		} catch (error) {
 			console.error('Draw Steel Elements: redrawing a reused section failed.', error);

@@ -217,9 +217,9 @@ export function findFenceByBody(content: string, alias: string, body: string): B
 /**
  * Every ```` ```<alias> ```` (or `~~~`) block in `content`, top-down, in encounter order.
  * `sendToSidebar` uses the length of this to decide whether picking "first" is actually
- * ambiguous (worth a `Notice`) — see registration.ts.
+ * ambiguous (worth a `Notice`) — see registration.ts. `alias` null: every fenced block, whatever its language (GH #367).
  */
-export function listFences(content: string, alias: string): BlockInfo[] {
+export function listFences(content: string, alias: string | null): BlockInfo[] {
 	return [...iterateFences(content, alias)].map((block) => block.info);
 }
 
@@ -314,7 +314,7 @@ export function isFenceClose(open: { fenceChar: string; fenceLen: number; prefix
  * `replaceFenceBlock`'s indices. A lone CR above a block therefore shifts these numbers exactly as it
  * shifts Obsidian's.
  */
-function* iterateFences(content: string, alias: string): Generator<{ info: BlockInfo; body: string }> {
+function* iterateFences(content: string, alias: string | null): Generator<{ info: BlockInfo; body: string }> {
 	const lines = splitLines(content);
 	let i = 0;
 	while (i < lines.length) {
@@ -340,7 +340,7 @@ function* iterateFences(content: string, alias: string): Generator<{ info: Block
 			continue;
 		}
 
-		if (open.alias === alias) {
+		if (alias === null || open.alias === alias) {
 			yield { info: { language: open.alias, lineStart: i, lineEnd: j }, body: blockBodyLines(lines, i, j).join('\n') };
 		}
 		i = j + 1;

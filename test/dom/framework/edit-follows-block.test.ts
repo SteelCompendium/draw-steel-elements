@@ -14,7 +14,7 @@ import { initiativeElement } from '../../../src/elements/initiative/definition';
 import { PERSIST_DEBOUNCE_MS } from '../../../src/framework/view';
 import * as FormModal from '../../../src/authoring/FormModal';
 import { resetDroppedWriteNotices } from '../../../src/framework/host/droppedWriteNotice';
-import { App, Notice, Plugin, makeFakeContext } from '../../mocks/obsidian';
+import { App, Component, Notice, Plugin, makeFakeContext } from '../../mocks/obsidian';
 import { FRAMEWORK_V2_DEPENDENCY_SCHEMAS } from 'main';
 import { makeEnv } from './_adoptionEnv';
 
@@ -73,6 +73,8 @@ interface Options {
 	embed?: boolean;
 	adoption?: boolean;
 	pencil?: boolean;
+	/** Live Preview as CodeMirror does it: the processor runs on a detached widget, which has no section until it is put in the editor right after. */
+	detached?: boolean;
 }
 
 async function setup(note: string, options: Options = {}) {
@@ -111,7 +113,7 @@ async function setup(note: string, options: Options = {}) {
 		(ctx as { docId: string }).docId = docId ?? (options.lp ? `lp-${docs++}` : `doc-${PATH}`);
 		ctx.getSectionInfo = (el) => {
 			const i = at.get(el);
-			if (i === undefined) return null;
+			if (i === undefined || (options.detached && !el.isConnected)) return null;
 			const text = app.vault.getContent(PATH)!;
 			const section = sectionsOf(text)[i];
 			return section ? { text, lineStart: section.lineStart, lineEnd: section.lineEnd } : null;
@@ -133,15 +135,19 @@ async function setup(note: string, options: Options = {}) {
 		if (options.lp) box.className = 'cm-embed-block';
 		const ctxs: Ctx[] = [];
 		const els: HTMLElement[] = [];
-		if (options.lp) into.appendChild(box);
+		if (options.lp && !options.detached) into.appendChild(box);
+		const runs: unknown[] = [];
 		for (const block of section.blocks) {
 			const ctx = ctxAt(index, docId);
 			ctx.el.classList.add(`block-language-${block.alias}`);
 			box.appendChild(ctx.el);
 			ctxs.push(ctx);
 			els.push(ctx.el);
-			await plugin.registeredProcessors.get(block.alias)!(block.body, ctx.el, ctx as any);
+			runs.push(plugin.registeredProcessors.get(block.alias)!(block.body, ctx.el, ctx as any));
+			if (!options.detached) await runs[runs.length - 1];
 		}
+		if (options.detached) into.appendChild(box);
+		await Promise.all(runs);
 		return { box, ctxs, els };
 	}
 
@@ -384,11 +390,8 @@ describe('GH #367: an edit in its debounce, or on its way, survives the neighbou
 		// Obsidian has not drawn the callout again yet: its section still reads as before the click.
 		const info = camp.ctxs[1].getSectionInfo(b)!;
 		t.click(b);
-		await t.tick(); // 6, 6: B now reads as A does in the old section
+		await t.tick(); // 6, 6: in the old section only A reads what B wrote
 		camp.ctxs[1].getSectionInfo = () => info;
-		const lines = t.app.vault.getContent(PATH)!.split('\n');
-		const second = lines.lastIndexOf('> ```ds-counter');
-		expect(t.entryOf(b).host.getBlockInfo()!.lineStart).toBe(second); // not the twin's, the only block holding what B wrote
 		t.click(b);
 		await t.tick();
 
@@ -456,6 +459,23 @@ describe('GH #367 rules 4, 5 and 12: which card gets which block', () => {
 		expect(t.values()).toEqual([6, 8]);
 	});
 
+	test.each([
+		['in the note', {}],
+		['in an embed', { embed: true }],
+	])('two identical counters in one callout (%s), both saved as the same number before the callout is drawn again: each card stays on its own block', async (_name, options) => {
+		const t = await setup(noteOf(calloutOf(counter(5), counter(5))), options);
+		const [camp] = await t.paint();
+		t.click(camp.els[0]);
+		await t.tick();
+		t.click(camp.els[1]);
+		await t.tick(); // 6, 6, and the lower card has the newest claim ticket
+		const [next] = await t.rebuild(['fresh'], [camp]);
+		t.click(next.els[0]);
+		await t.tick();
+
+		expect(t.values()).toEqual([7, 6]);
+	});
+
 	test('a twin inserted above in the same redraw: the writer\'s card is still claimed and the inserted block shows its own number', async () => {
 		const t = await setup(noteOf(counter(5), counter(9, 'Other')));
 		const [a, other] = await t.paint();
@@ -472,6 +492,97 @@ describe('GH #367 rules 4, 5 and 12: which card gets which block', () => {
 });
 
 describe('GH #367: saves that are still on their way', () => {
+	test('a click behind a save that has landed but is not drawn, with an identical twin: it is placed where that save landed', async () => {
+		const t = await setup(noteOf(counter(5), counter(5)));
+		const [a, b] = await t.paint();
+		const before = b.ctxs[0].getSectionInfo(b.els[0]);
+		t.click(a.els[0]);
+		t.click(b.els[0]);
+		await t.tick(); // 6, 6
+		b.ctxs[0].getSectionInfo = () => before; // not drawn again yet
+		t.click(b.els[0]);
+		await t.tick();
+
+		expect(t.values()).toEqual([6, 7]);
+		expect(dropped()).toEqual([]);
+	});
+
+	test('a click behind a save that has not begun, with an identical twin: it is placed where that save lands', async () => {
+		const t = await setup(noteOf(counter(5), counter(5)));
+		const [a, b] = await t.paint();
+		t.click(b.els[0]);
+		await t.tick(); // 5, 6
+		t.hold();
+		t.click(a.els[0]);
+		await t.tick(); // 6 waits for its turn: the section and the card still agree on 5
+		const [moved] = await t.rebuild(['fresh', b], [a]); // and the card is moved to a new section meanwhile
+		t.click(moved.els[0]);
+		await t.release();
+		await t.tick();
+
+		expect(t.values()).toEqual([7, 6]);
+		expect(dropped()).toEqual([]);
+	});
+
+	test('the save of a card that is gone, its element last on an identical twin: it lands in its own block', async () => {
+		const t = await setup(noteOf(counter(5), counter(5)));
+		const g = gate(t);
+		const [a, b] = await t.paint();
+		t.click(a.els[0]);
+		await t.tick(); // A: 6
+		g.before = true;
+		t.click(b.els[0]);
+		await t.tick(); // B: 6, waiting
+		t.click(b.els[0]); // 7, behind it
+		t.at.set(b.els[0], 0); // Obsidian gives A B's element ...
+		b.ctxs[0].addedChildren.forEach((child) => child.unload()); // ... and the card goes with it
+		await g.step();
+		await g.step();
+
+		expect(t.values()).toEqual([6, 7]);
+		expect(dropped()).toEqual([]);
+	});
+
+	test('a save on its way when the block of the same number is drawn: each card is on its own block right after', async () => {
+		const t = await setup(noteOf(counter(5), counter(5)));
+		const g = gate(t);
+		const [a, b] = await t.paint();
+		t.click(b.els[0]);
+		await t.tick(); // B: 6
+		g.slow = true;
+		t.click(a.els[0]);
+		await t.tick(); // A: 6, on its way: Obsidian has read 5, 6
+		const [cardA, cardB] = [a, b].map((u) => u.els[0].firstElementChild);
+		const claims = jest.spyOn(t.registry, 'claim');
+		const [top, bottom] = await t.rebuild([a, 'fresh'], [b]);
+		expect(claims.mock.results.map((x) => (x.value as { root: Element } | null)?.root === cardB)).toEqual([true]);
+		expect([top.els[0].firstElementChild === cardA, bottom.els[0].firstElementChild === cardB]).toEqual([true, true]);
+		await g.step();
+	});
+
+	test('Live Preview gives the block another card without calling a processor: the card is drawn again with the edit of the one that is gone', async () => {
+		const t = await setup(noteOf(counter(5), counter(5)), { lp: true });
+		const [a, b] = await t.paint();
+		t.click(b.els[0]);
+		await t.tick();
+		const [twin] = await t.redrawLp([b], [1]);
+		t.click(a.els[0]);
+		await t.tick(); // 6, 6
+		t.click(a.els[0]); // 7, in its debounce
+		t.hold();
+		const old = a.ctxs[0].getSectionInfo(a.els[0]);
+		a.box.remove();
+		t.unload(a);
+		a.ctxs[0].getSectionInfo = () => old; // a widget that is gone still answers
+		t.at.set(twin.els[0], 0); // A reads what B's widget was drawn from, so CodeMirror gives it that one
+		await t.draw(1); // and draws B
+		await t.settle();
+
+		expect(t.shown(twin.els[0])).toBe('7');
+		await t.release();
+		expect(t.values()).toEqual([7, 6]);
+	});
+
 	test('a card whose write is still on its way is not given the twin that reads the same: clicks on A stay in A', async () => {
 		const t = await setup(noteOf(counter(5), counter(5)));
 		const g = gate(t);
@@ -512,6 +623,109 @@ describe('GH #367: saves that are still on their way', () => {
 		expect(t.values()).toEqual([5, 7]);
 		const [v3] = await t.redrawLp([v2], [1]);
 		expect(t.shown(v3.els[0])).toBe('9');
+	});
+});
+
+describe('GH #367: a card that took over an edit', () => {
+	/** B's write is on its way (`hold`), its widget was thrown away, and the next one took the edit over. */
+	async function taken(note = noteOf(counter(5), counter(5)), options: Options = {}) {
+		const t = await setup(note, { lp: true, ...options });
+		const units = await t.paint();
+		t.hold();
+		t.click(units[1].els[0]);
+		await t.tick();
+		const [next] = await t.redrawLp([units[1]], [1]);
+		return { t, units, next };
+	}
+
+	test('GH #249: it waits for a redraw only once the write it took over has landed', async () => {
+		const { t, next } = await taken();
+		const { host } = t.entryOf(next.els[0]);
+		expect(host.ownWriteAwaitingRedraw()).toBe(false);
+		await t.release();
+		expect(host.ownWriteAwaitingRedraw()).toBe(true);
+	});
+
+	test('an outside undo after that write has landed: the next card shows the note, not the click made since', async () => {
+		const { t, next } = await taken();
+		await t.release(); // 6
+		t.click(next.els[0]); // 7, in its debounce
+		t.app.vault.setFile(PATH, noteOf(counter(5), counter(5)));
+		t.hold(); // so that the refusal of that click does not hide what the card starts from
+		const [last] = await t.redrawLp([next], [1]);
+		expect(t.shown(last.els[0])).toBe('5');
+		await t.release();
+	});
+
+	test('GH #249: a card drawn from a note that has the edit already takes nothing over, though the save has not settled yet: it waits for no redraw', async () => {
+		const t = await setup(noteOf(counter(5)), { lp: true });
+		const [a] = await t.paint();
+		let settle: () => void = () => undefined;
+		const real = t.app.vault.process;
+		t.app.vault.process = async (file, fn) => {
+			const next = await real(file, fn); // in the note, and Obsidian draws it before the promise settles
+			await new Promise<void>((go) => (settle = go));
+			return next;
+		};
+		t.click(a.els[0]);
+		await t.tick();
+		const [next] = await t.redrawLp([a], [0]);
+		settle();
+		await t.settle();
+
+		expect(t.shown(next.els[0])).toBe('6');
+		expect(t.entryOf(next.els[0]).host.ownWriteAwaitingRedraw()).toBe(false);
+	});
+
+	test('it is not taken for a card on a reused element while the note is behind it', async () => {
+		const { t, units, next } = await taken();
+		const card = next.els[0].firstElementChild;
+		await t.redrawLp([units[0]], [0]); // another card is drawn: every card of the note is looked at
+		expect(next.els[0].firstElementChild === card).toBe(true);
+		await t.release();
+	});
+
+	/** A card built for the last block that took over an edit, whose write ends as `ok` says before the card has its view; `landedIn`: the block it landed in. */
+	async function ownAfter(ok: boolean, landedIn = 1) {
+		const t = await setup(noteOf(counter(5), counter(5)));
+		const [, b] = await t.paint();
+		const host = new ReadingModeBlockHost(t.plugin as never, b.els[0], b.ctxs[0] as never, 'ds-counter', null, t.registry);
+		const position = host.drawnPosition()!;
+		const from = t.entryOf(b.els[0]).host;
+		(from as unknown as { lastLanded: unknown }).lastLanded = { text: position.text, lineStart: sectionsOf(position.text)[landedIn].lineStart };
+		host.continueFrom(from, position.body.replace('5', '6'), position, Promise.resolve(ok));
+		await t.settle();
+		const redraw = jest.spyOn(t.registry, 'redraw' as never) as jest.SpyInstance;
+		const entry = t.registry.own(new Component() as never, host, b.els[0].firstElementChild as HTMLElement);
+		return { released: entry.released, redraws: redraw.mock.calls.length };
+	}
+
+	test('the write fails before the new card has its view: the card is drawn again from the note as soon as it has one', async () => {
+		expect(await ownAfter(false)).toEqual({ released: true, redraws: 1 });
+	});
+
+	test('the write lands in another block that read the same: that is not this card\'s write, and the card is drawn again from the note', async () => {
+		expect(await ownAfter(true)).toEqual({ released: false, redraws: 0 });
+		expect(await ownAfter(true, 0)).toEqual({ released: true, redraws: 1 });
+	});
+
+	test('clicked, and its widget handed to a twin: the next card of the block starts from the latest edit, not from the one it took over', async () => {
+		const t = await setup(noteOf(counter(5), counter(5), counter(5)), { lp: true, detached: true });
+		const [, b, c] = await t.paint();
+		t.click(c.els[0]);
+		await t.tick(); // C: 6, what B's write will hold too, so nothing but the edit says that this card is not C's
+		t.hold();
+		t.click(b.els[0]);
+		await t.tick();
+		const [next] = await t.redrawLp([b], [1]);
+		t.click(next.els[0]); // 7, and 6 is still on its way
+		t.at.set(next.els[0], 2); // CodeMirror gives C this widget ...
+		const block = await t.draw(1); // ... and draws a new one for B
+		await t.settle();
+		expect(t.shown(block.els[0])).toBe('7');
+		await t.release();
+		await t.tick();
+		expect(t.values()).toEqual([5, 7, 6]);
 	});
 });
 
@@ -560,7 +774,9 @@ describe('GH #367 rules 7, 8, 11 and 17: a write that does not land', () => {
 		await t.tick();
 		const [next] = await t.redrawLp([b], [1]);
 		t.click(next.els[0]); // the new card has an edit of its own when the old write fails
+		const card = next.els[0].firstElementChild;
 		await t.fail();
+		expect(next.els[0].firstElementChild === card).toBe(true); // it stays, with its focus
 		await t.tick();
 
 		expect(t.values()).toEqual([5, 7]);
@@ -598,6 +814,21 @@ describe('GH #367 rules 7, 8, 11 and 17: a write that does not land', () => {
 		expect(entry.released).toBe(false);
 	});
 
+	test('a card off the page when its write is refused, its place now a twin\'s: it is left as it is, not released with nothing in its place', async () => {
+		const t = await setup(noteOf(counter(5), counter(5), counter(5)), { lp: true });
+		const [, b] = await t.paint();
+		t.hold();
+		t.click(b.els[0]);
+		await t.tick();
+		t.app.vault.setFile(PATH, noteOf(counter(5), counter(5))); // B deleted outside: its widget's old lines are C's now
+		b.box.remove(); // Live Preview takes it off the page, and puts it back later
+		await t.release();
+		await t.tick();
+
+		expect(t.values()).toEqual([5, 5]);
+		expect(t.entryOf(b.els[0]).released).toBe(false);
+	});
+
 	test('a card refused and then moved onto a twin shows the twin\'s own number', async () => {
 		const t = await setup(noteOf(counter(5), counter(5), counter(5), counter(5, 'D')));
 		const [a, b, c, d] = await t.paint();
@@ -618,6 +849,26 @@ describe('GH #367 rules 7, 8, 11 and 17: a write that does not land', () => {
 });
 
 describe('GH #367 rules 10 and 16: when there is no hand-over', () => {
+	test('an identical block added above from outside: the neighbour shows its own number and keeps its clicks (as without #367)', async () => {
+		const t = await setup(noteOf(counter(5), counter(5), counter(5)));
+		const [a, b, c] = await t.paint();
+		const info = b.ctxs[0].getSectionInfo;
+		const before = info(b.els[0]);
+		t.click(c.els[0]);
+		t.click(b.els[0]);
+		await t.tick(); // 5, 6, 6 in the note; Obsidian has not drawn it yet
+		b.ctxs[0].getSectionInfo = () => before;
+		t.click(b.els[0]); // 7, in its debounce
+		b.ctxs[0].getSectionInfo = info;
+		t.edit('# N\n\n', `# N\n\n${counter(5)}\n\n`);
+		// Obsidian: the added block and A take the first two elements, B's card with it now on A
+		const [, second] = await t.rebuild([a, b, 'fresh', 'fresh'], [c]);
+		expect(t.shown(second.els[0])).toBe('5');
+		t.click(second.els[0]);
+		await t.tick();
+		expect(t.values()).toEqual([5, 6, 6, 6]);
+	});
+
 	test('the value was changed outside: the new card shows the outside value and the old write is refused', async () => {
 		const t = await setup(noteOf(counter(5), counter(5)));
 		const [a, b] = await t.paint();
@@ -629,6 +880,28 @@ describe('GH #367 rules 10 and 16: when there is no hand-over', () => {
 
 		expect(t.shown(bottom.els[0])).toBe('9');
 		expect(t.values()).toEqual([5, 9]);
+	});
+
+	test.each([['before', true], ['after', false]])('an outside undo puts back an older number, with a click made %s the redraw of the save: the new card shows the note and counts on', async (_when, early) => {
+		const t = await setup(noteOf(counter(5), counter(5)));
+		const [a, b] = await t.paint();
+		const live = b.ctxs[0].getSectionInfo;
+		const before = live(b.els[0]);
+		t.click(b.els[0]);
+		await t.tick(); // 6, saved
+		b.ctxs[0].getSectionInfo = () => before; // not drawn again yet
+		if (early) t.click(b.els[0]);
+		b.ctxs[0].getSectionInfo = live;
+		const [, drawn] = await t.rebuild([a, 'fresh'], [b]);
+		if (!early) t.click(drawn.els[0]); // 7, in its debounce
+		t.app.vault.setFile(PATH, noteOf(counter(5), counter(5)));
+		const [, bottom] = await t.rebuild([a, 'fresh'], [drawn]);
+		expect(t.shown(bottom.els[0])).toBe('5');
+		await t.tick();
+		t.click(bottom.els[0]);
+		await t.tick();
+
+		expect(t.values()).toEqual([5, 6]);
 	});
 
 	test('the two twins cannot be told apart (B deleted, C takes its place): C shows its own number', async () => {
@@ -689,6 +962,73 @@ describe('GH #367 rules 10 and 16: when there is no hand-over', () => {
 		expect([t.shown(a.els[0]), t.shown(copy.els[0])]).toEqual(['6', '5']);
 		await t.tick();
 		expect(t.values()).toEqual([6]);
+	});
+
+	test.each([['the card is drawn again at its new place', true], ['the card is gone', false]])(
+		'two callouts swapped from outside while a click waits, %s: it is saved into the block it was made on',
+		async (_name, redrawn) => {
+			const start = noteOf(calloutOf(counter(5)), calloutOf(counter(5)));
+			const t = await setup(start);
+			const [a, b] = await t.paint();
+			t.click(b.els[0], 2);
+			await t.tick(); // B: 7
+			t.click(a.els[0]);
+			await t.tick(); // A: 6
+			const { lineStart, lineEnd } = sectionsOf(start)[1];
+			const info = b.ctxs[0].getSectionInfo;
+			b.ctxs[0].getSectionInfo = () => ({ text: start, lineStart, lineEnd }); // not drawn again yet
+			t.click(b.els[0]); // 8, in its debounce
+			b.ctxs[0].getSectionInfo = info;
+			const [one, two] = sectionsOf(t.app.vault.getContent(PATH)!).map((x) => t.app.vault.getContent(PATH)!.split('\n').slice(x.lineStart, x.lineEnd + 1).join('\n'));
+			t.app.vault.setFile(PATH, noteOf(two, one));
+			if (redrawn) {
+				const [upper, lower] = await t.rebuild(['fresh', 'fresh'], [a, b]);
+				expect([upper, lower].map((u) => t.shown(u.els[0]))).toEqual(['8', '6']);
+				t.click(lower.els[0]); // A reads 7 now, as B did where its save landed
+			} else {
+				b.box.remove();
+				t.unload(b);
+			}
+			await t.tick();
+
+			expect(t.values()).toEqual(redrawn ? [8, 7] : [8, 6]);
+		},
+	);
+
+	test('the hidden editor of the same pane draws the note again: the edit stays with the card in the Reading view', async () => {
+		const t = await setup(noteOf(counter(5)));
+		const [a] = await t.paint();
+		const card = a.els[0].firstElementChild;
+		t.click(a.els[0]);
+		const box = t.container.createDiv({ cls: 'cm-content' }).createDiv({ cls: 'cm-embed-block' });
+		const ctx = t.ctxAt(0, 'lp');
+		ctx.el.classList.add('block-language-ds-counter');
+		box.appendChild(ctx.el);
+		const info = a.ctxs[0].getSectionInfo;
+		a.ctxs[0].getSectionInfo = () => null; // the Reading view is hidden or being drawn again: its card has no section now
+		await t.plugin.registeredProcessors.get('ds-counter')!(sectionsOf(noteOf(counter(5)))[0].blocks[0].body, ctx.el, ctx as any);
+		a.ctxs[0].getSectionInfo = info;
+
+		expect(a.els[0].firstElementChild === card).toBe(true);
+		expect(t.shown(ctx.el)).toBe('5');
+		await t.tick();
+	});
+
+	test.each([['two panes on the note', false], ['two embeds of it in one editor', true]])('Live Preview, %s: the edit goes to its own copy only', async (_name, embeds) => {
+		const t = await setup(noteOf(counter(5)), { lp: true });
+		const [one, two] = embeds ? [0, 1].map(() => t.container.createDiv({ cls: 'markdown-embed' })) : [t.container, t.pane()];
+		const a = await t.draw(0, one);
+		t.hold();
+		t.click(a.els[0]);
+		await t.tick(); // on its way
+		a.box.remove();
+		t.unload(a);
+		const other = await t.draw(0, two);
+		const own = await t.draw(0, one);
+		await t.settle();
+
+		expect([other, own].map((u) => t.shown(u.els[0]))).toEqual(['5', '6']);
+		await t.release();
 	});
 
 	test('with view adoption off (data.json) there is no hand-over and no record of writes', async () => {
@@ -789,6 +1129,51 @@ describe('GH #367: the hand-over is general, not the counter\'s', () => {
 		expect([t.malice(top.els[0]), t.malice(bottom.els[0])]).toEqual(['Malice: 6', 'Malice: 7']);
 		await t.tick();
 		expect(t.numbers('value')).toEqual([6, 7]);
+	});
+});
+
+describe('GH #367: moving a card', () => {
+	test('it is in the new section as soon as the processor has been called (Obsidian measures a section right after)', async () => {
+		const t = await setup(noteOf(counter(5), counter(5)));
+		const [a, b] = await t.paint();
+		t.click(b.els[0]);
+		const card = b.els[0].firstElementChild;
+		t.at.set(a.els[0], 1); // Obsidian gave A's element to B and dropped B's
+		t.at.delete(b.els[0]);
+		const ctx = t.ctxAt(1);
+		ctx.el.classList.add('block-language-ds-counter');
+		void t.plugin.registeredProcessors.get('ds-counter')!(sectionsOf(noteOf(counter(5)))[0].blocks[0].body, ctx.el, ctx as any);
+
+		expect(ctx.el.firstElementChild === card).toBe(true);
+		await t.settle();
+	});
+
+	test.each([['before', 'rebind'], ['after', 'removeAttribute']])('the move fails %s the card is in the new section: the block gets one new card with the edit', async (_when, broken) => {
+		const t = await setup(noteOf(counter(5), counter(5)));
+		const [a, b] = await t.paint();
+		t.click(b.els[0]);
+		const entry = t.entryOf(b.els[0]);
+		jest.spyOn((broken === 'rebind' ? entry.host : entry.root) as never, broken as never).mockImplementationOnce((() => {
+			throw new Error('no');
+		}) as never);
+		t.hold(); // the redraw is of the note without the click
+		const [, bottom] = await t.rebuild(['fresh', a], [b]);
+
+		expect(t.shown(bottom.els[0])).toBe('6');
+		expect(bottom.els[0].children).toHaveLength(1);
+		await t.release();
+		expect(t.values()).toEqual([5, 6]);
+	});
+
+	test('a Live Preview widget that is gone is not drawn into, though it still answers with its old section', async () => {
+		const t = await setup(noteOf(counter(5)), { lp: true });
+		const [a] = await t.paint();
+		a.box.remove();
+		a.ctxs[0].addedChildren.forEach((child) => child.unload());
+		t.registry.redraw!(a.els[0], a.ctxs[0] as never, 'ds-counter');
+		await t.settle();
+
+		expect(t.registry.size).toBe(0);
 	});
 });
 

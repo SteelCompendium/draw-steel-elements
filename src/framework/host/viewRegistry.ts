@@ -147,7 +147,7 @@ export class ViewRegistry extends Component {
 		this.addChild(view);
 		// GH #367: a card that took over an edit: the write of it redraws the block for THIS card.
 		if (host.takenOverBody !== null) this.noteWrite(entry, host.takenOverBody);
-		if (host.lostEdit) host.dropLostEdit();
+		host.dropLostEdit?.();
 		// SC-340 fix round 1 (Important-1): the host's render child can have unloaded WHILE
 		// this view was still being built (prepareModel's refs/validation await outlives the
 		// section it started under) — own() runs after that race is already lost, so check the
@@ -211,9 +211,8 @@ export class ViewRegistry extends Component {
 			if (normalizeBody(entry.host.lastKnownBody ?? '') !== wanted) continue;
 			// GH #367: the section must be of the block this view wrote, not of an identical twin (two counters in one callout, both rebuilt, both now
 			// reading what this view wrote): the view would go on writing its own block from the twin's place, or take the place of the twin's own view.
-			// Where the section cannot tell, only a view without a newer edit is given it, as before.
 			position ??= drawnAt();
-			if (position ? entry.host.isTwin?.(position) : tracked(entry).hasPendingWrite?.()) continue;
+			if (position && entry.host.isTwin?.(position)) continue;
 			// Fix round 1 (M-2): spec §6.2 — "the entry with the newest ticket wins". Tickets
 			// are oldest-first, so the LAST matching index is the newest matching ticket — a
 			// coalesced rebuild for writes A, B, A must match the SECOND A, not the first
@@ -276,9 +275,8 @@ export class ViewRegistry extends Component {
 		if (!this.enabled || !position) return null;
 		let found: UnsavedEdit | null = null;
 		for (const entry of this.editing(host.sourcePath)) {
-			if (entry.host === host || entry.claiming) continue;
 			const body = tracked(entry).unsavedBody?.() ?? null;
-			if (body === null || normalizeBody(body) === normalizeBody(position.body)) continue;
+			if (body === null || normalizeBody(body) === normalizeBody(position.body)) continue; // (the section shows it already)
 			if (!entry.host.isEditedBlock(position) || !entry.host.sharesPaneWith(host)) continue;
 			if (!entry.released && entry.host.isOnOwnBlock(position)) return null; // the view is still on the block: a second copy of it is being drawn
 			found = { entry, body };
@@ -294,7 +292,7 @@ export class ViewRegistry extends Component {
 		return [...this.leaving, ...this.entries].filter((e) => e.host.sourcePath === sourcePath && tracked(e).hasPendingWrite?.() === true);
 	}
 
-	/** GH #367: is there an edit of `sourcePath` whose view is gone, or drawn on another block than the edit's? */
+	/** GH #367: is there an edit of `sourcePath` whose view is gone, or drawn on another block than the edit's? (A Live Preview widget that is gone still answers with its old section.) */
 	hasStrayEdit(sourcePath: string): boolean {
 		return this.editing(sourcePath).some((e) => e.released || !e.host.isOnEditedBlock());
 	}
@@ -332,7 +330,7 @@ export class ViewRegistry extends Component {
 		if (this.editing(host.sourcePath).length === 0) return null;
 		const position = host.drawnPosition();
 		const edit = this.unsavedEdit(host, position);
-		if (!edit || !position || !edit.entry.released) return null;
+		if (!edit || !position) return null;
 		host.continueFrom(edit.entry.host, edit.body, position, (edit.entry.view as unknown as WriteTrackingView).settlePendingWrite());
 		return edit.body;
 	}
@@ -371,6 +369,5 @@ export class ViewRegistry extends Component {
 			entry.releasedBy = 'registry-unload';
 		}
 		this.entries.clear();
-		this.leaving.clear();
 	}
 }
