@@ -1,0 +1,348 @@
+// GH #378 -- identical blocks in an embed or hover preview. When two of them come to read the same, Obsidian hands the element of the one that was written to
+// the other, with the card in it and no processor call. A click there must change the block the card is drawn on, never the one it wrote before.
+//
+// `open` is a small stand-in for that renderer: it cuts the embedded text into sections (runs of lines), and at a `redraw` matches the new sections to the
+// old ones by their text, first unused old one first, exactly as Obsidian does. A reused section keeps its elements and gets no processor call; `hand` does
+// the same for one card with no processor call anywhere, so a rule can be judged with no other redraw in the way.
+import { registerFrameworkElements } from '../../../src/framework/registerFrameworkElements';
+import { ElementPipeline } from '../../../src/framework/pipeline';
+import { createElementRegistry } from '../../../src/framework/registry';
+import { counterElement } from '../../../src/elements/counter/definition';
+import { surgesElement } from '../../../src/elements/surges/definition';
+import { PERSIST_DEBOUNCE_MS } from '../../../src/framework/view';
+import * as FormModal from '../../../src/authoring/FormModal';
+import { noteHoverLink } from '../../../src/framework/host/hoverLinks';
+import { resetDroppedWriteNotices } from '../../../src/framework/host/droppedWriteNotice';
+import { Notice, makeFakeContext } from '../../mocks/obsidian';
+import { makeEnv } from './_adoptionEnv';
+
+const counter = (value: number, name = 'Twin'): string[] => ['```ds-counter', `name: ${name}`, `current_value: ${value}`, 'max_value: 90', 'min_value: 0', '```'];
+const surges = (value: number): string[] => ['```ds-surges', `surges: ${value}`, '```'];
+const quote = (...blocks: string[][]): string[] => blocks.flatMap((b, i) => [...(i ? ['>'] : []), ...b.map((l) => `> ${l}`)]);
+const callout = (...blocks: string[][]): string[] => ['> [!note] Camp', ...quote(...blocks)];
+/** The blocks under the heading `Camp`, a paragraph after each, with text above the heading: a heading embed's lines are not the note's. */
+const noteOf = (...units: string[][]): string => ['# N', '', 'intro', '', '## Camp', '', ...units.flatMap((u) => [...u, '', 'after', '']), '## Other', '', 'END'].join('\n');
+
+type Where = 'whole embed' | 'heading embed' | 'whole hover';
+/** The text Obsidian gives the preview: the note, or the lines of the `Camp` heading. */
+function partOf(note: string, where: Where): string {
+	if (where !== 'heading embed') return note;
+	const lines = note.split('\n');
+	const from = lines.indexOf('## Camp');
+	const to = lines.findIndex((l, i) => i > from && /^#{1,2} /.test(l));
+	return lines.slice(from, to < 0 ? lines.length : to).join('\n');
+}
+interface Sec {
+	lineStart: number;
+	lineEnd: number;
+	key: string;
+}
+function sectionsOf(text: string): Sec[] {
+	const lines = text.split('\n');
+	const out: Sec[] = [];
+	for (let i = 0; i < lines.length; i++) {
+		if (lines[i] === '') continue;
+		let end = i;
+		while (end + 1 < lines.length && lines[end + 1] !== '') end++;
+		out.push({ lineStart: i, lineEnd: end, key: lines.slice(i, end + 1).join('\n') });
+		i = end;
+	}
+	return out;
+}
+
+type Ctx = ReturnType<typeof makeFakeContext>;
+const INC = 'button[aria-label^="Increase"]';
+/** One Notice, of a write that was not saved (which of its wordings is not what these tests judge). */
+const REFUSED = expect.stringContaining('was not saved');
+
+async function open(note: string, where: Where = 'whole embed') {
+	const { deps, app, plugin } = makeEnv();
+	app.vault.setFile('Note.md', note);
+	jest.spyOn(app.metadataCache, 'getFileCache').mockImplementation(() => {
+		const headings = app.vault.getContent('Note.md')!.split('\n').flatMap((l, line) => {
+			const h = /^(#{1,6}) (.*)$/.exec(l);
+			const at = { line, col: 0, offset: 0 };
+			return h ? [{ heading: h[2], level: h[1].length, position: { start: at, end: at } }] : [];
+		});
+		return { headings } as never;
+	});
+	plugin.load();
+	const elements = createElementRegistry();
+	elements.register(counterElement);
+	elements.register(surgesElement);
+	const registry = registerFrameworkElements(plugin as any, { registry: elements, pipeline: new ElementPipeline(deps) }, { viewAdoption: true });
+
+	const container = document.body.createDiv();
+	if (where === 'whole hover') {
+		container.className = 'popover hover-popover';
+		noteHoverLink(app as never, { linktext: 'Note', sourcePath: 'Host.md', hoverParent: { hoverPopover: { hoverEl: container } } } as never);
+	}
+	const embed = container.createDiv({ cls: where === 'whole hover' ? 'markdown-embed' : 'internal-embed markdown-embed' });
+	if (where !== 'whole hover') embed.setAttribute('src', where === 'heading embed' ? 'Note#Camp' : 'Note');
+
+	let drawn = '';
+	const sections = new Map<HTMLElement, Sec>(); // section element -> where it is in `drawn`
+	const contexts = new Map<HTMLElement, Ctx[]>();
+
+	function ctxFor(el: HTMLElement): Ctx {
+		const ctx = makeFakeContext(app, 'Note.md', 0);
+		(ctx as { el: HTMLElement }).el = el;
+		ctx.getSectionInfo = (asked) => {
+			for (const [section, sec] of sections) if (section.contains(asked)) return { text: drawn, lineStart: sec.lineStart, lineEnd: sec.lineEnd };
+			return null;
+		};
+		const addChild = ctx.addChild.bind(ctx);
+		ctx.addChild = (child) => {
+			addChild(child);
+			child.load();
+		};
+		return ctx;
+	}
+
+	/** The renderer draws the note again. */
+	async function redraw(): Promise<void> {
+		drawn = partOf(app.vault.getContent('Note.md')!, where);
+		const unused = Array.from(embed.children) as HTMLElement[];
+		const keys = new Map(unused.map((el) => [el, sections.get(el)?.key]));
+		const next = sectionsOf(drawn).map((sec) => {
+			const i = unused.findIndex((el) => keys.get(el) === sec.key);
+			const el = i < 0 ? document.createElement('div') : unused.splice(i, 1)[0];
+			sections.set(el, sec);
+			return { el, sec, fresh: i < 0 };
+		});
+		unused.forEach((el) => sections.delete(el));
+		for (const { el, sec, fresh } of next) {
+			if (!fresh) continue;
+			const lines = sec.key.split('\n');
+			const quoted = lines[0].startsWith('>');
+			const box = !quoted ? el : el.appendChild(document.createElement(lines[0].startsWith('> [!') ? 'div' : 'blockquote'));
+			if (quoted && box.tagName === 'DIV') box.className = 'callout';
+			const own = lines.map((l) => (quoted ? l.replace(/^> ?/, '') : l));
+			const blocks: Array<{ alias: string; body: string; host: HTMLElement }> = [];
+			for (let n = 0; n < own.length; n++) {
+				const alias = /^```(ds-\w+)$/.exec(own[n])?.[1];
+				if (!alias) continue;
+				const close = own.indexOf('```', n + 1);
+				const host = box.appendChild(document.createElement('div'));
+				host.className = `block-language-${alias}`;
+				blocks.push({ alias, body: own.slice(n + 1, close).join('\n'), host });
+				n = close;
+			}
+			const made: Ctx[] = [];
+			contexts.set(el, made);
+			for (const { alias, body, host } of blocks) {
+				const ctx = ctxFor(host);
+				made.push(ctx);
+				await plugin.registeredProcessors.get(alias)!(body, host, ctx as any);
+			}
+		}
+		embed.replaceChildren(...next.map(({ el }) => el));
+		unused.forEach((el) => contexts.get(el)?.forEach((ctx) => ctx.addedChildren.forEach((c) => c.unload())));
+		await jest.advanceTimersByTimeAsync(10);
+	}
+
+	const cards = (): HTMLElement[] => Array.from(embed.querySelectorAll<HTMLElement>('div[class^="block-language-ds-"]'));
+	const note_ = (): string => app.vault.getContent('Note.md')!;
+	const values = (): number[] => [...note_().matchAll(/(?:current_value|surges): (\d+)/g)].map((m) => Number(m[1]));
+	const shown = (): number[] =>
+		cards().map((card) => {
+			const value = card.querySelector<HTMLInputElement>('.dse-counter__value, .dse-stepper__input')?.value;
+			return Number(value ?? card.querySelector('.dse-stepper__value')?.textContent);
+		});
+	/** Click + on card `i` (or on the given element) and let the write land. */
+	async function click(card: number | HTMLElement): Promise<void> {
+		(typeof card === 'number' ? cards()[card] : card).querySelector<HTMLElement>(INC)!.click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS + 10);
+	}
+	/** Hand the section element of card `from` to the section of card `to` and the other way round, with no processor call. */
+	function hand(from: number, to: number): void {
+		const [a, b] = [from, to].map((i) => cards()[i].closest<HTMLElement>('.internal-embed > div, .markdown-embed > div')!);
+		const [sa, sb] = [sections.get(a)!, sections.get(b)!];
+		sections.set(a, sb);
+		sections.set(b, sa);
+		const marker = document.createElement('div');
+		a.replaceWith(marker);
+		b.replaceWith(a);
+		marker.replaceWith(b);
+	}
+	/** The renderer's text catches up with the note (same lines), without a redraw. */
+	const catchUp = (): void => void (drawn = partOf(note_(), where));
+	const host = (card: HTMLElement) => registry.liveEntries().find((e) => card.contains(e.root))!.host;
+	/** Obsidian's redraw, then every card must show what the note holds. */
+	async function redrawn(): Promise<void> {
+		await redraw();
+		expect(shown()).toEqual(values());
+	}
+
+	await redraw();
+	return { app, registry, deps, embed, redraw, redrawn, cards, values, shown, note: note_, click, hand, catchUp, host };
+}
+
+describe('GH #378: a card handed to an identical twin in an embed or preview writes the block it is drawn on', () => {
+	beforeEach(() => {
+		jest.useFakeTimers();
+		resetDroppedWriteNotices();
+		Notice.notices.length = 0;
+		jest.spyOn(console, 'warn').mockImplementation(() => {});
+	});
+	afterEach(() => {
+		jest.useRealTimers();
+		document.body.replaceChildren();
+		jest.restoreAllMocks();
+	});
+
+	const two = (unit: (...blocks: string[][]) => string[], block: (v: number) => string[] = counter): string => noteOf(unit(block(5)), unit(block(5)));
+
+	/** The issue's order: lower, upper, upper, lower. `lower` is the first card of the second unit. */
+	async function issueOrder(t: Awaited<ReturnType<typeof open>>, lower: number, plus: (v: number[], i: number) => number[]) {
+		let want = t.values();
+		let lowers: HTMLElement | undefined;
+		for (const [step, i] of [lower, 0, 0, lower].entries()) {
+			await t.click(i);
+			want = plus(want, i);
+			expect(t.values()).toEqual(want); // after EACH click: a wrong one followed by a right one can hide in a sum
+			await t.redrawn();
+			// the shape was reached: Obsidian handed the lower card's element up (to the upper block)
+			if (step === 0) lowers = t.cards()[lower];
+			if (step === 1) expect(t.cards()[0] === lowers).toBe(true);
+		}
+		expect(Notice.notices).toEqual([]);
+	}
+	const plusOne = (v: number[], i: number): number[] => v.map((n, k) => (k === i ? n + 1 : n));
+
+	test.each([
+		['two callouts, whole-note embed', 'whole embed', two(callout), 1],
+		['two quotes, whole-note embed', 'whole embed', two(quote), 1],
+		['two callouts, two counters each', 'whole embed', noteOf(callout(counter(5), counter(5)), callout(counter(5), counter(5))), 2],
+		['two callouts, a surges block each', 'whole embed', two(callout, surges), 1],
+		['two callouts, hover of the whole note', 'whole hover', two(callout), 1],
+	] as const)('%s: every click lands in its own block, with no Notice', async (_name, where, note, lower) => {
+		const t = await open(note, where);
+		await issueOrder(t, lower, plusOne);
+	});
+
+	test('the block edit form of the card that was handed up: Save writes the block it is drawn on', async () => {
+		const t = await open(two(callout));
+		await t.deps.prefs.set('authoringControls', true); // the Edit pencil
+		await t.redraw();
+		await t.click(1);
+		await t.redraw();
+		await t.click(0);
+		await t.redraw();
+		let form: { body: HTMLElement; save(): Promise<void> } | undefined;
+		const real = jest.requireActual('../../../src/authoring/FormModal').openFormEditor;
+		jest.spyOn(FormModal, 'openFormEditor').mockImplementation((...a: unknown[]) => (form = real(...a)));
+		t.cards()[0].querySelector<HTMLElement>('.dse-btn[aria-label^="Edit "]')!.click();
+		const box = form!.body.querySelector<HTMLTextAreaElement>('textarea.dse-form__raw')!;
+		box.value = box.value.replace('current_value: 6', 'current_value: 46');
+		box.dispatchEvent(new Event('input'));
+		const saving = form!.save();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		await saving;
+
+		expect(t.values()).toEqual([46, 6]);
+		expect(Notice.notices).toEqual([]);
+	});
+
+	test('the card\'s own write still counts while the section is behind it, also when a twin in that window holds the number it knows', async () => {
+		const t = await open(noteOf(callout(counter(5), counter(6))));
+
+		await t.click(0);
+		expect(t.values()).toEqual([6, 6]);
+		await t.click(0); // no redraw yet: the window still reads [5, 6]
+
+		expect(t.values()).toEqual([7, 6]);
+		expect(Notice.notices).toEqual([]);
+	});
+
+	test.each([
+		['text added above the blocks', (note: string): string => note.replace('intro', 'intro\n\nadded')],
+		['an identical callout added above', (note: string): string => note.replace('## Camp\n', `## Camp\n\n${callout(counter(6)).join('\n')}\n\nafter\n`)],
+	])('the card moved and the outline changed (%s): the click is written into the block the card is on', async (_name, edit) => {
+		const t = await open(two(callout));
+		await t.click(1);
+		await t.redraw();
+		await t.click(0);
+		t.app.vault.setFile('Note.md', edit(t.note())); // before the redraw of that write
+		await t.redrawn();
+
+		for (let i = 0; i < t.cards().length; i++) {
+			const want = plusOne(t.values(), i);
+			await t.click(i);
+			expect(t.values()).toEqual(want);
+			await t.redrawn();
+		}
+		expect(Notice.notices).toEqual([]);
+	});
+
+	test('the card was handed on while its section is behind its write: refused, never the block it wrote before', async () => {
+		const t = await open(two(callout));
+		await t.click(1);
+		await t.redraw();
+		const card = t.cards()[1];
+		await t.click(0); // the upper now reads 6 too; its section still shows 5
+		t.hand(1, 0); // ...and the lower card, which wrote 6, is on it
+		const note = t.note();
+
+		await t.click(card);
+
+		expect(t.note()).toBe(note);
+		expect(Notice.notices).toEqual([REFUSED]);
+	});
+
+	test('a form\'s Save leaves no place: once the section shows what it wrote, a later pin does not take its record', async () => {
+		const t = await open(two(callout));
+		await t.click(1); // an edit of the card's own, in the lower block
+		await t.redraw();
+		const card = t.cards()[1];
+		await t.click(0);
+		t.catchUp();
+		t.hand(1, 0); // the lower card is now on the upper block
+		const host = t.host(card);
+		expect(await host.replaceSource(counter(46).slice(1, -1).join('\n'))).toBe(true); // a form's Save: no `fromView`
+		expect(t.values()).toEqual([46, 6]);
+		// ...and the lower block written the same way, so that it reads what the Save wrote
+		const [upper, lower] = [...t.note().matchAll(/> ```ds-counter\n([\s\S]*?)\n> ```/g)].map((m) => m[1]);
+		t.app.vault.setFile('Note.md', t.note().replace(lower, upper));
+		t.catchUp();
+		t.hand(0, 1); // back on the lower block, which now reads what the Save wrote
+
+		const lines = t.note().split('\n');
+		expect(host.pinPosition()?.lineStart).toBe(lines.lastIndexOf('> ```ds-counter'));
+	});
+
+	test('heading embed, the card moved and the link cannot be placed: refused, not the block it wrote before', async () => {
+		const t = await open(noteOf(counter(5), counter(5)), 'heading embed');
+		await t.click(1);
+		await t.redraw();
+		const card = t.cards()[1];
+		await t.click(0);
+		t.catchUp();
+		t.hand(1, 0);
+		t.app.vault.setFile('Note.md', t.note().replace('after', 'after, edited')); // the part drawn is no longer the note's
+		const note = t.note();
+
+		await t.click(card);
+
+		expect(t.note()).toBe(note);
+		expect(Notice.notices).toEqual([REFUSED]);
+	});
+
+	test.each([
+		['callouts', two(callout)],
+		['quotes', two(quote)],
+		['plain counters', noteOf(counter(5), counter(5))],
+	])('heading embed, %s: the card that was handed up cannot be placed through the link: refused with the Notice, nothing written', async (_name, note) => {
+		const t = await open(note, 'heading embed');
+		await t.click(1);
+		await t.redraw();
+		await t.click(0);
+		await t.redraw();
+		const before = t.note();
+
+		await t.click(0);
+
+		expect(t.note()).toBe(before);
+		expect(Notice.notices).toEqual([REFUSED]);
+	});
+});

@@ -580,8 +580,9 @@ export class ReadingModeBlockHost implements BlockHost {
 	 * position the host itself wrote, so every outside edit since then is judged by the usual pin rules (`mapLine`, the body check in
 	 * `pinnedTarget`). Replaced by the next write of this host; dropped when the host is given a new mounted body. A write by
 	 * ANOTHER host of the same block (a second pane) is not recorded here.
+	 * `place` (GH #378): where that block stood in the section the edit was made in, null when it cannot be told (a form's Save). Read through `ownWrite`.
 	 */
-	private lastWrite: { body: string; text: string; lineStart: number; seq: number } | null = null;
+	private lastWrite: { body: string; text: string; lineStart: number; seq: number; place: Place | null } | null = null;
 	/**
 	 * SC-607: the note as this card was DRAWN, read when it was mounted (`setMountedBody`) or re-bound (`rebind`), with the metadata cache of that
 	 * moment; `text: null` when the card's section was the whole note (no copy of the note is needed: `part` is it). Null when the
@@ -778,10 +779,10 @@ export class ReadingModeBlockHost implements BlockHost {
 	 * from outside meanwhile, and identical blocks can no longer be told apart. Then there is no hand-over and the pin is the section's own, as before #367
 	 * (`isTwin` still holds a claim back while the card's write runs).
 	 */
-	private isSamePlace(at: Landed): boolean | null {
-		if (!this.edited) return null;
+	private isSamePlace(at: Landed, place: Place | null = this.edited): boolean | null {
+		if (!place) return null;
 		const now = placeIn(at.text, at.lineStart);
-		return now.outline === this.edited.outline ? now.index === this.edited.index : null;
+		return now.outline === place.outline ? now.index === place.index : null;
 	}
 
 	/** Is the block drawn at `position` the one this host's unsaved edits are of? By place, and it must hold a body this block had. */
@@ -1025,7 +1026,7 @@ export class ReadingModeBlockHost implements BlockHost {
 		// through that pin: another block's write, an outside edit or typing in the note can make Obsidian redraw the identical
 		// blocks meanwhile and hand this card's element to a twin, and the write would follow the element (SC-549). Later intents of
 		// the round do not re-pin: they come after such a redraw may have happened.
-		if (this.entry && !hasPendingEdit(this.entry)) this.noteEdited(); // GH #367
+		if (!hasPendingEdit(this.entry)) this.noteEdited(); // GH #367
 		const pin = this.takePin();
 		if (pin && !this.pendingPin) this.pendingPin = pin;
 	}
@@ -1219,7 +1220,8 @@ export class ReadingModeBlockHost implements BlockHost {
 		// the own fence above was found in the window BY BODY. A window that holds other content (callout, header-less quote, nested quote, list item,
 		// footnote, ...) can hold a twin of the block, and right after a + on this card it is stale (old body), so the only block holding the body this
 		// host knows can be the TWIN (two identical counters, the + made the lower one read like the upper): the form would be pinned on it. When this
-		// host's own last write is of the body it knows, that write is the exact position of its block, so a form takes it instead. Record-first for
+		// host's own last write is of the body it knows (and the card has not been handed to another block since: `ownWrite`, GH #378), that write is the
+		// exact position of its block, so a form takes it instead. Record-first for
 		// EVERY form was tried and refuses a CURRENT plain block after hundreds of lines changed since the + (the diff gives up; the link finds it fine),
 		// hence the plain-block exception; a form in a multi-block window with an old record can refuse that way (a Notice, never a twin).
 		// SC-594: a card write (a second + in a stale callout window) is pinned the same way, so it can never be written into the twin callout. LOAD-BEARING
@@ -1243,7 +1245,7 @@ export class ReadingModeBlockHost implements BlockHost {
 			if (typeof link !== 'string' || link.includes('#')) partialPins.add(pin);
 			// SC-596: a form's pin is placed exactly like a card's. It used to be searched for in the note by the part's text, which finds the twin's
 			// lines when the form's own block was edited from outside before the form opened.
-			pinRebased.set(pin, this.rebaseCardPin(pin, section.text, this.lastWrite));
+			pinRebased.set(pin, this.rebaseCardPin(pin, section.text, this.ownWrite()));
 		}
 		return pin;
 	}
@@ -1264,9 +1266,21 @@ export class ReadingModeBlockHost implements BlockHost {
 		return pin;
 	}
 
+	/**
+	 * GH #378: `lastWrite`, or null when it is of another block than the one this card is drawn on now. When two identical blocks are brought to the same
+	 * number, Obsidian can hand the element of the one this card wrote to the other, with the card in it and no processor call, and the record still names
+	 * the first: a click would go there. When the note cannot say whether the card has moved (blocks or lines were added or removed since), the record counts
+	 * only while the section is behind the write; a section that shows what this card knows says itself where the card is.
+	 */
+	private ownWrite(): typeof this.lastWrite {
+		const now = this.lastWrite && this.drawnPosition();
+		if (!now) return this.lastWrite;
+		return (this.isSamePlace(now, this.lastWrite!.place) ?? !this.showsKnown(now)) ? this.lastWrite : null;
+	}
+
 	/** SC-584: a pin of the note as this host's own last write left it, when that write is of the body this host knows now; else null. */
 	private pinFromLastWrite(): BlockPin | null {
-		const w = this.lastWrite;
+		const w = this.ownWrite();
 		if (w === null || this.knownBody === null || normalizeBody(w.body) !== normalizeBody(this.knownBody)) return null;
 		return { text: w.text, lineStart: w.lineStart };
 	}
@@ -1753,7 +1767,7 @@ export class ReadingModeBlockHost implements BlockHost {
 				this.lastWriteLine = target.lineStart; // SC-481
 				// SC-584: where this write put the block, in the note as it leaves (only a host drawn in an embed or hover preview needs it).
 				this.lastWrite = null;
-				if (inEmbed && this.fenceAt(next, target.lineStart) !== null) this.lastWrite = { body: newSource, text: next, lineStart: target.lineStart, seq: ++this.drawnSeq };
+				if (inEmbed && this.fenceAt(next, target.lineStart) !== null) this.lastWrite = { body: newSource, text: next, lineStart: target.lineStart, seq: ++this.drawnSeq, place: options?.fromView === true ? this.edited : null };
 				changedContent = next !== content;
 				// SC-198: hold the preview's height across the rebuild this write is about to
 				// provoke (only meaningful while the block is on screen, i.e. its section

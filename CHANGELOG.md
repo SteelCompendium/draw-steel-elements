@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **A click in an embedded note no longer changes a different, identical card** (#378).
+  Before: in an embedded note or a hover preview, with two identical callouts or quotes that each held a counter (or another card that saves), once both read the same, a click on one could be saved into the other, with no notice.
+  Now: a click changes the card it was made on.
+
 - [FIX] **A Stamina bar with `max_stamina: 0` no longer wipes out your current Stamina** (#181).
   Before: on a stamina bar with `max_stamina: 0`, the Stamina window opened as usual, and pressing Damage and then the apply button wrote `current_stamina: 0` over your Stamina.
   Now: the window says that max Stamina is not set and changes nothing, temporary Stamina included. Set `max_stamina` above 0 to edit the bar again. Catch Breath is also off on a bar with `max_stamina: .inf`, where it wrote `.inf` over your Stamina.
