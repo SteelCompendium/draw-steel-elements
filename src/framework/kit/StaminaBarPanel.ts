@@ -30,7 +30,7 @@ function sanitize(s: StaminaBarValues): { values: StaminaBarValues; known: boole
 }
 
 /** #181: how a max is written. "?" when it is not a finite number (an unknown max is not 0); an absent one keeps writing 0. */
-function maxText(max: number | undefined): string {
+export function maxText(max: number | undefined): string {
 	return max !== undefined && !Number.isFinite(max) ? '?' : String(max ?? 0);
 }
 
@@ -261,7 +261,7 @@ export function updateStaminaBar(bar: HTMLElement, raw: StaminaBarValues): void 
 	numPillEl.setText(`(${current}/${maxText(raw.max)}${temp > 0 ? ' + ' + temp : ''})`);
 
 	updateCluster(bar, s, known, maxText(raw.max));
-	updateBarLabel(bar, s);
+	updateBarLabel(bar, raw);
 }
 
 /* ==================================================================== */

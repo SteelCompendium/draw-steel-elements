@@ -300,6 +300,16 @@ describe('D2 §3.5: stamina-bar rendered through the REAL ElementPipeline', () =
 			expect(root.querySelector('.dse-stamina')).not.toBeNull(); // hidden by CSS, not skipped
 		});
 
+		test('#181: the folded line writes a max that is not a number as "?", as the bar does', async () => {
+			const pipeline = new ElementPipeline(makeDeps());
+			const host = makeHost();
+
+			await pipeline.run(staminaBarElement, 'max_stamina: .inf\ncurrent_stamina: 31\ncollapse_default: true', host);
+
+			const root = host.containerEl.firstElementChild as HTMLElement;
+			expect(root.querySelector('.dse-chrome-summary__detail')?.textContent).toBe(' (31/?)');
+		});
+
 		test('collapsible: false IS honored now — no panel, no collapse (the legacy Vue quirk is retired)', async () => {
 			// Previously this flag was dead weight: StaminaBar.vue always passed
 			// `!disable_click`, never `model.collapsible`, so the element was always collapsible

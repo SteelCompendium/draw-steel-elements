@@ -4,7 +4,7 @@
 
 - [FIX] **A Stamina bar with `max_stamina: 0` no longer wipes out your current Stamina** (#181).
   Before: on a stamina bar with `max_stamina: 0`, the Stamina window opened as usual, and pressing Damage and then the apply button wrote `current_stamina: 0` over your Stamina.
-  Now: the window says that max Stamina is not set and changes nothing, temporary Stamina included. Set `max_stamina` above 0 to edit the bar again.
+  Now: the window says that max Stamina is not set and changes nothing, temporary Stamina included. Set `max_stamina` above 0 to edit the bar again. Catch Breath is also off on a bar with `max_stamina: .inf`, where it wrote `.inf` over your Stamina.
 
 - [FIX] **Clicking a creature in the initiative tracker no longer changes your note** (#200).
   Before: clicking a creature to see its details added a `selectedInstanceKey:` line to the block.

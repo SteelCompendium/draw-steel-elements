@@ -1,6 +1,7 @@
 // D1 Task 3 (Plan 03) / F1 §6 step "Stamina Bar" — the first *persisted* element on
 // Framework v2 and the LAST Vue element (unblocks Vue teardown, D1 step 4).
 import type { ElementDefinition } from '@/framework/registry';
+import { maxText } from '@/framework/kit';
 import { StaminaBar } from '@model/StaminaBar';
 import staminaBarSchemaYaml from '@model/schemas/StaminaBarSchema.yaml';
 import { parse, serialize } from './model';
@@ -19,7 +20,7 @@ import type { ElementChrome } from '@/framework/chrome/types';
 const staminaBarChrome: ElementChrome<StaminaBar> = {
 	summary: ({ model }) => ({
 		label: 'Stamina',
-		detail: `${model.current_stamina ?? 0}/${model.max_stamina ?? 0}`,
+		detail: `${model.current_stamina ?? 0}/${maxText(model.max_stamina)}`,
 	}),
 };
 

@@ -119,9 +119,14 @@ describe('D7 Task 1: kit/StaminaBarPanel — renderStaminaBar', () => {
 		{ max: 0, shown: '0' },
 	])('#181: max $max is written "$shown" in the track pill, the cluster and the keyboard name', ({ max, shown }) => {
 		const bar = renderStaminaBar(document.createElement('div'), { current: 31, temp: 0, max }, { canPersist: true, owner: fakeOwner(), onClick: () => {} })!;
-		expect(bar.querySelector('.dse-stamina__num .dse-stamina__pill')!.textContent).toBe(`(31/${shown})`);
-		expect(bar.querySelector('.dse-stamina__cmax')!.textContent).toBe(shown);
-		expect(bar.getAttribute('aria-label')).toBe(`Edit Stamina: 31 of ${shown}`);
+		const expectTexts = (current: number) => {
+			expect(bar.querySelector('.dse-stamina__num .dse-stamina__pill')!.textContent).toBe(`(${current}/${shown})`);
+			expect(bar.querySelector('.dse-stamina__cmax')!.textContent).toBe(shown);
+			expect(bar.getAttribute('aria-label')).toBe(`Edit Stamina: ${current} of ${shown}`);
+		};
+		expectTexts(31);
+		updateStaminaBar(bar, { current: 30, temp: 0, max });
+		expectTexts(30);
 	});
 
 	test('canPersist: false — no clickable modifier, applies the read-only tooltip, no click listener registered', () => {

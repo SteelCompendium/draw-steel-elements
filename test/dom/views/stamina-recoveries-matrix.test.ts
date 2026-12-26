@@ -91,6 +91,20 @@ describe('[R03] Catch Breath at full Stamina must not spend a Recovery for +0 (S
 	});
 });
 
+describe('#181: max_stamina .inf with Recoveries left', () => {
+	test('[R03] Catch Breath is disabled on the strip and in the popover, says Max Stamina unknown, and writes nothing', async () => {
+		const { root, host } = await mount(yaml(31, 6).replace('max_stamina: 48', 'max_stamina: .inf'), { popover: true });
+		expect(catchBreathBtn(root).disabled).toBe(true);
+		expect(catchBreathBtn(root).getAttribute('aria-label')).toBe('Catch Breath: Max Stamina unknown');
+		catchBreathBtn(root).click();
+		openPopover(root);
+		expect(popoverCatchBreath(root)!.disabled).toBe(true);
+		popoverCatchBreath(root)!.click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		expect(host.replaceSource).not.toHaveBeenCalled();
+	});
+});
+
 describe('[R07][R08] popover editor: its "Catch breath" button honours the same availability as the strip button', () => {
 	test('open popover: it carries the Catch breath button, enabled when the strip button is', async () => {
 		const { root } = await mount(yaml(31, 6), { popover: true });

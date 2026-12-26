@@ -221,7 +221,7 @@ export class StaminaBarView extends ElementView<StaminaBar> {
 		return catchBreathBlockedReason({
 			remaining: model.recoveries ?? 0,
 			dying: model.isDying,
-			recoveryValue: model.recoveryValue,
+			recoveryValue: Number.isFinite(model.max_stamina) ? model.recoveryValue : null, // #181: `.inf` reads "unknown", not Infinity
 			current: model.current_stamina,
 			max: model.max_stamina,
 		});

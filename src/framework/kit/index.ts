@@ -63,7 +63,7 @@ export type { RollResultCardOptions, RollResultCardHandle } from './rollResultCa
 // -- Hero panel contract + panel render cores (D7 §2.1/§2.3, Task 1) --
 export { HeroPanel } from './HeroPanel';
 export type { PanelHost } from './HeroPanel';
-export { renderStaminaBar, updateStaminaBar } from './StaminaBarPanel';
+export { maxText, renderStaminaBar, updateStaminaBar } from './StaminaBarPanel';
 export type { StaminaBarValues, StaminaBarRenderOptions } from './StaminaBarPanel';
 // -- SC-132: the stamina cluster's shared parts (the gauge, the recoveries strip and
 // the undo toast) — one implementation for the element, the hero sheet and both modals.
