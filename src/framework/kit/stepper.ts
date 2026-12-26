@@ -184,10 +184,10 @@ export function stepper(
 		// click has `detail >= 1`), NOT from the button's :focus-visible state: a note's click shield
 		// keeps a button's earlier keyboard focus through a mouse click.
 		// Never the opposite button: a held Enter auto-repeats and would ping-pong the value.
-		// A POINTER press moves nothing (the base behaviour): a focused number field takes the mouse
-		// wheel (a scroll over it would change the pending value, and a click away would write it), and
-		// a field focused by a tap raises the soft keyboard on a phone. A disable while focus is
-		// elsewhere (setValue, a typed commit) moves nothing either.
+		// A POINTER press moves nothing (the base behaviour): a field focused by a tap raises the soft
+		// keyboard on a phone. (The wheel does not step a focused field: styles-source.css removes the
+		// spin button that takes it, #262.) A disable while focus is elsewhere (setValue, a typed
+		// commit) moves nothing either.
 		const active = rootEl.ownerDocument.activeElement;
 		const held = active === minusBtn.buttonEl || active === plusBtn.buttonEl ? (active as HTMLButtonElement) : null;
 		minusBtn.setDisabled(opts.min !== undefined && current <= opts.min);

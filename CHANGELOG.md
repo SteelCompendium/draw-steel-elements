@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **The mouse wheel no longer changes a number box** (#262).
+  Before: after you clicked into a number box, such as a counter's value or an amount in the Stamina window, the mouse wheel over it could change the number, for example when the note could not scroll any further. In a note, the next click somewhere else saved the changed value.
+  Now: the wheel leaves the number as it is and scrolls the page as usual. ArrowUp and ArrowDown still step the number.
+
 - [FIX] **A montage limit typed as `.inf` no longer freezes Obsidian** (#377).
   Before: with `success_limit: .inf` or `failure_limit: .inf`, Obsidian froze when it showed the note.
   Now: `.inf` reads as no limit, and the card says "no limit set". `-.inf` and `.nan` do the same, and a `successes` or `failures` typed that way reads as 0. Your note keeps what you typed until the montage changes it.

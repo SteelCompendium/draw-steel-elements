@@ -18605,47 +18605,15 @@ body.theme-light [data-dse-theme='steel']:not([data-dse-print="on"]) .dse-chrome
 	color: var(--dse-fg-muted);
 }
 
-/* `::-webkit-inner-spin-button`/`::-webkit-outer-spin-button` — hide the native number
-   spinner (MED-B, fix round 2). Obsidian's `input[type=number]::-webkit-inner-spin-button
-   { -webkit-appearance: none }` (app.css:8353) removes it in every real vault; the plugin
-   never re-grounded it, so the HARNESS alone reserves ~15px of the field's inner content
-   width for a spinner arrow-pair that a real vault never shows. Every number field in this
-   family already draws its own kit −/+ steppers, so the browser's native spinner is
-   redundant chrome, not a missing affordance — hiding it here MATCHES the vault's own
-   look, it doesn't invent one. Type=text/textarea members (`.dse-init__malice-quickadd-
-   label`, `.dse-mt__sheet-input`, `.dse-condal__input`, `.dse-form__raw`) are deliberately
-   excluded: the pseudo-element only ever exists on a number input, so including them would
-   be a no-op, and naming only the type=number subset keeps this rule an honest list of
-   what it actually reaches. INFO-E (re-review 2) — this comment used to claim `margin: 0`
-   "matches Obsidian's own declaration verbatim"; it does not. Obsidian's 1.13.7/1.14.0
-   app.css declares only `-webkit-appearance: none` on the inner spin button and ships NO
-   `::-webkit-outer-spin-button` rule at all. `margin: 0` restates the UA default alongside
-   Obsidian's own `-webkit-appearance: none` (harmless either way — the measured bare-vs-
-   host delta is 0.00 and the pseudo has no box once `appearance` is `none`), and the outer-
-   spin arm is belt-and-braces: nothing here sets a non-zero margin today, so both are
-   restatements, not new decisions. */
-:is([data-dse-element], .dse-modal):not([data-dse-print="on"])
-	:where(
-		.dse-stepper__input,
-		.dse-init__malice-quickadd-amount,
-		.dse-party__award-input,
-		.dse-prj__roll-input,
-		.dse-prj__points-input,
-		.dse-prj__char-input,
-		.dse-sedit__apply-input
-	)::-webkit-inner-spin-button,
-:is([data-dse-element], .dse-modal):not([data-dse-print="on"])
-	:where(
-		.dse-stepper__input,
-		.dse-init__malice-quickadd-amount,
-		.dse-party__award-input,
-		.dse-prj__roll-input,
-		.dse-prj__points-input,
-		.dse-prj__char-input,
-		.dse-sedit__apply-input
-	)::-webkit-outer-spin-button {
-	-webkit-appearance: none;
-	margin: 0;
+/* `::-webkit-inner-spin-button`/`::-webkit-outer-spin-button` — no native spin button on any
+   number field in a card or a window of ours (#262). Chromium steps a focused number field on the
+   mouse wheel through that button even while `appearance: none` leaves it unseen, so a wheel over
+   the box changed the value and the next click away saved it. With `display: none` it has no box,
+   so the wheel is left to scroll the page; ArrowUp / ArrowDown still step. It looks the same: the
+   arrows were already hidden. No print-preview guard: that card is still live on screen. */
+:is([data-dse-element], .dse-modal) input[type='number']::-webkit-inner-spin-button,
+:is([data-dse-element], .dse-modal) input[type='number']::-webkit-outer-spin-button {
+	display: none;
 }
 
 /* `::-webkit-search-decoration`/`::-webkit-search-cancel-button` — hide the native
