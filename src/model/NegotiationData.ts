@@ -1,5 +1,3 @@
-import {parseYaml} from "obsidian";
-
 /**
  * SC-637 — a key the negotiation does not read (a Director's own `note_to_self:` at the top of the block, a `gm_note:` on
  * a motivation or a pitfall) must survive a write. "Known" is every key the negotiation READS: each is read under exactly
@@ -518,23 +516,4 @@ export class Pitfall {
         this.reason = (readItemText(this, 'pitfalls', index, 'reason', data.reason) as string | undefined)?.trim() ?? '';
         recordUnknownKeys(this, data, PITFALL_KNOWN_KEYS); // SC-637
     }
-}
-
-/**
- * Parses a YAML string into a NegotiationData object.
- * Initializes default values and ensures all nested objects are properly instantiated.
- *
- * @param {string} source - The YAML string to parse.
- * @returns {NegotiationData} The parsed and initialized NegotiationData object.
- * @throws {Error} If the YAML format is invalid.
- */
-export function parseNegotiationData(source: string): NegotiationData {
-    let data: Partial<NegotiationData>;
-    try {
-        data = parseYaml(source) as Partial<NegotiationData>;
-    } catch (error: unknown) {
-        throw new Error("Invalid YAML format: " + (error instanceof Error ? error.message : String(error)));
-    }
-
-    return new NegotiationData(data);
 }

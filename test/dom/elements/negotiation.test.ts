@@ -15,7 +15,7 @@
 // BYTE-COMPAT oracle (unchanged from Plan 05 Task 4/5 — the redesign touches ONLY the
 // DOM): the legacy writer did exactly `stringifyYaml(<the live NegotiationData
 // instance>).trim()`, so expected bytes are always
-// `stringifyYaml(parseNegotiationData(src) + the same mutation).trim()`.
+// `stringifyYaml(new NegotiationData(parseYaml(src)) + the same mutation).trim()`.
 //
 // Deliberate behavior pinned here (documented in the view): rendering NEVER writes —
 // persist() is scheduled only by USER mutations (the legacy processor wrote the file on
@@ -38,7 +38,7 @@ import { createValidationService } from '../../../src/framework/validation';
 import { createSessionStore } from '../../../src/framework/session';
 import { createElementRegistry } from '../../../src/framework/registry';
 import { DEFAULT_SETTINGS } from '@model/Settings';
-import { NegotiationData, parseNegotiationData } from '@model/NegotiationData';
+import { NegotiationData } from '@model/NegotiationData';
 import { App, Plugin, Menu, Notice, parseYaml, stringifyYaml, makeFakeContext } from '../../mocks/obsidian';
 import { negotiationElement } from '../../../src/elements/negotiation/definition';
 import { NegotiationView } from '../../../src/elements/negotiation/view';
@@ -48,6 +48,8 @@ import frodoYaml from '../../fixtures/negotiation/frodo.yaml';
 
 const NT_ALIASES = ['ds-nt', 'ds-negotiation', 'ds-negotiation-tracker'] as const;
 
+const modelOf = (source: string): NegotiationData => new NegotiationData(parseYaml(source));
+
 /** The bytes the plugin must put back into the note for this source after `mutate` — the byte-compat
  *  oracle. It is the LEGACY writer's output (the former CodeBlocks.updateNegotiationTracker, deleted
  *  in SC-454: `stringifyYaml(<whole NegotiationData>)`) MINUS, per SC-482, every key the source did not
@@ -55,8 +57,8 @@ const NT_ALIASES = ['ds-nt', 'ds-negotiation', 'ds-negotiation-tracker'] as cons
  *  here from the raw source and a second fresh parse, independently of the element's own record. */
 function legacyBytes(source: string, mutate?: (m: NegotiationData) => void): string {
 	const declared = (parseYaml(source) ?? {}) as Record<string, unknown>;
-	const fresh = parseNegotiationData(source) as unknown as Record<string, unknown>;
-	const model = parseNegotiationData(source);
+	const fresh = modelOf(source) as unknown as Record<string, unknown>;
+	const model = modelOf(source);
 	mutate?.(model);
 	const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 	const nested = (items: Record<string, unknown>[], rawItems: unknown, freshItems: Record<string, unknown>[]) =>
@@ -1286,8 +1288,8 @@ describe('SC-379: Complete Argument keeps Interest and Patience inside 0..5', ()
 		expect(NegotiationData.clampStanding(Infinity)).toBe(5);
 		expect(NegotiationData.advanceStanding('lots', 1)).toBe('lots');
 		expect(NegotiationData.advanceStanding('2', -1)).toBe(1);
-		expect(parseNegotiationData(`current_interest: "5"\n${frodoYaml}`).ending()).toBe('deal');
-		expect(parseNegotiationData(`current_interest: lots\n${frodoYaml}`).ending()).toBe('hostile'); // the seal draws junk as 0 (SC-638: the ending reads it the same way)
+		expect(modelOf(`current_interest: "5"\n${frodoYaml}`).ending()).toBe('deal');
+		expect(modelOf(`current_interest: lots\n${frodoYaml}`).ending()).toBe('hostile'); // the seal draws junk as 0 (SC-638: the ending reads it the same way)
 	});
 });
 
@@ -1469,7 +1471,7 @@ describe('SC-379: NO YAML shape change — the model gains methods only', () => 
 	];
 
 	test('ending/clampStanding/offerFor are prototype methods, never own keys, and the ending precedence is deal > hostile > final', () => {
-		const m = parseNegotiationData(frodoYaml);
+		const m = modelOf(frodoYaml);
 
 		for (const key of ['ending', 'clampStanding', 'offerFor']) {
 			expect(Object.prototype.hasOwnProperty.call(m, key)).toBe(false);
@@ -1494,7 +1496,7 @@ describe('SC-379: NO YAML shape change — the model gains methods only', () => 
 		jest.useFakeTimers();
 		const pipeline = new ElementPipeline(makeDeps());
 		const host = makeHost();
-		const fullFrodo = stringifyYaml(parseNegotiationData(frodoYaml));
+		const fullFrodo = stringifyYaml(modelOf(frodoYaml));
 		await pipeline.run(negotiationElement, fullFrodo, host);
 		let root = host.containerEl.firstElementChild as HTMLElement;
 		const keysOfLastWrite = () => Object.keys(parseYaml(lastWritten(host)) as object);
@@ -1645,7 +1647,7 @@ describe('SC-379: the argument tab — chips, modifiers, recompute-in-place', ()
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
 		// the NEW table's tier 3 was applied: Interest +1, Patience unchanged (the write may leave an
 		// unchanged default out, SC-482, so read it back through the parser)
-		const w = parseNegotiationData(lastWritten(host)) as any;
+		const w = modelOf(lastWritten(host)) as any;
 		expect(w.current_interest).toBe(4);
 		expect(w.current_patience).toBe(3);
 	});
@@ -1773,7 +1775,7 @@ describe('SC-379: the tab is never stale after a live Complete Argument (M3)', (
 		// and the model really was reset: the written YAML carries an empty current argument (or none
 		// at all, SC-482 — an unchanged default is left out, and parses back as the empty argument)
 		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
-		const w = parseNegotiationData(lastWritten(host)) as any;
+		const w = modelOf(lastWritten(host)) as any;
 		expect(w.currentArgument).toEqual({
 			motivationsUsed: [],
 			pitfallsUsed: [],
@@ -1841,7 +1843,7 @@ describe('SC-379: the tab stays correct under REAL view adoption (SC-340) — no
 		expect(ctx2.el.firstElementChild).toBe(root);
 		expect(registry.stats.claims).toBeGreaterThan(0);
 
-		const model = parseNegotiationData(bodyAt(app.vault.getContent('Note.md')!)) as any;
+		const model = modelOf(bodyAt(app.vault.getContent('Note.md')!)) as any;
 		expect(model.currentArgument).toEqual({
 			motivationsUsed: [],
 			pitfallsUsed: [],

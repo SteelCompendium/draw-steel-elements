@@ -1,12 +1,11 @@
 // Plan 05 Task 4 — negotiation model.ts: parse(data, raw) wraps the existing
 // @model/NegotiationData class VERBATIM (same convention as elements/stamina-bar/model.ts
 // and elements/skills/model.ts). The pipeline has already YAML-parsed the block source
-// (pipeline.ts step 2: `parseYaml(source)`) before calling this, so constructing the class
-// from `data` is exactly what the legacy parseNegotiationData(source) did after its own
-// parseYaml — one parse, same constructor, same defaults materialization (current_patience
-// ?? initial_patience ?? 5, current_interest ?? initial_interest ?? 2, i5..i0 placeholders,
-// nested Motivation/Pitfall/CurrentArgument instances). `raw` is unused: NegotiationData
-// has no SDK reader that needs the original source text.
+// (pipeline.ts step 2: `parseYaml(source)`) before calling this, so `parse` builds the class
+// from `data`. The constructor fills the defaults (current_patience ?? initial_patience ?? 5,
+// current_interest ?? initial_interest ?? 2, i5..i0 placeholders, nested
+// Motivation/Pitfall/CurrentArgument instances). `raw` is unused: NegotiationData has no SDK
+// reader that needs the original source text.
 //
 // serialize(model): the BYTE-COMPAT boundary (narrowed by SC-482, below). The legacy write path
 // (the former CodeBlocks.updateNegotiationTracker -> updateCodeBlock -> updateMarkdownCodeBlock,

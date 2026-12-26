@@ -2,7 +2,7 @@
 // and written back as typed; a wrong-shaped structure is refused with a plain `Invalid data: …` message (the pipeline draws it as the error
 // card, which has no control to write the block); and the ending reads each standing the way the seal draws it.
 import { parseYaml, stringifyYaml } from '../../mocks/obsidian';
-import { CurrentArgument, Motivation, NegotiationData, parseNegotiationData, Pitfall } from '@model/NegotiationData';
+import { CurrentArgument, Motivation, NegotiationData, Pitfall } from '@model/NegotiationData';
 import { parse, serialize } from '../../../src/elements/negotiation/model';
 import { negotiationElement } from '../../../src/elements/negotiation/definition';
 
@@ -44,10 +44,6 @@ describe('SC-638 R1: a number or boolean where text is expected is read as its t
 		expect(m.currentArgument.motivationsUsed).toEqual(['5']);
 		expect(m.currentArgument.pitfallsUsed).toEqual(['7']);
 		expect([m.i5, m.i3, m.i0]).toEqual(['55', '33', 'false']);
-	});
-
-	test('the legacy entry point parseNegotiationData reads it the same way', () => {
-		expect(parseNegotiationData(TYPED).name).toBe('2024');
 	});
 
 	test('null and absent keep their old meaning (a default, not an error and not the text "null")', () => {
@@ -221,19 +217,12 @@ describe('SC-638 R3: a wrong-shaped structure is a plain error naming the key', 
 		['true', 'true'],
 	])('a block that is %s is not a map of keys', (_label, body) => {
 		expect(() => parseLikePipeline(body)).toThrow('Invalid data: the block must be a map of keys.');
-		expect(() => parseNegotiationData(body)).toThrow('Invalid data: the block must be a map of keys.');
 	});
 
 	test('an empty block (nothing, whitespace, or only a comment) is still refused, as before (SC-493), with a plain message', () => {
 		for (const body of ['', '  \n  ', '# only a note to self']) {
 			expect(() => parse(parseYaml(body), body)).toThrow('Invalid data: the block is empty.');
-			expect(() => parseNegotiationData(body)).toThrow('Invalid data: the block is empty.');
 		}
-	});
-
-	test('the legacy entry point parseNegotiationData refuses them the same way, and a YAML syntax error is still its own message', () => {
-		expect(() => parseNegotiationData('motivations:\n  - Legacy')).toThrow("Invalid data: 'motivations' item 1 must be an object.");
-		expect(() => parseNegotiationData('name: [unclosed')).toThrow(/^Invalid YAML format: /);
 	});
 
 	test('built by hand, an instance still passes (the check is about shape, not about the class)', () => {

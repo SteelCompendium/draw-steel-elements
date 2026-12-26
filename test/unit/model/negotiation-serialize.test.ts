@@ -20,7 +20,7 @@
 // newlines. Negotiation is the first persisted element whose disk shape actually hits
 // those paths (motivation/pitfall reasons, i5..i0 sentences) — prove they round-trip.
 import { parseYaml, stringifyYaml } from '../../mocks/obsidian';
-import { CurrentArgument, Motivation, NegotiationData, parseNegotiationData, Pitfall, unknownKeysOf } from '@model/NegotiationData';
+import { CurrentArgument, Motivation, NegotiationData, Pitfall, unknownKeysOf } from '@model/NegotiationData';
 import { parse, serialize } from '../../../src/elements/negotiation/model';
 import frodoYaml from '../../fixtures/negotiation/frodo.yaml';
 
@@ -32,11 +32,11 @@ const legacyWriterBytes = (source: string): string =>
 	stringifyYaml(new NegotiationData(parseYaml(source))).trim();
 
 describe('T-4: negotiation model parse (verbatim class reuse)', () => {
-	test('parse returns a real NegotiationData, identical to the legacy parse path', () => {
+	test('parse returns a real NegotiationData, identical to the class built from the parsed source', () => {
 		const model = parseLikePipeline(frodoYaml);
 		expect(model).toBeInstanceOf(NegotiationData);
-		// Same construction as legacy parseNegotiationData(source) — nested instances included.
-		expect(model).toEqual(parseNegotiationData(frodoYaml));
+		// Same as the constructor run on the parsed source, nested instances included.
+		expect(model).toEqual(new NegotiationData(parseYaml(frodoYaml)));
 		expect(model.current_patience).toBe(3); // from initial_patience
 		expect(model.current_interest).toBe(3); // from initial_interest
 		expect(model.motivations.map((m) => m.name)).toEqual(['Higher Authority', 'Peace']);

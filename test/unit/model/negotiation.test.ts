@@ -1,9 +1,12 @@
 import { ArgumentPowerRoll, ArgumentResult } from '@model/ArgumentPowerRolls';
-import { NegotiationData, parseNegotiationData } from '@model/NegotiationData';
+import { NegotiationData } from '@model/NegotiationData';
+import { parseYaml } from '../../mocks/obsidian';
 import frodoYaml from '../../fixtures/negotiation/frodo.yaml';
 
 const tiers = (roll: ArgumentPowerRoll): number[][] =>
 	[roll.t1, roll.t2, roll.t3, roll.crit].map((t) => [t.interest, t.patience]);
+
+const modelOf = (source: string): NegotiationData => new NegotiationData(parseYaml(source));
 
 describe('T-7: ArgumentPowerRoll.build outcome matrix', () => {
 	// build(usedMotivation, usedPitfall, caughtLying, reusedMotivation, sameArgument)
@@ -71,7 +74,7 @@ describe('T-7: ArgumentResult.toString', () => {
 
 describe('T-7: NegotiationData parsing and defaults', () => {
 	test('fixture parses with nested Motivation/Pitfall/CurrentArgument instances', () => {
-		const data = parseNegotiationData(frodoYaml);
+		const data = modelOf(frodoYaml);
 		expect(data.name).toBe('Convincing Frodo to remember the taste of strawberries');
 		expect(data.current_patience).toBe(3);
 		expect(data.current_interest).toBe(3);
@@ -83,7 +86,7 @@ describe('T-7: NegotiationData parsing and defaults', () => {
 	});
 
 	test('defaults when fields are omitted: patience 5, interest 2, i5..i0 placeholders', () => {
-		const data = parseNegotiationData('name: Quick');
+		const data = modelOf('name: Quick');
 		expect(data.current_patience).toBe(5);
 		expect(data.current_interest).toBe(2);
 		expect(data.i5).toBe('Interest 5 result');
@@ -92,18 +95,18 @@ describe('T-7: NegotiationData parsing and defaults', () => {
 
 describe('SC-641: Interest left out opens at 2; Reset falls back to the defaults', () => {
 	test('an authored Interest of 0 is honoured as written (initial or current)', () => {
-		expect(parseNegotiationData('name: A\ninitial_interest: 0').current_interest).toBe(0);
-		expect(parseNegotiationData('name: A\ninitial_interest: 3\ncurrent_interest: 0').current_interest).toBe(0);
+		expect(modelOf('name: A\ninitial_interest: 0').current_interest).toBe(0);
+		expect(modelOf('name: A\ninitial_interest: 3\ncurrent_interest: 0').current_interest).toBe(0);
 	});
 
 	test('resetData: initial_* when written, otherwise Interest 2 / Patience 5 (a current-only block loses its current standing)', () => {
-		const withInitial = parseNegotiationData('name: A\ninitial_interest: 3\ninitial_patience: 2\ncurrent_interest: 1\ncurrent_patience: 1');
+		const withInitial = modelOf('name: A\ninitial_interest: 3\ninitial_patience: 2\ncurrent_interest: 1\ncurrent_patience: 1');
 		withInitial.resetData();
 		expect([withInitial.current_interest, withInitial.current_patience]).toEqual([3, 2]);
-		const currentOnly = parseNegotiationData('name: A\ncurrent_interest: 3\ncurrent_patience: 2');
+		const currentOnly = modelOf('name: A\ncurrent_interest: 3\ncurrent_patience: 2');
 		currentOnly.resetData();
 		expect([currentOnly.current_interest, currentOnly.current_patience]).toEqual([2, 5]);
-		const authoredZero = parseNegotiationData('name: A\ninitial_interest: 0');
+		const authoredZero = modelOf('name: A\ninitial_interest: 0');
 		authoredZero.current_interest = 4;
 		authoredZero.resetData();
 		expect(authoredZero.current_interest).toBe(0);
@@ -111,7 +114,7 @@ describe('SC-641: Interest left out opens at 2; Reset falls back to the defaults
 });
 
 describe('T-7: setMotivationUsed / argumentReusesMotivation truth table', () => {
-	const fresh = (): NegotiationData => parseNegotiationData(frodoYaml);
+	const fresh = (): NegotiationData => modelOf(frodoYaml);
 
 	test('marking used sets hasBeenAppealedTo; flags reuse if current argument uses it', () => {
 		const data = fresh();
@@ -170,7 +173,7 @@ describe('T-7: setMotivationUsed / argumentReusesMotivation truth table', () => 
 });
 
 describe('what the card shows as chosen: argumentUsesMotivation / argumentUsesPitfall / argumentReuseChecked', () => {
-	const fresh = (): NegotiationData => parseNegotiationData(frodoYaml);
+	const fresh = (): NegotiationData => modelOf(frodoYaml);
 
 	test('an entry naming a motivation the block has counts; one naming no motivation does not; the raw list still holds it', () => {
 		const data = fresh();

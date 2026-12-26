@@ -1,11 +1,12 @@
 // SC-640 — same-named and nameless motivations / pitfalls, at the model: one rule for "same name" (trimmed, case-insensitive), a chosen-list
 // entry found whatever its spelling, one group (one chip) per distinct name, a Spent flag per ENTRY, Complete spending every entry of a name.
 import {
-	addUsed, groupByName, isUsed, labelOf, nameKey, NegotiationData, parseNegotiationData, removeUsed, sameName, sharedNameNotice,
+	addUsed, groupByName, isUsed, labelOf, nameKey, NegotiationData, removeUsed, sameName, sharedNameNotice,
 } from '@model/NegotiationData';
+import { parseYaml } from '../../mocks/obsidian';
 
 const HEAD = 'name: x\ninitial_interest: 3\ninitial_patience: 3\n';
-const parse = (body: string): NegotiationData => parseNegotiationData(HEAD + body);
+const parse = (body: string): NegotiationData => new NegotiationData(parseYaml(HEAD + body));
 const TWO_PEACE = 'motivations:\n  - name: Peace\n    reason: a\n  - name: Peace\n    reason: b\n';
 
 describe('SC-640: one rule for "same name"', () => {

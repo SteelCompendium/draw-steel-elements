@@ -11,7 +11,7 @@ import { createElementRegistry } from '../../../src/framework/registry';
 import { PERSIST_DEBOUNCE_MS } from '../../../src/framework/view';
 import { negotiationElement } from '../../../src/elements/negotiation/definition';
 import type { NegotiationView } from '../../../src/elements/negotiation/view';
-import { parseNegotiationData } from '@model/NegotiationData';
+import { NegotiationData } from '@model/NegotiationData';
 import { makeEnv } from '../framework/_adoptionEnv';
 import { Menu, Notice, makeFakeContext, parseYaml } from '../../mocks/obsidian';
 
@@ -240,7 +240,7 @@ describe('GH #249: "Negotiation reset to initial state" is said only once the no
 		const c = await fakeCard(() => new Promise<boolean>((resolve) => (land = resolve)));
 		choose(openMenu(c.root));
 		await flush();
-		await c.view.refreshFromOutside(parseNegotiationData(BODY.replace('initial_interest: 3', 'initial_interest: 2')));
+		await c.view.refreshFromOutside(new NegotiationData(parseYaml(BODY.replace('initial_interest: 3', 'initial_interest: 2'))));
 		land(true);
 		await flush();
 		expect(Notice.notices).toEqual([lost('Note.md')]);
