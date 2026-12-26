@@ -84,7 +84,7 @@ describe('D7 Task 1: kit/StaminaBarPanel — renderStaminaBar', () => {
 		expect(bar.querySelector('.dse-stamina__fill')!.getAttribute('data-state')).toBe('winded');
 	});
 
-	test('FOLLOWUPS #28 LOW: max=0 (full-degrade, no authored max) renders a defined empty bar, never a NaN width', () => {
+	test('FOLLOWUPS #28 LOW: max=0 renders a defined empty bar, never a NaN width', () => {
 		const root = document.createElement('div');
 		const bar = renderStaminaBar(root, { current: 0, temp: 0, max: 0 }, { canPersist: false })!;
 
@@ -111,6 +111,17 @@ describe('D7 Task 1: kit/StaminaBarPanel — renderStaminaBar', () => {
 		// the actual FOLLOWUPS #28 subject — is unchanged above.
 		expect(fill.getAttribute('data-state')).toBe('healthy');
 		expect(pill.textContent).toBe('(0/0)');
+	});
+
+	test.each([
+		{ max: NaN, shown: '?' },
+		{ max: Infinity, shown: '?' },
+		{ max: 0, shown: '0' },
+	])('#181: max $max is written "$shown" in the track pill, the cluster and the keyboard name', ({ max, shown }) => {
+		const bar = renderStaminaBar(document.createElement('div'), { current: 31, temp: 0, max }, { canPersist: true, owner: fakeOwner(), onClick: () => {} })!;
+		expect(bar.querySelector('.dse-stamina__num .dse-stamina__pill')!.textContent).toBe(`(31/${shown})`);
+		expect(bar.querySelector('.dse-stamina__cmax')!.textContent).toBe(shown);
+		expect(bar.getAttribute('aria-label')).toBe(`Edit Stamina: 31 of ${shown}`);
 	});
 
 	test('canPersist: false — no clickable modifier, applies the read-only tooltip, no click listener registered', () => {

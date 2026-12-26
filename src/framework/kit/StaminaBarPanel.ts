@@ -18,7 +18,8 @@ import type { StaminaGaugeOptions } from './staminaGauge';
 import { stampControl } from './controlId';
 
 /** SC-393: the numbers a bar can draw. A non-finite one (NaN from a malformed `max_stamina`, or the `.nan` the old tracker bug wrote) is
- *  drawn as 0 and `known` is false: the bar then says NO state word, instead of "Steady" for a number that is not one. */
+ *  drawn as 0 and `known` is false: the bar then says NO state word, instead of "Steady" for a number that is not one.
+ *  The exception is a non-finite max, whose TEXT is "?" (#181, `maxText`); its geometry is still 0. */
 function sanitize(s: StaminaBarValues): { values: StaminaBarValues; known: boolean } {
 	const finite = (n: number | undefined): number => (typeof n === 'number' && Number.isFinite(n) ? n : 0);
 	const ok = (n: number | undefined): boolean => n === undefined || (typeof n === 'number' && Number.isFinite(n));
@@ -26,6 +27,11 @@ function sanitize(s: StaminaBarValues): { values: StaminaBarValues; known: boole
 		values: { current: finite(s.current), temp: finite(s.temp), max: finite(s.max) },
 		known: ok(s.current) && ok(s.temp) && ok(s.max),
 	};
+}
+
+/** #181: how a max is written. "?" when it is not a finite number (an unknown max is not 0); an absent one keeps writing 0. */
+function maxText(max: number | undefined): string {
+	return max !== undefined && !Number.isFinite(max) ? '?' : String(max ?? 0);
 }
 
 /** The three numbers a stamina bar renders — deliberately NOT the `StaminaBar` model
@@ -221,7 +227,7 @@ function updateBarLabel(bar: HTMLElement, raw: StaminaBarValues): void {
 	const temp = s.temp ?? 0;
 	bar.setAttribute(
 		'aria-label',
-		`Edit Stamina: ${s.current ?? 0} of ${s.max ?? 0}${temp > 0 ? `, ${temp} temporary` : ''}`,
+		`Edit Stamina: ${s.current ?? 0} of ${maxText(raw.max)}${temp > 0 ? `, ${temp} temporary` : ''}`,
 	);
 }
 
@@ -252,9 +258,9 @@ export function updateStaminaBar(bar: HTMLElement, raw: StaminaBarValues): void 
 
 	// CB-17 fix (preserved from the pre-extraction code): explicit `> 0` check, not the
 	// SFC's `?? 0 > 0` operator-precedence bug.
-	numPillEl.setText(`(${current}/${max}${temp > 0 ? ' + ' + temp : ''})`);
+	numPillEl.setText(`(${current}/${maxText(raw.max)}${temp > 0 ? ' + ' + temp : ''})`);
 
-	updateCluster(bar, s, known);
+	updateCluster(bar, s, known, maxText(raw.max));
 	updateBarLabel(bar, s);
 }
 
@@ -335,13 +341,12 @@ function buildCluster(bar: HTMLElement, gaugeOpts: StaminaGaugeOptions): HTMLEle
 }
 
 /** Targeted refresh of the cluster (no rebuild). No-op when no cluster was built. */
-function updateCluster(bar: HTMLElement, s: StaminaBarValues, known: boolean): void {
+function updateCluster(bar: HTMLElement, s: StaminaBarValues, known: boolean, shownMax: string): void {
 	const cluster = bar.querySelector<HTMLElement>(':scope > .dse-stamina__cluster');
 	if (!cluster) return;
 
 	const current = s.current ?? 0;
 	const temp = s.temp ?? 0;
-	const max = s.max ?? 0;
 	const state = staminaState(s);
 
 	cluster.setAttribute('data-state', state);
@@ -357,7 +362,7 @@ function updateCluster(bar: HTMLElement, s: StaminaBarValues, known: boolean): v
 	}
 	cluster.querySelector<HTMLElement>('.dse-stamina__cstate')?.setText(known ? STATE_LABEL[state] : '');
 	cluster.querySelector<HTMLElement>('.dse-stamina__ccur')?.setText(String(current));
-	cluster.querySelector<HTMLElement>('.dse-stamina__cmax')?.setText(String(max));
+	cluster.querySelector<HTMLElement>('.dse-stamina__cmax')?.setText(shownMax);
 	const tempEl = cluster.querySelector<HTMLElement>('.dse-stamina__ctemp');
 	if (tempEl) {
 		tempEl.setText(temp > 0 ? `+${temp}` : '');
