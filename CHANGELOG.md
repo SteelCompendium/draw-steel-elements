@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [FIX] **A montage limit typed as `.inf` no longer freezes Obsidian** (#377).
+  Before: with `success_limit: .inf` or `failure_limit: .inf`, Obsidian froze when it showed the note.
+  Now: `.inf` reads as no limit, and the card says "no limit set". `-.inf` and `.nan` do the same, and a `successes` or `failures` typed that way reads as 0. Your note keeps what you typed until the montage changes it.
+
 - [FIX] **A finished montage's folded line says "complete"** (#372).
   Before: a montage that ran out of rounds folded to a round that does not exist, such as "round 3" on a 2-round montage, while the open card said Complete.
   Now: the folded line reads "complete" in place of the round, for example "Montage: Cross the Gap (complete · 3/6)". A montage that ended by reaching its success or failure limit reads "complete" too. A montage still in play names its round as before.

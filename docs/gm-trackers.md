@@ -329,8 +329,8 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 | `description` | A short brief shown above the board. It's drawn as Markdown | No | `description:` then indented lines (see [step 1](#1-a-title-and-a-brief)) |
 | `participants` | The list of heroes ([details](#heroes)) | Yes, for a board with anyone on it | |
 | `rounds` | How many rounds there are. Defaults to 2. A fraction is rounded down and a negative number reads as 0 | No | `rounds: 3` |
-| `success_limit` | Successes that win outright. `0` or missing means no limit | No | `success_limit: 6` |
-| `failure_limit` | Failures that end it. `0` or missing means no limit | No | `failure_limit: 3` |
+| `success_limit` | Successes that win outright. `0`, `.inf` or missing means no limit | No | `success_limit: 6` |
+| `failure_limit` | Failures that end it. `0`, `.inf` or missing means no limit | No | `failure_limit: 3` |
 | `successes` | The running success total. Starts at 0 | Tracker | `successes: 2` |
 | `failures` | The running failure total. Starts at 0 | Tracker | `failures: 1` |
 | `current_round` | The round in play. Starts at 1. It is read as a whole number (fractions rounded down) from 1 to `rounds` + 1, and `rounds` + 1 means the rounds have run out | Tracker | `current_round: 2` |
