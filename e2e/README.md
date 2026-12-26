@@ -139,6 +139,8 @@ it('[STAM-X01] what a user sees happen', async () => {
   | `Stamina/legacy-minimal.md` | one legacy ```` ```ds-stamina ```` block with only `max_stamina: 20` + `current_stamina: 15` (SC-466: a write adds no default keys) |
   | `Stamina/own-keys.md` | one `ds-stamina-bar` (15/20) with a scalar, a nested map and a list the bar does not read in between its own keys, text above and below (#264) |
   | `Stamina/two-blocks.md` | two `ds-stamina-bar` blocks: 15/20 +5 temp, then 8/10 |
+  | `Stamina/zero-max.md` | one `ds-stamina-bar` with `max_stamina: 0` and 31 current Stamina: the window says max Stamina is not set (#181) |
+  | `Stamina/hero-no-class.md` | two `ds-hero` blocks with a class that does not resolve, 31 current Stamina: the first has no max (read-only bar), the second `max_stamina: 48` (experimental gate on, #181) |
   | `Stamina/embed-twice.md` | no block of its own: `![[Stamina/basic]]` twice, so one pane holds two copies of the same block (SC-505) |
   | `Counter/counter.md` | one `ds-counter` (Health 1, min 0, max 3) with `ABOVE` / `BELOW` text around it (SC-495, SC-602) |
   | `Counter/twins.md` | two IDENTICAL `ds-counter` blocks (Health 1, min 0, max 3) with prose above, between and below (SC-602: a Live Preview save of the upper one is handed to the twin below) |
