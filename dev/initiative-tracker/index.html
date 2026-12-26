@@ -2568,7 +2568,7 @@
 
 <h1 id="initiative-tracker">Initiative Tracker<a class="headerlink" href="#initiative-tracker" title="Permanent link">&para;</a></h1>
 <p>Run a fight at the table. The initiative tracker keeps turn order, Stamina, conditions,
-minion squads and Malice for you, and saves every click back into your note.</p>
+minion squads and Malice for you, and saves every change back into your note.</p>
 <p><img alt="The initiative tracker in use: the encounter is named, two heroes are marked as having acted, Malice goes up by two, a Malice gain is logged, and the round advances" src="../Media/initiative-tracker.gif" /></p>
 <table>
 <thead>
@@ -2651,11 +2651,13 @@ around: nothing you do can break it. When you're ready to put in your own party,
 <li>a <strong>Stamina bar</strong>, with the Stamina number (for example <strong>80 / 80</strong>) at its right end.</li>
 </ul>
 <div class="admonition info">
-<p class="admonition-title">Every click is saved in your note</p>
+<p class="admonition-title">The fight is saved in your note</p>
 <p>The tracker writes its state (Stamina, conditions, turns, Malice, the round) back into
 the block's text. Close Obsidian and reopen it, or open the note on another device that
 syncs your vault, and the fight is exactly where you left it.</p>
 </div>
+<p>Clicking a creature shows its details. That choice is remembered until you restart Obsidian
+and is never written into your note.</p>
 <h3 id="mark-who-has-acted">Mark who has acted<a class="headerlink" href="#mark-who-has-acted" title="Permanent link">&para;</a></h3>
 <p>Each hero and each enemy group has a <strong>turn mark</strong>:</p>
 <ul>
@@ -3399,9 +3401,9 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 </tr>
 <tr>
 <td><code>selectedInstanceKey</code></td>
-<td>Which creature's details are open</td>
-<td>Tracker</td>
-<td></td>
+<td>A creature whose details are shown first (<code>0-2</code> is #2 of the group's first creature). Older versions of the plugin wrote it; the tracker no longer does. <strong>Reset encounter</strong> removes it</td>
+<td>No</td>
+<td><code>selectedInstanceKey: 0-2</code></td>
 </tr>
 </tbody>
 </table>
