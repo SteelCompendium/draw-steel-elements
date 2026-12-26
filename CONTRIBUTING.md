@@ -62,7 +62,7 @@ Windows), rely on CI for it and say so in the PR.
 | `npm run lint:review` | `0 errors`, exit code 0; warnings are allowed (see below) |
 | `npx jest` (or `npm test`) | every suite passes: no `failed` in the `Test Suites:` or `Tests:` summary lines, exit code 0 |
 | `npm run e2e` | `OBSIDIAN-E2E done: ... 0 failed ...` and `coverage: Y/Y pairs`, exit code 0 |
-| `npm run obsidian-lifecycle` | `OBSIDIAN-LIFECYCLE done: 66/66 ok, 0 failed`, exit code 0. It is 66 scenarios and about 35 minutes. `npm run obsidian-lifecycle -- --part=N/7` runs one of its seven parts (N is 1 to 7; CI runs them as a matrix); each prints `done: n/n ok, 0 failed` |
+| `npm run obsidian-lifecycle` | `OBSIDIAN-LIFECYCLE done: 67/67 ok, 0 failed`, exit code 0. It is 67 scenarios and about 35 minutes. `npm run obsidian-lifecycle -- --part=N/7` runs one of its seven parts (N is 1 to 7; CI runs them as a matrix); each prints `done: n/n ok, 0 failed` |
 | `npm run shots` | exit code 0 and no `FAIL` line. It writes about 650 PNGs to `visual-harness/shots/` (gitignored) |
 | `npm run freeze` | `freeze OK (N/N ...)`, exit code 0. Run it right after a full `npm run shots` |
 

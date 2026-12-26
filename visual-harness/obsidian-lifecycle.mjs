@@ -3065,9 +3065,9 @@ const GS367_CLEAN = `(() => { const g = window.__gs367w; if (g) { g.open = true;
 
 /**
  * + once on card 0 (its write is held), + three times on card `b`, let the write go, wait until Obsidian has drawn card 0 again, + twice more on card `b`
- * while its own write is held, then let everything go. Returns what was seen; it throws when the write was not held or no redraw came between the clicks.
+ * while its own write is held, then let everything go. `judge` gets what was seen, with `error` when the write was not held or no redraw came between the clicks.
  */
-async function gs367Cell(t, { id, mode }) {
+async function gs367Cell(t, { id, mode }, judge) {
 	const J = JSON.stringify;
 	const { start, b } = GS367_LAYOUTS[id];
 	const rel = `Lifecycle/gs367-${id}-${mode}.md`;
@@ -3083,6 +3083,7 @@ async function gs367Cell(t, { id, mode }) {
 		await mouse('mouseReleased', p, { button: 'left', buttons: 0, clickCount: 1 });
 	};
 	const held = (what) => t.waitFor('window.__gs367w.held.length === 1', `${what} is held`, 5000);
+	const rec = {};
 	await mouse('mouseMoved', { x: 5, y: 5 });
 	await t.reset(rel);
 	try {
@@ -3097,17 +3098,24 @@ async function gs367Cell(t, { id, mode }) {
 		await t.ev(`(() => { window.__gs367at = (${CARDS})[0].parentElement; window.__gs367w.held.shift()(); return true; })()`);
 		await t.waitFor(`(${CARDS}).length === ${start.length} && (${CARDS})[0].parentElement !== window.__gs367at`, 'card 0 drawn again after its write', 5000);
 		await t.ev('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))');
-		const redrawn = await shown();
+		rec.redrawn = await shown();
 		await held(`after the redraw, the write of card ${b}'s three clicks`);
 		for (let i = 0; i < 2; i++) await click(b);
 		await t.ev(GS367_OPEN_ALL);
 		await t.sleep(900); // the 400 ms save debounce of the last clicks
 		await t.waitFor(`${t.reg}.pendingWrites().length === 0`, 'write idle', 5000);
 		await t.sleep(400);
-		return { redrawn, shown: await shown(), values: t.counterValues(rel), notices: (await t.noticesSince(mk)).filter((x) => /Draw Steel Elements/.test(x)) };
+		rec.shown = await shown();
+		rec.values = t.counterValues(rel);
+		rec.notices = (await t.noticesSince(mk)).filter((x) => /Draw Steel Elements/.test(x));
+	} catch (e) {
+		rec.error = e.message;
 	} finally {
+		const rethrow = judgeNow(judge, rec); // #324: judged before the cleanup
 		await t.ev(GS367_CLEAN);
+		rethrow();
 	}
+	return rec;
 }
 
 const SCENARIOS = [
@@ -9982,7 +9990,7 @@ const SCENARIOS = [
 		async run(t) {
 			const m = await t.mark();
 			const J = JSON.stringify;
-			const problems = [];
+			const problems = t.problems();
 			const outcomes = [];
 			await t.ev(`(() => { if (!document.getElementById('lc-gs367-notice')) { const st = document.createElement('style'); st.id = 'lc-gs367-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
 			try {
@@ -9991,18 +9999,16 @@ const SCENARIOS = [
 					// card 0 gets one +; card `b` three before the redraw and two after it (all six on the card that is alone)
 					const want = start.map((v, i) => v + (i === 0 ? 1 : 0) + (i === b ? 5 : 0));
 					const onRedraw = start[b] + 3 + (b === 0 ? 1 : 0);
-					let r;
-					try {
-						r = await gs367Cell(t, { id, mode });
-					} catch (e) {
-						problems.push(`(${id} ${mode}) ${e.message}`);
-						continue;
-					}
-					const bad = [];
-					if (r.redrawn[b] !== onRedraw) bad.push(`right after the redraw card ${b} shows ${r.redrawn[b]}, want ${onRedraw} (cards ${J(r.redrawn)})`);
-					if (J(r.values) !== J(want)) bad.push(`note values ${J(r.values)}, want ${J(want)}`);
-					if (J(r.shown) !== J(want)) bad.push(`the cards show ${J(r.shown)}, want ${J(want)}`);
-					if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+					const bad = t.cellProblems();
+					const r = await gs367Cell(t, { id, mode }, (r) => {
+						if (r.error) bad.push(`error: ${r.error}`);
+						else {
+							if (r.redrawn[b] !== onRedraw) bad.push(`right after the redraw card ${b} shows ${r.redrawn[b]}, want ${onRedraw} (cards ${J(r.redrawn)})`);
+							if (J(r.values) !== J(want)) bad.push(`note values ${J(r.values)}, want ${J(want)}`);
+							if (J(r.shown) !== J(want)) bad.push(`the cards show ${J(r.shown)}, want ${J(want)}`);
+							if (r.notices.length) bad.push(`unexpected Notice ${J(r.notices)}`);
+						}
+					});
 					if (bad.length) problems.push(`(${id} ${mode}) ${bad.join('; ')}`);
 					else outcomes.push(`(${id} ${mode}) note and cards ${J(r.values)}`);
 				}
