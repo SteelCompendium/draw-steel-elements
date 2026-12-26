@@ -97,7 +97,7 @@ describe('SC-202 r6a: the app.css content pin vs. the version of SC-205\'s butto
 		// relationship as of r6a: the content pin (an exact version) currently sits at or
 		// behind the version SC-205's hand-maintained button-rule model was extracted
 		// from. A future PINNED_OBSIDIAN bump moving this to `1` would
-		// mean the content pin is now NEWER than the floor — still fine, but worth a human
+		// mean the content pin is now newer than the model's version — still fine, but worth a human
 		// glance at why, which is exactly what a red test here provides.
 		expect(result.cmp).not.toBeNull();
 		expect(result.cmp).toBeLessThanOrEqual(0);

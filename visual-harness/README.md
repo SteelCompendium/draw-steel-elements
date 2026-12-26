@@ -324,7 +324,7 @@ a version with no public release asset (SC-202 r6a hit exactly this with its fir
 candidate, 1.14.0) and exits 1 rather than silently gating "whatever happens to be
 installed" while still claiming to test the pin.
 
-**Offline fallback, decoupled from SC-205's own version floor.** If the fetch is genuinely
+**Offline fallback.** If the fetch is genuinely
 unreachable and no cache exists, the recipe looks for ANY real, parseable-version installed
 Obsidian (see `fetch-obsidian-app-css.mjs`'s `isEligibleInstalledAsar`). If that installed
 version happens to equal the pin, its `app.css` is verified against the pin and used as a

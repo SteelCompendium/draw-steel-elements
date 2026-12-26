@@ -95,9 +95,10 @@ export function findObsidianAsar() {
 	return null;
 }
 
-/** The download cache `npm run e2e` and `npm run obsidian-lifecycle` use for Obsidian. */
+/** The download cache `npm run e2e` and `npm run obsidian-lifecycle` use for Obsidian.
+ *  An empty variable counts as unset, as in `${XDG_CACHE_HOME:-~/.cache}`. */
 export function obsidianCacheDir(env = process.env, home = os.homedir()) {
-	return path.resolve(env.OBSIDIAN_CACHE ?? path.join(env.XDG_CACHE_HOME ?? path.join(home, '.cache'), 'dse-e2e-obsidian'));
+	return path.resolve(env.OBSIDIAN_CACHE || path.join(env.XDG_CACHE_HOME || path.join(home, '.cache'), 'dse-e2e-obsidian'));
 }
 
 /**

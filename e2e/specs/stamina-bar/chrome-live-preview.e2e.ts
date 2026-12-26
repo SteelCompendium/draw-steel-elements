@@ -2,7 +2,7 @@
 // block in, and Obsidian clips that widget - so the panel was never painted and a click at the Collapse button's centre went to
 // the editor line above (nothing collapsed, and the editor cursor jumped there). A real mouse click must reach the button, as it
 // does in Reading view; so must a click on the collapsed one-liner's Expand button. The Edit pencil (experimental) and the hidden-panel click-through are covered by lifecycle G-S44, which
-// runs the newest installed Obsidian; this suite's pinned 1.14.4 has only the hover half of the clip.
+// runs the pinned Obsidian (visual-harness/obsidian-lifecycle.pin.mjs); this suite's pinned 1.14.4 has only the hover half of the clip.
 //   basic.md  one ds-stamina-bar, 15/20 +5 temp; the cursor is parked on line 0 by openNote, the blank line above the fence is line 3
 import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';

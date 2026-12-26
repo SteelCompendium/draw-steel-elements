@@ -95,6 +95,11 @@ describe('#349: findPinnedObsidianAsar', () => {
 		expect(find({ XDG_CACHE_HOME: xdg }).css).toBe('xdg');
 	});
 
+	it('treats an empty OBSIDIAN_CACHE or XDG_CACHE_HOME as unset', () => {
+		writeAsar(inCache, 'cache');
+		expect(find({ OBSIDIAN_CACHE: '', XDG_CACHE_HOME: '' })).toMatchObject({ path: inCache, css: 'cache' });
+	});
+
 	it('looks for the lifecycle-pinned version, which is not older than the one the copy came from', () => {
 		const result = runModuleScript(`
 			import { findPinnedObsidianAsar, compareVersions, PINNED_OBSIDIAN } from ${JSON.stringify(hostPinModule)};
@@ -142,6 +147,13 @@ describe('#349: diffButtonRules and the newer-Obsidian notice', () => {
 	it('names a rule Obsidian no longer has', () => {
 		expect(diff('button { color: red; }')).toEqual([
 			'the copy models a rule Obsidian no longer has: button:hover { color: blue }',
+		]);
+	});
+
+	it('names a rule that moved to another selector or at-rule with the same declarations', () => {
+		expect(diff('button{color:red}button:focus{color:blue}')).toEqual(['rule #2 is button:focus in Obsidian but button:hover in the copy']);
+		expect(diff('button{color:red}@media(hover:hover){button:hover{color:blue}}')).toEqual([
+			'rule #2 is @media(hover:hover) { button:hover } in Obsidian but button:hover in the copy',
 		]);
 	});
 

@@ -138,7 +138,7 @@ export function readVerifiedSheet({ pin = OBSIDIAN_APP_CSS_PIN, distDir = DEFAUL
  * one the button host model is compared with. The one thing excluded is the unversioned
  * `/opt/.../obsidian.asar` installer copy (`found.version` stays the literal string
  * `'(unversioned installer asar)'` in that case) — its version cannot be compared against
- * anything, pin or floor alike.
+ * anything.
  */
 function isEligibleInstalledAsar(found) {
 	return !!(found && /^\d+\.\d+\.\d+$/.test(found.version));
