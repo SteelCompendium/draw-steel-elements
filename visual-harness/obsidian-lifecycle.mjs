@@ -263,6 +263,11 @@
 // The `inline` cells (both modes) put a line of inline code that starts with three backticks above each of three counters: before its fix the card was moved to and fro for ever and the page froze,
 // which the cell reports after the 30 s time limit of a command; the window is then loaded again so that the run goes on.
 //
+// GitHub #370 appends G-S370 (68 scenarios in all; it sits after G-S367 and before G-S56, which stays last, and runs in the first `--only` part): what is typed or ticked in a `ds-project` / `ds-party` card, with a REAL mouse and real
+// keys, is still there when the card is drawn again (draftBoxes.ts): (1) a counter's save in the same callout, then Add logs the typed row, (2) a save from another pane, then Award gives the typed number, (3) Add held over the redraw
+// (G-S342's held write), (4) identical plain project blocks, the upper one saved in another pane, (5) Live Preview, typed while the card's own save is on its way. 1-4 in Reading view and Live Preview. Without draftBoxes.ts 1-5 are red.
+// (6), (7) guard the other side (green without it): away and back, deleted and put back, and an identical card added elsewhere before the typed one is deleted all give fresh boxes.
+//
 // SC-480 appends G-S73 (53 scenarios before G-S77; it sits after G-S49 and before G-S56, which stays last, and runs in the fifth `--only` part with G-S59 and G-S49): a card write whose pin
 // cannot be placed because its block was DELETED from outside is never written into an identical twin. Click + on one of two identical counters (Reading view and Live Preview),
 // delete that block from outside at once, then leave the note (the unload flush) or wait out the 400 ms debounce: nothing is written, the note stays as the outside edit left it, and
@@ -271,7 +276,7 @@
 // SC-480 r6: swap-solo (a twin-free block swapped with a different block by the outside edit): the click lands in it, no Notice.
 // Controls: the same deletion with no twin (one Notice, as before), and the race (the outside edit only MOVES the clicked block, the twin above or below it): the + lands in the clicked block.
 //
-// Usage: npm run obsidian-lifecycle   (builds the plugin first; all 67 scenarios, about 35 min)
+// Usage: npm run obsidian-lifecycle   (builds the plugin first; all 68 scenarios, about 35 min)
 //        npm run obsidian-lifecycle -- --part=3/7        (one of the seven parts in visual-harness/lifecycle-parts.mjs; CI runs one per job)
 //        npm run obsidian-lifecycle -- --only=G-S7a,G-S6a   (named scenarios; every argument needs its `=`, a bare `--only` is a usage error)
 //        npm run obsidian-lifecycle -- --check-parts     (prints the part table and checks it against SCENARIOS; launches nothing)
@@ -3217,6 +3222,91 @@ async function gs367Cell(t, { id, mode }, judge) {
 		rethrow();
 	}
 	return rec;
+}
+
+// ---- G-S370 (GitHub #370) fixtures and kit ----
+const GS370_PRJ = fence('ds-project', ['goal_name: Bridge', 'goal_points: 100', 'accrued: 0', 'rolls: []', 'current_respite: 1']);
+const GS370_PTY = fence('ds-party', ['members:', '  - name: Kira', '    victories: 0', 'party:', '  hero_tokens: 2']);
+const GS370_NOTE = (id, body) => `# gs370 ${id}\n\nTOP\n\n${body}\n\nBOTTOM\n`;
+const GS370_CALLOUT = 'Lifecycle/gs370-callout.md';
+const GS370_PARTY = 'Lifecycle/gs370-party.md';
+const GS370_TWINS = 'Lifecycle/gs370-twins.md';
+FIXTURES[GS370_CALLOUT] = GS370_NOTE('callout', quoted(`[!note] Camp\n${COUNTER(5, 'Near')}\n\n${GS370_PRJ}`));
+FIXTURES[GS370_PARTY] = GS370_NOTE('party', GS370_PTY);
+FIXTURES[GS370_TWINS] = GS370_NOTE('twins', `${GS370_PRJ}\n\nMID\n\n${GS370_PRJ}`);
+/** The project's boxes (roll, points, breakthrough, characteristic, skill) filled in by `fill`, and as the card is built. */
+const GS370_FILLED = ['15', '17', true, '2', true];
+const GS370_FRESH = ['', '', false, '0', false];
+/** The `roll/points` of every row logged in the note. */
+const gs370Rows = (text) => [...text.matchAll(/roll: (\d+)\n(?:> )?\s*points: (\d+)/g)].map((m) => `${m[1]}/${m[2]}`);
+
+/** Real mouse and real keys on the visible `el` cards (`project` / `party`) of pane `pane`, counted top to bottom. */
+function gs370Kit(t) {
+	const J = JSON.stringify;
+	const mouse = (type, p, extra = {}) => t.cdp.call('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, ...extra });
+	const down = (p) => mouse('mousePressed', p, { button: 'left', buttons: 1, clickCount: 1 });
+	const up = (p) => mouse('mouseReleased', p, { button: 'left', buttons: 0, clickCount: 1 });
+	const cards = (el, pane = 0) => `${t.reg}.liveEntries().map((e) => e.root).filter((r) => r.getAttribute('data-dse-element') === ${J(el)} && r.getClientRects().length > 0 && app.workspace.getLeavesOfType('markdown')[${pane}]?.view.containerEl.contains(r)).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)`;
+	const find = (el, sel, n = 0, pane = 0) => `(${cards(el, pane)})[${n}]?.querySelector(${J(sel)})`;
+	const button = (el, label, n = 0, pane = 0) => find(el, `button[aria-label^="${label}"]`, n, pane);
+	const point = async (expr) => {
+		const p = await t.ev(`(() => { const e = ${expr}; if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+		t.expect(p, `nothing to press: ${expr.slice(-90)}`);
+		return p;
+	};
+	const click = async (expr) => {
+		const p = await point(expr);
+		await mouse('mouseMoved', p);
+		await down(p);
+		await up(p);
+	};
+	const type = async (expr, digits) => {
+		await click(expr);
+		await t.ev(`(() => { (${expr}).select(); return true; })()`);
+		for (const ch of digits) {
+			const key = { key: ch, code: `Digit${ch}`, windowsVirtualKeyCode: ch.charCodeAt(0) };
+			await t.cdp.call('Input.dispatchKeyEvent', { type: 'keyDown', text: ch, unmodifiedText: ch, ...key });
+			await t.cdp.call('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+		}
+	};
+	const fill = async (n = 0, pane = 0) => {
+		await type(find('project', '.dse-prj__roll-input', n, pane), '15');
+		await type(find('project', '.dse-prj__points-input', n, pane), '17');
+		await click(find('project', '.dse-prj__breakthrough-label input', n, pane));
+		await type(find('project', '.dse-prj__char-input', n, pane), '2');
+		await click(find('project', '.dse-prj__skill-label input', n, pane));
+	};
+	/** What the boxes of every card hold, card by card. */
+	const boxes = (el, pane = 0) => t.ev(`(${cards(el, pane)}).map((r) => Array.from(r.querySelectorAll('.dse-prj__roll-form input, .dse-party__award-input'), (i) => (i.type === 'checkbox' ? i.checked : i.value)))`);
+	const count = (el, n, pane = 0) => t.waitFor(`(${cards(el, pane)}).length === ${n}`, `${n} ${el} card(s) in pane ${pane}`, 10000);
+	/** No card of the pane has been replaced for 400 ms. */
+	const still = async (el, pane = 0) => {
+		const t0 = Date.now();
+		for (let calm = 0; calm < 4; await t.sleep(100)) {
+			calm = (await t.ev(`(() => { const all = ${cards(el, pane)}; const drawn = all.some((r) => !r.__gs370seen); all.forEach((r) => (r.__gs370seen = true)); return drawn; })()`)) ? 0 : calm + 1;
+			t.expect(Date.now() - t0 < 10000, `the ${el} cards of pane ${pane} never stopped being drawn`);
+		}
+	};
+	const tag = (el, n = 0, pane = 0) => t.ev(`(() => { (${cards(el, pane)})[${n}].__gs370old = true; return true; })()`);
+	const redrawn = (el, n = 0, pane = 0) => t.waitFor(`(() => { const r = (${cards(el, pane)})[${n}]; return !!r && !r.__gs370old && !!r.querySelector('.dse-prj__roll-form input, .dse-party__award-input'); })()`, `card ${n} of pane ${pane} drawn again`, 8000);
+	const idle = () => t.waitFor(`${t.reg}.pendingWrites().length === 0`, 'write idle', 6000);
+	const show = async (rel, mode) => {
+		await t.ev(`(async () => { const leaf = app.workspace.getLeavesOfType('markdown')[0] ?? app.workspace.getMostRecentLeaf(); await leaf.setViewState({ type: 'markdown', state: { file: ${J(rel)}, mode: ${J(mode === 'lp' ? 'source' : 'preview')}, source: false }, active: true }); if (${J(mode)} === 'lp') leaf.view.editor.setCursor({ line: 0, ch: 0 }); return true; })()`);
+	};
+	/** `rel` as it was, freshly opened in `panes` panes with `n` `el` cards in each. */
+	const open = async (rel, mode, el, n, panes = 1) => {
+		await mouse('mouseMoved', { x: 5, y: 5 });
+		await t.ev(`(() => { app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
+		await show('Lifecycle/other.md', 'rv');
+		await t.reset(rel);
+		await show(rel, mode);
+		for (let i = 1; i < panes; i++) await t.ev(`(async () => { const leaf = app.workspace.getLeaf('split', 'vertical'); await leaf.setViewState({ type: 'markdown', state: { file: ${J(rel)}, mode: ${J(mode === 'lp' ? 'source' : 'preview')}, source: false }, active: true }); if (${J(mode)} === 'lp') leaf.view.editor.setCursor({ line: 0, ch: 0 }); return true; })()`);
+		for (let i = 0; i < panes; i++) {
+			await count(el, n, i);
+			await still(el, i);
+		}
+	};
+	return { mouse, down, up, cards, find, button, point, click, type, fill, boxes, count, still, tag, redrawn, idle, show, open };
 }
 
 const SCENARIOS = [
@@ -10123,6 +10213,151 @@ const SCENARIOS = [
 			} finally {
 				await t.ev(`document.getElementById('lc-gs367-notice')?.remove()`);
 				for (const [id, mode] of cells) await t.reset(`Lifecycle/gs367-${id}-${mode}.md`);
+				await t.open('Lifecycle/other.md');
+			}
+			t.expect(problems.length === 0, `${problems.join(' | ')} -- passed: ${outcomes.join('; ')}`);
+			t.expect((await t.errorsSince(m)).length === 0, `page errors ${J(await t.errorsSince(m))}`);
+			return outcomes.join('; ');
+		},
+	},
+	{
+		// G-S370 (GitHub #370): what is typed or ticked in a project or party card is still there when the card is drawn again, and reaches no other
+		// block, pane or later card. See the header.
+		id: 'G-S370',
+		async run(t) {
+			const m = await t.mark();
+			const J = JSON.stringify;
+			const K = gs370Kit(t);
+			const problems = t.problems();
+			const outcomes = [];
+			const cell = async (label, run) => {
+				const bad = [];
+				const check = (what, got, want) => void (J(got) === J(want) || bad.push(`${what} ${J(got)}, want ${J(want)}`));
+				try {
+					await run(check);
+				} catch (e) {
+					bad.push(e instanceof Error ? e.message : String(e));
+				} finally {
+					await t.ev(GS342_CLEAN);
+				}
+				if (bad.length) problems.push(`${label}: ${bad.join('; ')}`);
+				else outcomes.push(label);
+			};
+			const neighbour = () => K.click(K.button('counter', 'Increase'));
+			const outside = (rel, from, to) => t.edit(rel, `c.replace(${J(from)}, ${J(to)})`);
+			await t.ev(`(() => { if (!document.getElementById('lc-gs370-notice')) { const st = document.createElement('style'); st.id = 'lc-gs370-notice'; st.textContent = '.notice-container { display: none !important; }'; document.head.appendChild(st); } return true; })()`);
+			try {
+				for (const mode of ['rv', 'lp']) {
+					await cell(`1 ${mode}: a neighbour's save keeps the project's five boxes, then Add logs them`, async (check) => {
+						await K.open(GS370_CALLOUT, mode, 'project', 1);
+						await K.fill();
+						check('typed', await K.boxes('project'), [GS370_FILLED]);
+						await K.tag('project');
+						await neighbour();
+						await K.redrawn('project');
+						await K.idle();
+						check('boxes after the redraw', await K.boxes('project'), [GS370_FILLED]);
+						await K.click(K.button('project', 'Add project roll'));
+						await t.waitFor(`app.vault.adapter.read(${J(GS370_CALLOUT)}).then((c) => c.includes('roll: '))`, 'the row in the note', 5000);
+						await K.idle();
+						check('rows', gs370Rows(t.read(GS370_CALLOUT)), ['15/37']);
+					});
+					await cell(`2 ${mode}: a save from the other pane keeps the party's 5, Award gives 5`, async (check) => {
+						await K.open(GS370_PARTY, mode, 'party', 1, 2);
+						await K.type(K.find('party', '.dse-party__award-input'), '5');
+						await K.tag('party');
+						await K.click(K.button('party', 'Increase', 0, 1)); // the first stepper: Kira's Victories, 0 -> 1
+						await K.redrawn('party');
+						await K.idle();
+						await K.still('party');
+						check('boxes of the two panes', [await K.boxes('party'), await K.boxes('party', 1)], [[['5']], [['1']]]);
+						await K.click(K.button('party', 'Award'));
+						await t.waitFor(`app.vault.adapter.read(${J(GS370_PARTY)}).then((c) => !c.includes('victories: 1\\n'))`, 'the award in the note', 5000);
+						await K.idle();
+						check('victories', Number(/victories: (\d+)/.exec(t.read(GS370_PARTY))[1]), 6);
+					});
+					await cell(`3 ${mode}: Add held over the redraw logs the typed numbers once`, async (check) => {
+						await K.open(GS370_CALLOUT, mode, 'project', 1);
+						await K.fill();
+						await t.ev(gs342Hold(GS370_CALLOUT));
+						await neighbour();
+						await t.waitFor('window.__gs342w.held === true', 'the +\'s write is held', 5000);
+						const at = await K.point(K.button('project', 'Add project roll'));
+						await K.mouse('mouseMoved', at);
+						await t.ev(gs342Probe('pointerdown', 'pointerup'));
+						await K.down(at);
+						await t.waitFor('window.__gs342p.removed === true', 'the redraw inside the press', 3000);
+						await K.count('project', 1);
+						await K.still('project');
+						await K.up(at);
+						await t.sleep(1200); // the press tracker's wait (at most 500 ms) and the 400 ms save debounce
+						await K.idle();
+						check('rows', gs370Rows(t.read(GS370_CALLOUT)), ['15/37']);
+					});
+					await cell(`4 ${mode}: plain twins, the upper one saved in the other pane: 15 stays in the upper`, async (check) => {
+						await K.open(GS370_TWINS, mode, 'project', 2, 2);
+						await K.type(K.find('project', '.dse-prj__roll-input'), '15');
+						await K.click(K.button('project', 'Log respite', 0, 1));
+						await t.waitFor(`(${K.cards('project')}).some((r) => r.textContent.includes('Respite 2'))`, 'the saved block drawn in the first pane', 8000);
+						await K.idle();
+						await K.count('project', 2);
+						await K.still('project');
+						await K.still('project', 1);
+						const rolls = async (pane) => (await K.boxes('project', pane)).map((b) => b[0]);
+						check('Roll boxes of the two panes', [await rolls(0), await rolls(1)], [['15', ''], ['', '']]);
+					});
+				}
+				await cell('5 lp: a number typed while the card\'s own save is on its way is kept', async (check) => {
+					await K.open(GS370_CALLOUT, 'lp', 'project', 1);
+					await t.ev(gs342Hold(GS370_CALLOUT));
+					await K.click(K.button('project', 'Log respite'));
+					await t.waitFor('window.__gs342w.held === true', 'the respite\'s write is held', 5000);
+					await K.type(K.find('project', '.dse-prj__roll-input'), '15');
+					await K.tag('project');
+					await t.ev('(() => { window.__gs342w.open(); return true; })()');
+					await K.redrawn('project');
+					await K.idle();
+					await K.still('project');
+					check('Roll box after the redraw', (await K.boxes('project'))[0]?.[0], '15');
+				});
+				// guards: a draft never comes back
+				for (const mode of ['rv', 'lp']) {
+					await cell(`6 ${mode}: fresh after away and back, and after the block was deleted and put back`, async (check) => {
+						await K.open(GS370_CALLOUT, mode, 'project', 1);
+						await K.fill();
+						await K.show('Lifecycle/other.md', mode);
+						await K.count('project', 0);
+						await K.show(GS370_CALLOUT, mode);
+						await K.count('project', 1);
+						await K.still('project');
+						check('away and back', await K.boxes('project'), [GS370_FRESH]);
+						await K.fill();
+						await outside(GS370_CALLOUT, quoted(GS370_PRJ), '> gone');
+						await K.count('project', 0);
+						await t.sleep(100);
+						await outside(GS370_CALLOUT, '> gone', quoted(GS370_PRJ));
+						await K.count('project', 1);
+						await K.still('project');
+						check('deleted and put back', await K.boxes('project'), [GS370_FRESH]);
+					});
+					await cell(`7 ${mode}: an identical card added elsewhere, then the typed one deleted: fresh`, async (check) => {
+						await K.open(GS370_CALLOUT, mode, 'project', 1);
+						await K.fill();
+						await outside(GS370_CALLOUT, 'BOTTOM', `${quoted(`[!note] Two\n${COUNTER(3, 'Other')}\n\n${GS370_PRJ}`)}\n\nBOTTOM`);
+						await K.count('project', 2);
+						await K.still('project');
+						// one edit: the typed card goes, and the copy's callout is drawn again for its counter
+						await t.edit(GS370_CALLOUT, `c.replace(${J(quoted(GS370_PRJ))}, '> gone').replace('current_value: 3', 'current_value: 4')`);
+						await K.count('project', 1);
+						await t.waitFor(`(${K.cards('counter')}).some((r) => r.querySelector('input')?.value === '4')`, 'the copy\'s callout drawn again', 8000);
+						await K.still('project');
+						check('the copy', await K.boxes('project'), [GS370_FRESH]);
+					});
+				}
+				t.expect((await t.noticesSince(m)).every((n) => !n.includes('not saved')), `unexpected Notice ${J(await t.noticesSince(m))}`);
+			} finally {
+				await t.ev(`(() => { document.getElementById('lc-gs370-notice')?.remove(); app.workspace.getLeavesOfType('markdown').slice(1).forEach((l) => l.detach()); return true; })()`);
+				for (const rel of [GS370_CALLOUT, GS370_PARTY, GS370_TWINS]) await t.reset(rel);
 				await t.open('Lifecycle/other.md');
 			}
 			t.expect(problems.length === 0, `${problems.join(' | ')} -- passed: ${outcomes.join('; ')}`);

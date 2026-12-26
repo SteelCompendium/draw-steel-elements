@@ -16,7 +16,7 @@
 // pins are separate on purpose until someone measures e2e on this one.
 //
 // ON A BUMP: change the two numbers (the CI cache key follows them), run all seven parts
-// (`npm run obsidian-lifecycle -- --part=N/7`, N = 1..7) and confirm 66/66, and update the numbers in
+// (`npm run obsidian-lifecycle -- --part=N/7`, N = 1..7) and confirm 68/68, and update the numbers in
 // the dse-verify skill. `--obsidian=installed` still runs whatever Obsidian is installed on the machine.
 // Two more things read this pin:
 //  - `npm run shots` compares its copy of Obsidian's button CSS with the APP version named here (the
