@@ -41,14 +41,30 @@ function makeDeps(): ElementPipelineDeps {
 	};
 }
 
-/** Where the block sits: `line` is read by `blockKey()` when it is asked, as a real host's is. */
-type Place = { line: number };
+/** Where the block sits: `line` is read by `blockKey()` when it is asked, as a real host's is. `doc`: the note as this card's view
+ *  holds it, with the fence on `line` (default: the block alone, under `line` empty lines). */
+type Place = { line: number; doc?: string };
 
-/** One drawn tracker: a fresh view on a fresh host, sharing `deps` (and so the session store) with the others. */
-async function draw(deps: ElementPipelineDeps, source: string, place: Place = { line: 0 }) {
+const fence = (source: string): string => `\`\`\`ds-initiative\n${source.trimEnd()}\n\`\`\``;
+
+/** What `syncSameLeaf` reads of the plugin's view registry. */
+type Entry = { view: InitiativeView; released: boolean };
+const makeRegistry = () => {
+	const entries: Entry[] = [];
+	return { entries, liveEntries: (): Entry[] => [...entries] };
+};
+
+/** One drawn tracker: a fresh view on a fresh host, sharing `deps` (and so the session store) with the others. `parent` is where the
+ *  card sits (null: out of the page); with `registry` the card is listed there, as a reading-mode card is in the plugin's. */
+async function draw(
+	deps: ElementPipelineDeps,
+	source: string,
+	place: Place = { line: 0 },
+	{ parent = document.body, registry }: { parent?: Element | null; registry?: ReturnType<typeof makeRegistry> } = {},
+) {
 	const replaceSource = jest.fn(async (_s: string) => true);
 	const containerEl = document.createElement('div');
-	document.body.appendChild(containerEl);
+	parent?.appendChild(containerEl);
 	let view: InitiativeView | undefined;
 	const host = {
 		mode: 'reading' as RenderMode,
@@ -63,11 +79,21 @@ async function draw(deps: ElementPipelineDeps, source: string, place: Place = { 
 		getBlockInfo: () => ({ language: 'ds-initiative', lineStart: place.line, lineEnd: place.line + 40 }),
 		replaceSource,
 		blockKey: () => `Encounter.md::ds-initiative::${place.line}`,
+		registry,
+		drawnPosition: () => ({
+			text: place.doc ?? `${'\n'.repeat(place.line)}${fence(source)}\n`,
+			language: 'ds-initiative',
+			lineStart: place.line,
+			lineEnd: place.line + source.split('\n').length,
+			body: source.trimEnd(),
+		}),
 	};
 	await new ElementPipeline(deps).run(initiativeElement, source, host as unknown as BlockHost);
 	const root = containerEl.firstElementChild as HTMLElement;
 	const writes = (): string[] => replaceSource.mock.calls.map((c) => c[0]);
-	return { root, view: view!, writes, last: () => writes()[writes().length - 1] };
+	const entry: Entry = { view: view!, released: false };
+	registry?.entries.push(entry);
+	return { root, containerEl, entry, view: view!, writes, last: () => writes()[writes().length - 1] };
 }
 type Drawn = Awaited<ReturnType<typeof draw>>;
 
@@ -204,6 +230,13 @@ describe('#200: a fresh view of the block', () => {
 			[['Ogre #1', []], ['Ogre #3', ['0-3']]],
 		],
 		[
+			'two same-named creatures in a group are told apart',
+			note(group('Mob', [['Ogre', 2], ['Ogre', 2]])),
+			[[0, '1-2']],
+			note(group('Mob', [['Ogre', 2], ['Ogre', 2]])),
+			[['Ogre #2', ['1-2']]],
+		],
+		[
 			'a group inserted above does not take the selection',
 			note(RAT_GROUP),
 			[[0, '0-2']],
@@ -215,6 +248,15 @@ describe('#200: a fresh view of the block', () => {
 		const d = await draw(deps, before);
 		for (const [g, key] of clicks) select(d.root, key, g);
 		expect(shown((await draw(deps, after)).root)).toEqual(expected);
+	});
+
+	test('a view that selects in another group does not drop the first view\'s selection', async () => {
+		const deps = makeDeps();
+		const both = note(OGRE_GROUP, RAT_GROUP);
+		const [a, b] = [await draw(deps, both), await draw(deps, both)];
+		select(a.root, '0-2');
+		select(b.root, '0-3', 1);
+		expect(shown((await draw(deps, both)).root)).toEqual([['Ogre #2', ['0-2']], ['Rat #3', ['0-3']]]);
 	});
 
 	const TWO_KINDS = note(group('Ogres', [['Ogre', 2], ['Troll', 2], ['Wolf', 2]]));
@@ -270,5 +312,108 @@ describe('#200: a `selectedInstanceKey` already in the note', () => {
 		expect(d.writes()).toEqual([]);
 		expect(shown(d.root)).toEqual([['Ogre #3', ['0-3']]]);
 		expect(shown((await draw(deps, KEYED)).root)).toEqual([['Ogre #3', ['0-3']]]);
+	});
+});
+
+describe('#200: the other trackers of the block in the same tab (Reading view and Live Preview each keep one)', () => {
+	const leaf = (): HTMLElement => {
+		const el = document.body.appendChild(document.createElement('div'));
+		el.className = 'workspace-leaf';
+		return el;
+	};
+
+	const SYNCED = [['Ogre #2', ['0-2']]];
+	const UNTOUCHED = [['Ogre #1', []]];
+	test.each([
+		['in the same leaf', 'here', 'stays', SYNCED],
+		['in another leaf', 'there', 'stays', UNTOUCHED],
+		['out of the page, last seen in this leaf', 'here', 'leaves', SYNCED],
+		['out of the page, last seen in another leaf', 'there', 'leaves', UNTOUCHED],
+		['out of the page and never in a leaf', 'nowhere', 'stays', SYNCED],
+		['in the page outside any leaf (a hover popover)', 'body', 'stays', UNTOUCHED],
+	])('a pick reaches a tracker %s?', async (_what, where, then, expected) => {
+		const [deps, registry, here, there] = [makeDeps(), makeRegistry(), leaf(), leaf()];
+		const parent = { here, there, body: document.body, nowhere: null }[where as 'here'];
+		const a = await draw(deps, OGRES, { line: 0 }, { parent: here, registry });
+		const b = await draw(deps, OGRES, { line: 0 }, { parent, registry });
+		if (then === 'leaves') b.containerEl.remove();
+		select(a.root, '0-2');
+		expect(shown(b.root)).toEqual(expected);
+	});
+
+	// Which block the other card is drawn from, in one leaf. `a` picks; each place is the note as that card's view holds it.
+	const block = fence(OGRES);
+	const quoted = block.split('\n').map((l) => `> ${l}`).join('\n');
+	const lines = block.split('\n').length;
+	const [one, later] = [{ line: 0, doc: `${block}\n` }, { line: 2, doc: `typed\n\n${block}\n` }];
+	const twins = `${block}\n\n${block}\n`;
+	const callouts = `${quoted}\n\n${quoted}\n`;
+	const OTHER = OGRES.replace('value: 3', 'value: 4');
+	test.each([
+		['the same block, its view holding the note from before text was typed above', later, one, OGRES, SYNCED],
+		['an identical twin further down', { line: 0, doc: twins }, { line: lines + 1, doc: twins }, OGRES, UNTOUCHED],
+		['an identical twin in another callout', { line: 0, doc: callouts }, { line: lines + 1, doc: callouts }, OGRES, UNTOUCHED],
+		['the same place, its view holding the note from before a second tracker was added', { line: 0, doc: twins }, one, OGRES, UNTOUCHED],
+		['the same place holding a block that reads differently', one, one, OTHER, UNTOUCHED],
+	] as Array<[string, Place, Place, string, typeof SYNCED]>)('a pick reaches %s?', async (_what, picker, other, source, expected) => {
+		const [deps, registry, here] = [makeDeps(), makeRegistry(), leaf()];
+		const a = await draw(deps, OGRES, picker, { parent: here, registry });
+		const b = await draw(deps, source, other, { parent: here, registry });
+		select(a.root, '0-2');
+		expect(shown(b.root)).toEqual(expected);
+	});
+
+	test('it follows each pick, and only its open creature is redrawn: no write, no focus, the typed quick-add stays', async () => {
+		const [deps, registry, here] = [makeDeps(), makeRegistry(), leaf()];
+		const a = await draw(deps, OGRES, { line: 0 }, { parent: here, registry });
+		const b = await draw(deps, OGRES, { line: 0 }, { parent: here, registry });
+		const box = b.root.querySelector<HTMLInputElement>('.dse-init__malice-quickadd-label')!;
+		box.value = 'Feyt';
+		for (const key of ['0-2', '0-3']) {
+			select(a.root, key);
+			expect(shown(b.root)).toEqual([[`Ogre #${key.slice(2)}`, [key]]]);
+		}
+		select(b.root, '0-1');
+		expect(shown(a.root)).toEqual([['Ogre #1', ['0-1']]]);
+		expect(b.root.querySelector('.dse-init__malice-quickadd-label')).toBe(box); // the same box: nothing else was rebuilt
+		expect(box.value).toBe('Feyt');
+		expect(document.activeElement).toBe(document.body);
+		await flush();
+		expect([...a.writes(), ...b.writes()]).toEqual([]);
+		malicePlus(b.root);
+		await flush();
+		expect(shown((await draw(deps, b.last())).root)).toEqual([['Ogre #1', ['0-1']]]); // its save re-stores the newest pick, not an old one
+	});
+
+	test('a tracker unloaded meanwhile is left alone, and the pick does not throw', async () => {
+		const [deps, registry, here] = [makeDeps(), makeRegistry(), leaf()];
+		const a = await draw(deps, OGRES, { line: 0 }, { parent: here, registry });
+		const b = await draw(deps, OGRES, { line: 0 }, { parent: here, registry });
+		b.entry.released = true;
+		b.view.unload();
+		b.containerEl.remove();
+		expect(() => select(a.root, '0-2')).not.toThrow();
+		expect(shown(b.root)).toEqual(UNTOUCHED);
+	});
+
+	test('a pick in a tracker outside any leaf does not throw and reaches no other', async () => {
+		const [deps, registry, here] = [makeDeps(), makeRegistry(), leaf()];
+		const a = await draw(deps, OGRES, { line: 0 }, { registry });
+		const b = await draw(deps, OGRES, { line: 0 }, { parent: here, registry });
+		expect(() => select(a.root, '0-2')).not.toThrow();
+		expect(shown(b.root)).toEqual(UNTOUCHED);
+	});
+
+	test('Reset encounter in one leaves the other without the old pick', async () => {
+		const [deps, registry, here] = [makeDeps(), makeRegistry(), leaf()];
+		const a = await draw(deps, OGRES, { line: 0 }, { parent: here, registry });
+		const b = await draw(deps, OGRES, { line: 0 }, { parent: here, registry });
+		select(b.root, '0-3'); // the other one holds the pick itself
+		expect(shown(b.root)).toEqual([['Ogre #3', ['0-3']]]);
+		ctl(a.root, 'init.reset-encounter').click();
+		ctl(document.body.lastElementChild as HTMLElement, 'init.reset-encounter.confirm').click();
+		await flush();
+		expect(shown(b.root)).toEqual(UNTOUCHED);
+		expect(b.writes()).toEqual([]);
 	});
 });

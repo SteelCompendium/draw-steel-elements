@@ -192,6 +192,16 @@ async function forgetSession(): Promise<void> {
 	await ev(`app.plugins.plugins['draw-steel-elements'].frameworkV2.services.session.clear()`);
 }
 
+/** Obsidian's own Reading view / editing toggle on the open note (`markdown:toggle-preview`): the same tab, which keeps the other
+ *  mode's cards alive. `block()` looks in the new mode afterwards. Waits until it shows a `lang` card and the plugin is write-idle. */
+async function toggleMode(lang: string): Promise<void> {
+	await ev(`(() => { app.commands.executeCommandById('markdown:toggle-preview'); return true; })()`);
+	state.viewMode = state.viewMode === 'reading' ? 'live-preview' : 'reading';
+	const card = `${viewSelector()} [data-dse-element="${elementIdOf(lang)}"]`;
+	await waitFor(`Array.from(document.querySelectorAll(${JSON.stringify(card)})).some((e) => e.offsetParent !== null)`, `the ${lang} card after the mode toggle`);
+	await waitWriteIdle();
+}
+
 /**
  * Reset the vault to fixture state, close anything a previous test left behind, open `rel` in
  * Reading view (or, with `{ mode: 'live-preview' }`, in Live Preview with the cursor parked on
@@ -632,6 +642,7 @@ export const dse = {
 	block,
 	embeddedTarget,
 	forgetSession,
+	toggleMode,
 	editedFences,
 	modal,
 	toast,

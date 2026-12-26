@@ -78,6 +78,8 @@ import { captureControlFocus, restoreControlFocus } from '@/framework/kit/contro
 import type { ControlFocus, ControlFamilies } from '@/framework/kit/controlFocus';
 import { focusControl, focusIsFree, isKeyboardClick } from '@/framework/chrome/focusHandoff';
 import { OUTSIDE_CLOSE_NOTICE, handOffAfterOutsideClose, normalizeBlockText, publishWindowRoot, slotOf } from '@/framework/chrome/windowHandoff';
+import type { ReadingModeBlockHost } from '@/framework/host/ReadingModeBlockHost';
+import { listFences } from '@/framework/sidebar/anchor';
 import type { WindowRootRecord, WindowSlot } from '@/framework/chrome/windowHandoff';
 import { ConditionManager } from '@utils/Conditions';
 import { Images } from '@utils/Images';
@@ -199,6 +201,12 @@ export class InitiativeView extends ElementView<EncounterData> {
 	/** GH #200 — this view's roster selections, keyed by `groupAddress`. Here so every in-place rebuild of the view keeps them, and in
 	 *  `cx.session` under the block key for a fresh view of the block (`rememberSelections`). Read from there on first use. */
 	private selections: Map<string, RosterPick> | undefined;
+
+	/** GH #200 — repaints one group's open creature from the picks (`syncSameLeaf`): one per group with a roster, reset by every mount. */
+	private groupRepaints: Array<() => void> = [];
+
+	/** GH #200 — the workspace leaf this tracker sits in, or sat in when it was last in the page (`leafNow`). */
+	private leaf: Element | null = null;
 
 	constructor(cx: RenderContext) {
 		super(cx);
@@ -395,6 +403,48 @@ export class InitiativeView extends ElementView<EncounterData> {
 		return super.persist();
 	}
 
+	/** GH #200 — the leaf of a tracker in the page is the one around it (null: a hover popover, a canvas). One that is out of the
+	 *  page (scrolled far off, in either mode) keeps the last one seen. */
+	private leafNow(): Element | null {
+		const root = this.rootEl as HTMLElement | undefined; // not yet set between the registry taking the view and its mount
+		if (root?.isConnected) this.leaf = root.closest('.workspace-leaf');
+		return this.leaf;
+	}
+
+	/** GH #200 — which block of its note this card is drawn from, in terms that text added above the block does not move: the
+	 *  fence's place among the note's fences of its language, how many there are, and its body. Read from the text this card's own
+	 *  view holds: a mode that is hidden can still hold an older one, with other line numbers, so `blockKey()` cannot be compared.
+	 *  Null when the host cannot place the card (the sidebar, a canvas, a callout that is out of the page). */
+	private blockIdentity(): string | null {
+		const at = (this.cx.host as Partial<ReadingModeBlockHost>).drawnPosition?.();
+		if (!at) return null;
+		const fences = listFences(at.text, at.language);
+		const place = fences.findIndex((f) => f.lineStart === at.lineStart); // -1: the unclosed last block, not listed
+		return JSON.stringify([this.cx.host.sourcePath, at.language, place, fences.length, normalizeBlockText(at.body)]);
+	}
+
+	/** GH #200 — one tab keeps a Reading view tracker and a Live Preview tracker of the same block alive, each with its own view, and
+	 *  only one is on screen. So a pick (or `reset`: Reset encounter) here is passed to the other trackers of this block in this
+	 *  leaf, which repaint their open creature. Nothing else of theirs is redrawn, and nothing is written or focused. A tracker
+	 *  shown in another pane keeps its own pick until its next redraw. */
+	private syncSameLeaf(reset = false): void {
+		const registry = (this.cx.host as Partial<ReadingModeBlockHost>).registry; // none: the sidebar
+		const leaf = this.leafNow();
+		if (!registry || !leaf) return;
+		let block: string | null | undefined; // read once, and only when there is another tracker of this note to compare
+		for (const { view, released } of registry.liveEntries()) {
+			if (view === this || released || !(view instanceof InitiativeView) || view.cx.host.sourcePath !== this.cx.host.sourcePath) continue;
+			const theirs = view.leafNow();
+			// In another leaf, or in the page outside any leaf: not this tab's. Out of the page and never seen in a leaf: it is on no
+			// screen, and it may be this tab's other mode, so it is told.
+			if (theirs ? theirs !== leaf : (view.rootEl as HTMLElement | undefined)?.isConnected) continue;
+			block ??= this.blockIdentity();
+			if (block === null || view.blockIdentity() !== block) continue;
+			view.selections = new Map(reset ? [] : [...view.ownSelections(), ...this.ownSelections()]);
+			for (const repaint of view.groupRepaints) repaint();
+		}
+	}
+
 	/** GH #200 — the creature `group` shows, for its detail row and its roster cells alike: this session's selection if it still names
 	 *  a drawable instance, else the note's `selectedInstanceKey` (read, never written here), else the first instance, with `picked`
 	 *  false so that no cell is drawn pressed. Null when the group has no instance to draw. */
@@ -413,6 +463,8 @@ export class InitiativeView extends ElementView<EncounterData> {
 	}
 
 	protected onMount(root: HTMLElement, model: EncounterData): void {
+		this.groupRepaints = [];
+		this.leafNow();
 		if (this.loadError) {
 			renderErrorCard(root, { id: 'initiative', name: 'Initiative tracker' }, this.loadError);
 			return;
@@ -636,6 +688,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 						new ResetEncounterModal(this.cx.app, () => {
 							resetEncounter(this.model);
 							this.forgetSelections(); // GH #200
+							this.syncSameLeaf(true);
 							void this.rebuildFromWrittenReset(focus);
 						}),
 						false, // SC-603: hands focus back itself, once its async re-parse has rebuilt (and un-inerted) the tracker
@@ -2045,7 +2098,22 @@ export class InitiativeView extends ElementView<EncounterData> {
 		// SC-196 round 4 (HIGH-1): each entry keeps its own UNSELECTED label text —
 		// the repaint loop below (fired from whichever cell was clicked) needs every
 		// OTHER cell's own "Select <creature> #<id>" wording, not a generic one.
-		const cellHandles: { handle: IconButtonHandle; label: string }[] = [];
+		const cellHandles: { handle: IconButtonHandle; label: string; selectedLabel: string; key: string }[] = [];
+
+		// Repaint the open creature in place: kit handles own aria-pressed; [data-selected] carries the --dse-select ring; setLabel
+		// is the one update that reaches BOTH the accessible name and the hover tooltip (they cannot differ, see below). The detail
+		// row is rebuilt. Used by a cell click and (GH #200) by a pick made in another tracker of this block (`syncSameLeaf`).
+		const open = (creature: Creature, instance: CreatureInstance, key: string, picked: boolean): void => {
+			for (const cell of cellHandles) {
+				const selected = picked && cell.key === key;
+				cell.handle.setPressed(selected);
+				if (selected) cell.handle.buttonEl.setAttribute('data-selected', '');
+				else cell.handle.buttonEl.removeAttribute('data-selected');
+				cell.handle.setLabel(selected ? cell.selectedLabel : cell.label);
+			}
+			detailRowContainer.empty();
+			this.buildDetailedCreatureRow(detailRowContainer, creature, instance, key, group, groupEl, owner);
+		};
 
 		group.creatures.forEach((creature, creatureIndex) => {
 			if (refusalOf(creature) !== undefined) return; // SC-393: no cell, no key, nothing to select
@@ -2083,29 +2151,7 @@ export class InitiativeView extends ElementView<EncounterData> {
 								const focusWasInside =
 									captureControlFocus(this.rootEl, FOCUS_FAMILIES) !== null ||
 									(!isKeyboardClick(evt) && press?.cell === handle.buttonEl && press.focusInside);
-								// Repaint selection in place: kit handles own aria-pressed;
-								// [data-selected] carries the --dse-select ring; setLabel is
-								// the one update that reaches BOTH the accessible name and
-								// the hover tooltip (they cannot differ, see above).
-								cellHandles.forEach((entry) => {
-									entry.handle.setPressed(false);
-									entry.handle.buttonEl.removeAttribute('data-selected');
-									entry.handle.setLabel(entry.label);
-								});
-								handle.setPressed(true);
-								handle.setLabel(selectedLabel);
-								cellEl.setAttribute('data-selected', '');
-
-								detailRowContainer.empty();
-								this.buildDetailedCreatureRow(
-									detailRowContainer,
-									creature,
-									instance,
-									instanceKey,
-									group,
-									groupEl,
-									owner,
-								);
+								open(creature, instance, instanceKey, true);
 
 								// The cell persists (only the detail row was replaced), so it takes focus itself; a keyboard press had focus
 								// on it already. A mouse press does not force the keyboard ring (no `focusVisible`), though Chromium may
@@ -2115,12 +2161,13 @@ export class InitiativeView extends ElementView<EncounterData> {
 								// GH #200: remembered for this session, not written to the note.
 								this.ownSelections().set(this.groupAddress(group), { creature: creature.name, nth: nthNamed(group.creatures, creature), id: instance.id });
 								this.rememberSelections();
+								this.syncSameLeaf();
 							},
 						},
 						owner,
 					);
 					handle.buttonEl.addClass('dse-init__cell');
-					cellHandles.push({ handle, label });
+					cellHandles.push({ handle, label, selectedLabel, key: instanceKey });
 					cellEl = handle.buttonEl;
 
 					// Double-click: edit STAMINA.
@@ -2188,6 +2235,13 @@ export class InitiativeView extends ElementView<EncounterData> {
 				this.buildCellGauge(cellEl, instance, creature, group);
 			});
 		});
+
+		if (cellHandles.length > 0) {
+			this.groupRepaints.push(() => {
+				const now = this.shownInstance(group);
+				if (now) open(now.creature, now.instance, now.key, now.picked);
+			});
+		}
 	}
 
 	/** SC-393: the refusal rows of a group, in order. Only those rows: the rest of the group keeps running. */

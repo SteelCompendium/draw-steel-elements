@@ -60,6 +60,30 @@ async function selectSaveReopen(mode: Mode): Promise<void> {
 	expect(await pressedCells(mode)).toBe(1);
 }
 
+/** One tab holds a Reading view tracker and a Live Preview tracker: pick Ogre #2 in `start`, toggle, pick Ogre #3, toggle back, save.
+ *  Both show the newest pick each time, without a write for any pick or toggle. */
+async function pickAcrossToggles(start: Mode): Promise<void> {
+	await dse.openNote(NOTE, { mode: start });
+	const before = await dse.noteText(NOTE);
+	await dse.expectNoWrite(NOTE, () => dse.click(dse.block(INIT).control('init.cell.stamina', { nth: 1 })));
+	await expectOpen(dse.block(INIT), 2);
+
+	await dse.expectNoWrite(NOTE, () => dse.toggleMode(INIT));
+	await expectOpen(dse.block(INIT), 2);
+	await dse.expectNoWrite(NOTE, () => dse.click(dse.block(INIT).control('init.cell.stamina', { nth: 2 })));
+	await expectOpen(dse.block(INIT), 3);
+
+	await dse.expectNoWrite(NOTE, () => dse.toggleMode(INIT)); // back: this tracker was alive all along
+	await expectOpen(dse.block(INIT), 3);
+	expect(await dse.noteText(NOTE)).toBe(before);
+
+	await dse.waitForWrite(NOTE, () => dse.click(dse.block(INIT).control('init.malice.inc')));
+	await dse.settle();
+	await expectOpen(dse.block(INIT), 3);
+	await dse.toggleMode(INIT); // and the save has not put the older pick back
+	await expectOpen(dse.block(INIT), 3);
+}
+
 describe('initiative: the creature that is open is remembered for the session, not written to the note', () => {
 	it('[INIT-S02] Reading view: a click writes nothing; the same creature is open after Malice + and after closing and reopening the note', async () => {
 		await selectSaveReopen('reading');
@@ -87,6 +111,35 @@ describe('initiative: the creature that is open is remembered for the session, n
 		await browser.pause(1000);
 		await expectOpen(dse.block(INIT), 3);
 
+		await typeAbove('', line, line + 2); // the note outside the block as it was, for the after-test check
+	});
+
+	it('[INIT-S06] Reading view, then the mode toggle: a pick in one mode shows in the other, before and after a save', async () => {
+		await pickAcrossToggles('reading');
+	});
+
+	it('[INIT-S07] the same starting in Live Preview', async () => {
+		await pickAcrossToggles('live-preview');
+	});
+
+	// The hidden Reading view tracker still holds the note from before the typing, so it places the block on another line.
+	it('[INIT-S08] a line typed above the block while the Reading view tracker is hidden, then a pick: it shows after the toggle back', async () => {
+		await dse.openNote(NOTE);
+		await dse.toggleMode(INIT); // the Reading view tracker stays alive, hidden
+		const fenceLine = async (): Promise<number> => (await dse.noteText(NOTE)).split('\n').indexOf('```ds-initiative');
+		const line = await fenceLine();
+		const typeAbove = (text: string, from: number, to: number) =>
+			dse.waitForWrite(NOTE, () => dse.page(`(() => { app.workspace.activeEditor.editor.replaceRange(${JSON.stringify(text)}, { line: ${from}, ch: 0 }, { line: ${to}, ch: 0 }); return true; })()`));
+		await typeAbove('typed above\n\n', line, line);
+		expect(await fenceLine()).toBe(line + 2);
+		await dse.settle();
+
+		await dse.expectNoWrite(NOTE, () => dse.click(dse.block(INIT).control('init.cell.stamina', { nth: 1 })));
+		await expectOpen(dse.block(INIT), 2);
+		await dse.toggleMode(INIT);
+		await expectOpen(dse.block(INIT), 2);
+
+		await dse.toggleMode(INIT);
 		await typeAbove('', line, line + 2); // the note outside the block as it was, for the after-test check
 	});
 
