@@ -231,8 +231,9 @@ export interface StaminaEditModalOptions {
 	 * control.
 	 */
 	spendRecovery?: boolean;
-	/** SC-428: the caller could not derive a recovery value at all (hero sheet, unresolved
-	 *  class) — a zero-gain Spend Recovery then says so instead of "Recovery value is 0". */
+	/** SC-428: the caller could not derive a recovery value at all — a zero-gain Spend Recovery
+	 *  then says so instead of "Recovery value is 0". Since #181 the hero sheet does not open this
+	 *  window without a max Stamina, so no shipped caller reaches it with this true. */
 	recoveryValueUnknown?: boolean;
 	/** GH #78: the statblock this hero or creature was loaded from (the initiative tracker passes it when the entry's `statblock:`
 	 *  string named a note); the window then offers "Open statblock". */
@@ -320,7 +321,7 @@ function showsFocusRing(el: HTMLElement): boolean {
 	}
 }
 
-/** SC-393: what the window says instead of opening on a maximum that is not a number (Draw Steel's own capitalised terms, so a constant). */
+/** SC-393: what the window says instead of opening on a maximum that is not a number, or is 0 or below (#181) (Draw Steel's own capitalised terms, so a constant). */
 const NO_MAX_MESSAGE = 'Max Stamina is not set, so Stamina cannot be edited here. Set max Stamina first.';
 
 export class StaminaEditModal extends DseModal {
@@ -377,9 +378,10 @@ export class StaminaEditModal extends DseModal {
 		this.setDseTitle(this.name ? `${this.name} Stamina` : 'Stamina');
 
 		// SC-393: with no usable maximum every number below is NaN: Healing and Full Heal would turn a valid Stamina into NaN and Apply
-		// would write it. The callers do not open this window on an entry whose Stamina is "not set"; this is the backstop, so no caller
-		// can reach the heal buttons without a maximum. Nothing here can write.
-		if (!Number.isFinite(this.staminaBar.max_stamina)) {
+		// would write it. #181: a maximum of 0 or below is no better: the clamp below would write 0 (or the max) over a valid Stamina.
+		// The initiative tracker and the hero sheet do not open this window then; `ds-stamina` with a typed `max_stamina: 0` does, and
+		// this is its answer. It is also the backstop for every caller. Nothing here can write.
+		if (!Number.isFinite(this.staminaBar.max_stamina) || this.staminaBar.max_stamina <= 0) {
 			this.body.createEl('p', { text: NO_MAX_MESSAGE });
 			return;
 		}

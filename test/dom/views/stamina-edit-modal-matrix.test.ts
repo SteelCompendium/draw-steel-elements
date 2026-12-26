@@ -601,25 +601,18 @@ describe('[O2] opening on a hand-edited out-of-range current stages nothing', ()
 });
 
 // ------------------------------------------------------------------------------------
-// max 0 / unavailable max (ds-hero with an unresolved class bridges max to 0)
+// max 0 or below (#181)
 // ------------------------------------------------------------------------------------
 
-describe('[Q05] a bar whose max is 0 (unavailable) must not zero current stamina [known bug SC-425]', () => {
-	test.failing('[Q05] Damage 5 on 31 persists 26, never 0 [known bug SC-425]', () => {
-		const { content, bar } = openStaminaModal({ max: 0, current: 31, isHero: true });
-		pressDamage(content, 5);
-		applyBtn(content).click();
-		expect(bar.current_stamina).toBe(26);
-	});
-
-	// SC-427 (F2) side effect: Full Heal is now Math.max(0, max - current), so with max 0 it stages
-	// no Stamina change (Apply stays disabled) instead of a "Lose 31" that Apply then wrote as 0.
-	// Only the Full Heal half of SC-425's finding is closed by it; the Damage row above is still open.
-	test('[Q05] Full Heal on 31 does not write 0 (closed incidentally by SC-427 F2; Apply stays disabled)', () => {
-		const { content, bar } = openStaminaModal({ max: 0, current: 31, isHero: true });
-		btn(content, 'Full Heal').click();
-		applyBtn(content).click();
-		expect(bar.current_stamina).not.toBe(0);
+describe('[Q05] a max of 0 or below: the window says so and offers nothing', () => {
+	test.each([{ max: 0 }, { max: -5 }])('[Q05] max $max: the message, no Damage / Healing / Apply, the model untouched', ({ max }) => {
+		const { content, bar, updateCallback } = openStaminaModal({ max, current: 31, temp: 2, isHero: true });
+		expect(content.textContent).toContain('Max Stamina is not set, so Stamina cannot be edited here. Set max Stamina first.');
+		expect(content.querySelector('button')).toBeNull(); // no Damage, Healing or Apply button
+		expect(content.querySelector('input')).toBeNull();
+		expect(bar.current_stamina).toBe(31);
+		expect(bar.temp_stamina).toBe(2);
+		expect(updateCallback).not.toHaveBeenCalled();
 	});
 });
 
@@ -784,6 +777,12 @@ describe('[Q16] recoveryValue 0 (max <= 2): Spend Recovery can never gain, so it
 		const { content } = openStaminaModal({ max: 2, current: 0, isHero: true, recoveries: 3, recoveries_max: 3 });
 		expect(spendRecoveryBtn(content)!.disabled).toBe(true);
 		expect(spendRecoveryBtn(content)!.getAttribute('aria-label')).toBe('Spend Recovery: Recovery value is 0');
+	});
+
+	test('[Q16] a recovery value the caller could not derive reads as "Max Stamina unknown"', () => {
+		const { content } = openStaminaModal({ max: 30, current: 10, recoveries: 3, recoveries_max: 3, opts: { recoveryValue: 0, recoveryValueUnknown: true } });
+		expect(spendRecoveryBtn(content)!.disabled).toBe(true);
+		expect(spendRecoveryBtn(content)!.getAttribute('aria-label')).toBe('Spend Recovery: Max Stamina unknown');
 	});
 
 	test('[Q16] a zero recovery value with no Recoveries left still reports the Recoveries first (precedence), and at max 2 / current 2 still says the value is 0 (SC-428)', () => {
