@@ -1,9 +1,10 @@
 // SC-438 [S]: the Set limits... window: the Success limit and Failure limit fields (pre-filled), Save and Cancel and every way out, by pointer
 // and keyboard. Save floors at 0 and truncates (0 = "no limit set"); a limit below the tally ends the montage. Montage/mid.md: limits 4 / 3,
 // 1 success and 1 failure, round 2. Montage/fresh.md: limits 3 / 2, nothing logged. #295 adds S22: typing at once replaces the number.
+// GH #236 adds S23: Enter in either field saves.
 import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
-import { blockOf, dismiss, expectText, FRESH, MID, modalsOpen, openLimits, roundChip, trackTail, verdict } from '../../driver/montage';
+import { blockOf, clickChrome, dismiss, expectText, FRESH, MID, modalsOpen, MONTAGE, openLimits, roundChip, trackTail, verdict } from '../../driver/montage';
 
 const slots = (kind: string) =>
 	dse.page<number>(`document.querySelectorAll('.markdown-reading-view [data-dse-element="montage"] .dse-mt__track[data-kind="${kind}"] .dse-mt__track-slot').length`);
@@ -105,5 +106,26 @@ describe('montage: the Set limits window', () => {
 		await expect(success).toHaveValue('7');
 		await expect(failure).toHaveValue('2');
 		await dismiss(modal);
+	});
+
+	it('[MONT-S23] Enter in either field saves both limits and closes the window (GH #236)', async () => {
+		const { modal } = await openLimits(MID);
+		const success = modal.control('montage.limits.success');
+		await dse.type(success, '6', { replace: true });
+		const w = await dse.waitForWrite(MID, () => dse.press('Enter', success));
+		expect(w.count).toBe(1);
+		await expect(modal.root).not.toBeExisting();
+		let b = await blockOf(MID);
+		expect([b.success_limit, b.failure_limit]).toEqual([6, 3]);
+		await dse.settle();
+		// `openLimits` would put the note back to its fixture text, so open the window from the card that is there.
+		await clickChrome(dse.block(MONTAGE), 'montage.chrome.set-limits');
+		const again = await dse.modal('montage-limits');
+		const failure = again.control('montage.limits.failure');
+		await dse.type(failure, '5', { replace: true });
+		await dse.waitForWrite(MID, () => dse.press('Enter', failure));
+		await expect(again.root).not.toBeExisting();
+		b = await blockOf(MID);
+		expect([b.success_limit, b.failure_limit]).toEqual([6, 5]);
 	});
 });

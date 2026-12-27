@@ -82,6 +82,22 @@ describe('montage: the Add a hero window', () => {
 		await expect(root.control({ css: '.dse-mt__board-name[data-hero="Osric"]' })).toBeExisting();
 	});
 
+	it('[MONT-H10] Enter in the name field adds the hero and closes the window; on a blank or taken name it does nothing (GH #236)', async () => {
+		const { root, modal } = await openAddHero(FRESH);
+		const name = modal.control('montage.add-hero.name');
+		await dse.type(name, ' ');
+		await dse.expectNoWrite(FRESH, () => dse.press('Enter', name));
+		await dse.type(name, 'Kira', { replace: true });
+		await dse.expectNoWrite(FRESH, () => dse.press('Enter', name));
+		await expect(modal.root).toBeExisting();
+		await dse.type(name, 'Osric', { replace: true });
+		const w = await dse.waitForWrite(FRESH, () => dse.press('Enter', name));
+		expect(w.count).toBe(1);
+		await expect(modal.root).not.toBeExisting();
+		expect((await blockOf(FRESH)).participants!.map((p) => p.name)).toEqual(['Kira', 'Bram', 'Osric']);
+		await expect(root.control({ css: '.dse-mt__board-name[data-hero="Osric"]' })).toBeExisting();
+	});
+
 	it('[MONT-H07] a name already on the board is refused: Add is disabled, the window says why, and no second "Kira" is written', async () => {
 		const { modal } = await openAddHero(FRESH);
 		const warn = modal.control({ css: '.dse-mt__sheet-warn' });
