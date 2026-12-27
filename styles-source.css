@@ -13201,6 +13201,9 @@ body.theme-light [data-dse-theme='steel']:not([data-dse-print="on"]) .dse-stamin
 }
 [data-dse-theme='steel']:not([data-dse-print="on"]) .dse-stamina-rec__pop-btn {
 	background: var(--dse-metal-grad);
+	/* GH #211: the card's ink (--dse-fg) has too little contrast on the metal fill in both schemes, so this is
+	   the surface colour, as on the negotiation track's filled marks (`.dse-track__mark`). */
+	color: var(--dse-surface);
 	border: 1px solid var(--dse-metal-line);
 	border-radius: 3px;
 	font-weight: 700;
@@ -17995,6 +17998,7 @@ body.theme-light [data-dse-theme='steel']:not([data-dse-print="on"]) .dse-chrome
         - `color: var(--dse-fg)`, the kit button ink. The disabled Catch breath is left out
           (`:not([disabled])`): its own dim ink and half opacity (~:1798, SC-428) are (0,2,0)
           too, and this block sits later, so it would otherwise undo them.
+          Under Steel the `-` / `+` have their own ink for their metal fill (GH #211).
       `box-shadow` is in B above; the keyboard focus ring is the shared kit ring (~:15520). -- */
 :is([data-dse-element], .dse-modal):not([data-dse-print="on"])
 	:where(.dse-stamina-rec__pop-btn, .dse-stamina-rec__pop-cb) {
