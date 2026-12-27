@@ -470,3 +470,56 @@ describe('SC-652: Save keeps a `prefs:` value and a collapse key it cannot read'
 		expect(warn.mock.calls.some((c) => String(c[0]).includes('"collapsed:" key must be true or false'))).toBe(true);
 	});
 });
+
+describe('GH #206: a toggle whose key the block leaves out shows its default', () => {
+	const SKILLS = 'skills:\n  - Heal';
+	const ELEMENTS: Array<[string, ElementDefinition<any>, string]> = [[ALIAS, staminaBarElement, STAMINA], ['ds-skills', skillsElement, SKILLS]];
+	const toggleOf = (form: ReturnType<typeof openForm>, name: string) => form.field(name).toggles[0];
+
+	test.each(ELEMENTS)('%s: Collapsible opens on and Collapse default off, and a Save without a change adds neither', async (alias, def, source) => {
+		const { render, note } = await setup(def, alias, source);
+		const form = openForm((await render(source)).el);
+		expect(toggleOf(form, 'Collapsible').value).toBe(true);
+		expect(toggleOf(form, 'Collapse default').value).toBe(false);
+		await submit(form);
+		expect(fenceBody(note(), alias)).toBe(source);
+	});
+
+	test.each(ELEMENTS)('%s: with the Element defaults settings changed, both follow the settings', async (alias, def, source) => {
+		const { h, render, note } = await setup(def, alias, source);
+		await h.deps.prefs.set('collapsibleDefault', false);
+		await h.deps.prefs.set('collapseDefault', true);
+		const form = openForm((await render(source)).el);
+		expect(toggleOf(form, 'Collapsible').value).toBe(false);
+		expect(toggleOf(form, 'Collapse default').value).toBe(true);
+		toggleOf(form, 'Collapsible').trigger(true);
+		toggleOf(form, 'Collapse default').trigger(false);
+		await submit(form);
+		const body = fenceBody(note(), alias);
+		expect(lines(body, 'collapsible')).toEqual(['collapsible: true']);
+		expect(lines(body, 'collapse_default')).toEqual(['collapse_default: false']);
+		expect(isCollapsed((await render(body)).el)).toBe(false);
+	});
+
+	test.each(ELEMENTS)('%s: turning Collapsible off writes `collapsible: false`, and the form then opens with it off', async (alias, def, source) => {
+		const { render, note } = await setup(def, alias, source);
+		const form = openForm((await render(source)).el);
+		toggleOf(form, 'Collapsible').trigger(false);
+		await submit(form);
+		const body = fenceBody(note(), alias);
+		expect(lines(body, 'collapsible')).toEqual(['collapsible: false']);
+		document.body.innerHTML = '';
+		expect(toggleOf(openForm((await render(body)).el), 'Collapsible').value).toBe(false);
+	});
+
+	test('`collapsed: true` in the block does not turn Collapse default on: turning it off would change nothing, `collapsed:` wins', async () => {
+		const source = `collapsed: true\n${STAMINA}`;
+		const { render } = await setup(staminaBarElement, ALIAS, source);
+		expect(toggleOf(openForm((await render(source)).el), 'Collapse default').value).toBe(false);
+	});
+
+	test('ds-skills: Only show selected, whose default is false, opens off', async () => {
+		const { render } = await setup(skillsElement, 'ds-skills', SKILLS);
+		expect(toggleOf(openForm((await render(SKILLS)).el), 'Only show selected').value).toBe(false);
+	});
+});

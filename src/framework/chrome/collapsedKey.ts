@@ -49,7 +49,7 @@ import { parseYaml, stringifyYaml } from 'obsidian';
 import type { ElementDefinition } from '../registry';
 import { bodyDeclaresTopLevel, emitAhead, withPrefOverrides } from '../prefOverrides';
 import type { PrefPassthrough } from '../prefOverrides';
-import type { DsePrefs } from '../seams/prefs';
+import type { DsePrefs, PreferenceStore } from '../seams/prefs';
 
 /** The canonical authored-state key. Framework-reserved: no element may declare it. */
 export const COLLAPSED_KEY = 'collapsed';
@@ -124,6 +124,17 @@ export function extractCollapseKeys(rawData: unknown, claimLegacyKeys = false): 
 	const collapsible = read(COLLAPSIBLE_KEY, claimLegacyKeys);
 	const collapseDefault = read(COLLAPSE_DEFAULT_KEY, claimLegacyKeys);
 	return { collapsible, collapsed, collapseDefault, popped };
+}
+
+/**
+ * The two global collapse preferences, for the render pipeline (SC-169) and the block edit form (GH #206).
+ * `PreferenceStore.get()` throws for a key nobody described (§3.6), which is the case in several test
+ * harnesses, so such a key reads as its catalog default: true and false.
+ */
+export function readCollapsePrefs(prefs: PreferenceStore): { collapsibleDefault: boolean; collapseDefault: boolean } {
+	const read = (key: 'collapsibleDefault' | 'collapseDefault', fallback: boolean): boolean =>
+		prefs.descriptors().some((d) => d.key === key) ? prefs.get(key) === true : fallback;
+	return { collapsibleDefault: read('collapsibleDefault', true), collapseDefault: read('collapseDefault', false) };
 }
 
 /**

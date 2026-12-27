@@ -32,6 +32,7 @@ import { watchPrintMedia } from './printMedia';
 import {
 	claimsLegacyCollapseKeys,
 	extractCollapseKeys,
+	readCollapsePrefs,
 	resolveCollapseState,
 	withPeeledKeys,
 	withReservedKeys,
@@ -72,22 +73,6 @@ export type { ErrorStage };
 function isAuthoringControlsOn(prefs: PreferenceStore): boolean {
 	if (!prefs.descriptors().some((d) => d.key === 'authoringControls')) return false;
 	return prefs.get('authoringControls') === true;
-}
-
-/**
- * SC-169 round 2 — the same defensive read `isAuthoringControlsOn` needs, for the two
- * collapse preferences. Several test harnesses build a bare PreferenceStore that describes
- * only the BUILTIN theme descriptor, and `PreferenceStore.get()` throws for an undescribed
- * key (§3.6), so a strict read here would break every such harness on every render. "Not
- * registered" resolves to the catalog's own default for that key.
- */
-function readCollapsePref(
-	prefs: PreferenceStore,
-	key: 'collapsibleDefault' | 'collapseDefault',
-	fallback: boolean,
-): boolean {
-	if (!prefs.descriptors().some((d) => d.key === key)) return fallback;
-	return prefs.get(key) === true;
 }
 
 /**
@@ -757,10 +742,7 @@ export class ElementPipeline {
 					// ComponentWrapper pair. `collapsibleDefault` defaults true and
 					// `collapseDefault` defaults false, so an install that has touched neither
 					// gets exactly the prototype's behaviour.
-					const { collapsible, collapsedDefault } = resolveCollapseState(reserved.collapseKeys, {
-						collapsibleDefault: readCollapsePref(prefs, 'collapsibleDefault', true),
-						collapseDefault: readCollapsePref(prefs, 'collapseDefault', false),
-					});
+					const { collapsible, collapsedDefault } = resolveCollapseState(reserved.collapseKeys, readCollapsePrefs(prefs));
 					return mountChrome(
 						{
 							root,

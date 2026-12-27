@@ -15,7 +15,8 @@ export interface FormField {
 	widget: FormWidget;
 	help?: string;
 	enum?: string[];
-	/** The schema's own `default:` (stringified) -- only the REQUIRED-select seed reads it (SC-488 D6). */
+	/** The schema's own `default:` (stringified) -- read by the REQUIRED-select seed (SC-488 D6) and by a toggle
+	 *  whose key is absent (GH #206). */
 	default?: string;
 	/** In the schema's top-level/allOf `required`. A required select has no "Default" option. */
 	required: boolean;
