@@ -57,7 +57,9 @@ describe('#359: scripts/check-versions.mjs', () => {
 	beforeEach(() => {
 		dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dse-check-versions-'));
 		for (const file of FILES) fs.copyFileSync(path.join(repoRoot, file), path.join(dir, file));
-		edit('manifest.json', (json) => { json.minAppVersion = '1.13.0'; });
+		let current = '';
+		edit('manifest.json', (json) => { json.minAppVersion = '1.13.0'; current = json.version; });
+		edit('versions.json', (json) => { json[current] = '1.13.0'; });
 	});
 
 	afterEach(() => {

@@ -173,10 +173,11 @@ the release commit.
    gh release create <version> main.js manifest.json styles.css --target <sha> --title <version> --latest --notes-file <file>
    ```
 
-4. Check that it is not a pre-release and has the three files:
+4. Check that it is not a pre-release and has the three files, and that it is the latest release:
 
    ```sh
    gh release view <version> --json isPrerelease,assets
+   gh api repos/SteelCompendium/draw-steel-elements/releases/latest --jq .tag_name   # prints <version>
    ```
 
 5. Only then fast-forward `main` to the release commit: `git push origin <sha>:main` (never force it).
@@ -196,7 +197,8 @@ Testers install one with the BRAT plugin. The maintainer only, with an explicit 
   npm ci && npm run build
   mkdir rc
   jq '.version = "<x.y.z-rc.N>"' manifest.json > rc/manifest.json
-  gh release create <x.y.z-rc.N> main.js rc/manifest.json styles.css --target <develop sha> --title <x.y.z-rc.N> --prerelease --latest=false --notes-file <file>
+  jq -r .version rc/manifest.json   # prints <x.y.z-rc.N>
+  gh release create <x.y.z-rc.N> main.js rc/manifest.json styles.css --target <develop sha> --title "<x.y.z-rc.N> (beta, BRAT only)" --prerelease --latest=false --notes-file <file>
   ```
 
 - Afterwards, this must still print the stable version:
@@ -211,7 +213,7 @@ Testers install one with the BRAT plugin. The maintainer only, with an explicit 
 ### Versioning
 
 - Semver without `v` prefix (e.g., `5.1.1`, not `v5.1.1`)
-- Tag name = release name = version string
+- Tag name = release name = version string (an rc adds a suffix to the name)
 - Obsidian reads the version in `manifest.json` on `main` to check for updates, and downloads the release
   with that version
 

@@ -19,7 +19,7 @@
 
 - **EditorConfig:** `.editorconfig`
   - Indent: 4 spaces
-  - Line endings: `.editorconfig` says CRLF, but Git stores LF (`.gitattributes`)
+  - Line endings: LF (Git stores LF too, see `.gitattributes`)
   - Charset: UTF-8
   - Final newline: yes
 

@@ -27,7 +27,7 @@ prep_release version:
         echo "prep_release: $version is not higher than the current version, $current." >&2
         exit 1
     fi
-    npm version "$version" --no-git-tag-version
+    npm version "$version" --no-git-tag-version --ignore-scripts=false
     node scripts/check-versions.mjs
     echo "Left to do: promote '## Unreleased' in CHANGELOG.md, commit, then the release steps in .repo-docs/ci-cd.md."
     echo "Nothing was committed, pushed or published."
