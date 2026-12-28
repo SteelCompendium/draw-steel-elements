@@ -2211,8 +2211,29 @@ that still holds exactly the text the plugin last wrote is updated.</p>
 its new name, expect the question above once. Choose <strong>Sync into</strong> (or <strong>Keep everything</strong>)
 and the unedited files carry on updating. A file you edited since it was installed is skipped and reported,
 as the notice says.</p>
-<p>The compendium files left in the folder you moved away from stay where they are, except
-files the new release no longer has, which go to the trash as before.</p>
+<p>The compendium files left in the folder you moved away from are no longer updated. Files
+the new release no longer has go to the trash as before. After the Sync, an <strong>Old compendium
+folder</strong> window asks what to do with the rest:</p>
+<ul>
+<li><strong>Keep them</strong> (the default) leaves the old folder as it is.</li>
+<li><strong>Move them to trash</strong> moves the old compendium files you have not changed to the trash,
+  following Obsidian's <strong>Files and links → Deleted files</strong> setting (if that is <em>Permanently
+  delete</em>, they are deleted for good). Files you changed and your own notes stay. If the 7.0.0
+  migration moved a file and no Sync has run since, it stays too when its text differs from the new
+  release: you may have edited it before the migration, and the plugin cannot tell. A link that names a trashed file with its
+  old folder stops working; a link by the file's name alone can find the copy in the new folder.</li>
+</ul>
+<p>The window counts only old files that the new folder now has a copy of, and opens only when at
+least one of them can be moved to the trash. If the Sync skipped a file in the new folder to protect
+your changes there, the old folder's copy of it is not counted and stays: it is the only copy the
+plugin installed. If the new folder held a pre-7.0.0 compendium that you migrated first, the window does not
+open.</p>
+<p>The window asks once, after the Sync that changed folders, and only about the folder that Sync
+moved away from: change the Destination twice and the first folder is not offered again. If you
+keep the files and change your mind later, delete the old folder's compendium files yourself,
+after checking that the new folder has each one. A file you edited in the old folder holds your
+only copy of those edits: keep what you want from it first. If one of the two
+folders is inside the other, make sure a file is not part of the new copy before you delete it.</p>
 <hr />
 <h2 id="use-what-you-synced">Use what you synced<a class="headerlink" href="#use-what-you-synced" title="Permanent link">&para;</a></h2>
 <p>Once the compendium is in your vault:</p>
