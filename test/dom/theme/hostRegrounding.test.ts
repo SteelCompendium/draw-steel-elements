@@ -287,6 +287,14 @@ describe('SC-526 host re-grounding — the Recoveries popover buttons (.dse-stam
 		expect(rawCss).toContain('.dse-stamina-rec__pop-cb[disabled] {');
 	});
 
+	test('GH #211: on the Steel fill the - and + take the surface colour, not the kit ink', () => {
+		// Anchored to the start of a rule: the one for both schemes, not a `body.theme-*` twin.
+		const m = rawCss.replace(/\/\*[\s\S]*?\*\//g, '').match(/\}\s*\[data-dse-theme='steel'\]:not\(\[data-dse-print="on"\]\) \.dse-stamina-rec__pop-btn \{([^}]*)\}/);
+		expect(m).not.toBeNull();
+		expect(m![1]).toContain('background: var(--dse-metal-grad);');
+		expect(m![1]).toMatch(/[;\s]color: var\(--dse-surface\);/);
+	});
+
 	test('box-shadow is reset by section B, and the keyboard ring joins the shared kit ring', () => {
 		const m = flat.match(new RegExp(escape(ANCHOR) + ' :where\\((.*?)\\) \\{ box-shadow: none; \\}'));
 		expect(m).not.toBeNull();
@@ -305,6 +313,7 @@ describe('SC-526 host re-grounding — the Recoveries popover buttons (.dse-stam
 			const body = rule(sel) ?? '';
 			// Steel skin (~:12807 / ~:12820): fill, border, radius, weight, caps. Legacy sizing: padding,
 			// min-width, line-height. Disabled dimming: opacity, cursor.
+			// Ink is not on the list: this block sets it, and Steel overrides it for the - / + (GH #211).
 			expect(body).not.toMatch(/background|border|font-weight|font-variant|text-transform|letter-spacing|padding|min-width|line-height|opacity|cursor|box-shadow|outline/);
 		}
 	});
