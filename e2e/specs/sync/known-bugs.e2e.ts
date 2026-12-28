@@ -198,13 +198,16 @@ describe('sync: known bugs', () => {
 		await noWindows();
 	});
 
-	knownBug('SC-703', '[SYNC-K11] after a phase change the keyboard focus is inside the window (the complete summary)', async () => {
+	// SC-703 / #275 (fixed): the marker is a plain test now (id kept).
+	it('[SYNC-K11] after a phase change the keyboard focus is inside the window (the complete summary): on Close, and Enter closes it', async () => {
 		const t = await startSyncTest();
 		await legacyFixture(t);
 		await reachSummary();
 		const [w] = await windows();
-		if (w.focus === null) throw new Error('the keyboard focus is not inside the window after the phase change (it is on the page body)');
-	}, { failsWith: /the keyboard focus is not inside the window after the phase change/ });
+		expect(w.focus).toBe('migration.summary.close');
+		await dse.press('Enter', dse.control('migration.summary.close'));
+		await noWindows();
+	});
 });
 
 describe('sync: odd Destinations are refused in real Obsidian (SC-700 / #273)', () => {

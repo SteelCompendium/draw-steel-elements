@@ -31,7 +31,6 @@ function expectLinksOffNote(note: string, ...linked: Array<{ oldRelative: string
 	expect(note).toContain(`## Where each file went — ${N}`);
 	for (const pair of linked) expect(note).toContain(listed(pair));
 }
-const MOVES_FILES = ['migration.preview.move', 'migration.preview.sync-anyway', 'migration.summary.sync-now', 'migration.stopped.finish', 'sync.legacy.trash'];
 
 /** A complete run on screen as its summary, plus the tree at that moment. */
 async function summary(opts: { updateLinks?: boolean } = {}): Promise<{ t: SyncTest; f: Fixture; afterRun: Tree }> {
@@ -53,8 +52,7 @@ describe('migration window: the summary after a complete run', () => {
 		await publishNewTree(f.pairs);
 		await reachSummary();
 		const w = (await windows())[0];
-		console.debug(`SYNC-FOCUS summary: ${w.focus}`);
-		expect(MOVES_FILES).not.toContain(w.focus);
+		expect(w.focus).toBe('migration.summary.close');
 		expect(w.buttons.map((b) => b.id)).toEqual(['migration.summary.close', 'migration.summary.sync-now']);
 		const afterRun = await t.expectChange(completeRun(t, f));
 		await dse.click(dse.control('migration.summary.close'));
