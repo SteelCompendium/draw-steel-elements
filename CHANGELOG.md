@@ -6,6 +6,14 @@
   Before: with two squads of the same minion in a group, a captain of either one led both, and both got its "With Captain" bonus.
   Now: a squad can have a `squad_id`, and `captain_of` can name it. Making a captain from the tracker writes it for you when it is needed. Captains in saved notes still lead both until you pick a squad with the new buttons on the captain. Version 7.0.7 and earlier show an error for a note that uses a `squad_id` this way, so update the plugin on all your devices.
 
+- [FIX] **Montage: Enter works in the Add a hero and Set limits windows** (#236).
+  Before: pressing Enter in the hero name or a limit field did nothing.
+  Now: it adds the hero, or saves the limits, like the window's main button. With a blank name, or one already on the board, it still does nothing.
+
+- [FIX] **The − and + in the Recoveries popover are easy to read in the Steel theme** (#211).
+  Before: the signs were nearly the same shade as the metal buttons.
+  Now: they are dark on light metal in dark mode, and light on dark metal in light mode.
+
 - [FIX] **Compendium migration: closing the window while files are moving acts like Stop** (#269).
   Before: a notice said the compendium was left as it is, although files had moved.
   Now: the file being moved is finished, and one notice says how many files moved and how many are left.
