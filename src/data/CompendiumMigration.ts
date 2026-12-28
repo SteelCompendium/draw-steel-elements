@@ -6,7 +6,7 @@ import {
 	CompendiumManifest, ManifestStore, MANIFEST_SCHEMA_VERSION, sha256Hex,
 } from "./manifest";
 import { COMPENDIUM_FORMAT, COMPENDIUM_SOURCE } from "./CompendiumSyncService";
-import { MigrationStateStore, emptyMigrationState, setLanding } from "./migrationState";
+import { MigrationStateStore, emptyMigrationState, setLanding, stateForOtherFolder } from "./migrationState";
 import type { MigrationState } from "./migrationState";
 import { isVaultRootPath } from "../model/CompendiumDestination";
 
@@ -387,10 +387,11 @@ export class CompendiumMigrationService {
 		if (state === null) return;
 		if (!state.declined && !state.incomplete) return;
 		// SC-706: a state recorded for ANOTHER folder (the Destination changed since) describes that folder's
-		// moves. Settling this folder starts it from an empty record; keeping the old list under the new root
+		// moves. Settling this folder starts it with an empty `migrated`: under the new root, the old list
 		// would let the next reconcile claim, as moved by the plugin, whatever the user keeps at those paths here.
+		// GH #277: the old paths go to `movedElsewhere`, which nothing is claimed from.
 		if (!sameFolder(state.root, root)) {
-			await this.stateStore.save(emptyMigrationState(root));
+			await this.stateStore.save(stateForOtherFolder(state, root));
 			return;
 		}
 		state.declined = false;
@@ -403,17 +404,26 @@ export class CompendiumMigrationService {
 	 * alone says what the plugin manages, exactly as in a vault that never migrated (owner ruling D1). Without this the
 	 * sync-start `reconcile` re-adopts, at the user's bytes, a moved note that Sync stopped managing (an edited note a
 	 * release removed, or the user's own note later written at that path) and the same Sync trashes or overwrites it.
-	 * Only the list is cleared: `root`, `declined` and `incomplete` (the offer) are untouched. A later migration run
-	 * records its own moves from an empty list. Throws when the state cannot be written (the Sync then saves nothing).
+	 * Only the record of moves is cleared (`migrated`, `movedElsewhere`, `landed`, `pending`): `root`, `declined` and
+	 * `incomplete` (the offer) are untouched. A later migration run records its own moves from an empty list. Throws when
+	 * the state cannot be written (the Sync then saves nothing).
 	 */
 	public async forgetMovedPaths(): Promise<void> {
 		const state = await this.stateStore.load();
-		if (state === null || (state.migrated.length === 0 && state.landed === undefined
+		if (state === null || (state.migrated.length === 0 && state.landed === undefined && state.movedElsewhere === undefined
 			&& Object.keys(state.pending ?? {}).length === 0)) return;
 		state.migrated = [];
 		delete state.landed;
+		delete state.movedElsewhere;
 		state.pending = {};
 		await this.stateStore.save(state);
+	}
+
+	/** GH #277: the paths moved since the last real Sync (or claimed for a move by a run that stopped), in this record's folder
+	 *  or an earlier one. The manifest of the folder a file was moved in records it at the bytes it had then. */
+	public async movedPaths(): Promise<readonly string[]> {
+		const state = await this.stateStore.load();
+		return [...(state?.migrated ?? []), ...(state?.movedElsewhere ?? [])];
 	}
 
 	// -- detection -----------------------------------------------------------
@@ -620,11 +630,12 @@ export class CompendiumMigrationService {
 		};
 
 		// SC-706: the stored state describes the folder it was written for. A run into a DIFFERENT folder
-		// (the Destination was changed) starts with an empty list: carrying the other folder's moved paths
-		// over would let this run claim, as its own moves, whatever the user keeps at those paths here.
+		// (the Destination was changed) starts with an empty `migrated`: carrying the other folder's moved paths
+		// over in it would let this run claim, as its own moves, whatever the user keeps at those paths here.
+		// GH #277: they go to `movedElsewhere`, which nothing is claimed from.
 		const stored = await this.stateStore.load();
 		if (stored !== null && !sameFolder(stored.root, plan.root)) {
-			await this.stateStore.save(emptyMigrationState(plan.root));
+			await this.stateStore.save(stateForOtherFolder(stored, plan.root));
 		}
 		// #339: read before this run sets `incomplete` itself.
 		report.continuesStoppedRun = stored !== null && sameFolder(stored.root, plan.root) && stored.incomplete;
