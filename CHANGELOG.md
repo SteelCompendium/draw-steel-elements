@@ -6,6 +6,10 @@
   Before: with two squads of the same minion in a group, a captain of either one led both, and both got its "With Captain" bonus.
   Now: a squad can have a `squad_id`, and `captain_of` can name it. Making a captain from the tracker writes it for you when it is needed. Captains in saved notes still lead both until you pick a squad with the new buttons on the captain. Version 7.0.7 and earlier show an error for a note that uses a `squad_id` this way, so update the plugin on all your devices.
 
+- [FEATURE] **Compendium Sync: after you change the Destination folder, you can trash the old folder's compendium files** (#277).
+  Before: the old folder kept a second copy of the compendium that no Sync ever updated again.
+  Now: after the Sync, a window offers to keep them or move the unedited ones to the trash. Files you edited, or may have edited before the 7.0.0 migration, are kept.
+
 - [FIX] **Montage: Enter works in the Add a hero and Set limits windows** (#236).
   Before: pressing Enter in the hero name or a limit field did nothing.
   Now: it adds the hero, or saves the limits, like the window's main button. With a blank name, or one already on the board, it still does nothing.
