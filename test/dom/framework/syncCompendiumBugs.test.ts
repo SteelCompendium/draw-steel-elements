@@ -1,9 +1,9 @@
-// SC-441 — defects the survey of the compendium Sync / migration surface found, pinned so they cannot be forgotten. NO product fix here (the test
-// ticket changes no behaviour). Each defect is TWO tests: a plain one that states what the code does today (so the repro is proven to reach the
+// SC-441 — defects the survey of the compendium Sync / migration surface found, pinned so they cannot be forgotten. Each open
+// defect is TWO tests: a plain one that states what the code does today (so the repro is proven to reach the
 // defect, and a later fix breaks it loudly), and a `test.failing` that encodes the CORRECT behaviour and asserts only what any fix must satisfy,
 // never a specific design. When a ticket is fixed: delete the plain test, drop `.failing`.
 // Each defect's describe title carries its ticket (SC-441 ledger O13); a fixer flips the pair when the ticket lands.
-// SC-653, SC-694, SC-695, SC-698, SC-700, SC-701 and SC-706 are fixed: their pairs became plain tests (below).
+// SC-653, SC-694, SC-695, SC-696, SC-697, SC-698, SC-700, SC-701 and SC-706 are fixed: their pairs became plain tests (below).
 import { Notice } from '../../mocks/obsidian';
 import { DESTINATION_REFUSED_NOTICE } from '@model/CompendiumDestination';
 import {
@@ -246,11 +246,11 @@ describe('SC-357 a migration run is not busy-locked', () => {
 	});
 });
 
-// ---------- SC-696 (Low)
-// Escape (or the X, or a click outside) in the middle of a run tells the user the compendium was "left as it is, and NOT synced" and records a decline,
-// while files are being moved; the run's own "stopped after moving N" Notice follows.
-describe('SC-696 dismissing the migration window mid-run says the compendium was left as it is', () => {
-	async function arrange() {
+// ---------- SC-696 / #269 (Low) — fixed
+// Escape (or the X, or a click outside) in the middle of a run used to say the compendium was "left as it is, and NOT synced" and record a decline,
+// while files were being moved; the run's own "stopped after moving N" Notice followed. Now it acts like Stop: only that last Notice, no decline.
+describe('SC-696 / #269 dismissing the migration window mid-run acts like Stop', () => {
+	async function arrange(leave: (h: Awaited<ReturnType<typeof makeSyncHarness>>) => void) {
 		const h = await makeSyncHarness();
 		seedLegacyTree(h.vault, 25);
 		await h.plugin.migrateCompendium();
@@ -261,47 +261,75 @@ describe('SC-696 dismissing the migration window mid-run says the compendium was
 		control('migration.preview.move').click();
 		await until(() => moves === 3, 'the 3rd move to be held');
 		Notice.notices.length = 0;
-		pressEscape(windows.migration[0]);
+		const declined = jest.spyOn(h.plugin.migrationService, 'markDeclined');
+		leave(h);
+		await settle();
+		expect(Notice.notices).toEqual([]); // the file in flight is still held: nothing to report yet
 		release();
 		await until(() => notices().includes('stopped after moving'), 'the run to report');
+		await settle();
+		expect(declined).not.toHaveBeenCalled();
 		return h;
 	}
-	test('current behaviour: the "left as it is" Notice appears although files moved, then the "stopped after moving 3 file(s)" one', async () => {
-		const h = await arrange();
+	test.each([
+		['Escape', () => pressEscape(windows.migration[0])],
+		['the X / a click outside', () => windows.migration[0].close()],
+		['turning the plugin off (#270)', (h: Awaited<ReturnType<typeof makeSyncHarness>>) => h.plugin.unload()],
+	])('%s: the file in flight finishes, the rest stay, one Notice says how many moved, no decline is recorded, and the move is still owed', async (_name, leave) => {
+		const h = await arrange(leave);
 		expect(h.fileManager.renamed).toHaveLength(3);
-		expect(Notice.notices[0]).toContain('compendium left as it is, and NOT synced');
-		expect(notices()).toContain('stopped after moving 3 file(s)');
-	});
-	test.failing('correct behaviour: no Notice claims the compendium was left as it is once files have moved', async () => {
-		const h = await arrange();
-		expect(h.fileManager.renamed.length).toBeGreaterThan(0);
-		expect(notices()).not.toContain('left as it is');
+		expect(Notice.notices).toHaveLength(1);
+		expect(Notice.notices[0]).toContain('stopped after moving 3 file(s); 22 still to go');
+		expect(windowTitles()).toEqual([]);
+		expect(await h.plugin.migrationService.isPending()).toBe(true);
 	});
 });
 
-// ---------- SC-697 (Low)
-// Neither window is closed when the plugin unloads (they are opened with `.open()`, not `openManagedModal(owner, ...)`, although the source comment
-// promises view-unload closes them). After "Disable plugin" the window stays on screen and its buttons still run a sync / a migration.
-describe('SC-697 the windows outlive the plugin', () => {
-	async function arrange() {
+// ---------- SC-697 / #270 (Low) — fixed
+// Neither window used to close when the plugin was turned off: it stayed on screen and its buttons still ran a sync / a migration.
+describe('SC-697 / #270 the windows close with the plugin', () => {
+	test('the existing-folder window: gone, and nothing was requested or written', async () => {
 		const h = await makeSyncHarness();
 		h.vault.setText(`${ROOT}/old.md`, 'old');
 		h.server.publish('v1', { 'class/a.md': 'A1' });
 		await h.plugin.syncCompendium();
-		h.plugin.onunload();
-		await settle();
-		return h;
-	}
-	test('current behaviour: the window is still open after unload and "Sync into" syncs on the dead plugin', async () => {
-		const h = await arrange();
 		expect(windowTitles()).toEqual([FILES_WINDOW]);
-		control('sync.legacy.sync-into').click();
-		await until(() => notices().includes('compendium v1 synced'), 'the sync');
-		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A1');
-	});
-	test.failing('correct behaviour: unloading the plugin closes its windows', async () => {
-		await arrange();
+		const before = treeOf(h.vault);
+		h.plugin.unload();
+		await settle();
 		expect(windowTitles()).toEqual([]);
+		expect(treeOf(h.vault)).toEqual(before);
+		expect(h.server.calls).toEqual([]);
+	});
+	test('the migration window at its preview: gone, "Not now" is recorded with its Notice, no file moved, and the move is still owed', async () => {
+		const h = await makeSyncHarness();
+		seedLegacyTree(h.vault, 25);
+		await h.plugin.syncCompendium();
+		expect(windowTitles()).toEqual([MIGRATION_PREVIEW]);
+		const declined = jest.spyOn(h.plugin.migrationService, 'markDeclined');
+		h.plugin.unload();
+		await settle();
+		expect(windowTitles()).toEqual([]);
+		expect(declined.mock.calls).toEqual([[ROOT]]);
+		expect(notices()).toContain('compendium left as it is, and NOT synced');
+		expect(h.fileManager.renamed).toEqual([]);
+		expect(await h.plugin.migrationService.isPending()).toBe(true);
+	});
+	test('turned off while the layout check runs: no window opens afterwards', async () => {
+		const h = await makeSyncHarness();
+		seedLegacyTree(h.vault, 25);
+		const plan = h.plugin.migrationService.plan.bind(h.plugin.migrationService);
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => { release = resolve; });
+		const planning = jest.spyOn(h.plugin.migrationService, 'plan').mockImplementation(async (...args) => { await gate; return plan(...args); });
+		const syncing = h.plugin.syncCompendium();
+		await until(() => planning.mock.calls.length === 1, 'the layout check to start');
+		h.plugin.unload();
+		release();
+		await syncing;
+		await settle();
+		expect(windowTitles()).toEqual([]);
+		expect([windows.migration, windows.legacy]).toEqual([[], []]); // not opened and closed again either
 	});
 });
 

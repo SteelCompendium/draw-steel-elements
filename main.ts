@@ -38,6 +38,8 @@ import { registerFrameworkElements } from '@/framework/registerFrameworkElements
 import type { ViewRegistry } from '@/framework/host/viewRegistry';
 import { registerDseSidebar, sendToSidebar, unregisterDseSidebar } from '@/framework/sidebar/registration';
 import { listFences } from '@/framework/sidebar/anchor';
+import { openManagedModal } from '@/framework/kit';
+import type { DseModal } from '@/framework/kit';
 import { registerInsertCommands } from '@/authoring/insert';
 import { DsElementSuggest } from '@/authoring/suggest';
 import { DsSchemaSuggest } from '@/authoring/schemaSuggest';
@@ -382,6 +384,9 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
      *  the first-sync prompt and any future settings affordance all reach it. */
     migrationService: CompendiumMigrationService;
 
+    /** GH #270: set by `onunload`, so that no sync or migration window opens after it (`openSyncWindow`). */
+    private unloaded = false;
+
     /** D6 Task 2/10/11 (spec §6): the typed-model accessor over `sccResolver`'s read seam,
      *  backing the render pipeline's `cx.compendium` seam (Task 3/9's by-SCC hybrid
      *  render), the compendium search modal + insert commands below, and D8's encounter
@@ -612,6 +617,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
     }
 
     onunload() {
+        this.unloaded = true;
         // F1 §4.5 cleanup semantics: SessionStore is the only framework v2 service
         // with explicit unload-time state to clear (plugin-scoped Map, "cleared when
         // the plugin unloads"). The rest (ValidationService/ThemeService/
@@ -805,7 +811,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     // checked and the trash is handed to `sync()`, closes that window: a sync already
                     // in flight refuses this choice (Notice, no trash, no second run) instead of losing
                     // the root out from under the running sync.
-                    new LegacyCompendiumModal(this.app, options.root, folder, (trashOldRoot) => {
+                    this.openSyncWindow(() => new LegacyCompendiumModal(this.app, options.root, folder, (trashOldRoot) => {
                         // SC-646: see `logUnlessSyncReported` for the catch at the end.
                         let syncStarted = false;
                         (async () => {
@@ -885,7 +891,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                                 this.syncService.endOperation(trashToken);
                             }
                         })().catch((error: unknown) => logUnlessSyncReported(error, syncStarted));
-                    }).open();
+                    }));
                     return;
                 }
             }
@@ -979,7 +985,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
             })().catch((error: unknown) => console.error('Draw Steel Elements: could not record the declined compendium migration:', error));
         };
 
-        new CompendiumMigrationModal(this.app, plan, {
+        this.openSyncWindow(() => new CompendiumMigrationModal(this.app, plan, {
             run: (onProgress, shouldAbort, linksAutomatic) =>
                 this.migrationService.execute(plan, { onProgress, shouldAbort, linksAutomatic }),
             decline: declined,
@@ -1039,8 +1045,17 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     'Files already moved stayed moved; run the migration command again to finish, ' +
                     'and do not sync first.', 12000);
             },
-        }).open();
+        }));
         return 'handled';
+    }
+
+    /** GH #270: the sync and migration windows close with the plugin. One that was about to open when the plugin was
+     *  turned off (the layout check before it takes a while) does not open at all.
+     *  Closing one this way counts as dismissing it: at the migration preview that records "Not now" and shows its
+     *  Notice, and a run in progress stops after its file in flight and still says how many files moved. */
+    private openSyncWindow(factory: () => DseModal): void {
+        if (this.unloaded) return;
+        openManagedModal(this, factory);
     }
 
     /** One Notice after a migration run, pointing at the report note for the detail. */

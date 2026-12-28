@@ -122,7 +122,8 @@ describe('sync: known bugs', () => {
 		}
 	}, { failsWith: /a second window opened over the running migration/ });
 
-	knownBug('SC-696', '[SYNC-K06] closing the migration window in the middle of a run does not say the compendium was left as it is', async () => {
+	// SC-696 / #269 (fixed): the marker is a plain test now (id kept).
+	it('[SYNC-K06] closing the migration window in the middle of a run does not say the compendium was left as it is', async () => {
 		const t = await startSyncTest();
 		await legacyFixture(t);
 		try {
@@ -138,7 +139,7 @@ describe('sync: known bugs', () => {
 			await hold.release();
 			await within(10000, async () => (await noticeTexts()).some((n) => /stopped after moving/.test(n)));
 		}
-	}, { failsWith: /says the compendium was left as it is although files moved/ });
+	});
 
 	// SC-698 / #271 (fixed): the marker is a plain test now (id kept). The blocked files stay put with a Notice that says why, and Sync carries on
 	// to the existing-folder window instead of stopping silently.

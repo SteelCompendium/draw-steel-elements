@@ -257,6 +257,7 @@ export async function makeSyncHarness(destination = 'DS Compendium'): Promise<Sy
 	const app = new App();
 	const plugin = new DrawSteelAdmonitionPlugin(app as never, { id: PLUGIN_ID, version: 'test' } as never);
 	await plugin.onload();
+	(plugin as unknown as { _loaded: boolean })._loaded = true; // as `load()` leaves it, so that `plugin.unload()` works as in Obsidian
 	const vault = new HarnessVault();
 	const fileManager = new HarnessFileManager(vault);
 	(app as unknown as { vault: HarnessVault }).vault = vault;

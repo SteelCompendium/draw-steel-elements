@@ -17,7 +17,7 @@
 // its target occupied. So no path out of this dialog may quietly fall through into a
 // sync. "Not now" declines and stops; syncing without migrating is its own explicitly
 // labelled button; and an aborted run's primary action is to FINISH, never to sync.
-// Escape counts as "not now" (review M2), never as consent.
+// Escape counts as "not now" at the preview (review M2) and as Stop during a run (GH #269), never as consent.
 import type { App } from 'obsidian';
 import { DseModal, collapsible } from '@/framework/kit';
 import { landingRelative, linksSentence } from '@/data/CompendiumMigration';
@@ -35,7 +35,7 @@ export interface MigrationModalCallbacks {
 		shouldAbort: () => boolean,
 		linksAutomatic: LinksSetting,
 	) => Promise<MigrationReport>;
-	/** "Not now", or Escape at the preview. Records the decline; does NOT sync. */
+	/** "Not now". Records the decline; does NOT sync. Escape, the X, a click outside or an unload at the preview is `dismissed(null)`. */
 	decline: () => void;
 	/** Explicit, labelled consent to sync without migrating. Links will break. */
 	syncAnyway: () => void;
@@ -43,17 +43,22 @@ export interface MigrationModalCallbacks {
 	finishRemaining: (report: MigrationReport) => void;
 	/** After a complete run: the user asked for the sync. */
 	syncAfter: (report: MigrationReport) => void;
-	/** The dialog went away without a terminal button — Escape, or a view unload. */
+	/** The dialog closed with no follow-up chosen: Escape, the X, a click outside, the plugin unloading, or Close on the
+	 *  summary (of a finished or a stopped run). The report is null when it closed at the preview. If it closed
+	 *  during a run, this comes when the run ends, with its report. A run that throws calls `failed` instead, and
+	 *  closing the error screen calls nothing. */
 	dismissed: (report: MigrationReport | null) => void;
-	/** The run itself threw. The dialog shows an error state; the caller logs/notices. */
+	/** The run itself threw. The dialog shows an error state if it is still open; the caller logs/notices. */
 	failed: (error: unknown) => void;
 }
 
 export class CompendiumMigrationModal extends DseModal {
 	private aborted = false;
 	private closed = false;
-	/** Set by every footer button that ends the interaction, so onClose can tell a
-	 *  deliberate answer from a dismissal. */
+	/** True from the click on Move until the run has ended. */
+	private running = false;
+	/** Set before the outcome goes to a callback (a footer button, a dismissal, a failed run, or the
+	 *  report of a run whose window was closed), so that onClose does not report it again. */
 	private answered = false;
 	private lastReport: MigrationReport | null = null;
 
@@ -73,13 +78,16 @@ export class CompendiumMigrationModal extends DseModal {
 	 * Review M2. Escape (and any other close that isn't a button) used to do nothing
 	 * at all: at the preview the caller was left waiting for a callback that never
 	 * came, and mid-run the migration carried on rendering into a detached DOM. Now a
-	 * dismissal is an answer — the conservative one.
+	 * dismissal is an answer — the conservative one. During a run it acts like Stop (GH #269).
 	 */
 	onClose(): void {
 		this.closed = true;
+		if (this.running) { // GH #269: like Stop. `runMigration` reports once the file in flight is done.
+			this.aborted = true;
+			return;
+		}
 		if (this.answered) return;
 		this.answered = true;
-		this.aborted = true; // stop a run in flight; `dismissed` gets its report later
 		this.callbacks.dismissed(this.lastReport);
 	}
 
@@ -241,6 +249,7 @@ export class CompendiumMigrationModal extends DseModal {
 		// GH #274: the links setting as it was when the run started. The summary reports on that, not on the setting at
 		// the end: answering Obsidian's prompt with "Always update" turns it on mid-run, after some links were declined.
 		const linksAutomaticAtRun = linksUpdateAutomatically(this.app);
+		this.running = true;
 		this.setDseTitle('Moving your compendium…');
 		this.body.empty();
 		const progress = this.body.createEl('p', {
@@ -284,11 +293,14 @@ export class CompendiumMigrationModal extends DseModal {
 			// "Moving your compendium…" forever with no way to learn what happened.
 			this.renderFailure(error);
 			return;
+		} finally {
+			this.running = false;
 		}
 		this.lastReport = report;
 		// The dialog may have been dismissed while the run was in flight — rendering
 		// into a detached DOM would swallow the result silently (review M2).
 		if (this.closed) {
+			this.answered = true;
 			this.callbacks.dismissed(report);
 			return;
 		}
