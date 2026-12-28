@@ -37,7 +37,14 @@ import { readBlockBody } from '@/framework/blockBody';
 import { ElementStageError, renderErrorCard } from '@/framework/errorCard';
 import { emptyPrefPassthrough, extractPrefOverrides } from '@/framework/prefOverrides';
 import type { PrefPassthrough } from '@/framework/prefOverrides';
-import { claimsLegacyCollapseKeys, extractCollapseKeys, withReservedKeys } from '@/framework/chrome/collapsedKey';
+import {
+	COLLAPSE_DEFAULT_KEY,
+	COLLAPSIBLE_KEY,
+	claimsLegacyCollapseKeys,
+	extractCollapseKeys,
+	readCollapsePrefs,
+	withReservedKeys,
+} from '@/framework/chrome/collapsedKey';
 import { armFormFocus, settleChromeFocus, type FormOpener } from '@/framework/chrome/focusHandoff';
 import { ANCHOR_KEY } from '@/framework/sidebar/anchor';
 import { fieldsFromSchema, type FormField } from './formModel';
@@ -237,7 +244,7 @@ class FormModal extends DseModal {
 		};
 		switch (field.widget) {
 			case 'toggle':
-				setting.addToggle((t) => t.setValue(current === true).onChange(set));
+				setting.addToggle((t) => t.setValue(this.toggleValue(field)).onChange(set));
 				break;
 			case 'number':
 				setting.addText((t) =>
@@ -285,6 +292,17 @@ class FormModal extends DseModal {
 				setting.addText((t) => t.setValue(current == null ? '' : scalarToString(current)).onChange(set));
 				break;
 		}
+	}
+
+	/** GH #206: what a toggle shows. A key the block leaves out shows its default: the Element defaults setting for the two
+	 *  collapse keys, the schema's `default:` for any other. Nothing is seeded, so a toggle nobody touches is still not written.
+	 *  `collapsed:` is left out on purpose: it beats `collapse_default:`, so a toggle it turned on could not turn it off. */
+	private toggleValue(field: FormField): boolean {
+		const current = this.working[field.key];
+		if (current != null) return current === true;
+		if (field.key === COLLAPSIBLE_KEY) return readCollapsePrefs(this.cx.prefs).collapsibleDefault;
+		if (field.key === COLLAPSE_DEFAULT_KEY) return readCollapsePrefs(this.cx.prefs).collapseDefault;
+		return field.default === 'true';
 	}
 
 	/** SC-489 D4: what a select shows for a present value. The raw value when it is an option; else the

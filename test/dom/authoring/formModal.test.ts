@@ -151,6 +151,25 @@ test('Minor: an optional select field with no value yet stays absent (SC-488: no
 	modal.close();
 });
 
+test('GH #206: an absent toggle shows its schema default, and Save does not write it; an authored `false` shows off', async () => {
+	const def = {
+		id: 'tog', name: 'Tog', aliases: ['ds-tog'], shape: 'static',
+		schema: 'type: object\nproperties:\n  name: { type: string }\n  fancy: { type: boolean, default: true }\n  plain: { type: boolean }\n',
+		parse: (d: unknown) => d,
+		createView: () => ({ mount: async () => {}, load: () => {}, unload: () => {} } as never),
+	} as ElementDefinition;
+	const writes: string[] = [];
+	const modal = openFormEditor(fakeOwner(), makeCx(writes), def, 'name: Goblin', createValidationService());
+	expect(findSetting(modal, 'Fancy').toggles[0].value).toBe(true);
+	expect(findSetting(modal, 'Plain').toggles[0].value).toBe(false);
+	await modal.save();
+	expect(writes[0]).not.toContain('fancy');
+	modal.close();
+	const authored = openFormEditor(fakeOwner(), makeCx([]), def, 'name: Goblin\nfancy: false', createValidationService());
+	expect(findSetting(authored, 'Fancy').toggles[0].value).toBe(false);
+	authored.close();
+});
+
 describe('Important 3: openFormEditor routes through openManagedModal (F1 §4.5)', () => {
 	test('owner unload closes the form', () => {
 		const validation = createValidationService();
