@@ -2771,6 +2771,13 @@ name.</p>
   group as an ordinary creature (<code>squad_role: attached</code>).</li>
 <li>Any other creature that isn't a minion shows <strong>Make captain</strong>. Clicking it promotes that
   creature. If the group has more than one squad, the badge names the squad.</li>
+<li><strong>Captain? 2 squads</strong> (or <strong>Captain down? 2 squads</strong>, or a higher number) means the note
+  doesn't say which of the squads with that name this captain leads, as in notes written by
+  earlier versions. The captain leads all of those squads, as before, until you pick one with
+  the buttons beside the badge, such as <strong>Lead only Flow of the River (squad 1)</strong>. If you
+  relieve this captain, or make someone else captain of one of those squads, this captain
+  no longer leads any of them. The badge shows a Stamina bonus (below) only when all of
+  those squads have the same one.</li>
 <li>Minions can never be captain: the rules require a creature that isn't a minion.</li>
 </ul>
 <p><strong>The "With Captain" Stamina bonus.</strong> In Draw Steel, "while a minion squad has a captain,
@@ -3196,10 +3203,18 @@ fields, say, two squads of the same minion (Delian Tomb, Encounter W1). If the g
 more than one squad, give each captain <code>captain_of:</code> with the <code>name</code> of the minion creature
 they lead. For a minion with only a <code>statblock:</code>, use the name its statblock gives it. With
 only one squad, leave it out: a captain without <code>captain_of</code> leads the group's first squad.</p>
+<p>If two squads share a name, a <code>captain_of:</code> with that name leads both. For a captain who leads
+just one of them, give that squad a <code>squad_id:</code> you choose, and put the id in <code>captain_of:</code>.
+Here the Warden leads only the second squad:</p>
+<div class="highlight"><span class="filename">Inside a squad group</span><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">Flow</span><span class="p p-Indicator">,</span><span class="nt"> max_stamina</span><span class="p">:</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="nt"> amount</span><span class="p">:</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">,</span><span class="nt"> squad_role</span><span class="p">:</span><span class="w"> </span><span class="nv">minion</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">Flow</span><span class="p p-Indicator">,</span><span class="nt"> max_stamina</span><span class="p">:</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="nt"> amount</span><span class="p">:</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">,</span><span class="nt"> squad_role</span><span class="p">:</span><span class="w"> </span><span class="nv">minion</span><span class="p p-Indicator">,</span><span class="nt"> squad_id</span><span class="p">:</span><span class="w"> </span><span class="nv">west</span><span class="p p-Indicator">}</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">Warden</span><span class="p p-Indicator">,</span><span class="nt"> max_stamina</span><span class="p">:</span><span class="w"> </span><span class="nv">40</span><span class="p p-Indicator">,</span><span class="nt"> squad_role</span><span class="p">:</span><span class="w"> </span><span class="nv">captain</span><span class="p p-Indicator">,</span><span class="nt"> captain_of</span><span class="p">:</span><span class="w"> </span><span class="nv">west</span><span class="p p-Indicator">}</span>
+</code></pre></div>
+<p>When squads share a name, making a captain from the tracker writes the <code>squad_id</code> for you.</p>
 <h3 id="5-malice">5. Malice<a class="headerlink" href="#5-malice" title="Permanent link">&para;</a></h3>
-<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">malice</span><span class="p">:</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span><span class="w">          </span><span class="c1"># (1)!</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">round_gain</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span><span class="w">     </span><span class="c1"># (2)!</span>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">malice</span><span class="p">:</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span><span class="w">          </span><span class="c1"># (1)!</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">round_gain</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span><span class="w">     </span><span class="c1"># (2)!</span>
 </code></pre></div>
 <ol>
 <li>Malice at the start of the fight.</li>
@@ -3210,7 +3225,7 @@ adventure. Leave it out and Malice only changes when you change it. A negative
 <code>round_gain</code> works too, but Malice never goes below 0. One-off gains (a monster feature
 that grants 3 Malice, say) are for the <a href="#malice">quick-add</a> at the table.</p>
 <h3 id="6-a-title-optional">6. A title (optional)<a class="headerlink" href="#6-a-title-optional" title="Permanent link">&para;</a></h3>
-<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ambush at the Ford</span>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Ambush at the Ford</span>
 </code></pre></div>
 <p>Put it on its own line at the top of the block. You can also set it at the table: see
 <a href="#name-the-encounter">Name the encounter</a>. A title that looks like a number or a yes/no
@@ -3218,29 +3233,29 @@ that grants 3 Malice, say) are for the <a href="#malice">quick-add</a> at the ta
 <h3 id="putting-it-together">Putting it together<a class="headerlink" href="#putting-it-together" title="Permanent link">&para;</a></h3>
 <p>This is the example <code>/ds</code> writes. It uses the short block name <code>ds-it</code>; the longer names work
 too. Copy it with the button in its top-right corner and paste it into a note.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="sb">```ds-it</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="s">name: "The Ford of Bruinen"</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="s">heroes:</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="s">  - name: "Frodo Baggins"</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="s">    max_stamina: 80</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="s">    image: "images/frodo.png"</span>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="s">  - name: "Samwise Gamgee"</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="s">    max_stamina: 90</span>
-<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="s">    image: "images/sam.png"</span>
-<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="s">enemy_groups:</span>
-<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="s">  - name: "Mordor Forces"</span>
-<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="s">    creatures:</span>
-<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="s">      - name: "Orc"</span>
-<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="s">        max_stamina: 40</span>
-<a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="s">        amount: 4</span>
-<a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="s">        image: "images/orc.png"</span>
-<a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a><span class="s">      - name: "Troll"</span>
-<a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a><span class="s">        max_stamina: 150</span>
-<a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="s">        amount: 1</span>
-<a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a><span class="s">        image: "images/troll.png"</span>
-<a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a><span class="s">malice:</span>
-<a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a><span class="s">  value: 5</span>
-<a id="__codelineno-7-23" name="__codelineno-7-23" href="#__codelineno-7-23"></a><span class="sb">```</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="sb">```ds-it</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="s">name: "The Ford of Bruinen"</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="s">heroes:</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="s">  - name: "Frodo Baggins"</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="s">    max_stamina: 80</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="s">    image: "images/frodo.png"</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="s">  - name: "Samwise Gamgee"</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="s">    max_stamina: 90</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="s">    image: "images/sam.png"</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="s">enemy_groups:</span>
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="s">  - name: "Mordor Forces"</span>
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="s">    creatures:</span>
+<a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="s">      - name: "Orc"</span>
+<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="s">        max_stamina: 40</span>
+<a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="s">        amount: 4</span>
+<a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="s">        image: "images/orc.png"</span>
+<a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a><span class="s">      - name: "Troll"</span>
+<a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a><span class="s">        max_stamina: 150</span>
+<a id="__codelineno-8-19" name="__codelineno-8-19" href="#__codelineno-8-19"></a><span class="s">        amount: 1</span>
+<a id="__codelineno-8-20" name="__codelineno-8-20" href="#__codelineno-8-20"></a><span class="s">        image: "images/troll.png"</span>
+<a id="__codelineno-8-21" name="__codelineno-8-21" href="#__codelineno-8-21"></a><span class="s">malice:</span>
+<a id="__codelineno-8-22" name="__codelineno-8-22" href="#__codelineno-8-22"></a><span class="s">  value: 5</span>
+<a id="__codelineno-8-23" name="__codelineno-8-23" href="#__codelineno-8-23"></a><span class="sb">```</span>
 </code></pre></div>
 <p>Two heroes, and one enemy group, "Mordor Forces", with four orcs and a troll. Malice starts
 at 5.</p>
@@ -3456,9 +3471,15 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 </tr>
 <tr>
 <td><code>captain_of</code></td>
-<td>For a captain in a group with <strong>several</strong> squads: the <code>name</code> of the minion creature they lead</td>
+<td>For a captain in a group with <strong>several</strong> squads: the <code>name</code> of the minion creature they lead, or its <code>squad_id</code> when two squads share a name</td>
 <td>No</td>
 <td><code>captain_of: Dire Wolf</code></td>
+</tr>
+<tr>
+<td><code>squad_id</code></td>
+<td>On a minion: an id you choose for its squad, for <code>captain_of</code> to name. Unique in the group, and not another squad's <code>name</code></td>
+<td>No</td>
+<td><code>squad_id: west</code></td>
 </tr>
 <tr>
 <td><code>with_captain_stamina</code></td>
@@ -3519,9 +3540,9 @@ updates it as you play: you don't need to type it, and it's safest not to edit i
 </table>
 <h3 id="conditions-on-a-hero-or-creature">Conditions on a hero or creature<a class="headerlink" href="#conditions-on-a-hero-or-creature" title="Permanent link">&para;</a></h3>
 <p>The simplest form is just the condition's name:</p>
-<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">conditions</span><span class="p">:</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dazed</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">slowed</span>
+<div class="highlight"><span class="filename">Inside the block</span><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">conditions</span><span class="p">:</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dazed</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">slowed</span>
 </code></pre></div>
 <p>Capital letters don't matter, and a space, hyphen, underscore or dot between words counts
 the same: <code>High Ground</code>, <code>high_ground</code> and <code>high-ground</code> are the same condition
