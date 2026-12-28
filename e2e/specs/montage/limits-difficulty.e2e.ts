@@ -300,7 +300,7 @@ describe('montage: the Difficulty buttons in the Set limits window', () => {
 		await dismiss(modal);
 	});
 
-	it('[MONT-S21] opened with the mouse (click in the note text, hover the card, click Set limits…): focus is in the Success limit field, no Difficulty button draws a focus ring, and a stray Enter changes nothing', async () => {
+	it('[MONT-S21] opened with the mouse (click in the note text, hover the card, click Set limits…): focus is in the Success limit field, no Difficulty button draws a focus ring, and Enter presses none of them: in the field it does what Save does, with the numbers as they are (GH #236)', async () => {
 		await dse.openNote(MID);
 		await $('p=ABOVE').click(); // a mouse click in the note's text, as a Director would
 		const root = dse.block(MONTAGE);
@@ -308,9 +308,12 @@ describe('montage: the Difficulty buttons in the Set limits window', () => {
 		const modal = await dse.modal('montage-limits');
 		expect(await dse.focusedControl()).toBe('montage.limits.success');
 		expect(await dse.page<number>(`document.querySelectorAll('[data-dse-control^="montage.limits.difficulty."]:focus-visible').length`)).toBe(0);
-		await dse.expectNoWrite(MID, () => dse.press('Enter'));
-		expect(await fields(modal)).toEqual(['4', '3']);
 		expect(await pressedChips()).toEqual([]);
-		await dismiss(modal);
+		expect(await fields(modal)).toEqual(['4', '3']);
+		// Even unchanged numbers write here: the note has `skills_used: [Nature]`, which a save puts on lines of its own.
+		await dse.waitForWrite(MID, () => dse.press('Enter'));
+		await expect(modal.root).not.toBeExisting();
+		const b = await blockOf(MID);
+		expect([b.success_limit, b.failure_limit]).toEqual([4, 3]);
 	});
 });

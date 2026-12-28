@@ -194,9 +194,9 @@ one to see its name). The rightmost is the collapse chevron.
 | Button | What it does |
 |---|---|
 | **Add a round** (a plus) | Adds one more round to the board |
-| **Add a hero** (a person with a plus) | Asks for a name and adds a row. A name already on the board is refused. Capital letters and spaces at the ends don't count |
+| **Add a hero** (a person with a plus) | Asks for a name and adds a row. Press **Add**, or ++enter++ in the name field. A name already on the board is refused. Capital letters and spaces at the ends don't count |
 | **Remove a hero** (a person with a minus) | Opens a list of the heroes (not offered while the board has none). Pick one and the button reads, for example, **Remove Kira**. The window first says how many logged actions will go with them |
-| **Set limits…** (an hourglass) | Opens a small form for the **Success limit** and **Failure limit**, with **Easy**, **Moderate** and **Hard** buttons that fill them in for the heroes on the board (see below) |
+| **Set limits…** (an hourglass) | Opens a small form for the **Success limit** and **Failure limit**, with **Easy**, **Moderate** and **Hard** buttons that fill them in for the heroes on the board (see below). ++enter++ in either field saves |
 | **Reset progress** (a circular arrow) | Clears the successes, failures, the round, everyone's logged actions and used skills. Your setup (title, description, limits, heroes) stays |
 
 !!! warning "Removing a hero can't be undone"
@@ -216,11 +216,11 @@ takes 1 off both numbers (never below 2), and each hero more than five adds 1 to
 heroes, for example, the buttons read Easy 3 / 3, Moderate 4 / 2 and Hard 5 / 2. A line under the
 buttons says how many heroes the numbers are for.
 
-Press a button and the two fields fill in. Nothing is saved until you press **Save**, and
-**Cancel** (or ++escape++) still changes nothing. You can type your own numbers instead, or change
-the ones a button filled in. What is in the two fields when you press **Save** is what's saved. A
-button shows a check while the two fields hold its numbers. With one hero, Easy and Moderate are
-the same numbers, so both show the check.
+Press a button and the two fields fill in. Nothing is saved until you press **Save** (or
+++enter++ in one of the fields), and **Cancel** (or ++escape++) still changes nothing. You can
+type your own numbers instead, or change the ones a button filled in. What is in the two fields
+when you save is what's saved. A button shows a check while the two fields hold its numbers. With
+one hero, Easy and Moderate are the same numbers, so both show the check.
 
 The limits are filled in once, when you press the button. If a hero is added or removed later,
 the limits stay as they are. Open **Set limits…** and press the button again to get the numbers

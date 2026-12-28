@@ -944,6 +944,10 @@ describe('[L] the Log an action sheet: result x skill x note, edit x old result 
 
 // ------------------------------------------------------------------------------------------------------- H. Add a hero
 
+const pressEnter = (input: HTMLInputElement, init: KeyboardEventInit = {}): void => {
+	input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }));
+};
+
 describe('[H] Add a hero: name x roster shape x every way out', () => {
 	const openAdd = async (spec: Spec | string) => {
 		const m = await mount(typeof spec === 'string' ? spec : yaml(spec));
@@ -1021,6 +1025,26 @@ describe('[H] Add a hero: name x roster shape x every way out', () => {
 		await flush();
 		expect(modalOpen('montage.add-hero.submit')).toBe(false);
 		expect(writes()).toHaveLength(0);
+	});
+
+	test('[H10] GH #236: Enter in the name field does what Add does; not while Add is disabled, not on a held key, not on an IME pick', async () => {
+		const { modal, flush, writes, last } = await openAdd({ round: 1 });
+		const name = ctl<HTMLInputElement>(modal, 'montage.add-hero.name');
+		for (const refused of ['', '  ', 'Kira']) {
+			type(name, refused);
+			pressEnter(name);
+		}
+		type(name, ' Osric ');
+		pressEnter(name, { repeat: true });
+		pressEnter(name, { isComposing: true });
+		await flush();
+		expect(writes()).toHaveLength(0);
+		expect(modalOpen('montage.add-hero.submit')).toBe(true);
+		pressEnter(name);
+		await flush();
+		expect(writes()).toHaveLength(1);
+		expect(last().participants.map((p: { name: string }) => p.name)).toEqual(['Kira', 'Bram', 'Osric']);
+		expect(modalOpen('montage.add-hero.submit')).toBe(false);
 	});
 
 	test('[H06] a new hero can act at once: the board has a socket for them in the round in play', async () => {
@@ -1108,6 +1132,20 @@ describe('[S] Set limits: typed value x current tally x every way out', () => {
 		expect(word(live())).toBe(bandWord);
 		expect(last().successes).toBe((spec as Spec).successes ?? 0); // the stored tallies are never touched by a limit
 		expect(last().failures).toBe((spec as Spec).failures ?? 0);
+	});
+
+	test.each(['montage.limits.success', 'montage.limits.failure'])('[S23] GH #236: Enter in %s saves both limits; a held key does not', async (id) => {
+		const { modal, flush, writes, last } = await openLimits({ sl: 6, fl: 3, round: 1 });
+		fill(modal, '8', '4');
+		pressEnter(ctl<HTMLInputElement>(modal, id), { repeat: true });
+		await flush();
+		expect(writes()).toHaveLength(0);
+		expect(modalOpen('montage.limits.save')).toBe(true);
+		pressEnter(ctl<HTMLInputElement>(modal, id));
+		await flush();
+		expect(writes()).toHaveLength(1);
+		expect([last().success_limit, last().failure_limit]).toEqual([8, 4]);
+		expect(modalOpen('montage.limits.save')).toBe(false);
 	});
 
 	test.each(['Cancel', 'Escape'])('[S04] %s leaves the limits and the note alone, whatever was typed', async (way) => {

@@ -6,12 +6,22 @@
 // odd ones out, on the same DseModal base every other DSE modal uses. SC-690 adds a third,
 // "Remove a hero": it needs a choice (which hero), and it deletes from the note, so it
 // names what will go before it is pressed.
-import type { App } from 'obsidian';
+import type { App, Component } from 'obsidian';
 import { setIcon } from 'obsidian';
 import { DseModal, setPressedState, stampControl } from '@/framework/kit';
 import { FOCUS_AT_ATTR } from '@/framework/kit/controlFocus';
 import type { MontageDifficulty, MontageHeroRemoval } from './model';
 import { montageLimitsForHeroes, savedLimit } from './model';
+
+/** GH #236: Enter in `input` does what the window's main button does. A repeat does not count: these windows can be opened with
+ *  Enter, and the key may still be held down when the field gets the focus. Nor does the Enter that picks an IME suggestion. */
+function submitOnEnter(owner: Component, input: HTMLInputElement, submit: () => void): void {
+	owner.registerDomEvent(input, 'keydown', (evt) => {
+		if (evt.key !== 'Enter' || evt.isComposing) return;
+		evt.preventDefault();
+		if (!evt.repeat) submit();
+	});
+}
 
 export class MontageAddHeroModal extends DseModal {
 	private readonly onAdd: (name: string) => void;
@@ -45,15 +55,7 @@ export class MontageAddHeroModal extends DseModal {
 				control: 'montage.add-hero.submit',
 				variant: 'accent',
 				disabled: true,
-				onClick: () => {
-					const name = input.value.trim();
-					if (!name || this.heroNamed(name) !== undefined) {
-						refresh();
-						return;
-					}
-					this.onAdd(name);
-					this.close();
-				},
+				onClick: () => submit(),
 			},
 		]);
 		const refresh = (): void => {
@@ -62,7 +64,17 @@ export class MontageAddHeroModal extends DseModal {
 			warn.hidden = taken === undefined;
 			addBtn.setDisabled(input.value.trim() === '' || taken !== undefined);
 		};
+		const submit = (): void => {
+			const name = input.value.trim();
+			if (!name || this.heroNamed(name) !== undefined) {
+				refresh();
+				return;
+			}
+			this.onAdd(name);
+			this.close();
+		};
 		this.lifecycle.registerDomEvent(input, 'input', refresh);
+		submitOnEnter(this.lifecycle, input, submit);
 	}
 }
 
@@ -275,6 +287,12 @@ export class MontageSetLimitsModal extends DseModal {
 		this.lifecycle.registerDomEvent(failureInput, 'input', reflect);
 		reflect();
 
+		const save = (): void => {
+			this.onSave(Number(successInput.value) || 0, Number(failureInput.value) || 0);
+			this.close();
+		};
+		submitOnEnter(this.lifecycle, successInput, save);
+		submitOnEnter(this.lifecycle, failureInput, save);
 		this.footer([
 			{ label: 'Cancel', text: 'Cancel', control: 'montage.limits.cancel', variant: 'ghost', onClick: () => this.close() },
 			{
@@ -282,16 +300,14 @@ export class MontageSetLimitsModal extends DseModal {
 				text: 'Save',
 				control: 'montage.limits.save',
 				variant: 'accent',
-				onClick: () => {
-					this.onSave(Number(successInput.value) || 0, Number(failureInput.value) || 0);
-					this.close();
-				},
+				onClick: save,
 			},
 		]);
 	}
 
 	/** The window opens with focus in the Success limit field, where it was before the Difficulty buttons: a Director who opens it to type a number
-	 *  can type at once, and no button carries a focus ring or answers a stray Enter or Space on open (a ring on an unpressed button reads as a choice). */
+	 *  can type at once, and no button carries a focus ring or is pressed by a stray Enter or Space on open (a ring on an unpressed button reads as a choice).
+	 *  Enter in the field saves (GH #236). */
 	protected initialFocus(): HTMLElement | null {
 		return this.successInputEl ?? null;
 	}
