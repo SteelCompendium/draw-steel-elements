@@ -6,7 +6,7 @@
 // count. Nothing here touches a real vault or the network.
 import DrawSteelAdmonitionPlugin from 'main';
 import { App, Notice, requestUrl, flushAsync, type FakeVault } from '../../mocks/obsidian';
-import { DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_NOTICE } from '@model/CompendiumDestination';
+import { DESTINATION_CHANGED_AFTER_MOVE_NOTICE, DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_NOTICE } from '@model/CompendiumDestination';
 import type { MigrationPlan } from '@/data/CompendiumMigration';
 import { MANIFEST_SCHEMA_VERSION, type CompendiumManifest } from '@/data/manifest';
 import { compendiumLikePaths, seedMockCompendiumFolder } from '../../fakes/compendiumLike';
@@ -478,6 +478,56 @@ describe('SC-643 (review L2) — the migration window\'s callbacks and offerMigr
 
 		expect(Notice.notices).toContain(DESTINATION_REFUSED_NOTICE);
 		expect(sync).not.toHaveBeenCalled();
+	});
+
+	test('#278: syncAnyway after the setting was changed to another folder: Notice, nothing settled, adopted or synced, lock released', async () => {
+		const { plugin, callbacks } = await openMigrationWindow();
+		const sync = stubSync(plugin);
+		const markSettled = jest.spyOn(plugin.migrationService, 'markSettled');
+		const reconcile = jest.spyOn(plugin.migrationService, 'reconcile');
+		Notice.notices.length = 0;
+
+		plugin.settings.compendiumDestinationDirectory = 'Other Folder';
+		callbacks.syncAnyway();
+		await flushAsync(3);
+
+		expect(Notice.notices).toEqual([DESTINATION_CHANGED_NOTICE]);
+		expect(markSettled).not.toHaveBeenCalled();
+		expect(reconcile).not.toHaveBeenCalled();
+		expect(sync).not.toHaveBeenCalled();
+		expect(plugin.syncService.isBusy()).toBe(false);
+	});
+
+	test('#278: syncAfter after the setting was changed to another folder: the run is announced, a Notice says only that nothing was synced, no sync', async () => {
+		const { plugin, callbacks } = await openMigrationWindow();
+		const sync = stubSync(plugin);
+		const reconcile = jest.spyOn(plugin.migrationService, 'reconcile');
+		Notice.notices.length = 0;
+
+		plugin.settings.compendiumDestinationDirectory = 'Other Folder';
+		callbacks.syncAfter(report);
+		await flushAsync(3);
+
+		expect(Notice.notices).toHaveLength(2);
+		expect(Notice.notices[0]).toContain('moved to the 7.0.0 layout');
+		expect(Notice.notices[1]).toBe(DESTINATION_CHANGED_AFTER_MOVE_NOTICE);
+		expect(reconcile).not.toHaveBeenCalled();
+		expect(sync).not.toHaveBeenCalled();
+	});
+
+	test('#278: the same folder spelled differently is still the same folder: both buttons sync', async () => {
+		const { plugin, callbacks } = await openMigrationWindow();
+		const sync = stubSync(plugin);
+
+		plugin.settings.compendiumDestinationDirectory = ' DS Compendium/ ';
+		callbacks.syncAfter(report);
+		await flushAsync(3);
+		expect(sync).toHaveBeenCalledTimes(1);
+		callbacks.syncAnyway();
+		await flushAsync(3);
+
+		expect(sync).toHaveBeenCalledTimes(2);
+		for (const call of sync.mock.calls) expect(call[0]).toMatchObject({ root: 'DS Compendium' });
 	});
 
 	test('syncAfter / syncAnyway with the setting unchanged still sync the resolved folder (the guard is not a blanket refusal)', async () => {

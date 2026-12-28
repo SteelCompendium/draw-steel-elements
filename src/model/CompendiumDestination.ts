@@ -74,10 +74,16 @@ export function isVaultRootFolder(folder: { path: string; isRoot?: () => boolean
 }
 
 /** The Notice shown when the Destination folder was changed while the "Existing compendium
- *  folder found" window was open: the window's answer is dropped, nothing is moved or synced. */
+ *  folder found" window or the migration window (its "Sync without moving", GH #278) was open:
+ *  the window's answer is dropped, nothing is moved or synced. */
 export const DESTINATION_CHANGED_NOTICE =
 	'Draw Steel Elements: the Destination folder changed while that window was open, so nothing was ' +
 	'moved or synced. Run Sync again.';
+
+/** GH #278: the same for "Sync the compendium now" after a migration run. Files did move, so it speaks of the sync only. */
+export const DESTINATION_CHANGED_AFTER_MOVE_NOTICE =
+	'Draw Steel Elements: the Destination folder changed while that window was open, so the compendium was ' +
+	'not synced. Run Sync again.';
 
 /** The Notice shown when Sync / Migrate is refused because of the Destination folder. */
 export const DESTINATION_REFUSED_NOTICE =
