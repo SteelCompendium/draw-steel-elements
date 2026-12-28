@@ -18,7 +18,7 @@
     "obsidian-lifecycle": "npm run build-no-check && node visual-harness/obsidian-lifecycle.mjs",
     "docs-shots": "node visual-harness/notes-gen.mjs && npm run harness:build && npm run build-no-check && node visual-harness/docs-shots.mjs",
     "test": "jest",
-    "version": "node version-bump.mjs && git add manifest.json versions.json",
+    "version": "node version-bump.mjs",
     "tsc": "tsc --noEmit && tsc --noEmit -p e2e",
     "e2e": "node e2e/run.mjs",
     "lint": "eslint src main.ts e2e test visual-harness tools scripts jest.config.ts eslint.config.mjs eslint.review.config.mjs esbuild.config.mjs version-bump.mjs",

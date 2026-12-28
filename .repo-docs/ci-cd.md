@@ -145,9 +145,8 @@ Commits use Conventional Commit prefixes; see [conventions.md](conventions.md#co
    `manifest.json` and `versions.json` (a new row mapping the version to `minAppVersion`), then checks
    that the four agree (`scripts/check-versions.mjs`; jest runs the same check). It commits, tags, pushes
    and publishes nothing. It refuses anything but `x.y.z`, and a version that is not higher than the
-   current one. Without `just`, run the command it wraps:
-   `npm version <version> --no-git-tag-version` (keep the flag: by default `npm version` also commits
-   and tags). `npm version` stages `manifest.json` and `versions.json` only.
+   current one. Without `just`, run `npm version <version>`: `.npmrc` turns off npm's own commit and
+   tag (`git-tag-version=false`).
 2. In `CHANGELOG.md`, promote the `## Unreleased` header to `## <version>`.
 3. Run the checks ([development.md](development.md#checks-before-a-pull-request)).
 4. Commit the four version files and `CHANGELOG.md` as `chore(release): prepare <version>`.
@@ -186,8 +185,8 @@ the release commit.
 
 ### Release candidates (BRAT only)
 
-A release candidate published as a normal release once reached every user. Testers install one with the
-BRAT plugin. The maintainer only, with an explicit go, as for a release.
+A release candidate published as a normal release once reached real users through Obsidian's updater.
+Testers install one with the BRAT plugin. The maintainer only, with an explicit go, as for a release.
 
 - Never bump or commit an rc version, and never move `main`.
 - In a clean clone of the `develop` commit to test, build, and set the version in a scratch copy of

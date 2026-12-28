@@ -1,7 +1,8 @@
 // version-bump.mjs — keeps manifest.json and versions.json in step with package.json.
 //
 // Run by `npm version` (see package.json's `version` script), which bumps package.json
-// first and then invokes this before committing.
+// first and then invokes this. Nothing is staged, committed or tagged: `.npmrc` turns npm's
+// own commit and tag off (`git-tag-version=false`).
 //
 // RESTORED in SC-131 after going missing: the `version` script referenced it while the
 // file did not exist, so the sync never ran, and manifest.json had silently drifted to
