@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- [FEATURE] **Initiative tracker: a captain can lead just one of two squads with the same name** (#238).
+  Before: with two squads of the same minion in a group, a captain of either one led both, and both got its "With Captain" bonus.
+  Now: a squad can have a `squad_id`, and `captain_of` can name it. Making a captain from the tracker writes it for you when it is needed. Captains in saved notes still lead both until you pick a squad with the new buttons on the captain. Version 7.0.7 and earlier show an error for a note that uses a `squad_id` this way, so update the plugin on all your devices.
+
+- [FIX] **Compendium migration: closing the window while files are moving acts like Stop** (#269).
+  Before: a notice said the compendium was left as it is, although files had moved.
+  Now: the file being moved is finished, and one notice says how many files moved and how many are left.
+
+- [FIX] **Compendium Sync: its windows close when you turn the plugin off** (#270).
+  Before: the "Existing compendium folder found" window and the migration window stayed open, and their buttons still worked.
+  Now: they close with the plugin. If files are being moved at that moment, the move stops as if you had pressed Stop.
+
+- [FIX] **Compendium migration: its sync buttons no longer sync into a folder you switched to while the window was open** (#278).
+  Before: they synced into the new Destination folder without asking first.
+  Now: nothing is synced, and a notice asks you to run Sync again.
+
 - [FIX] **A click in an embedded note no longer changes a different, identical card** (#378).
   Before: in an embedded note or a hover preview, with two identical callouts or quotes that each held a counter (or another card that saves), once both read the same, a click on one could be saved into the other, with no notice.
   Now: a click changes the card it was made on.
