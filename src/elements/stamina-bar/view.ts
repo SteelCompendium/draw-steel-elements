@@ -14,13 +14,13 @@
 // StaminaBar model onto the kit's neutral {current, temp, max} shape. Zero behavior
 // change: same DOM, same click/tooltip wiring, same targeted-update semantics.
 //
-// Clicking opens the unified managedModal StaminaEditModal (D2 §3.5b); the modal
-// mutates `this.model` in place (it is handed the SAME object reference) and its
-// updateCallback both refreshes the bar in place (targeted update, no rebuild) and
-// schedules persist(). The serialize path (model.ts) keeps persisted YAML byte-compatible
-// (F1 §6) for every key the block declared; since SC-466 it no longer adds the default keys a
-// block never wrote (collapsible, collapse_default, temp_stamina, height, style, ...). That
-// works because every writer here mutates this SAME parsed instance in place — never a copy.
+// Clicking opens the unified managedModal StaminaEditModal (D2 §3.5b) on a draft copy of
+// the model. Apply copies the draft's stamina fields into `this.model`, refreshes the bar in
+// place (targeted update, no rebuild) and schedules persist() (exception: GH #381, below).
+// The serialize path (model.ts) keeps persisted YAML byte-compatible (F1 §6) for every key the
+// block declared; since SC-466 it no longer adds the default keys a block never wrote
+// (collapsible, collapse_default, temp_stamina, height, style, ...). That works because what is
+// serialized is always this SAME parsed instance, changed in place, never the draft.
 //
 // D7 Task 4 (spec §4.2): the Recoveries/Winded extension, ADDITIVE and gated entirely
 // on `model.recoveries_max !== undefined` (HARD INVARIANT: a legacy block with no
@@ -32,15 +32,14 @@
 // recoveries remain, per RR §8's "Can't Catch Breath [while dying]" and the obvious
 // floor at 0). Every edit (Catch Breath, or a stamina change via the existing modal)
 // funnels through the SAME targeted-update + persist() path as the base bar — no new
-// write path.
+// write path. Exception (GH #381): when the card has moved to an identical block or is gone,
+// an Undo or the window's Apply writes the block the edit belongs to (`offerUndo`, `openEditWindow`).
 import { ElementView } from '@/framework/view';
 import type { RenderContext } from '@/framework/context';
 import { watchPrefs } from '@/framework/livePrefs';
 import {
-	openManagedModal,
 	renderRecoveriesStrip,
 	renderStaminaBar,
-	undoNotice,
 	updateStaminaBar,
 } from '@/framework/kit';
 import type { RecoveriesStripHandle, StaminaBarValues } from '@/framework/kit';
@@ -56,6 +55,15 @@ function staminaValues(model: StaminaBar): StaminaBarValues {
 		temp: model.temp_stamina ?? 0,
 		max: model.max_stamina ?? 0,
 	};
+}
+
+/** GH #381: everything an Undo or the Stamina window can change. */
+const staminaFields = ({ current_stamina, temp_stamina, recoveries }: StaminaBar) => ({ current_stamina, temp_stamina, recoveries });
+
+/** GH #381: `LaterEdit.snapshot`. */
+function snapshotStamina(model: StaminaBar): () => void {
+	const kept = staminaFields(model);
+	return () => Object.assign(model, kept);
 }
 
 export class StaminaBarView extends ElementView<StaminaBar> {
@@ -159,20 +167,14 @@ export class StaminaBarView extends ElementView<StaminaBar> {
 	}
 
 	private openEditModal(): void {
-		// F1 §4.5 via the kit: openManagedModal registers the view-unload closer per
-		// open; DseModal.close() is idempotent, so the old hand-rolled activeModal
-		// bookkeeping (needed when StaminaEditModal was a raw, non-idempotent Modal)
-		// is gone.
-		// SC-595: the anchor keeps a hover preview alive while the modal is open.
-		openManagedModal(
-			this,
-			() =>
-				new StaminaEditModal(this.cx.app, this.model, true, '', () => {
-					this.updateBarDisplay(this.model);
-					void this.persist();
-				}),
-			this.cx.host.containerEl,
-		);
+		const model = this.model;
+		// The window changes a copy, so that the model stays as it is when the card has moved (GH #381).
+		const draft = Object.assign(Object.create(Object.getPrototypeOf(model) as object) as StaminaBar, model);
+		this.openEditWindow((apply) => new StaminaEditModal(this.cx.app, draft, true, '', apply), {
+			change: () => Object.assign(model, staminaFields(draft)),
+			snapshot: () => snapshotStamina(model),
+			refresh: () => this.updateBarDisplay(model),
+		});
 	}
 
 	// -- D7 Task 4 (spec §4.2): the additive Recoveries/Winded strip --------------------
@@ -236,11 +238,10 @@ export class StaminaBarView extends ElementView<StaminaBar> {
 		model.recoveries = next;
 		this.updateBarDisplay(model);
 		void this.persist();
-		undoNotice(`Recoveries: ${before} → ${next}`, () => {
-			if (this.undoIsStale(model)) return; // an outside edit replaced the model since (SC-662)
-			model.recoveries = before;
-			this.updateBarDisplay(model);
-			void this.persist();
+		this.offerUndo(`Recoveries: ${before} → ${next}`, {
+			change: () => (model.recoveries = before),
+			snapshot: () => snapshotStamina(model),
+			refresh: () => this.updateBarDisplay(model),
 		});
 	}
 
@@ -262,12 +263,13 @@ export class StaminaBarView extends ElementView<StaminaBar> {
 
 		this.updateBarDisplay(model);
 		void this.persist();
-		undoNotice(`Caught breath: +${healed} Stamina, −1 Recovery`, () => {
-			if (this.undoIsStale(model)) return; // an outside edit replaced the model since (SC-662)
-			model.recoveries = remaining;
-			model.current_stamina = beforeStamina;
-			this.updateBarDisplay(model);
-			void this.persist();
+		this.offerUndo(`Caught breath: +${healed} Stamina, −1 Recovery`, {
+			change: () => {
+				model.recoveries = remaining;
+				model.current_stamina = beforeStamina;
+			},
+			snapshot: () => snapshotStamina(model),
+			refresh: () => this.updateBarDisplay(model),
 		});
 	}
 }
