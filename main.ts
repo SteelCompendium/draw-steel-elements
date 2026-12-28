@@ -5,7 +5,7 @@ import {LegacyCompendiumModal} from "@views/LegacyCompendiumModal";
 import {OldCompendiumFolderModal} from "@views/OldCompendiumFolderModal";
 import {DSESettings, migrateSettings} from "@model/Settings";
 import {DESTINATION_CHANGED_AFTER_MOVE_NOTICE, DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_IN_DOWNLOAD_NOTICE, FOLDER_CHANGED_NOTICE, destinationIsFileNotice, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
-import {CompendiumSyncService, SyncOptions, SyncReport, SYNC_BUSY_NOTICE} from "@/data/CompendiumSyncService";
+import {CompendiumSyncService, SyncOptions, SyncReport} from "@/data/CompendiumSyncService";
 import {CompendiumMigrationService} from "@/data/CompendiumMigration";
 import type {MigrationPlan, MigrationReport} from "@/data/CompendiumMigration";
 import {MigrationStateStore} from "@/data/migrationState";
@@ -711,9 +711,13 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     new Notice(DESTINATION_CHANGED_NOTICE, 8000);
                     return;
                 }
+                const busyNotice = this.syncService.busyNotice(); // read now: the other operation can end during the await
                 const result = await this.syncService.trashOldRootFiles(left);
                 if (result === null) {
-                    new Notice(SYNC_BUSY_NOTICE);
+                    new Notice(busyNotice);
+                    // GH #146: no later Sync offers these files again, so the window that just closed opens again at once,
+                    // to be answered when the other operation is done.
+                    this.offerTrashOldRoot(report, newRoot);
                     return;
                 }
                 const n = (count: number, one: string, many: string): string => (count === 1 ? `1 ${one}` : `${count.toLocaleString('en-US')} ${many}`);
@@ -765,7 +769,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
      * duration") — SC-243 fix round 1 (review L1) made `LegacyCompendiumModal`'s choice
      * and `syncAnyway` acquire their OWN token and hand it into `sync(options, token)`
      * the same lock-first way (trash/markSettled happens under the lock too, not just
-     * the sync); only `syncAfter` still calls `syncService.sync` bare.
+     * the sync), and `syncAfter` does the same since GH #146.
      */
     async syncCompendium(): Promise<void> {
         // SC-643: a Destination folder that is the vault root is refused before anything
@@ -774,7 +778,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
         if (options === null) return;
         const token = this.syncService.beginOperation('sync');
         if (token === null) {
-            new Notice(SYNC_BUSY_NOTICE);
+            new Notice(this.syncService.busyNotice());
             return;
         }
         let syncStarted = false;
@@ -863,7 +867,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                         (async () => {
                             const trashToken = this.syncService.beginOperation('sync');
                             if (trashToken === null) {
-                                new Notice(SYNC_BUSY_NOTICE);
+                                new Notice(this.syncService.busyNotice());
                                 return;
                             }
                             try {
@@ -958,7 +962,27 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
     async migrateCompendium(): Promise<void> {
         const options = this.requireSyncOptions();
         if (options === null) return;
-        await this.offerMigration(options.root);
+        await this.offerMigrationLocked(options.root);
+    }
+
+    /**
+     * GH #146: `offerMigration` under the busy lock, so that no Sync writes into the folder while it is being
+     * checked, and a second press during the check opens no second window. Returns false only when another
+     * operation already holds the lock; the user has been told then. Not for `syncCompendium`, which holds the
+     * lock itself.
+     */
+    private async offerMigrationLocked(root: string): Promise<boolean> {
+        const token = this.syncService.beginOperation('migrate');
+        if (token === null) {
+            new Notice(this.syncService.busyNotice());
+            return false;
+        }
+        try {
+            await this.offerMigration(root);
+            return true;
+        } finally {
+            this.syncService.endOperation(token);
+        }
     }
 
     /**
@@ -1032,8 +1056,16 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
         };
 
         this.openSyncWindow(() => new CompendiumMigrationModal(this.app, plan, {
-            run: (onProgress, shouldAbort, linksAutomatic) =>
-                this.migrationService.execute(plan, { onProgress, shouldAbort, linksAutomatic }),
+            // GH #146: a run holds the busy lock until its last file is done, even after its window is closed.
+            run: (onProgress, shouldAbort, linksAutomatic) => {
+                const token = this.syncService.beginOperation('migrate');
+                if (token === null) {
+                    new Notice(this.syncService.busyNotice());
+                    return null;
+                }
+                return this.migrationService.execute(plan, { onProgress, shouldAbort, linksAutomatic })
+                    .finally(() => this.syncService.endOperation(token));
+            },
             decline: declined,
             // SC-243 fix round 1 (review L1, owner FOLD): same lock-first pattern as the
             // legacy-modal choice above. `markSettled(root)` itself isn't destructive, but
@@ -1046,7 +1078,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                 (async () => {
                     const anywayToken = this.syncService.beginOperation('sync');
                     if (anywayToken === null) {
-                        new Notice(SYNC_BUSY_NOTICE);
+                        new Notice(this.syncService.busyNotice());
                         return;
                     }
                     try {
@@ -1071,7 +1103,12 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     }
                 })().catch((error: unknown) => logUnlessSyncReported(error, syncStarted));
             },
-            finishRemaining: () => { this.offerMigration(root).catch(logMigrationFailure); },
+            finishRemaining: (report) => {
+                (async () => {
+                    // GH #146: refused, and the summary has closed: say what is still to go, and how to go on.
+                    if (!(await this.offerMigrationLocked(root))) this.announceMigration(report);
+                })().catch(logMigrationFailure);
+            },
             syncAfter: (report) => {
                 this.announceMigration(report);
                 const latest = this.requireSyncOptions();
@@ -1084,9 +1121,19 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                 // `sync` is reported by `sync` itself (SC-646); one before it is logged, not swallowed.
                 let syncStarted = false;
                 (async () => {
-                    await this.migrationService.reconcile(latest.root);
-                    syncStarted = true;
-                    await this.syncService.sync(latest);
+                    // GH #146: the lock before the reconcile: another operation can have started while the summary was open.
+                    const token = this.syncService.beginOperation('sync');
+                    if (token === null) {
+                        new Notice(this.syncService.busyNotice());
+                        return;
+                    }
+                    try {
+                        await this.migrationService.reconcile(latest.root);
+                        syncStarted = true;
+                        await this.syncService.sync(latest, token);
+                    } finally {
+                        this.syncService.endOperation(token);
+                    }
                 })().catch((error: unknown) => logUnlessSyncReported(error, syncStarted));
             },
             dismissed: (report) => {

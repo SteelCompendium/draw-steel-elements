@@ -73,14 +73,17 @@ interface GithubRelease {
 
 const BATCH_SIZE = 20; // keep the pre-7.0 batch/yield pattern (mobile-friendly)
 
-/** SC-243: the exact wording the ticket specifies for a refused SYNC request (B3) —
- *  exported so `main.syncCompendium`'s own guard (below) and `sync()`'s bare-acquire
- *  guard show byte-identical text regardless of which one catches the double-click. */
+/** SC-243: the exact wording the ticket specifies for a refused SYNC request (B3). See
+ *  `busyNotice()` for when it is shown. */
 export const SYNC_BUSY_NOTICE = "Draw Steel Elements: a compendium sync is already running.";
+
+/** GH #146: the same refusal while a migration holds the lock. */
+export const MIGRATION_BUSY_NOTICE =
+	"Draw Steel Elements: a compendium migration is already in progress. Try again when it has finished.";
 
 /** SC-243: which compendium operation currently holds the busy lock — drives both the
  *  disabled state (any non-null value) and which button's label swaps (O4). */
-export type CompendiumBusyKind = "sync" | "check";
+export type CompendiumBusyKind = "sync" | "check" | "migrate";
 
 /** SC-243: opaque proof of holding the busy lock, returned by `beginOperation`. Passing
  *  it into `sync()`'s `heldToken` param lets a caller that already holds it (the
@@ -101,11 +104,12 @@ export type BusyListener = (kind: CompendiumBusyKind | null) => void;
  * `requestUrlFn` constructor param is forward-compat plumbing for that.
  */
 export class CompendiumSyncService {
-	// SC-243: the busy lock. One flag covers both operation kinds (O4: BOTH buttons
-	// disable while EITHER a sync or a check is in flight) — `busyKind` also carries
-	// which one, for the label swap. `busyToken` is the lock's ownership proof: only a
-	// release presenting the SAME token still held can clear it, so a stale/duplicate
-	// release (e.g. from a caller that lost the acquire race) is a harmless no-op.
+	// SC-243: the busy lock. One flag covers every operation kind (O4: BOTH buttons
+	// disable while a sync, a check or (GH #146) a migration is in flight) — `busyKind`
+	// also carries which one, for the label swap. `busyToken` is the lock's ownership
+	// proof: only a release presenting the SAME token still held can clear it, so a
+	// stale/duplicate release (e.g. from a caller that lost the acquire race) is a
+	// harmless no-op.
 	private busyKind: CompendiumBusyKind | null = null;
 	private busyToken: BusyToken | null = null;
 	private busyListeners = new Set<BusyListener>();
@@ -150,6 +154,12 @@ export class CompendiumSyncService {
 		return this.busyKind;
 	}
 
+	/** GH #146: what a refused Sync, Migrate or "Move them to trash" (GH #277) tells the user: `MIGRATION_BUSY_NOTICE`
+	 *  while a migration holds the lock, else `SYNC_BUSY_NOTICE`, also during a check for updates (SC-243). A refused check has its own text. */
+	public busyNotice(): string {
+		return this.busyKind === "migrate" ? MIGRATION_BUSY_NOTICE : SYNC_BUSY_NOTICE;
+	}
+
 	/** SC-243/O1 — subscribe to busy-state transitions; returns the unsubscribe, same
 	 *  contract as `ManifestStore.onChange` (SC-140), which the settings row copies. */
 	public onBusyChange(listener: BusyListener): () => void {
@@ -171,7 +181,7 @@ export class CompendiumSyncService {
 
 	/**
 	 * SC-243/O3 — acquires the busy lock for `kind`, or returns null when ANY operation
-	 * (sync or check) is already in flight — the caller must then show its own Notice
+	 * (sync, check or migration) is already in flight — the caller must then show its own Notice
 	 * and bail without starting work (never start a second run).
 	 *
 	 * This is the re-entrant seam that keeps `main.syncCompendium` from refusing itself
@@ -440,9 +450,8 @@ export class CompendiumSyncService {
 	 * is gone (the current manifest does not list it, or no file is at its path, e.g. deleted on another device while
 	 * the window was open): the old one may be the only copy left, so it stays, counted in `noCopy`. A file the trash refuses is
 	 * counted in `failed` (so is one that cannot be read) and the rest go on. Busy-locked like a Sync (the "sync" kind,
-	 * as the legacy window's trash); `null` when another operation runs. A Sync takes the same lock, so no Sync can
-	 * change the tracked paths read at the start; a running migration holds no lock yet (SC-357), so one that
-	 * saves a manifest meanwhile is not seen by this loop.
+	 * as the legacy window's trash); `null` when another operation runs. A Sync and a migration take the
+	 * same lock (GH #146), so neither can change the tracked paths read at the start.
 	 */
 	public async trashOldRootFiles(
 		left: { root: string; files: Record<string, string> },
@@ -537,17 +546,14 @@ export class CompendiumSyncService {
 	 * caller already holds (from its own `beginOperation('sync')`); `sync` then runs
 	 * entirely under that lock without acquiring or releasing it itself — see
 	 * `beginOperation`'s doc for why `main.syncCompendium`'s prelude needs exactly this.
-	 * Every other caller acquires its OWN lock first — `LegacyCompendiumModal`'s choice
-	 * and `offerMigration`'s `syncAnyway` (SC-243 fix round 1, review L1) do this and
-	 * pass their own fresh token through exactly like `syncCompendium` does; only
-	 * `syncAfter` still calls `syncService.sync(options)` bare, omitting `heldToken`
-	 * entirely, since by the time it fires the migration run it followed has its own
-	 * cleared busy span. Either way, a caller that omits `heldToken` makes `sync`
-	 * acquire its own lock and release it in `finally` (success, thrown error, and
-	 * refusal alike leave the lock clear).
+	 * The other callers in main.ts (`LegacyCompendiumModal`'s choice and `syncAnyway`,
+	 * SC-243 fix round 1, review L1, and `syncAfter`, GH #146) acquire their OWN lock
+	 * first and pass its token through, as `syncCompendium` does. A caller that omits
+	 * `heldToken` makes `sync` acquire its own lock and release it in `finally`; a
+	 * refusal leaves the lock with the operation that holds it.
 	 * Returns null, WITHOUT starting any work, when the lock could not be acquired (a
-	 * genuinely concurrent caller) — the exact-wording Notice B3 specifies is shown
-	 * either here (a bare call) or by `syncCompendium`'s own earlier guard, never both.
+	 * genuinely concurrent caller) — the `busyNotice()` text (B3's, or GH #146's during a migration) is shown
+	 * either here (a bare call) or by the caller's own earlier guard, never both.
 	 *
 	 * SC-243 fix round 1 (review L2): a `heldToken` is trusted only when it is the token
 	 * CURRENTLY held (`=== this.busyToken`) — a stale token (already released) or one
@@ -573,12 +579,12 @@ export class CompendiumSyncService {
 			return null;
 		}
 		if (heldToken !== undefined && heldToken !== this.busyToken) {
-			new Notice(SYNC_BUSY_NOTICE);
+			new Notice(this.busyNotice());
 			return null;
 		}
 		const token = heldToken ?? this.beginOperation("sync");
 		if (token === null) {
-			new Notice(SYNC_BUSY_NOTICE);
+			new Notice(this.busyNotice());
 			return null;
 		}
 		try {
@@ -630,7 +636,7 @@ export class CompendiumSyncService {
 	 * is 60/hr) — never downloads or extracts the asset.
 	 *
 	 * SC-243/O3 — busy-locked the same way as `sync`'s bare-call path: refuses (Notice +
-	 * null, no request made) while ANY compendium operation — sync or check — is already
+	 * null, no request made) while ANY compendium operation (sync, check or migration) is already
 	 * in flight, and always releases its own lock in `finally`.
 	 */
 	public async checkForUpdates(): Promise<{

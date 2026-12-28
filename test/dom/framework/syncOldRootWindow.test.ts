@@ -5,6 +5,7 @@ import {
 	captureWindows, control, makeSyncHarness, seedLegacyTree, settle, until, windowTitles,
 } from '../../fakes/syncHarness';
 import type { SyncHarness } from '../../fakes/syncHarness';
+import { SYNC_BUSY_NOTICE } from '@/data/CompendiumSyncService';
 
 const OLD_WINDOW = 'Old compendium folder';
 const FILES_WINDOW = 'This folder already has files in it';
@@ -48,6 +49,28 @@ describe('GH #277: the window and turning the plugin off', () => {
 		await settle();
 		expect(h.vault.text('B/class/a.md')).toBe('A1'); // the Sync itself finished
 		expect(windowTitles()).toEqual([]);
+	});
+});
+
+describe('GH #146: a migration asked for while the old files are moved to the trash', () => {
+	test('it is refused, and the lock is free when the last file is in the trash', async () => {
+		const h = await syncedThenMoved();
+		await h.plugin.syncCompendium();
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => { release = resolve; });
+		const trashFile = h.fileManager.trashFile.bind(h.fileManager);
+		const held = jest.spyOn(h.fileManager, 'trashFile').mockImplementation(async (file) => { await gate; await trashFile(file); });
+		const plan = jest.spyOn(h.plugin.migrationService, 'plan');
+		control('sync.old-root.trash').click();
+		await until(() => held.mock.calls.length === 1, 'the first file to be held');
+		Notice.notices.length = 0;
+		await h.plugin.migrateCompendium();
+		expect(plan).not.toHaveBeenCalled();
+		expect(windowTitles()).toEqual([]);
+		expect(Notice.notices).toEqual([SYNC_BUSY_NOTICE]);
+		release();
+		await until(() => !h.plugin.syncService.isBusy(), 'the lock to be released');
+		expect([...h.fileManager.trashed].sort()).toEqual(['A/class/a.md', 'A/class/b.md']);
 	});
 });
 

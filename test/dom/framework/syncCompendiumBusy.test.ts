@@ -8,7 +8,7 @@
 // fakes for the "a genuinely concurrent run is refused" proof at the service level).
 import DrawSteelAdmonitionPlugin from 'main';
 import { App, Notice, requestUrl, flushAsync, type FakeVault } from '../../mocks/obsidian';
-import { SYNC_BUSY_NOTICE } from '@/data/CompendiumSyncService';
+import { SYNC_BUSY_NOTICE, type CompendiumBusyKind } from '@/data/CompendiumSyncService';
 import type { MigrationPlan } from '@/data/CompendiumMigration';
 import { seedMockCompendiumFolder } from '../../fakes/compendiumLike';
 
@@ -179,7 +179,7 @@ describe('SC-243 fix round 1 (review L1) — legacy-flow callbacks are lock-firs
 		const trash = jest.spyOn(plugin.app.vault, 'trash');
 		const syncSpy = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
 		const callOrder: string[] = [];
-		let busyDuringTrash: 'sync' | 'check' | null | undefined;
+		let busyDuringTrash: CompendiumBusyKind | null | undefined;
 		trash.mockImplementation(async () => {
 			callOrder.push('trash');
 			busyDuringTrash = plugin.syncService.currentBusy();
@@ -247,7 +247,7 @@ describe('SC-243 fix round 1 (review L1) — legacy-flow callbacks are lock-firs
 		const markSettledSpy = jest.spyOn(plugin.migrationService, 'markSettled');
 		const syncSpy = jest.spyOn(plugin.syncService, 'sync').mockResolvedValue(null);
 		const callOrder: string[] = [];
-		let busyDuringSettle: 'sync' | 'check' | null | undefined;
+		let busyDuringSettle: CompendiumBusyKind | null | undefined;
 		markSettledSpy.mockImplementation(async () => {
 			callOrder.push('settle');
 			busyDuringSettle = plugin.syncService.currentBusy();
@@ -430,10 +430,10 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		stubMigrationPlan(plugin, plugin.settings.compendiumDestinationDirectory);
 		await plugin.migrateCompendium();
 		const callbacks = (CompendiumMigrationModal as unknown as jest.Mock).mock.calls[0][2] as
-			{ finishRemaining: () => void };
+			{ finishRemaining: (report: unknown) => void };
 		stubEmptyPlan(plugin);
 		jest.spyOn(plugin.migrationService, 'markSettled').mockRejectedValue(new Error('settle boom'));
-		callbacks.finishRemaining();
+		callbacks.finishRemaining(null); // the report is only read when another operation holds the lock
 		await settle();
 		expect(logged('the compendium migration could not continue')).toHaveLength(1);
 		expect(errorSpy).toHaveBeenCalledTimes(1);

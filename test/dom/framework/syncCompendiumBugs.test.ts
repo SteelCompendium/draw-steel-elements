@@ -3,13 +3,14 @@
 // defect, and a later fix breaks it loudly), and a `test.failing` that encodes the CORRECT behaviour and asserts only what any fix must satisfy,
 // never a specific design. When a ticket is fixed: delete the plain test, drop `.failing`.
 // Each defect's describe title carries its ticket (SC-441 ledger O13); a fixer flips the pair when the ticket lands.
-// SC-653, SC-694, SC-695, SC-696, SC-697, SC-698, SC-700, SC-701 and SC-706 are fixed: their pairs became plain tests (below).
+// SC-357, SC-653, SC-694, SC-695, SC-696, SC-697, SC-698, SC-700, SC-701 and SC-706 are fixed: their pairs became plain tests (below).
 import { Notice } from '../../mocks/obsidian';
 import { DESTINATION_REFUSED_NOTICE } from '@model/CompendiumDestination';
 import {
 	MANIFEST_PATH, captureWindows, control, makeSyncHarness, pressEscape, seedCompendiumLikeTree, seedLegacyTree, settle, treeOf, until, windowTitles,
 } from '../../fakes/syncHarness';
 import { migrationMap } from '@/data/CompendiumMigration';
+import { MIGRATION_BUSY_NOTICE, SYNC_BUSY_NOTICE } from '@/data/CompendiumSyncService';
 
 const ROOT = 'DS Compendium';
 const LEGACY_WINDOW = 'Existing compendium folder found';
@@ -211,11 +212,12 @@ describe('SC-695 / #268 "Move old compendium to trash" moves the folder only onc
 	});
 });
 
-// ---------- SC-357 (Medium)
-// A migration run holds no busy lock (only Sync and Check do). While one runs, a second "Migrate" command or a Sync opens another migration window
-// on the same folder, and both can be run.
-describe('SC-357 a migration run is not busy-locked', () => {
-	async function arrange() {
+// ---------- SC-357 / #146 (Medium) — fixed
+// A migration held no busy lock (only Sync and Check did). While one ran, a second "Migrate" command or a Sync opened another migration window on
+// the same folder, and both could be run. Now the check of the layout and the run hold the lock, and whatever else is asked for meanwhile is refused.
+describe('SC-357 / #146 a migration holds the busy lock', () => {
+	/** A run held at its second move. */
+	async function heldRun() {
 		const h = await makeSyncHarness();
 		seedLegacyTree(h.vault, 25);
 		await h.plugin.migrateCompendium();
@@ -225,24 +227,118 @@ describe('SC-357 a migration run is not busy-locked', () => {
 		h.fileManager.beforeRename = async () => { if (moves++ === 1) await gate; };
 		control('migration.preview.move').click();
 		await until(() => moves === 2, 'the 2nd move to be held');
-		expect(windowTitles()).toEqual(['Moving your compendium…']);
 		Notice.notices.length = 0;
+		return { h, release };
+	}
+	test('a second Migrate or a Sync during a run opens no second window and says why; the lock is free when the run ends', async () => {
+		const { h, release } = await heldRun();
+		expect(h.plugin.syncService.currentBusy()).toBe('migrate');
 		await h.plugin.migrateCompendium();
 		await h.plugin.syncCompendium();
 		await settle();
-		const titles = windowTitles();
+		expect(windowTitles()).toEqual(['Moving your compendium…']);
+		expect(Notice.notices).toEqual([MIGRATION_BUSY_NOTICE, MIGRATION_BUSY_NOTICE]);
+		expect(h.server.calls).toEqual([]);
 		release();
 		await until(() => h.fileManager.renamed.length === 25, 'the run to finish');
-		return { h, titles };
-	}
-	test('current behaviour: the lock is free during the run and two more migration windows open over it', async () => {
-		const { h, titles } = await arrange();
-		expect(h.plugin.syncService.isBusy()).toBe(false);
-		expect(titles).toEqual(['Moving your compendium…', MIGRATION_PREVIEW, MIGRATION_PREVIEW]);
+		await until(() => !h.plugin.syncService.isBusy(), 'the lock to be released');
 	});
-	test.failing('correct behaviour: a second Migrate or a Sync during a run opens no second window', async () => {
-		const { titles } = await arrange();
-		expect(titles).toEqual(['Moving your compendium…']);
+	test('closing the window does not free the lock before the file in flight is done', async () => {
+		const { h, release } = await heldRun();
+		pressEscape(windows.migration[0]);
+		await settle();
+		expect(windowTitles()).toEqual([]);
+		await h.plugin.syncCompendium();
+		expect(windowTitles()).toEqual([]);
+		expect(Notice.notices).toEqual([MIGRATION_BUSY_NOTICE]);
+		release();
+		await until(() => !h.plugin.syncService.isBusy(), 'the lock to be released');
+		await until(() => notices().includes('stopped after moving 2 file(s)'), 'the report');
+	});
+	test('two Migrate commands at once: the layout is checked once and one window opens', async () => {
+		const h = await makeSyncHarness();
+		seedLegacyTree(h.vault, 25);
+		const plan = jest.spyOn(h.plugin.migrationService, 'plan');
+		await Promise.all([h.plugin.migrateCompendium(), h.plugin.migrateCompendium()]);
+		expect(plan).toHaveBeenCalledTimes(1);
+		expect(windowTitles()).toEqual([MIGRATION_PREVIEW]);
+		expect(Notice.notices).toContain(MIGRATION_BUSY_NOTICE);
+		expect(h.plugin.syncService.isBusy()).toBe(false); // an open preview holds nothing
+	});
+	test('while a Sync runs, Migrate opens nothing, and Move in a preview that was already open moves nothing and keeps the preview', async () => {
+		const h = await makeSyncHarness();
+		seedLegacyTree(h.vault, 25);
+		await h.plugin.migrateCompendium();
+		const before = treeOf(h.vault);
+		const token = h.plugin.syncService.beginOperation('sync')!;
+		Notice.notices.length = 0;
+		await h.plugin.migrateCompendium();
+		control('migration.preview.move').click();
+		await settle();
+		expect(windowTitles()).toEqual([MIGRATION_PREVIEW]);
+		expect(Notice.notices).toEqual([SYNC_BUSY_NOTICE, SYNC_BUSY_NOTICE]);
+		expect(treeOf(h.vault)).toEqual(before);
+		h.plugin.syncService.endOperation(token);
+		control('migration.preview.move').click();
+		await until(() => h.fileManager.renamed.length === 25, 'the run to finish');
+		await until(() => windowTitles().includes('Compendium moved'), 'the summary');
+	});
+	test('"Sync the compendium now" on the summary while another operation runs: nothing is reconciled or synced', async () => {
+		const h = await makeSyncHarness();
+		seedLegacyTree(h.vault, 25);
+		await h.plugin.migrateCompendium();
+		control('migration.preview.move').click();
+		await until(() => windowTitles().includes('Compendium moved'), 'the summary');
+		const reconcile = jest.spyOn(h.plugin.migrationService, 'reconcile');
+		const sync = jest.spyOn(h.plugin.syncService, 'sync');
+		const token = h.plugin.syncService.beginOperation('sync')!;
+		control('migration.summary.sync-now').click();
+		await settle();
+		expect(reconcile).not.toHaveBeenCalled();
+		expect(sync).not.toHaveBeenCalled();
+		expect(Notice.notices).toContain(SYNC_BUSY_NOTICE);
+		h.plugin.syncService.endOperation(token);
+	});
+
+	test('a run that throws releases the lock', async () => {
+		const h = await makeSyncHarness();
+		seedLegacyTree(h.vault, 25);
+		await h.plugin.migrateCompendium();
+		jest.spyOn(h.plugin.migrationService, 'execute').mockRejectedValue(new Error('vault write refused'));
+		control('migration.preview.move').click();
+		await until(() => windowTitles().includes('Migration could not finish'), 'the error screen');
+		expect(h.plugin.syncService.isBusy()).toBe(false);
+	});
+	test('"Finish moving the remaining" after a Stop checks the layout again and opens a fresh preview', async () => {
+		const { h, release } = await heldRun();
+		control('migration.running.stop').click();
+		release();
+		await until(() => windowTitles().includes('Migration stopped'), 'the stopped summary');
+		const service = h.plugin.migrationService;
+		const plan = service.plan.bind(service);
+		const heldBy: Array<string | null> = [];
+		jest.spyOn(service, 'plan').mockImplementation((...args) => {
+			heldBy.push(h.plugin.syncService.currentBusy());
+			return plan(...args);
+		});
+		control('migration.stopped.finish').click();
+		await until(() => windowTitles().includes(MIGRATION_PREVIEW), 'the fresh preview');
+		expect(heldBy).toEqual(['migrate']);
+		await until(() => !h.plugin.syncService.isBusy(), 'the lock to be released');
+	});
+
+	test('"Finish moving the remaining" while another operation runs: refused, and a Notice says how many are still to go', async () => {
+		const { h, release } = await heldRun();
+		control('migration.running.stop').click();
+		release();
+		await until(() => windowTitles().includes('Migration stopped'), 'the stopped summary');
+		const token = h.plugin.syncService.beginOperation('sync')!;
+		Notice.notices.length = 0;
+		control('migration.stopped.finish').click();
+		await settle();
+		expect(windowTitles()).toEqual([]);
+		expect(Notice.notices).toEqual([SYNC_BUSY_NOTICE, expect.stringMatching(/23 still to go\. Run "Migrate compendium/)]);
+		h.plugin.syncService.endOperation(token);
 	});
 });
 

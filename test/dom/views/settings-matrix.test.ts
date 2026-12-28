@@ -574,6 +574,7 @@ describe('SC-440 matrix: Sync and Check for updates, busy state x label x disabl
 		[null, 'Sync', 'Check for updates', false],
 		['sync', 'Syncing…', 'Check for updates', true],
 		['check', 'Sync', 'Checking…', true],
+		['migrate', 'Sync', 'Check for updates', true], // GH #146
 	] as const)('while %s is in flight: Sync reads "%s", Check reads "%s", disabled = %s on both, and the state clears when it ends', async (kind, syncText, checkText, disabled) => {
 		const loaded = await loadPlugin({ experimental: true });
 		const tab = await openTab(loaded);
