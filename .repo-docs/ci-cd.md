@@ -7,7 +7,7 @@
 | Push to `main` or `develop` | Builds and deploys MkDocs documentation to gh-pages | `.github/workflows/ci.yml` |
 | Push to `main` or `develop`, and every pull request | **Plugin CI**: four gates, the `test`, `e2e`, `shots-freeze` and `lifecycle` jobs below (`lifecycle` sums up the `lifecycle-part` matrix) | `.github/workflows/plugin-ci.yml` |
 
-Plugin builds and releases are done locally via the justfile; CI does not publish them.
+The maintainer releases the plugin by hand (see [Release Process](#release-process)); CI does not publish it.
 
 ### Plugin CI: `test` job
 
@@ -139,40 +139,82 @@ Commits use Conventional Commit prefixes; see [conventions.md](conventions.md#co
 
 ## Release Process
 
-### Using the justfile
+### Prepare the release commit
 
-```sh
-just release <version>
-```
+1. Run `just prep_release <version>`. It writes the version into `package.json`, `package-lock.json`,
+   `manifest.json` and `versions.json` (a new row mapping the version to `minAppVersion`), then checks
+   that the four agree (`scripts/check-versions.mjs`; jest runs the same check). It commits, tags, pushes
+   and publishes nothing. It refuses anything but `x.y.z`, and a version that is not higher than the
+   current one. Without `just`, run the command it wraps:
+   `npm version <version> --no-git-tag-version` (keep the flag: by default `npm version` also commits
+   and tags). `npm version` stages `manifest.json` and `versions.json` only.
+2. In `CHANGELOG.md`, promote the `## Unreleased` header to `## <version>`.
+3. Run the checks ([development.md](development.md#checks-before-a-pull-request)).
+4. Commit the four version files and `CHANGELOG.md` as `chore(release): prepare <version>`.
+5. Land it on `develop` and wait for Plugin CI to be green on that commit.
 
-This recipe:
-1. Updates `version` in `manifest.json` and `package.json`
-2. Runs `npm run build` (type check and production build)
-3. Commits all changes
-4. Pushes to origin
-5. Creates a GitHub release with tag `<version>`, uploading `main.js`, `manifest.json`, `styles.css`
+### Publish it
 
-The recipe does not update `versions.json`, `package-lock.json` or `CHANGELOG.md`. Update them
-first (the command in "Manual release" step 1 does the first two); Obsidian reads
-`versions.json` to choose a build for older app versions.
+The maintainer only. Every release needs the maintainer's explicit go. `<sha>` below is the full id of
+the release commit.
 
-### Manual release
+1. Make a clean clone and check out the release commit. Check that `origin/develop` is that commit and
+   that the manifest has the right version:
 
-1. Run `npm version <version> --no-git-tag-version` (semver without `v` prefix). It updates
-   `package.json`, `package-lock.json`, `manifest.json` and `versions.json` (a new row mapping
-   the version to `minAppVersion`) without committing or tagging. Keep the flag: by default `npm version` also commits and tags.
-2. Update `CHANGELOG.md`
-3. Run `npm run build`
-4. Commit the version files and `CHANGELOG.md`, and push
-5. Create a GitHub release:
-   - Tag matches the version in `manifest.json`
-   - Upload `main.js`, `manifest.json`, `styles.css` as binary attachments
+   ```sh
+   git checkout --detach <sha>
+   git rev-parse origin/develop   # prints <sha>
+   jq -r .version manifest.json   # prints <version>
+   ```
+
+2. Build in that clone: `npm ci && npm run build`.
+3. Publish. GitHub creates the tag; the title and the tag have no `v`.
+
+   ```sh
+   gh release create <version> main.js manifest.json styles.css --target <sha> --title <version> --latest --notes-file <file>
+   ```
+
+4. Check that it is not a pre-release and has the three files:
+
+   ```sh
+   gh release view <version> --json isPrerelease,assets
+   ```
+
+5. Only then fast-forward `main` to the release commit: `git push origin <sha>:main` (never force it).
+   Obsidian reads `manifest.json` on `main` and downloads the release with that version, so the release
+   must exist first.
+
+### Release candidates (BRAT only)
+
+A release candidate published as a normal release once reached every user. Testers install one with the
+BRAT plugin. The maintainer only, with an explicit go, as for a release.
+
+- Never bump or commit an rc version, and never move `main`.
+- In a clean clone of the `develop` commit to test, build, and set the version in a scratch copy of
+  `manifest.json`. That copy is the one you upload:
+
+  ```sh
+  npm ci && npm run build
+  mkdir rc
+  jq '.version = "<x.y.z-rc.N>"' manifest.json > rc/manifest.json
+  gh release create <x.y.z-rc.N> main.js rc/manifest.json styles.css --target <develop sha> --title <x.y.z-rc.N> --prerelease --latest=false --notes-file <file>
+  ```
+
+- Afterwards, this must still print the stable version:
+
+  ```sh
+  gh api repos/SteelCompendium/draw-steel-elements/releases/latest --jq .tag_name
+  ```
+
+- Obsidian's own updater does not move a release candidate to the final release, so the notes tell
+  testers to update through BRAT.
 
 ### Versioning
 
 - Semver without `v` prefix (e.g., `5.1.1`, not `v5.1.1`)
 - Tag name = release name = version string
-- Obsidian uses `manifest.json` version to check for updates
+- Obsidian reads the version in `manifest.json` on `main` to check for updates, and downloads the release
+  with that version
 
 ## Environments
 

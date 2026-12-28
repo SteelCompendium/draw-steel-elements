@@ -49,7 +49,7 @@ draw-steel-elements/
 ├── jest.config.ts                   # The `unit` (node) and `dom` (jsdom) test projects
 ├── manifest.json                    # Obsidian plugin manifest (versions.json maps version to minimum app)
 ├── styles-source.css                # All plugin CSS (bundled and copied to styles.css on build)
-├── justfile                         # Release automation recipes
+├── justfile                         # Recipes: build, switch_to_pr, prep_release (version files only)
 ├── mkdocs.yml                       # User docs site config (deployed to gh-pages)
 ├── CONTRIBUTING.md                  # What a pull request needs
 ├── CHANGELOG.md                     # Release history

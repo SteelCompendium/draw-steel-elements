@@ -9,11 +9,6 @@
   "shell": {
     "init_hook": [
       "echo 'Welcome to devbox!' > /dev/null"
-    ],
-    "scripts": {
-      "release": [
-        "just release $@"
-      ]
-    }
+    ]
   }
 }

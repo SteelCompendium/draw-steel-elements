@@ -68,5 +68,3 @@ fix(initiative): the Stamina and Conditions windows name the creature they are f
 docs(rolling): the Rolling settings screenshot is back (#288)
 chore(release): prepare 7.0.7
 ```
-
-The `just release` recipe writes its own message, `Prepares for release '<version>'`.
