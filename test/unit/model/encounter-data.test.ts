@@ -15,6 +15,7 @@ import {
 	setMinionPool,
 	promoteCaptain,
 	relieveCaptain,
+	squadsOfCaptain,
 } from '@drawSteelAdmonition/EncounterData';
 import type { Creature, EnemyGroup, Hero } from '@drawSteelAdmonition/EncounterData';
 import { parseLiveEncounter } from '../../_initiativeLive';
@@ -707,5 +708,90 @@ describe('T-3 (SC-195): the "With Captain" Stamina bonus — pure helpers', () =
 			expect(ogre).toMatchObject({ name: 'Ogre', max_stamina: 60, amount: 1 });
 			expect('actions' in ogre).toBe(false); // nothing is fabricated on a non-squad creature
 		});
+	});
+});
+
+// GH #238: two squads of the same minion in one group (Delian Tomb W1 group 3: two squads of "flows of the river"). A plain
+// `captain_of` names both, so a captain promoted onto one of them is written with that squad's `squad_id` instead.
+describe('GH #238: squad_id tells two squads with the same name apart', () => {
+	const groupYaml = (...creatures: string[]) =>
+		['heroes: []', 'enemy_groups:', '  - name: G', '    is_squad: true', '    creatures:', ...creatures].join('\n');
+	const flow = (id?: string, name = 'Flow') =>
+		`      - {name: ${name}, max_stamina: 3, amount: 4, squad_role: minion${id === undefined ? '' : `, squad_id: ${id}`}}`;
+	const captain = (captainOf: string, name = 'Cap') =>
+		`      - {name: ${name}, max_stamina: 40, amount: 1, squad_role: captain, captain_of: ${captainOf}}`;
+	const attached = '      - {name: Cap, max_stamina: 40, amount: 1, squad_role: attached}';
+	const groupOf = async (...creatures: string[]) => (await parse(groupYaml(...creatures))).enemy_groups[0];
+	const led = (group: EnemyGroup, name = 'Cap') =>
+		squadsOfCaptain(group, group.creatures.find((c) => c.name === name)!).map((s) => group.creatures.indexOf(s));
+
+	test.each([[0, 'flow-1'], [1, 'flow-2']])('promoting onto same-named squad %i gives only that squad an id, and leads only it', async (index, id) => {
+		const group = await groupOf(flow(), flow(), attached);
+		expect(promoteCaptain(group, group.creatures[2], group.creatures[index])).toBe(true);
+		expect(group.creatures.map((c) => c.squad_id)).toEqual(index === 0 ? [id, undefined, undefined] : [undefined, id, undefined]);
+		expect(group.creatures[2].captain_of).toBe(id);
+		expect(led(group)).toEqual([index]);
+	});
+
+	test('a squad that has an id keeps it, and a squad with a name of its own gets none', async () => {
+		const group = await groupOf(flow(), flow('west'), flow(undefined, 'Wolf'), attached);
+		promoteCaptain(group, group.creatures[3], group.creatures[1]);
+		expect(group.creatures[3].captain_of).toBe('west');
+		promoteCaptain(group, group.creatures[3], group.creatures[2]);
+		expect(group.creatures[3].captain_of).toBe('Wolf');
+		expect(group.creatures.map((c) => c.squad_id)).toEqual([undefined, 'west', undefined, undefined]);
+	});
+
+	test('the new id avoids every id and name in the group', async () => {
+		const group = await groupOf(flow(), flow(), flow('flow-3', 'Wolf'), '      - {name: flow-2, max_stamina: 9, amount: 1, squad_role: attached}', attached);
+		promoteCaptain(group, group.creatures[4], group.creatures[1]);
+		expect(group.creatures[4].captain_of).toBe('flow-4');
+		expect(led(group)).toEqual([1]);
+	});
+
+	test.each([['Flows of the River!', 'flows-of-the-river-2'], ['火傷', '火傷-2'], ['हिंदी', 'हिंदी-2'], ['"???"', 'squad-2'], ['1984', '1984-2']])('the id made from the name %s is %s', async (name, id) => {
+		const group = await groupOf(flow(undefined, name), flow(undefined, name), attached);
+		promoteCaptain(group, group.creatures[2], group.creatures[1]);
+		expect(group.creatures[2].captain_of).toBe(id);
+		expect(led(group)).toEqual([1]);
+	});
+
+	test('the captain follows the id, not the position: with the two squads swapped they lead the same one', async () => {
+		expect(led(await groupOf(flow('east'), flow('west'), captain('west')))).toEqual([1]);
+		expect(led(await groupOf(flow('west'), flow('east'), captain('west')))).toEqual([0]);
+	});
+
+	test('a number id matches captain_of whether or not either is quoted', async () => {
+		expect(led(await groupOf(flow(), flow('2'), captain('"2"')))).toEqual([1]);
+		expect(led(await groupOf(flow(), flow('"2"'), captain('2')))).toEqual([1]);
+	});
+
+	test('a plain name that several squads share leads them all, as released versions did, also when one of them has an id', async () => {
+		expect(led(await groupOf(flow(), flow(), captain('Flow')))).toEqual([0, 1]);
+		expect(led(await groupOf(flow(), flow('west'), captain('Flow')))).toEqual([0, 1]);
+	});
+
+	test.each([
+		['two squads with one id', [flow('x'), flow('x')], "Squad 'G' has more than one minion squad with the 'squad_id' 'x'."],
+		['one id written as a number and as text', [flow('2'), flow('"2"')], "Squad 'G' has more than one minion squad with the 'squad_id' '2'."],
+		['an id that is another squad\'s name', [flow('Wolf'), flow(undefined, 'Wolf')], "Minion 'Flow' in squad 'G' has the 'squad_id' 'Wolf', which is the name of another minion squad in this group."],
+		['an id that is its own name when another squad shares that name', [flow('Flow'), flow(), captain('Flow')], "Minion 'Flow' in squad 'G' has the 'squad_id' 'Flow', which is the name of another minion squad in this group."],
+		['an id that is a list', [flow('[a]')], "Minion 'Flow' in squad 'G' has a 'squad_id' that is empty or not text."],
+		['an empty id', [flow('""')], "Minion 'Flow' in squad 'G' has a 'squad_id' that is empty or not text."],
+		['a captain_of that names nothing', [flow('x'), captain('y')], "Captain 'Cap' in squad 'G' names a 'captain_of' minion ('y') that is not in this group."],
+		['a captain_of that is a list, even of a real id', [flow('x'), captain('[x]')], "Captain 'Cap' in squad 'G' names a 'captain_of' minion ('x') that is not in this group."],
+		['the "(squad N)" of the pool window\'s title', [flow(), flow(), captain('Flow (squad 2)')], "('Flow (squad 2)') that is not in this group."],
+		['two captains on one id', [flow('x'), flow('y'), captain('x', 'A'), captain('x', 'B')], "Squad 'G' can have at most one captain per minion squad ('x' has 2)."],
+		['one captain by id and one by the shared name', [flow(), flow('y'), captain('Flow', 'A'), captain('y', 'B')], "Squad 'G' can have at most one captain per minion squad ('y' has 2)."],
+	])('refused: %s', async (_what, creatures, message) => {
+		await expect(parse(groupYaml(...creatures))).rejects.toThrow(message);
+	});
+
+	test('a squad_id on a captain is ignored', async () => {
+		expect(led(await groupOf(flow('x'), flow(undefined, 'Wolf'), captain('Wolf, squad_id: x')))).toEqual([1]);
+	});
+
+	test('an id equal to the squad\'s own name is fine', async () => {
+		expect(led(await groupOf(flow('Flow'), flow(undefined, 'Wolf'), captain('Flow')))).toEqual([0]);
 	});
 });
