@@ -22,8 +22,8 @@ list matches the element's name or any of its block names. Pick one with the arr
 ++enter++, or click it. The `/ds` is replaced with a complete, filled-in example block you
 can edit.
 
-The list does not appear while your cursor is inside a code block, so typing `/ds` in the
-middle of a block never rewrites it.
+The list does not appear while your cursor is inside a code block (under a list item too), on
+the line that opens one, or in the note's properties, so typing `/ds` there never rewrites them.
 
 ### Or use the command palette
 
@@ -68,8 +68,8 @@ With the cursor inside an existing block (on any line of it, whatever the langua
 under a list item too), or inside the note's properties at the top, nothing is inserted and a message
 tells you so: *"The cursor is inside another block, so nothing was inserted"* (or *"…inside the note's
 properties…"*). Move the cursor to a line outside the block or below the properties and run the
-command again. This holds for the insert commands, for the two compendium commands
-(they say so before the search opens) and for picking something from the `/ds` list. The start of the
+command again. This holds for the insert commands and for the two compendium commands
+(they say so before the search opens); the `/ds` list does not appear there. The start of the
 block's opening line and the end of its closing line count as outside: there the new block lands above
 or below the existing one. With several cursors, one of them inside a block or the properties is enough to refuse.
 

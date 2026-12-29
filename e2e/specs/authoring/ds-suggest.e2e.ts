@@ -1,8 +1,8 @@
 // SC-443: the `/ds` EditorSuggest (src/authoring/suggest.ts), typed for real into a real editor. The rows Obsidian draws are `.suggestion-item`s
 // of ours (`authoring.ds.item`): their texts, then accept by Enter / click, move with the arrows, dismiss with Escape. Each accept asserts the
 // NOTE FILE: the typed `/ds…` token replaced by the element's scaffold and nothing else touched, the cursor on the first body line, and the
-// block drawn as a DSE element. Suppression: no list inside any open fence or mid-word. Gate OFF here: the deferred elements and ds-hero
-// are not offered (AUTH-S01, S05); the gate-ON list is AUTH-G09. After a pick the list is closed and the next Enter is a new line (AUTH-S10..S17, SC-682).
+// block drawn as a DSE element. Suppression: no list inside any open fence (one under a list item too), on its opening line, in the properties or
+// mid-word. Gate OFF here: the deferred elements and ds-hero are not offered (AUTH-S01, S05); the gate-ON list is AUTH-G09. After a pick the list is closed and the next Enter is a new line (AUTH-S10..S17, SC-682).
 import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import {
@@ -134,6 +134,22 @@ describe('/ds suggest: where it stays silent', () => {
 		await typeKeys(' /ds', TRIGGER);
 		await waitNoList();
 		await setCursor({ line: 1, ch: 0 });
+		await typeKeys('/ds', TRIGGER);
+		expect((await waitList(13)).length).toBe(13);
+	});
+
+	it('[AUTH-S31] Source mode, in the note\'s properties, inside a block indented under a list item and on a fence\'s own opening line: no list; below all three it opens (#259)', async () => {
+		const rel = 'Authoring/ds-structure.md';
+		const before = '---\ntags: a\n---\n- item\n    ```ds-ct\n    name: x\n    ```\n\n```js\nconst x = 1\n```\n\nafter\n';
+		await openEditor(rel, before, 'source', { line: 1, ch: 7 });
+		for (const at of [{ line: 1, ch: 7 }, { line: 5, ch: 11 }, { line: 8, ch: 5 }]) {
+			await setCursor(at);
+			await typeKeys(' /ds', TRIGGER);
+			await expectNoList();
+			await browser.keys(Array(4).fill('Backspace'));
+		}
+		expect(await savedText(rel)).toBe(before);
+		await setCursor({ line: 11, ch: 0 });
 		await typeKeys('/ds', TRIGGER);
 		expect((await waitList(13)).length).toBe(13);
 	});

@@ -1,15 +1,9 @@
-// Plan 15 Tasks 3-4 (D9 §2.2 + §5.1) — shared fence-scanning machinery. Two EditorSuggests
-// need "is line N inside an already-opened fence" state: the /ds scaffolder (suppress
-// itself inside ANY fence, regardless of language — accepting mid-fence would corrupt
-// whatever block the cursor sits in) and the in-fence key/enum DsSchemaSuggest (needs to
-// know not just IF the cursor is inside a fence but WHICH ds-* language it opened with).
-// One scanner, two consumers — extracted here (rather than duplicated) to avoid drift.
-//
-// SC-687 adds a second question next to that one, `placeOfLine` / `insertRefusal` (below): not "is this line inside a fence the scaffolder may
-// not offer itself in" but "would a block WRITTEN at this position land inside existing structure" — a fence of any kind (backtick or tilde,
-// quoted, indented under a list item, 4+ spaces included) or the note's properties. It shares the fence-open / fence-close rules with
-// `scanFenceState` (`openFenceOf`, `closesFence`) and leaves `scanFenceState` itself as it was, so the two suggesters trigger exactly where
-// they did (SC-676 will move them onto `placeOfLine`).
+// Plan 15 Tasks 3-4 (D9 §2.2 + §5.1) — fence scanning for the authoring aids. Two scans, one per question. They share what a marker opens and closes
+// (`openFenceOf`, `closesFence`); only `placeOfLine` reads list indentation and checks the quote depth.
+//   - `scanOpenFence`: which fence is open at a line? The in-fence key/enum DsSchemaSuggest needs to know WHICH ds-* language the cursor's block opened with.
+//   - `placeOfLine` / `insertRefusal` (SC-687, below): would a block WRITTEN at this position land inside existing structure, a fence of any kind (backtick
+//     or tilde, quoted, indented under a list item, even by 4+ spaces) or the note's properties? Every insert asks this before it writes, and the
+//     /ds scaffolder asks it before it offers its list (#259).
 import type { Editor, EditorPosition } from 'obsidian';
 import { fenceLanguage, quoteMarkersOf, stripBlockPrefix } from '../framework/host/blockPrefix';
 import { columnAfter, listItemOf } from './listItem';
@@ -22,13 +16,6 @@ const BQ_PREFIX = String.raw`(?:>\s?)*`;
 const LEADING_WS = '[ ]{0,3}';
 export const FENCE_LINE = new RegExp(`^${BQ_PREFIX}${LEADING_WS}(\`{3,}|~{3,})(.*)$`);
 
-export interface FenceState {
-	/** True if `line` sits inside an already-opened fence (any language). */
-	inFence: boolean;
-	/** The opening fence's language: the first whitespace-delimited token of its info string, case kept (e.g. "ds-roll", "js", ""; Obsidian only dispatches an exact-case match). Null when not inside a fence. */
-	lang: string | null;
-}
-
 /**
  * Scans top-down from the start of the document through (not including) `line`, threading
  * fence open/close state. This is deliberately a full top-down scan, not a walk-upward
@@ -40,15 +27,9 @@ export interface FenceState {
  * the still-open fence, not a real close. A real closer must match the opener's marker
  * character and be at least as long (mirrors CommonMark: ```` ``` ```` can't close ` ```` `,
  * and a tilde fence only closes with tildes).
- */
-export function scanFenceState(editor: Editor, line: number): FenceState {
-	const open = scanOpenFence(editor, line);
-	return { inFence: open !== null, lang: open?.lang ?? null };
-}
-
-/**
- * The same top-down scan as `scanFenceState`, answering WHICH fence is open at `line`: its language and the line of its opening marker (SC-707:
- * the in-block key autocomplete reads the block body from the line below it). Null when `line` is not inside a fence.
+ *
+ * The answer is the open fence's language (the first token of its info string, case kept: "ds-roll", "js", ""; see `openFenceOf`) and the line of its
+ * opening marker (SC-707: the in-block key autocomplete reads the block body from the line below it), or null when `line` is not inside a fence.
  */
 export function scanOpenFence(editor: Editor, line: number): { lang: string; openLine: number } | null {
 	let open: FenceRun | null = null;
@@ -118,7 +99,7 @@ export type LinePlace =
 	| { kind: 'outside' }
 	/** The note's properties (line 0 `---` through the closing `---`; an unclosed `---` is not properties, see `propertiesOf`). */
 	| { kind: 'properties'; role: 'open' | 'body' | 'close'; markerStart: number; markerEnd: number }
-	/** A fenced block (any language): its opening line, a body line, or its closing line. `lang` is the opener's (see `scanFenceState`). */
+	/** A fenced block (any language): its opening line, a body line, or its closing line. `lang` is the opener's (see `openFenceOf`). */
 	| { kind: 'fence'; role: 'open' | 'body' | 'close'; lang: string; markerStart: number; markerEnd: number };
 
 /** Why an insert at a position is refused: it would write into an existing fenced block, or into the note's properties. */
@@ -161,7 +142,7 @@ function endsQuotedFence(text: string): boolean {
 
 /**
  * What line `target` of the note (`lines`, one entry per line, no line breaks) is: outside everything, in the properties, or a part of a fenced
- * block, with where the fence marker sits on an opening / closing line. Scans top-down like `scanFenceState`, threading the open fence, plus:
+ * block, with where the fence marker sits on an opening / closing line. Scans top-down like `scanOpenFence`, threading the open fence, plus:
  *   - the properties are skipped over (a fence marker in them is YAML text);
  *   - a fence in a quote (`> ```ds-ct`, any depth) is open while its lines carry the quote prefix. A line without it ends the fence only when
  *     it is blank or a fence marker line, after its own (fewer) quote markers (`endsQuotedFence`); any other line stays in the code (measured, see the comment there);

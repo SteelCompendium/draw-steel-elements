@@ -498,10 +498,9 @@ free, derived from `def.schema`/`def.authoring`.
   a line without the whole `>` prefix ends the fence only when it is blank or a fence line after its own (fewer) markers (measured); fences under list items are read with CommonMark's tab stops for the line and the item's text column (`listItemOf.readColumn`), not the 2-per-tab the insert WRITES under a bullet;
   with several cursors any selection range with an end inside refuses. Before the marker of an opening line and at the end of a closing line the
   block lands above / below and is allowed. The two compendium commands also check when they start,
-  before the search opens. `/ds` suppresses itself inside any already-open fence (`fenceScan.ts`'s
-  top-down `scanFenceState`, shared with the in-fence suggester below), but that scan does not see
-  list-indented fences, the properties or an opening line (SC-676): a `/ds` pick there reaches
-  `insertBlock` and is refused at the write (the pick path then closes the list, so a second Enter shows no second Notice).
+  before the search opens. `/ds` asks the same question for the typed token (`insertRefusalFor`, GH #259), so
+  its list opens exactly where a pick would be written. The in-fence suggester below keeps a simpler scan of its
+  own (`fenceScan.ts`'s top-down `scanOpenFence`), which does not see list-indented fences.
 - **In-fence autocomplete** (`schemaSuggest.ts`): key/enum completion inside an open `ds-*`
   fence only, top-level keys only (an indented line suppresses suggestion, never resolves
   against the wrong scope). Schema shapes (`allOf`/`$ref` resolved against the same
