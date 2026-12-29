@@ -282,15 +282,16 @@ describe('SC-340 Task 4 review (carried fix): no claim ticket for a write that c
 	// a throw inside the callback) must not leave the ticket live for CLAIM_WINDOW_MS — same
 	// hazard as a write that changed nothing, just via an exception instead of a normal
 	// return.
-	test('a write whose vault.process REJECTS leaves no live ticket (replaceSource still rejects)', async () => {
+	test('a write whose vault.process REJECTS leaves no live ticket (GH #210: replaceSource resolves false)', async () => {
 		const { app, registry, host } = await mountCounter();
 		const [entry] = registry.liveEntries();
 		app.vault.process = jest.fn(async () => {
 			throw new Error('ENOENT: file deleted mid-write');
 		}) as any;
-		await expect(
-			host.replaceSource('name: Health\ncurrent_value: 11\nmax_value: 20\nmin_value: 0', { fromView: true }),
-		).rejects.toThrow('ENOENT');
+		const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+		expect(await host.replaceSource('name: Health\ncurrent_value: 11\nmax_value: 20\nmin_value: 0', { fromView: true })).toBe(false);
+		expect(error).toHaveBeenCalledTimes(1);
+		error.mockRestore();
 		expect(entry.tickets).toHaveLength(0);
 	});
 });
@@ -410,7 +411,8 @@ describe('SC-544: flushPendingWrites re-entrancy guard', () => {
 		expect(a.flushPendingWrite).toHaveBeenCalledTimes(2);
 	});
 
-	test('a throw from a sibling does not leave the guard on', () => {
+	test('GH #210: a throw from a sibling is logged; the siblings after it are flushed, and the guard is not left on', () => {
+		const error = jest.spyOn(console, 'error').mockImplementation(() => {});
 		const registry = new ViewRegistry({ enabled: false });
 		registry.load();
 		let boom = true;
@@ -418,10 +420,13 @@ describe('SC-544: flushPendingWrites re-entrancy guard', () => {
 			if (boom) throw new Error('boom');
 		});
 		const b = fakeEntry(registry, 'N.md', () => {});
-		expect(() => registry.flushPendingWrites('N.md', null)).toThrow('boom');
+		registry.flushPendingWrites('N.md', null);
+		expect(b.flushPendingWrite).toHaveBeenCalledTimes(1);
+		expect(error).toHaveBeenCalledTimes(1);
+		error.mockRestore();
 		boom = false;
 		registry.flushPendingWrites('N.md', null); // the next round runs
 		expect(a.flushPendingWrite).toHaveBeenCalledTimes(2);
-		expect(b.flushPendingWrite).toHaveBeenCalledTimes(1);
+		expect(b.flushPendingWrite).toHaveBeenCalledTimes(2);
 	});
 });

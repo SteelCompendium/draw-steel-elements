@@ -9,6 +9,8 @@
 // SC-455 adds the second reason a write is lost: the block is somewhere DSE cannot address (a fence
 // indented inside a list item, say) — `notifyUnsavableWrite`. Same rate limit (separate clock, so one
 // reason never hides the other), same rule: a write that cannot land is never silent.
+//
+// GH #210 adds the third: the note's file could not be written (read-only, locked, a full disk) — `notifyFailedWrite`.
 import { Notice } from 'obsidian';
 
 export const DROPPED_WRITE_NOTICE_INTERVAL_MS = 5000;
@@ -23,9 +25,15 @@ export function unsavableWriteMessage(noteName: string, listShape = false): stri
 	return `Draw Steel Elements: a change to a block in ${noteName} was not saved — the plugin can't tell where this block sits in the note${listShape ? " (blocks inside lists can't be edited yet)" : ''}.`;
 }
 
+/** GH #210 text: Obsidian could not write the note's file. */
+export function failedWriteMessage(noteName: string): string {
+	return `Draw Steel Elements: a change to a block in ${noteName} was not saved — the note's file couldn't be written. It may be read-only, locked or deleted, or the disk may be full.`;
+}
+
 /** sourcePath -> time (ms) the last Notice for that note was shown. */
 const lastShownAt = new Map<string, number>();
 const lastUnsavableAt = new Map<string, number>();
+const lastFailedAt = new Map<string, number>();
 
 /**
  * Report one dropped write. Always warns; shows the Notice unless one was shown for the same
@@ -67,8 +75,22 @@ export function notifyUnsavableWrite(
 	return true;
 }
 
+/**
+ * GH #210: report one write the disk failed, with the error for diagnosis. Always logs; shows the Notice unless one was shown for the
+ * same note less than DROPPED_WRITE_NOTICE_INTERVAL_MS ago (`force`: SC-556, as for `notifyDroppedWrite`). Returns whether a Notice was shown.
+ */
+export function notifyFailedWrite(sourcePath: string, noteName: string, error: unknown, now: number = Date.now(), force = false): boolean {
+	console.error(`Draw Steel Elements: could not write ${sourcePath}`, error);
+	const previous = lastFailedAt.get(sourcePath);
+	if (!force && previous !== undefined && now - previous < DROPPED_WRITE_NOTICE_INTERVAL_MS) return false;
+	lastFailedAt.set(sourcePath, now);
+	new Notice(failedWriteMessage(noteName));
+	return true;
+}
+
 /** Test-only: forget every note's last-shown time. */
 export function resetDroppedWriteNotices(): void {
 	lastShownAt.clear();
 	lastUnsavableAt.clear();
+	lastFailedAt.clear();
 }

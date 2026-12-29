@@ -47,7 +47,7 @@
 import type { Component, Plugin, TFile } from 'obsidian';
 import type { BlockHost, BlockInfo, RenderMode } from './BlockHost';
 import { findAnchoredBlock, findFenceByBody, listFences } from '../sidebar/anchor';
-import { notifyDroppedWrite } from './droppedWriteNotice';
+import { notifyDroppedWrite, notifyFailedWrite } from './droppedWriteNotice';
 import { blockBodyLines, replaceFenceBlock } from './fenceLine';
 import { splitLines } from './lineEnding';
 
@@ -325,7 +325,9 @@ export class SidebarBlockHost implements BlockHost {
 		let wrote = false;
 		let lost = false;
 		let finalContent: string | null = null;
-		await this.plugin.app.vault.process(this.backingFile, (content) => {
+		/** GH #210: puts back what this host knew of its block before this write, when the disk then fails the write. */
+		let undo = (): void => {};
+		const change = (content: string): string => {
 			// SC-158: locate against the LIVE content the same way getBlockInfo does — by
 			// anchor, or by body for a strict-body element (which has none).
 			const info = this.locate(content);
@@ -354,6 +356,7 @@ export class SidebarBlockHost implements BlockHost {
 				lost = true;
 				return content;
 			}
+			const { boundBody, lastWritten, viewBody } = this;
 			// SC-158: a strict-body element is addressed BY its body, so our own write has
 			// to move the binding with it or the very next lookup misses. (No shipped
 			// strict-body element persists — ds-scc is shape:"static" — so this is
@@ -379,10 +382,29 @@ export class SidebarBlockHost implements BlockHost {
 			// reaches `SidebarPanel.handleExternalChange` and the panel redraws like for an external edit.
 			if (options?.fromView !== true) this.lastWritten = null;
 			else this.viewBody = this.lastWritten; // SC-662: what the view wrote is what it holds now
+			const now = { boundBody: this.boundBody, lastWritten: this.lastWritten, viewBody: this.viewBody };
+			undo = () => {
+				// Not when the block was lost or drawn again meanwhile: what this host knows is then newer than this write.
+				if (this.boundBody === now.boundBody && this.lastWritten === now.lastWritten && this.viewBody === now.viewBody) {
+					this.boundBody = boundBody;
+					this.lastWritten = lastWritten;
+					this.viewBody = viewBody;
+				}
+			};
 			wrote = true;
 			finalContent = next;
 			return finalContent;
-		});
+		};
+		try {
+			await this.plugin.app.vault.process(this.backingFile, change);
+		} catch (error) {
+			// GH #210: the disk failed it, so the note still holds the block as it was: go on from that body. Left on the new one, every
+			// later write of this card was refused as "changed on disk first".
+			undo();
+			notifyFailedWrite(this.backingFile.path, this.backingFile.basename, error, Date.now(), options?.fromView !== true);
+			this.reported = true;
+			return false;
+		}
 
 		if (wrote && finalContent !== null) {
 			this.cachedContent = finalContent;

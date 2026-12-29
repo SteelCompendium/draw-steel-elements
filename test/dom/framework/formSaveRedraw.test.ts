@@ -21,6 +21,7 @@ import * as FormModal from '../../../src/authoring/FormModal';
 import { DEFAULT_SETTINGS } from '@model/Settings';
 import { DseSidebarView, VIEW_TYPE_DSE_SIDEBAR } from '../../../src/framework/sidebar/DseSidebarView';
 import type { DseSidebarServices } from '../../../src/framework/sidebar/DseSidebarView';
+import { failedWriteMessage, resetDroppedWriteNotices } from '../../../src/framework/host/droppedWriteNotice';
 import { sendToSidebar } from '../../../src/framework/sidebar/registration';
 import { initializeElementFrameworkV2, registerFrameworkElementDefinitions, FRAMEWORK_V2_DEPENDENCY_SCHEMAS } from 'main';
 import { App, Notice, Plugin, Setting, flushAsync, makeFakeContext } from '../../mocks/obsidian';
@@ -82,6 +83,7 @@ function findSetting(modal: FormHandle, name: string): Setting {
 
 beforeEach(() => {
 	Setting.created.length = 0;
+	resetDroppedWriteNotices();
 });
 
 afterEach(() => {
@@ -172,6 +174,62 @@ describe('SC-509: Reading view -- a form Save is NOT the view\'s own write', () 
 		} finally {
 			jest.useRealTimers();
 		}
+	});
+});
+
+/** The next write of the note makes its change to the text, and the disk then refuses it. */
+function failNextWrite(app: App): void {
+	const vault = app.vault as unknown as { process: (file: TFile, fn: (data: string) => string) => Promise<string> };
+	jest.spyOn(vault, 'process').mockImplementationOnce(async (_file, fn) => {
+		fn(app.vault.getContent('Note.md')!);
+		throw new Error('EACCES');
+	});
+	jest.spyOn(console, 'error').mockImplementation(() => {});
+}
+
+describe('GH #210: Reading view -- a form Save the disk refuses', () => {
+	test('a Notice each time, the form stays open with what was typed, and Save again saves it', async () => {
+		const c = CASES[1];
+		const { app, render } = await setup(c.note, [c.def]);
+		const { modal } = clickPencil((await render(c.alias)).el.firstElementChild as HTMLElement);
+		c.edit(modal());
+		Notice.notices.length = 0;
+		failNextWrite(app);
+		await modal().save();
+		await flush();
+		expect(Notice.notices).toEqual([failedWriteMessage('Note')]);
+		expect(app.vault.getContent('Note.md')).toBe(c.note);
+		failNextWrite(app);
+		await modal().save();
+		await flush();
+		expect(Notice.notices).toEqual([failedWriteMessage('Note'), failedWriteMessage('Note')]); // SC-556: a form Save is not rate limited
+		expect(document.querySelector('.dse-modal')).not.toBeNull();
+
+		await modal().save();
+		await flush();
+		expect(app.vault.getContent('Note.md')).toBe(c.note.replace(c.oldText, c.newText));
+		expect(document.querySelector('.dse-modal')).toBeNull();
+		expect(Notice.notices).toHaveLength(2);
+	});
+
+	// The click was reported as not saved. A form that starts from the card would start from a body the note never held, and its Save would be refused.
+	// It starts from the note, so that click is dropped.
+	test('a form opened after a click the disk failed starts from what the note holds, not the card, and its Save is saved', async () => {
+		const c = CASES[1];
+		const { app, render } = await setup(c.note, [c.def]);
+		const root = (await render(c.alias)).el.firstElementChild as HTMLElement;
+		Notice.notices.length = 0;
+		failNextWrite(app);
+		root.querySelector<HTMLElement>('button[aria-label^="Increase"]')!.click();
+		const { modal } = clickPencil(root); // saves the click first, which fails
+		await flush();
+		expect(Notice.notices).toEqual([failedWriteMessage('Note')]);
+		expect(modal().body.querySelector<HTMLTextAreaElement>('textarea.dse-form__raw')!.value).toContain('current_value: 3'); // the card shows 4
+		c.edit(modal());
+		await modal().save();
+		await flush();
+		expect(app.vault.getContent('Note.md')).toBe(c.note.replace(c.oldText, c.newText));
+		expect(Notice.notices).toHaveLength(1);
 	});
 });
 
@@ -290,6 +348,50 @@ describe('SC-509: sidebar -- a form Save from the panel\'s pencil reaches the pa
 		expect(app.vault.getContent('Note.md')).toContain('BELOW and more');
 		expect(Notice.notices.filter((n) => n.includes('not saved'))).toEqual([]);
 	});
+
+	test('[SF06] GH #210: the disk refuses the Save twice: a Notice each time, the form stays open, and Save again saves it and redraws the card', async () => {
+		const { app, modal, panelEl } = await openSidebarForm();
+		Notice.notices.length = 0;
+		failNextWrite(app);
+		await modal().save();
+		await flushAsync();
+		expect(Notice.notices).toEqual([failedWriteMessage('Note')]);
+		expect(app.vault.getContent('Note.md')).toContain('name: Health');
+		failNextWrite(app);
+		await modal().save();
+		await flushAsync();
+		expect(Notice.notices).toEqual([failedWriteMessage('Note'), failedWriteMessage('Note')]); // SC-556: a form Save is not rate limited
+		expect(document.querySelector('.dse-modal')).not.toBeNull();
+
+		await modal().save();
+		await flushAsync();
+		expect(app.vault.getContent('Note.md')).toContain('name: Healed');
+		expect(panelEl.textContent).toContain('Healed');
+		expect(document.querySelector('.dse-modal')).toBeNull();
+		expect(Notice.notices).toHaveLength(2);
+	});
+
+	test('[SF07] GH #210: a form opened after a click the disk refused starts from what the note holds, and its Save is saved', async () => {
+		const { app, services } = await sidebarSetup();
+		app.vault.setFile('Note.md', '# N\n\n```ds-counter\nname: Health\ncurrent_value: 3\nmax_value: 9\nmin_value: 0\n```\n');
+		await sendToSidebar(services, 'Note.md', 'ds-counter');
+		await flushAsync();
+		const view = app.workspace.getLeavesOfType(VIEW_TYPE_DSE_SIDEBAR)[0].view as unknown as DseSidebarView;
+		const card = view.contentEl.querySelector('.dse-sidebar__panel [data-dse-element="counter"]') as HTMLElement;
+		Notice.notices.length = 0;
+		failNextWrite(app);
+		card.querySelector<HTMLElement>('button[aria-label^="Increase"]')!.click();
+		const { modal } = clickPencil(card); // saves the click first, which fails
+		await flushAsync();
+		expect(modal().body.querySelector<HTMLTextAreaElement>('textarea.dse-form__raw')!.value).toContain('current_value: 3'); // the card shows 4
+		typeRaw(modal(), 'Health', 'Healed');
+		await modal().save();
+		await flushAsync();
+		expect(app.vault.getContent('Note.md')).toMatch(/name: Healed\ncurrent_value: 3/);
+		expect(Notice.notices).toEqual([failedWriteMessage('Note')]);
+		expect(document.querySelector('.dse-modal')).toBeNull();
+	});
+
 	// SC-662 (LOW-5): the hero's "Edit definition" is seeded with its own normalising `serializeStateSplice()`, which a hand-written block
 	// (flow-style `stamina: { current: 31, temp: 0 }`, a comment in `state:`) never equals. The strict Save compares with the block as it is on
 	// disk when the form opens, so it is not refused for a change nobody made, and still is when the block really changed.

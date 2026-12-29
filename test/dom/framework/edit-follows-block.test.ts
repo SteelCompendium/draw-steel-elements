@@ -245,6 +245,7 @@ async function setup(note: string, options: Options = {}) {
 }
 
 const dropped = (): string[] => (Notice.notices as unknown[]).map(String).filter((n) => n.includes('changed on disk'));
+const failed = (): string[] => (Notice.notices as unknown[]).map(String).filter((n) => n.includes("couldn't be written"));
 
 beforeEach(() => {
 	jest.useFakeTimers();
@@ -445,7 +446,64 @@ describe('GH #367: a save the disk fails keeps its clicks, though the card\'s se
 		a.ctxs[0].getSectionInfo = live;
 
 		expect(t.shown(a.els[0])).toBe('7'); // the card stays, with its clicks
+		expect(failed()).toHaveLength(1); // GH #210: and says that they are not saved
 		t.click(a.els[0]);
+		await t.tick();
+		while (g.held.length > 0) await g.step();
+		await t.tick();
+		expect(t.values()).toEqual([8, 5]);
+		expect(dropped()).toEqual([]);
+	});
+
+	test('GH #210: another card\'s save throws just before this one: it is logged, and this one is saved', async () => {
+		const t = await setup(noteOf(counter(5), counter(5, 'Other')));
+		const [a, b] = await t.paint();
+		jest.spyOn(t.entryOf(b.els[0]).view as never as { flushPendingWrite(): void }, 'flushPendingWrite').mockImplementationOnce(() => {
+			throw new Error('another card');
+		});
+		t.click(a.els[0]);
+		await t.tick();
+		expect(t.values()).toEqual([6, 5]);
+		expect(console.error).toHaveBeenCalledTimes(1);
+	});
+
+	test('GH #210: a card that took an edit over, whose first save fails on the disk and whose second lands: a click made meanwhile is saved', async () => {
+		const t = await setup(noteOf(counter(5), counter(5, 'Other')), { lp: true });
+		const [a] = await t.paint();
+		const g = gate(t);
+		g.slow = true;
+		t.click(a.els[0]);
+		await t.tick(); // 6, on its way
+		t.click(a.els[0]);
+		await t.tick(); // 7, behind it
+		const [next] = await t.redrawLp([a], [0]);
+		t.click(next.els[0]); // 8, in its debounce
+		await g.step(true); // 6 fails
+		expect(failed()).toHaveLength(1);
+		await g.step(); // 7 lands
+		expect(t.values()).toEqual([7, 5]);
+		await t.tick();
+		while (g.held.length > 0) await g.step();
+		await t.tick();
+		expect(t.values()).toEqual([8, 5]);
+		expect(dropped()).toEqual([]);
+	});
+
+	test('GH #210: a card that took an edit over, whose first save lands and whose second fails on the disk: a click made meanwhile is saved', async () => {
+		const t = await setup(noteOf(counter(5), counter(5, 'Other')), { lp: true });
+		const [a] = await t.paint();
+		const g = gate(t);
+		g.slow = true;
+		t.click(a.els[0]);
+		await t.tick(); // 6, on its way
+		t.click(a.els[0]);
+		await t.tick(); // 7, behind it
+		const [next] = await t.redrawLp([a], [0]);
+		t.click(next.els[0]); // 8, in its debounce
+		await g.step(); // 6 lands
+		await g.step(true); // 7 fails
+		expect(failed()).toHaveLength(1);
+		expect(t.values()).toEqual([6, 5]);
 		await t.tick();
 		while (g.held.length > 0) await g.step();
 		await t.tick();
