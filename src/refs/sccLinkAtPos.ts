@@ -24,23 +24,14 @@ export interface SccLinkMatch {
 	to: number;
 }
 
-// Deliberately simple, matching rewriteSccAnchors.ts's own scope: steel-etl's compendium
-// markdown emits every scc link as plain `[text](scc.v1:code)` (SC-135 diagnosis §3 — all
-// 37,771 occurrences measured are this exact form, zero bare/other), and this is also
-// exactly what a hand-typed link looks like. No nested-bracket or escaped-paren handling —
-// same scope as the existing DOM rewrite, not a general markdown-link parser.
-//
-// KNOWN, DEFERRED (SC-135 review findings L-1/L-2, measured against all 37,771 scc links in
-// the shipped compendium: ZERO occurrences of any of it, so this only ever affects
-// hand-written notes). Two classes, both diverging from what Reading view does, because
-// this is a regex over raw text with no markdown syntax tree behind it:
-//   - Silent no-ops where Reading view works: nested brackets in the link text
-//     (`[a [b] c](scc.v1:…)`), an image inside the text (`[![x](y.png)](scc.v1:…)`).
-//   - False positives where Reading view correctly does nothing: a link inside an inline
-//     code span or a fenced code block, and an escaped `\[t\](scc.v1:…)`.
-// The fix, if it is ever wanted, is `syntaxTree(view.state).resolveInner(pos, 1)` in the
-// CM6 caller — bail on `inline-code`/`HyperMD-codeblock`. `@codemirror/language` is already
-// a devDependency and an esbuild external, so it costs no new bundle surface.
+// Steel-etl's compendium markdown emits every scc link as plain `[text](scc.v1:code)`
+// (SC-135 diagnosis §3 — all 37,771 occurrences measured are this exact form, zero
+// bare/other), and this is also what a hand-typed link looks like. Not a general
+// markdown-link parser. It covers these hand-written forms too (GH #110):
+//   - The link text may hold one level of brackets, `[a [b] c](scc.v1:…)`, or an image.
+//   - Of two nested links, the inner one is the link.
+//   - An image, or a link whose bracket is escaped, `\[t](scc.v1:…)`, is not followed.
+// Code is blanked out of the line by the CM6 caller first (`lineWithoutCode`).
 //
 // A SOURCE string, not a shared `RegExp` object, on purpose (SC-135 fix round 1, review
 // finding M-2): a module-level `/g` regex carries mutable `lastIndex` state across every
@@ -49,7 +40,11 @@ export interface SccLinkMatch {
 // early return or a nested scan, and it made the module's own "no shared mutable state"
 // test untrue. Building the regex per call removes the state entirely; this runs once per
 // mousedown, so the allocation is free at this frequency.
-const MD_LINK_SOURCE = '\\[([^\\]\\n]*)\\]\\(([^)\\n]+)\\)';
+const BRACKETS = String.raw`\[(?:\\.|[^\[\]\\\n])*\]`;
+const IMAGE = String.raw`!\[(?:\\.|${BRACKETS}|[^\[\]\\\n])*\]\([^)\n]*\)`; // a link in its text is text too
+const LINK_TEXT = String.raw`\[(?:\\.|${IMAGE}|${BRACKETS}(?!\()|[^\[\]\\\n])*\]`;
+// The first two alternatives take escaped characters and images out of the way; only a link has the group.
+const MD_LINK_SOURCE = String.raw`\\.|${IMAGE}|${LINK_TEXT}\(([^)\n]+)\)`;
 
 /**
  * Scans `lineText` (one line's raw text, no line terminator) for an `scc(.vN)?:` markdown
@@ -59,8 +54,7 @@ const MD_LINK_SOURCE = '\\[([^\\]\\n]*)\\]\\(([^)\\n]+)\\)';
  *
  * Returns `null` when `pos` isn't inside any link on the line, OR is inside a link that
  * isn't an `scc` target (deliberately does not keep scanning past a non-matching covering
- * link — markdown-link matches on one line never overlap, so at most one candidate can ever
- * contain a given `pos`).
+ * link — markdown-link matches on one line never overlap). Escapes and images are passed over.
  */
 export function findSccLinkAtPos(lineText: string, lineStart: number, pos: number): SccLinkMatch | null {
 	const re = new RegExp(MD_LINK_SOURCE, 'g');
@@ -70,7 +64,8 @@ export function findSccLinkAtPos(lineText: string, lineStart: number, pos: numbe
 		const to = from + match[0].length;
 		if (pos < from) return null; // matches are in left-to-right order; nothing further can cover pos
 		if (pos <= to) {
-			const href = match[2].trim();
+			if (match[1] === undefined) continue; // an escape or an image, not a link
+			const href = match[1].trim();
 			return SCC_PREFIX.test(href) ? { href, from, to } : null;
 		}
 	}
