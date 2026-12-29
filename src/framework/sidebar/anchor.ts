@@ -285,9 +285,9 @@ export function isFenceClose(open: { fenceChar: string; fenceLen: number; prefix
 }
 
 /**
- * Shared fence scanner: yields every CLOSED fence block found in `content`, top-down, with
- * its alias/position/body text, regardless of alias — `findAnchoredBlock`/`listFences`
- * filter by alias afterward. Uniform bracket matching (review finding #4, CRITICAL): opens
+ * Shared fence scanner: yields each CLOSED fence block in `content`, top-down, with its
+ * alias, position and body text. Pass `alias` to get only the blocks of that language, null
+ * for all of them. Uniform bracket matching (review finding #4, CRITICAL): opens
  * on ANY fence-marker line, whatever its language token (but see the backtick rule below), and only treats the region as
  * closed when a bracket-matching close (same char, length >= open length, no info string)
  * is found — mirroring registration.ts's `aliasAtLine`. This is what makes a
@@ -314,7 +314,7 @@ export function isFenceClose(open: { fenceChar: string; fenceLen: number; prefix
  * `replaceFenceBlock`'s indices. A lone CR above a block therefore shifts these numbers exactly as it
  * shifts Obsidian's.
  */
-function* iterateFences(content: string, alias: string | null): Generator<{ info: BlockInfo; body: string }> {
+export function* iterateFences(content: string, alias: string | null): Generator<{ info: BlockInfo; body: string }> {
 	const lines = splitLines(content);
 	let i = 0;
 	while (i < lines.length) {
