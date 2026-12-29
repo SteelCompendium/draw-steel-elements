@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 7.1.0
 
 - [FEATURE] **Initiative tracker: a captain can lead just one of two squads with the same name** (#238).
   Before: with two squads of the same minion in a group, a captain of either one led both, and both got its "With Captain" bonus.
