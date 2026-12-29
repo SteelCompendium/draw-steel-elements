@@ -293,8 +293,9 @@ export class SidebarPanel extends Component {
 	 * has the new model), since the view is kept.
 	 *
 	 * SC-662 -- a refresh may not lose data, so (in this order): a block equal to what the view last loaded or wrote does nothing;
-	 * otherwise the view's own pending save is settled first (the host refuses it if the block changed on disk first), the windows over
-	 * the card close without saving what they staged (`ElementView.refreshFromOutside`), the card is rebuilt, and the user is told.
+	 * otherwise the view's own pending saves are settled first, including any started during that wait (the host refuses them if the
+	 * block changed on disk first), the windows over the card close without saving what they staged (`ElementView.refreshFromOutside`), the
+	 * card is rebuilt, and the user is told.
 	 * Changes are handled one at a time, in order (`queueExternalChange`).
 	 */
 	private async handleExternalChange(body: string): Promise<void> {
@@ -334,7 +335,13 @@ export class SidebarPanel extends Component {
 		// SC-662 (a): the view's own save that is still waiting out its debounce is written NOW, against the block it was made from, before
 		// anything replaces its model. If the block changed on disk first the host refuses it (the Notice a Reading-view card shows for the
 		// same sequence, and the outside edit stays); if the change was elsewhere in the note this point is not reached for the block.
-		if (view) await view.settlePendingWrite();
+		// GH #374: repeated until no write is pending. The card stays live during a slow save, so another press can start a second save from the
+		// same old model. If that one ran after `adoptViewBody` below, the host would accept it and it would overwrite the outside edit.
+		if (view) {
+			do {
+				await view.settlePendingWrite();
+			} while (host.lastMountedChild === view && view.hasPendingWrite());
+		}
 
 		// The block can be deleted (handleAnchorLost runs outside the queue, and forgets the view) while the settle above was waiting: the
 		// view this change was prepared for is then gone, and adopting this body would make the block that comes back (an editor undo of the
@@ -342,11 +349,12 @@ export class SidebarPanel extends Component {
 		// is the SC-288 race: that one goes on to the remount below.)
 		if (view && host.lastMountedChild !== view) return;
 
-		// Nothing awaits between here and the rebuild: the view is not given the chance to schedule another write against the old block.
+		// No write is pending now, and nothing awaits between here and the rebuild: the view is not given the chance to schedule another
+		// write against the old block.
 		if (view && prepared && prepared.model !== null) {
 			host.adoptViewBody(body);
 			// SC-652 / GH #251: the reserved keys the block has NOW (look, fold, and the lines the next write must keep). SC-662: only after the
-			// view's own pending save was written (above), which belongs to the block as it was and must serialize with the old ones.
+			// view's own pending saves were settled (above), which belong to the block as it was and must serialize with the old ones.
 			const finishReservedKeys = applyReservedKeys(view, prepared);
 			try {
 				await view.refreshFromOutside(prepared.model);
