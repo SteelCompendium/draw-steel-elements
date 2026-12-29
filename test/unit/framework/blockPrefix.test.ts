@@ -25,6 +25,10 @@ describe('SC-455: matchFenceMarker', () => {
 		['>> ```', '>> ', '```', ''],
 		['   > ```x', '   > ', '```', 'x'],
 		['>   ```x', '>   ', '```', 'x'], // a list item's fence inside a callout: marker + 2 spaces
+		// GH #203: a fence run is one character repeated; the first other character starts the info string
+		['```~ds-counter', '', '```', '~ds-counter'],
+		['~~~`ds-counter y', '', '~~~', '`ds-counter y'],
+		['> ````~', '> ', '````', '~'],
 	])('%j is a fence line with prefix %j', (line, prefix, marker, rest) => {
 		expect(matchFenceMarker(line)).toEqual({ prefix, marker, rest });
 	});
@@ -35,6 +39,8 @@ describe('SC-455: matchFenceMarker', () => {
 		['> text'],
 		['text ```x'],
 		['> `` x'],
+		['``~ds-counter'], // GH #203: three characters, but no three of a kind
+		['~`~ds-counter'],
 	])('%j is not a fence line DSE can address', (line) => {
 		expect(matchFenceMarker(line)).toBeNull();
 	});
