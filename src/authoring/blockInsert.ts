@@ -38,7 +38,7 @@ import type { Editor, EditorPosition } from 'obsidian';
 import { addBlockPrefix, quoteMarkersOf } from '@/framework/host/blockPrefix';
 import { advancePosition } from './scaffold';
 import { columnAfter, listItemOf } from './listItem';
-import { insertRefusal, insertRefusalAt, placeOfLine } from './fenceScan';
+import { insertRefusal, insertRefusalAt, linesOf, placeOfLine } from './fenceScan';
 import type { InsertRefusal } from './fenceScan';
 
 export interface BlockToInsert {
@@ -206,8 +206,7 @@ export const INSERT_REFUSED_NOTICE: Record<InsertRefusal, string> = {
  * editor's text, never the metadata cache (it lags the editor: a block typed a second ago is not in it). Shows nothing.
  */
 export function insertRefusalFor(editor: Editor, range?: { start: EditorPosition; end: EditorPosition }): InsertRefusal | null {
-	const lines: string[] = [];
-	for (let i = 0, n = editor.lineCount(); i < n; i++) lines.push(editor.getLine(i));
+	const lines = linesOf(editor);
 	if (range) {
 		// #259: a token typed on a `---` line of the properties changes where they start or end, and the write takes it away. So the properties are read
 		// from the note without the token and without the space in front of it, as line 0 must be exactly `---`.

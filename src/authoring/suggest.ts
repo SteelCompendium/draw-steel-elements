@@ -18,8 +18,8 @@ const TRIGGER = /(?:^|\s)\/ds([a-z-]*)$/i;
 // value, in an unrelated ```js block, in the note's properties) would open this list, for a pick that must not be written there. The guard is the insert's
 // own refusal (#259: `insertRefusalFor`, the position scan `insertBlock` runs at the write), asked for the typed token: a fence of any language, a block
 // indented under a list item or in a callout, a fence's opening line after its marker and the properties all keep it closed.
-// Task 4's DsSchemaSuggest is a *different* suggester that does the opposite, for a ds-* fence only: key/enum completion inside it, by a simpler scan
-// of its own (`scanOpenFence`, ./fenceScan).
+// Task 4's DsSchemaSuggest is a *different* suggester that does the opposite, for a ds-* fence only: key/enum completion inside it, by the
+// same scan (`openBlockAt`, ./fenceScan).
 
 export class DsElementSuggest extends EditorSuggest<ElementDefinition> {
 	constructor(

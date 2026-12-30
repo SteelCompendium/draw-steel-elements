@@ -4,9 +4,8 @@
 // inside a fence), 'properties' (refused, inside the properties) or null (allowed). The cases are the ones the ticket names plus the shapes
 // `planBlockInsert` itself writes under a list item (so a second insert in a row is seen), and what real Obsidian 1.14.4 does with properties
 // (measured, SC-687: the editor's rule, not the metadata cache's).
-import { insertRefusal, insertRefusalAt, placeOfLine, scanOpenFence } from '../../../src/authoring/fenceScan';
+import { insertRefusal, insertRefusalAt, placeOfLine } from '../../../src/authoring/fenceScan';
 import type { InsertRefusal } from '../../../src/authoring/fenceScan';
-import { CmEditor } from './_cmEditor';
 
 /** The note's lines and the cursor of a spec with one `|`. */
 function parse(spec: string): { lines: string[]; pos: { line: number; ch: number } } {
@@ -300,20 +299,5 @@ describe('SC-687 scan: placeOfLine (in a fence? which language? opening / closin
 			'properties:close',
 			'outside:undefined',
 		]);
-	});
-});
-
-describe('SC-687 scan: scanOpenFence (the key list\'s scan) is the simpler one', () => {
-	// The key autocomplete does not read a block indented 4+ spaces, or by tabs, under a list item: this scan does not see one, nor the properties or an
-	// opening line. (Up to 3 spaces are allowed in front of any fence, so the usual two-space block under `- item` is seen.)
-	const openAt = (doc: string, line: number) => scanOpenFence(new CmEditor(doc) as never, line);
-	test('it sees a plain fence and a two-space one, and misses a deeper list-indented one, the properties and an opening line', () => {
-		expect(openAt('```ds-ct\na\n```', 1)).toEqual({ lang: 'ds-ct', openLine: 0 });
-		expect(openAt('```ds-ct\na\n```', 3)).toBeNull();
-		expect(openAt('- item\n  ```ds-counter\n  name: x\n  ```', 2)).toEqual({ lang: 'ds-counter', openLine: 1 });
-		expect(openAt('- item\n    ```ds-counter\n    name: x\n    ```', 2)).toBeNull();
-		expect(openAt('---\ntags: x\n---', 1)).toBeNull();
-		expect(openAt('```js x', 0)).toBeNull();
-		expect(openAt('```ds-ct `x`\nt', 1)).toBeNull();
 	});
 });

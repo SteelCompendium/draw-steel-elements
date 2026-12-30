@@ -1,13 +1,14 @@
 // Plan 15 Task 4 (D9 §5.1) — key/enum autocomplete scoped to a ds-* fence body. onTrigger
-// finds the enclosing opening fence (bail if a closing fence is hit first), resolves the
+// asks `openBlockAt` (a top-down scan) which block the cursor's line is in, resolves the
 // element, and offers property names (key context) or enum values (after "key:").
 //
 // Fix round 1: schemaFor now resolves allOf/$ref (Finding 1 — ds-skills/ds-stam's real
 // schemas are `type: object` + `allOf: [{$ref: component-wrapper}, {properties: {...}}]`,
 // so their own properties + the shared collapsible/collapse_default only surface if allOf
-// and $ref are both walked), and key-context suggestions bail on indented lines (Finding 2).
+// and $ref are both walked), and key-context suggestions on an indented line never use the top level's keys (Finding 2;
+// SC-707 resolves them against the object the line is in).
 import { DsSchemaSuggest } from '../../../src/authoring/schemaSuggest';
-import { fenceCloseLine, scanOpenFence } from '../../../src/authoring/fenceScan';
+import { openBlockAt } from '../../../src/authoring/fenceScan';
 import { createElementRegistry, type ElementDefinition } from '../../../src/framework/registry';
 import { skillsElement } from '../../../src/elements/skills/definition';
 import { staminaBarElement } from '../../../src/elements/stamina-bar/definition';
@@ -194,7 +195,7 @@ describe('SC-406 — deferred elements and key autocomplete', () => {
 // SC-476 — the block's type is the FIRST whitespace-delimited token of the opening line's info
 // string (the rest of DSE reads it that way); the scan used to return the whole info string.
 describe('SC-476 — extra words after the fence language', () => {
-	const langAt = (opener: string) => scanOpenFence(new Editor(opener + '\nbody') as never, 1)?.lang ?? null;
+	const langAt = (opener: string) => openBlockAt([opener, opener.startsWith('>') ? '> body' : 'body'], 1)?.lang ?? null;
 
 	test.each([
 		['extra words after the language', '```ds-counter extra', 'ds-counter'],
@@ -212,19 +213,19 @@ describe('SC-476 — extra words after the fence language', () => {
 		['SC-457: U+3000 before the name is not a ds-counter', '``` \u3000ds-counter', '\u3000ds-counter'],
 		['mixed case is kept: Obsidian only renders an exact-case language', '```DS-Counter extra', 'DS-Counter'],
 		['a tilde fence may carry a backtick in its info string', '~~~ds-counter `x`', 'ds-counter'],
-	])('scanOpenFence lang: %s', (_name, opener, expected) => {
+	])('openBlockAt lang: %s', (_name, opener, expected) => {
 		expect(langAt(opener)).toBe(expected);
 	});
 
 	test('a backtick fence whose info string contains a backtick is not an opener (CommonMark)', () => {
 		expect(langAt('```ds-counter `x`')).toBeNull();
-		expect(scanOpenFence(new Editor('```ds-counter `x`\n```js\nbody') as never, 2)?.lang).toBe('js');
+		expect(openBlockAt(['```ds-counter `x`', '```js', 'body'], 2)?.lang).toBe('js');
 	});
 
 	test('a bare fence has the empty language; outside a fence it is null', () => {
 		expect(langAt('```')).toBe('');
 		expect(langAt('```   ')).toBe('');
-		expect(scanOpenFence(new Editor('prose\nbody') as never, 1)).toBeNull();
+		expect(openBlockAt(['prose', 'body'], 1)).toBeNull();
 	});
 
 	test('a block opened with extra info words still gets key completions', () => {
@@ -457,20 +458,29 @@ properties:
 	});
 });
 
-describe('#281 — fenceCloseLine: the line that closes a block, by the same rules as scanOpenFence', () => {
-	const close = (doc: string) => fenceCloseLine(new Editor(doc) as never, 0);
+describe('#281 — openBlockAt `below`: the lines down to the one that closes the block', () => {
+	const below = (doc: string) => openBlockAt(doc.split('\n'), 1)!.below();
 	test('a bare fence of the same marker, at least as long, closes it', () => {
-		expect(close('```ds-x\na: 1\n```')).toBe(2);
-		expect(close('```ds-x\na: 1\n`````')).toBe(2);
-		expect(close('~~~ds-x\na: 1\n```\n~~~')).toBe(3);
+		expect(below('```ds-x\na: 1\nb: 2\n```\nc')).toEqual(['b: 2']);
+		expect(below('```ds-x\na: 1\n`````')).toEqual([]);
+		expect(below('~~~ds-x\na: 1\n```\n~~~')).toEqual(['```']);
 	});
 	test('a line with an info string, or a shorter fence, does not: it is text of the block', () => {
-		expect(close('```ds-x\na: 1\n```ds-y\nb: 2\n```')).toBe(4);
-		expect(close('````ds-x\n```\na: 1\n````')).toBe(3);
-		expect(close('```ds-x\n    ```\na: 1\n```')).toBe(3); // indented 4 columns: code text, not a closer
+		expect(below('```ds-x\na: 1\n```ds-y\nb: 2\n```')).toEqual(['```ds-y', 'b: 2']);
+		expect(below('````ds-x\na: 1\n```\n````')).toEqual(['```']);
+		expect(below('```ds-x\na: 1\n    ```\n```')).toEqual(['    ```']); // indented 4 columns: code text, not a closer
 	});
-	test('null when nothing closes it yet, or when the line opens no fence', () => {
-		expect(close('```ds-x\na: 1\n```ds-y')).toBeNull();
-		expect(close('prose\n```')).toBeNull();
+	test('null when nothing closes it yet; no block when the line opens no fence', () => {
+		expect(below('```ds-x\na: 1\n```ds-y')).toBeNull();
+		expect(openBlockAt(['prose', '```'], 1)).toBeNull();
+	});
+	test('#398: the lines around the cursor lose the list item\'s indentation; a tab that reaches past it leaves spaces, a short empty line is an empty line', () => {
+		const block = openBlockAt(['- a', '  ```ds-roll', '  tiers:', '\tt1: x', '', '  mod', '\tb: 1', '', '  c: 2', '  ```'], 5)!;
+		expect(block).toMatchObject({ text: 'mod', start: 2, above: ['tiers:', '  t1: x', ''] });
+		expect(block.below()).toEqual(['  b: 1', '', 'c: 2']);
+	});
+	test('#398: a quoted closer does not close an unquoted block, and one after the end of the quote does not close a quoted one', () => {
+		expect(below('```ds-x\na: 1\n> ```\n```')).toEqual(['> ```']);
+		expect(below('> ```ds-x\n> a: 1\n\n> ```')).toBeNull();
 	});
 });

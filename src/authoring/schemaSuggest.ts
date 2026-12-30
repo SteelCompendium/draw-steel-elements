@@ -1,7 +1,7 @@
 // Plan 15 Task 4 (D9 §5.1) — key/enum autocomplete inside a ds-* fence. A supported
 // EditorSuggest (NOT a CM6 extension — the squiggle linter, §5.2, stays deferred per OD-3).
-// onTrigger uses a top-down fence scan (./fenceScan `scanOpenFence`) to find the enclosing
-// opening fence's language, resolves the element by that language, and offers either property names or, after "key:",
+// onTrigger asks the top-down fence scan (./fenceScan `openBlockAt`) which block the cursor
+// is in, resolves the element by the fence's language, and offers either property names or, after "key:",
 // that key's enum values. Reads def.schema, else authoring.suggestSchema (parsed once per id, cached).
 //
 // Fix round 1 (review findings):
@@ -34,25 +34,30 @@
 // opens that key's `properties[key]`; a `- ` steps into the parent's `items`; the first key on a `- key:` line and the keys aligned under
 // it are siblings in that entry. The keys (and enum values after `key:`) offered are those of the object the walk ends in, never the top
 // level's. It offers NOTHING unless every step resolves to a schema node: flow style (`{` `[`), block scalars (`|` `>`), a multi-line
-// quote, tabs, odd indentation, an unknown key, a list whose entries are not one described object, or a callout line (`> ` in front) all
+// quote, tabs, odd indentation, an unknown key, or a list whose entries are not one described object all
 // leave the list empty. The top-level lines (no indentation, no `- `) are answered as before, apart from #281's written keys (below).
 // The walk reuses schemaShape's one allOf/$ref resolver (`shapeOfNode`, `itemsOfNode`); there is no second one.
 //
 // #281: the key list, top level included (`topLevelWritten`), leaves out the fields the cursor's object already has above the cursor and
 // below it: the scope walk's `written`. Picking one used to write a duplicate key. When the block above does not resolve, nothing is left
-// out. The lines below are read down to the block's closing fence (`fenceCloseLine`), stopping when the cursor's object closes; with no
-// closing fence yet, nothing below is read (see `linesBelow`). A line the walk cannot read stops the scan, and only the keys found before it
-// are left out.
+// out. The lines below are read down to the block's closing fence, stopping when the cursor's object closes (`linesBelow` says
+// when none is read). A line the walk cannot read stops the scan, and only the keys found before it are left out.
 //
 // SC-707 also lets an element with no `schema` of its own (the initiative tracker, whose parse is its validator) complete through
 // `authoring.suggestSchema` — read here and nowhere else (see AuthoringHint).
+//
+// #398: a block in a callout or a quote, or indented under a list item, is read without the `> ` and the indentation in front of its lines
+// (`OpenBlock`), so all of the above holds there as at the left margin. Only a pick's range is in the note's own columns. One difference: in a quoted
+// block the key list needs a letter. Obsidian opens a list only after typed input. In a quote its Enter counts as typed input (it writes the
+// next `> `); in other blocks it does not. Without this rule every Enter in a quoted block would open the list, and a second Enter would write
+// its first key.
 import { EditorSuggest } from 'obsidian';
 import type { App, Editor, EditorPosition, EditorSuggestContext, EditorSuggestTriggerInfo, TFile } from 'obsidian';
 import { stampControl } from '@/framework/kit/controlId';
 import { isDefinitionDeferredOff } from '@/framework/registry';
 import type { ElementDefinition, ElementRegistry } from '@/framework/registry';
 import { nodeFromSchemaYaml, shapeFromSchemaYaml, shapeOfNode, type RawSchemaNode, type SchemaShape } from './schemaShape';
-import { FENCE_LINE, fenceCloseLine, scanOpenFence } from './fenceScan';
+import { linesOf, openBlockAt, type OpenBlock } from './fenceScan';
 import { keyScopeAt } from './schemaPath';
 import { decideStalePick, markPicked, pickLeftover } from './stalePick';
 
@@ -75,17 +80,22 @@ type Mode = { kind: 'key'; id: string; props?: Props; written: string[] } | { ki
 const NESTED_KEY = /^( *)(-[ ]+)?((?:[A-Za-z0-9_][A-Za-z0-9_-]*)?)$/;
 const NESTED_ENUM = /^( *)(-[ ]+)?([A-Za-z0-9_-]+):[ ]*(\S*)$/;
 
-/** #281: the block body under `line`, one line at a time, down to the line that closes the fence opened on `openLine` (`fenceCloseLine`: the
- *  same marker, at least as long, no info string; another block's opener is not it). Nothing when the block has no close yet (it is still
- *  being typed): the lines after it are the note's own text, and a `key:` line there must not hide a field. Nothing either when a fence line
- *  with an info string comes first: by CommonMark it is text inside this block, but in a note it is almost always the opener of the next block,
- *  so this block is still being typed above it and the close found is that block's. Finding the close reads ahead to it; the scope walk then
- *  pulls lines only until the cursor's object closes. */
-function* linesBelow(editor: Editor, line: number, openLine: number): Generator<string> {
-	const close = fenceCloseLine(editor, openLine);
-	if (close === null) return;
-	for (let i = line + 1; i < close; i++) if (FENCE_LINE.exec(editor.getLine(i))?.[2].trim()) return;
-	for (let i = line + 1; i < close; i++) yield editor.getLine(i);
+/** #398: a cheap first check of the note's own line up to the cursor. It passes whatever the key and value patterns of `onTrigger` match, with quote
+ *  markers and indentation in front; keep it as wide as they are. */
+const TYPED_KEY = /^[\s>]*(?:-[ ]+)?(?:[A-Za-z0-9_-]*|[A-Za-z0-9_-]+:\s*\S*)$/;
+
+/** A line of a block that looks like a fence marker line, also behind quote markers; group 1 is what follows the marker. Which line opens or closes
+ *  a block is not decided here (`openBlockAt`). */
+const FENCE_LINE = /^(?:>\s?)*[ ]{0,3}(?:`{3,}|~{3,})(.*)$/;
+
+/** #281: the block body under the cursor line, down to the line that closes the block. Nothing when:
+ *  - the block has no close yet, or a line that is not one of its lines comes first (`OpenBlock.below`): the block is still being typed, the lines
+ *    after it are the note's own text, and a `key:` line there must not hide a field;
+ *  - a fence line with an info string comes first: by CommonMark it is text inside this block, but in a note it is almost always the opener of the
+ *    next block, so this block is still being typed above it and the close found is that block's. */
+function linesBelow(block: OpenBlock): string[] {
+	const below = block.below();
+	return below && !below.some((text) => FENCE_LINE.exec(text)?.[1].trim()) ? below : [];
 }
 
 /** SC-693: which list a mode is (kind, element, enum key, and for a nested list the names of the keys it offers), to tell that a pick is still for the list it was drawn for. */
@@ -130,16 +140,14 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 	 *  `dashWidth` is the width of the cursor line's `- ` (0 when it has none). #281: for a key list (`withWritten`), also the keys that object
 	 *  already has above and below the cursor line (`written`); a value list does not read the lines below. */
 	private scopeProps(
-		editor: Editor,
-		where: { line: number; openLine: number; id: string; indent: number },
+		block: OpenBlock,
+		where: { id: string; indent: number },
 		opts: { dashWidth: number; withWritten: boolean },
 	): { props: Props; written: string[] } | null {
 		const root = this.rootFor(where.id);
 		if (!root) return null;
-		const above: string[] = [];
-		for (let i = where.openLine + 1; i < where.line; i++) above.push(editor.getLine(i));
-		const below = opts.withWritten ? linesBelow(editor, where.line, where.openLine) : [];
-		const scope = keyScopeAt(above, editor.getLine(where.line), below, where.indent, opts.dashWidth, root);
+		const below = opts.withWritten ? linesBelow(block) : [];
+		const scope = keyScopeAt(block.above, block.text, below, where.indent, opts.dashWidth, root);
 		if (!scope?.node) return null;
 		const props = shapeOfNode(scope.node).properties;
 		if (Object.keys(props).length === 0) return null;
@@ -148,27 +156,30 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 
 	/** #281: the keys a TOP-LEVEL key list leaves out, the block's own top-level keys above and below the cursor line (none when the block
 	 *  above does not resolve, or the schema root has no properties). */
-	private topLevelWritten(editor: Editor, line: number, openLine: number, id: string): string[] {
-		return this.scopeProps(editor, { line, openLine, id, indent: 0 }, { dashWidth: 0, withWritten: true })?.written ?? [];
+	private topLevelWritten(block: OpenBlock, id: string): string[] {
+		return this.scopeProps(block, { id, indent: 0 }, { dashWidth: 0, withWritten: true })?.written ?? [];
 	}
 
 	onTrigger(cursor: EditorPosition, editor: Editor, _file: TFile | null): EditorSuggestTriggerInfo | null {
-		// Don't trigger while the cursor sits on a fence marker line itself (opening, closing,
-		// or any other fence-looking line) — that's fence syntax, not a key/value body line.
-		if (FENCE_LINE.test(editor.getLine(cursor.line))) return null;
 		// SC-693: the trigger run the last typed letter left pending lands after a fast pick, on the note exactly as the pick left it ('exact'), or, when a
 		// second Enter got in first, on the next empty line within a moment of it ('early', checked below for the key list: an empty VALUE query is always the user's own `: `): not a new list.
 		const leftover = pickLeftover(editor, cursor);
 		if (leftover === 'exact') return null;
 
-		const open = scanOpenFence(editor, cursor.line);
-		if (!open || !open.lang) return null;
-		const def = this.registry.get(open.lang);
+		// The scan reads the whole note, so not for a line that can't be a key or a value: most prose is out after a space or two.
+		if (!TYPED_KEY.test(editor.getLine(cursor.line).slice(0, cursor.ch))) return null;
+		const block = openBlockAt(linesOf(editor), cursor.line);
+		if (!block || !block.lang || cursor.ch < block.start) return null;
+		// Don't trigger on a fence-looking line inside the block either (`openBlockAt` has left out the opening and closing line): that's fence
+		// syntax, not a key/value body line.
+		if (FENCE_LINE.test(block.text)) return null;
+		const def = this.registry.get(block.lang);
 		// SC-406: a deferred element (switch off) gets no key/enum autocomplete either — its
 		// block renders an inert card, so offering its schema's keys would advertise it.
 		if (!def || !schemaYamlOf(def) || isDefinitionDeferredOff(def)) return null;
 
-		const before = editor.getLine(cursor.line).slice(0, cursor.ch);
+		const before = block.text.slice(0, cursor.ch - block.start);
+		const needsLetter = leftover === 'early' || block.quoted; // no key list for an empty query: SC-693's leftover, or #398's new line in a quote
 		const enumCtx = /^(\s*)([A-Za-z0-9_-]+):\s*(\S*)$/.exec(before);
 		if (enumCtx && enumCtx[1].length === 0) {
 			// The top level: `key` is resolved against the element's root property map.
@@ -177,8 +188,8 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 		}
 		const keyCtx = enumCtx ? null : /^([A-Za-z0-9_-]*)$/.exec(before);
 		if (keyCtx) {
-			if (leftover === 'early' && keyCtx[1] === '') return null;
-			this.mode = { kind: 'key', id: def.id, written: this.topLevelWritten(editor, cursor.line, open.openLine, def.id) };
+			if (needsLetter && keyCtx[1] === '') return null;
+			this.mode = { kind: 'key', id: def.id, written: this.topLevelWritten(block, def.id) };
 			return { start: { line: cursor.line, ch: cursor.ch - keyCtx[1].length }, end: cursor, query: keyCtx[1] };
 		}
 		// SC-707: an indented line, or a `- ` list entry (the top-level cases above are as they were, with #281's written keys). Resolved against
@@ -188,10 +199,10 @@ export class DsSchemaSuggest extends EditorSuggest<string> {
 		const nestedKey = nestedEnum ? null : NESTED_KEY.exec(before);
 		const m = nestedEnum ?? nestedKey;
 		if (!m || (m[1].length === 0 && !m[2])) return null;
-		if (nestedKey && leftover === 'early' && nestedKey[3] === '') return null; // SC-693: the same leftover as on a top-level key list
+		if (nestedKey && needsLetter && nestedKey[3] === '') return null;
 		const scope = this.scopeProps(
-			editor,
-			{ line: cursor.line, openLine: open.openLine, id: def.id, indent: m[1].length },
+			block,
+			{ id: def.id, indent: m[1].length },
 			{ dashWidth: m[2]?.length ?? 0, withWritten: !nestedEnum },
 		);
 		if (!scope) return null;

@@ -90,8 +90,11 @@ Fields inside another field are suggested too. Inside a hero in an initiative bl
 `max_stamina`; inside a Skills block's `custom_skills` entry, `name` and `has_skill`.
 
 Nothing is suggested where the plugin can't tell which field you are in: inside `{ }` or `[ ]`, in
-`|` or `>` text, after a Tab, on an oddly indented line, on a line inside a callout, or in a list of plain words (a condition
+`|` or `>` text, after a Tab, on an oddly indented line, or in a list of plain words (a condition
 name, a skill name).
+
+In a block [inside a callout or a quote](#blocks-inside-callouts-and-quotes), or indented under a list item, you get the
+same suggestions. Keep the line inside the block: start it with the `>`, or indent it as far as the list item's text.
 
 !!! note "Only three elements have field suggestions"
     Autocomplete works in the [initiative tracker](initiative-tracker.md), the
