@@ -35,6 +35,7 @@ import {
 } from '@/prefs/catalog';
 import { snap, type ScaleRange } from '@/prefs/scale';
 import { stampControl } from '@/framework/kit/controlId';
+import { refreshDrawnSccLinks } from '@/refs/rewriteSccAnchors';
 import { mountSettingsPreview, type PreviewSubject } from '@views/SettingsPreview';
 import {
 	toSettingDefinitions,
@@ -230,7 +231,11 @@ export class DseSettingTab extends PluginSettingTab {
 	setControlValue(key: string, value: unknown): void | Promise<void> {
 		const descriptor = this.prefDescriptor(key);
 		const prefs = this.plugin.frameworkV2?.services.prefs;
-		if (!descriptor || !prefs) return super.setControlValue(key, value);
+		if (!descriptor || !prefs) {
+			const written = super.setControlValue(key, value); // `plugin.settings` holds the new value once this returns
+			if (key === 'sccWebFallback') refreshDrawnSccLinks(this.plugin.sccResolver); // GH #242
+			return written;
+		}
 		const ui = prefUi(descriptor);
 		let next = value;
 		if (ui?.control === 'toggle' && typeof descriptor.default === 'string') {

@@ -1,10 +1,9 @@
 // SC-440: the settings that are READ WHEN A BLOCK (OR A LINK) IS DRAWN rather than reflected as an attribute, so whether an already-open note
 // changes with them is its own question. Each scenario seeds the shipped data.json, opens a note, flips the setting in the settings window with a
 // real click, and looks at the open note in the main window with no re-open. The attribute settings (reduce motion, fonts, sliders, the statblock
-// rows) and the rolling pair are live and are asserted in toggles / dropdowns / fonts / sliders. Below, a marker means the
-// setting does not reach an open note yet.
+// rows) and the rolling pair are live and are asserted in toggles / dropdowns / fonts / sliders.
 import { expect } from '@wdio/globals';
-import { dse, knownBug } from '../../driver/dse';
+import { dse } from '../../driver/dse';
 import { closeSettings, ctl, mainAttr, mainCount, onMain, openAt, readSettings } from '../../driver/settingsDrive';
 
 const STAMINA = '[data-dse-element="stamina-bar"]';
@@ -93,7 +92,7 @@ describe('settings tab: settings read when a block or link is drawn', () => {
 		}
 	});
 
-	knownBug('SC-647', '[SET-L03] Fall back to steelcompendium.io links: turned back on, an unresolved link on an open note becomes a link (no re-open)', async () => {
+	it('[SET-L03] Fall back to steelcompendium.io links: turned back on, an unresolved link on an open note becomes a link, and turned off, plain text again (no re-open)', async () => {
 		await dse.setPrefs({});
 		await dse.openNote(SCC_NOTE);
 		await openAt(LINKS);
@@ -103,17 +102,21 @@ describe('settings tab: settings read when a block or link is drawn', () => {
 			await closeSettings();
 		}
 		await dse.openNote(SCC_NOTE); // drawn with the fallback off: plain text
-		expect({ unresolvedSpans: await mainCount('.ds-scc-unresolved') }).toEqual({ unresolvedSpans: 1 }); // setup check, not the bug
+		expect({ unresolvedSpans: await mainCount('.ds-scc-unresolved') }).toEqual({ unresolvedSpans: 1 });
 		await openAt(LINKS);
 		try {
 			await dse.click(ctl(FALLBACK)); // on again, with the note open
-			expect({ webLinks: await mainCount('a.ds-scc-web') }).toEqual({ webLinks: 1 }); // the bug check
+			expect({ webLinks: await mainCount('a.ds-scc-web') }).toEqual({ webLinks: 1 });
+			expect(await mainAttr('a.ds-scc-web', 'href')).toBe(CODE_URL);
+			await dse.click(ctl(FALLBACK)); // and off: plain text again
+			expect(await mainCount('a.ds-scc-web')).toBe(0);
+			expect(await mainCount('.ds-scc-unresolved')).toBe(1);
 		} finally {
 			await closeSettings();
 		}
-	}, { failsWith: /webLinks/ });
+	});
 
-	it('[SET-L04] Fall back to steelcompendium.io links: a link drawn with it on is a steelcompendium.io link, one drawn with it off is plain text (applies to a note drawn after the change)', async () => {
+	it('[SET-L04] Fall back to steelcompendium.io links: a link drawn with it on is a steelcompendium.io link, one drawn with it off is plain text', async () => {
 		await dse.setPrefs({});
 		await dse.openNote(SCC_NOTE);
 		expect(await mainAttr('a.ds-scc-web', 'href')).toBe(CODE_URL);

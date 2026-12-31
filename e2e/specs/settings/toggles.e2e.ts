@@ -168,7 +168,7 @@ describe('settings tab: toggles', () => {
 		}
 	});
 
-	it('[SET-T10] Fall back to steelcompendium.io links: click and Space flip sccWebFallback in data.json (the on-screen effect is resolved when a link is clicked: see live-behavioural)', async () => {
+	it('[SET-T10] Fall back to steelcompendium.io links: click and Space flip sccWebFallback in data.json (for the on-screen effect, see live-behavioural)', async () => {
 		await dse.openNote('Stamina/basic.md');
 		await openAt('settings.page.links');
 		try {

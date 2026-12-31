@@ -30,7 +30,8 @@ import { createReferenceService } from '../../../src/framework/seams/refs';
 import { createValidationService } from '../../../src/framework/validation';
 import { createSessionStore } from '../../../src/framework/session';
 import { DEFAULT_SETTINGS } from '@model/Settings';
-import { App, Plugin, MarkdownRenderer } from '../../mocks/obsidian';
+import { App, Component, Plugin, MarkdownRenderer } from '../../mocks/obsidian';
+import { refreshDrawnSccLinks } from '@/refs/rewriteSccAnchors';
 import type { SccAnchorResolver } from '@/refs/rewriteSccAnchors';
 import { fakeTFile } from '../../fakes/fakeObsidian';
 
@@ -144,6 +145,29 @@ describe('F2 fix wave MUST-FIX #1 — rewriteSccAnchors wired into ElementView.r
 		expect(anchor.classList.contains('external-link')).toBe(false);
 		expect(anchor.getAttribute('href')).toBe('DS Compendium/rule/combat/turn.md');
 		expect(resolver.resolve).toHaveBeenCalledWith(SCC_HREF);
+	});
+
+	test('GH #242: a link inside a rendered element follows the web fallback setting until its view unloads', async () => {
+		let fallback = true;
+		const resolver: SccAnchorResolver = {
+			resolve: (raw) => (fallback ? { kind: 'web', url: 'https://steelcompendium.io/scc/x/' } : { kind: 'unresolved', code: raw }),
+		};
+		const host = makeHost();
+		const views: Component[] = [];
+		(host.addChild as jest.Mock).mockImplementation((view: Component) => {
+			view.load();
+			views.push(view);
+			return view;
+		});
+		await new ElementPipeline(makeDeps(resolver)).run(sccHostDef(), '', host);
+		expect(host.containerEl.querySelector('a.ds-scc-web')).not.toBeNull();
+		fallback = false;
+		refreshDrawnSccLinks(resolver);
+		expect(host.containerEl.querySelector('a')).toBeNull();
+		views[0].unload();
+		fallback = true;
+		refreshDrawnSccLinks(resolver);
+		expect(host.containerEl.querySelector('a')).toBeNull();
 	});
 
 	test('cx.sccAnchors absent (no resolver wired): the anchor is left exactly as Obsidian rendered it', async () => {
