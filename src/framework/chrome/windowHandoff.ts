@@ -18,10 +18,18 @@
 // tracker) means nothing is focused.
 //
 // WHEN WHAT HAPPENS: the Notice only when the successor's content differs from what the closing view had loaded or written (`content()`:
-// the note's own text of the block when the host knows it, so even a YAML comment counts as an outside edit); the same content is the
-// view's own save or a re-render, which says nothing. Focus does not depend on that check. It is not moved when the number of the pane's
-// trackers changed since the window opened (an edit inserted or removed one, so the position no longer says which is ours), and it follows a
-// burst of redraws (Sync): the watch stays armed HANDOFF_SETTLE_MS after each success and re-claims only while focus is on <body>.
+// the note's own text of the block when the host knows it, so even a YAML comment counts as an outside edit), or when another block of the
+// same element in the same callout or quote was edited or added (Obsidian redraws one of those as a whole, GH #252). Any other redraw is
+// taken for the view's own save or a re-render, and says nothing. Focus does not depend on whether the Notice shows. It is not moved when the
+// number of the pane's trackers changed since the window opened (an edit inserted or removed one, so the position no longer says which is
+// ours), and it follows a burst of redraws (Sync): the watch stays armed HANDOFF_SETTLE_MS after each success (HANDOFF_TTL_MS while a
+// sibling in the callout is still to come) and re-claims only while focus is on <body>.
+//
+// KNOWN GAPS, outside edits to a callout that still close the window without the Notice:
+//   - to its title or prose, to a block of a different element, or to the callout or quote marks themselves;
+//   - deleting a sibling (it looks like a card that is not drawn yet), unless that moves another card into the window's place;
+//   - to a sibling that was an error card and still is.
+//
 // The successor must exist: a note that navigated away, a block the edit deleted, a leaf that closed has none, the watch lapses at its
 // TTL, and nothing is shown or focused. The watch belongs to the plugin (`owner`): unloading it cancels the watch.
 import { focusControl, focusIsFree } from './focusHandoff';
@@ -66,6 +74,13 @@ export interface WindowSlot {
 	/** SC-650: the content of each of those roots (`WindowRootRecord.content`). A redraw that rebuilds a sibling as a whole (two montages in one
 	 *  Live Preview callout) gives it a new root with the content it had: that is not news. */
 	beforeContents: ReadonlySet<string>;
+	/** GH #252: when the root sits in a callout or quote, the roots of the element in it, in order, each with its content then. Else null. */
+	callout: readonly CalloutCard[] | null;
+}
+
+interface CalloutCard {
+	root: HTMLElement;
+	content: string | null;
 }
 
 /** The pane or embed a root is drawn in. Reading view and Live Preview are separate scopes (a leaf keeps a hidden copy of the other). */
@@ -79,24 +94,43 @@ function rootsIn(scope: Element, elementId: string): HTMLElement[] {
 	);
 }
 
+const isErrorCard = (root: Element): boolean => root.hasAttribute('data-dse-error-stage');
+
+/** The content of a root's block; null for an error card, a root that is not built yet, and a view that cannot say what it holds. */
+const contentOf = (root: HTMLElement): string | null => {
+	try {
+		return mounted.get(root)?.content() ?? null;
+	} catch {
+		return null;
+	}
+};
+
+/** The outermost callout or quote in `scope` that holds `root`: Obsidian redraws everything in it together. Null outside one. */
+function calloutOf(root: Element, scope: Element): Element | null {
+	const box = root.parentElement?.closest('.callout, blockquote');
+	return box && scope.contains(box) ? (calloutOf(box, scope) ?? box) : null;
+}
+
 /** The slot of `root` among the roots of `elementId` now in its pane; null when it is not in the document. */
 export function slotOf(root: HTMLElement, elementId: string): WindowSlot | null {
 	if (!root.isConnected) return null;
 	const scope = scopeFor(root);
 	const roots = rootsIn(scope, elementId);
-	const contents = new Set<string>();
-	for (const r of roots) {
-		try {
-			const c = mounted.get(r)?.content();
-			if (c !== undefined) contents.add(c);
-		} catch {
-			/* a view that cannot say what it holds contributes nothing */
-		}
-	}
-	return { elementId, scope, index: Math.max(0, roots.indexOf(root)), count: roots.length, before: new Set(roots), beforeContents: contents };
+	const contents = roots.map(contentOf);
+	const callout = calloutOf(root, scope);
+	return {
+		elementId,
+		scope,
+		index: Math.max(0, roots.indexOf(root)),
+		count: roots.length,
+		before: new Set(roots),
+		beforeContents: new Set(contents.filter((c) => c !== null)),
+		callout: callout && roots.map((r, i) => ({ root: r, content: contents[i] })).filter((c) => calloutOf(c.root, scope) === callout),
+	};
 }
 
-/** How long the watch for the successor lasts. Live Preview's arrives ~10-45 ms after the close; the rest is slack for a loaded host. */
+/** How long the watch for the successor lasts. Live Preview's arrives ~10-45 ms after the close; the rest is slack for a loaded host.
+ *  GH #252: also how long it lasts after the claim while a sibling in the callout is still to come. */
 export const HANDOFF_TTL_MS = 3000;
 /** After the successor was found, how long the hand-off stays armed for the NEXT redraw (a Sync burst redraws the block several times in
  *  a row, each discarding the control that was focused). Each success extends it. SC-505's `SETTLE_MS`, for the same reason. */
@@ -135,7 +169,8 @@ export function handOffAfterOutsideClose(o: OutsideCloseHandoff): () => void {
 	let settling = false;
 	let finished = false;
 	let claimed: HTMLElement | null = null; // the successor the Notice and focus were given for
-	let noticed = false; // the Notice was shown (for a claimed successor, or by the fallback)
+	let noticed = false; // the Notice was shown (for a claimed successor, for a sibling in its callout, or by the fallback)
+	let awaitingSibling = false; // a sibling in the claimed successor's callout is not there yet, or still being built
 	let timer = 0;
 	let settle = 0;
 	let observer: MutationObserver | null = null;
@@ -160,7 +195,7 @@ export function handOffAfterOutsideClose(o: OutsideCloseHandoff): () => void {
 		const roots = rootsIn(o.slot.scope, o.slot.elementId);
 		const root = roots[o.slot.index];
 		const record = root ? mounted.get(root) : undefined;
-		if (root && !record && roots.length !== o.slot.count && root.hasAttribute('data-dse-error-stage')) return root;
+		if (root && !record && roots.length !== o.slot.count && isErrorCard(root)) return root;
 		return root && record && record.sourcePath() === sourcePath ? root : null;
 	};
 	const focusSuccessor = (root: HTMLElement): void => {
@@ -179,29 +214,50 @@ export function handOffAfterOutsideClose(o: OutsideCloseHandoff): () => void {
 			focusing = false;
 		}
 	};
+	const notify = (): void => {
+		noticed = true;
+		new Notice(o.notice);
+	};
+	/** Is `content` what this card held when the window opened, or what its view wrote since? */
+	const isUnchanged = (content: string | null, was: CalloutCard): boolean =>
+		content === was.content || content === contentOf(was.root);
+	/** GH #252: an edit to another block of the callout redraws the window's own card (`root`) unchanged, and its window closed for that
+	 *  edit. The Notice shows when the callout has more cards than when the window opened, or when a sibling holds neither what it held then
+	 *  nor what its view wrote since. While a card is still missing or being built the callout is looked at again (`awaitingSibling`). Once
+	 *  all are there the redraw is complete, and a later change of a sibling is not what closed the window. */
+	const judgeSiblings = (root: HTMLElement): void => {
+		awaitingSibling = false;
+		const was = o.slot.callout;
+		const callout = calloutOf(root, o.slot.scope);
+		if (noticed || o.silent || !was || !callout) return;
+		const cards = rootsIn(o.slot.scope, o.slot.elementId).filter((r) => calloutOf(r, o.slot.scope) === callout);
+		if (cards.length < was.length || !cards.every((r) => mounted.has(r) || isErrorCard(r))) awaitingSibling = true;
+		else if (cards.length > was.length || cards.some((r, i) => r !== root && !isUnchanged(contentOf(r), was[i]))) notify();
+	};
+	const armSettle = (): void => {
+		win.clearTimeout(timer);
+		timer = win.setTimeout(finish, awaitingSibling ? HANDOFF_TTL_MS : HANDOFF_SETTLE_MS);
+	};
 	const act = (): void => {
 		settling = false;
 		const root = find();
 		if (finished || !root || root === claimed) return;
 		if (claimed === null) {
-			// First successor. Same disk content = the view's own save or a re-render: no Notice. Focus follows either way.
-			if (!noticed && !o.silent && mounted.get(root)?.content() !== o.ownContent) {
-				noticed = true;
-				new Notice(o.notice);
-			}
+			// First successor. Same disk content, and no edited sibling = the view's own save or a re-render: no Notice. Focus follows either way.
+			if (!noticed && !o.silent && mounted.get(root)?.content() !== o.ownContent) notify();
 			if (o.slot.count !== rootsIn(o.slot.scope, o.slot.elementId).length) wantFocus = false; // a tracker came or went: not ours to pick
 		}
+		if (claimed === null || awaitingSibling) judgeSiblings(root); // (or a second redraw came before the first one was complete)
 		claimed = root;
 		if (o.carry !== undefined && o.slot.count === rootsIn(o.slot.scope, o.slot.elementId).length) mounted.get(root)?.receive?.(o.carry);
 		focusSuccessor(root); // (a later redraw of a burst: only while focus is free, i.e. on <body>)
-		win.clearTimeout(timer);
-		timer = win.setTimeout(finish, HANDOFF_SETTLE_MS);
+		armSettle();
 	};
 	/** Nothing sits at the slot and the pane's root count changed: an edit removed a block above the window's own and changed it, so the
 	 *  position points past the end. The window did close because of an outside edit, so the Notice, once, for a root that is NEW since the
-	 *  window opened (never an untouched neighbour: the own save of a Live Preview note with two montages redraws only this one) and whose
-	 *  content differs from what the closing view held (the same content is its own save) and from what every root held when the window opened
-	 *  (a callout rebuilt as a whole gives a sibling a new root with the content it had). It is not claimed: there is no successor to give
+	 *  window opened (never an untouched neighbour: the own save of a Live Preview note with two montages redraws only this one). Its content
+	 *  must differ from what the closing view held (the same content is its own save), and from what every root held when the window opened or has written
+	 *  since (a callout rebuilt as a whole gives an unchanged sibling a new root). It is not claimed: there is no successor to give
 	 *  focus to, and a root that still lands at the slot is claimed as usual, with the count rule. */
 	const noticeForNewRoot = (): void => {
 		if (noticed || claimed !== null || o.silent) return;
@@ -211,18 +267,20 @@ export function handOffAfterOutsideClose(o: OutsideCloseHandoff): () => void {
 			const record = !o.slot.before.has(r) ? mounted.get(r) : undefined;
 			if (!record || record.sourcePath() !== sourcePath) return false;
 			const content = record.content();
-			return content !== o.ownContent && !o.slot.beforeContents.has(content);
+			return content !== o.ownContent && !o.slot.beforeContents.has(content) && !Array.from(o.slot.before).some((b) => contentOf(b) === content);
 		});
-		if (news) {
-			noticed = true;
-			new Notice(o.notice);
-		}
+		if (news) notify();
 	};
 	const attempt = (): void => {
 		if (finished || settling) return;
 		const root = find();
 		if (!root) return noticeForNewRoot();
-		if (root === claimed) return;
+		if (root === claimed) {
+			if (!awaitingSibling) return;
+			judgeSiblings(root);
+			if (!awaitingSibling) armSettle(); // the redraw is complete
+			return;
+		}
 		// The root is built, but the pipeline adds its chrome panel right after (the Reset encounter item lives there): act one task later.
 		settling = true;
 		settle = win.setTimeout(act, 0);

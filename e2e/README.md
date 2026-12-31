@@ -167,6 +167,7 @@ it('[STAM-X01] what a user sees happen', async () => {
   | `Callout/nested.md` | the same block inside a callout nested in a callout (`> > ` on every line) |
   | `Callout/quote.md` | the same block inside a plain blockquote (Reading view only: Live Preview does not draw it) |
   | `Callout/twins.md` | two IDENTICAL `ds-stamina-bar` blocks in one callout |
+  | `Callout/montages.md` | TWO different `ds-montage` blocks (Kira, then Bram; nothing logged) inside one `> [!note]` callout (GH #252) |
   | `Callout/list.md`, `Callout/list-lp.md` | the block's fence indented inside a list item: not supported yet, so a click shows the "not saved" Notice (two copies: the Notice is rate-limited per note) |
   | `Initiative/tracker.md` | `ds-initiative`: hero Alice Alpha 30/30, three Ogres 60/60 (cells `0-1`..`0-3`) |
   | `Initiative/squad.md` | `ds-initiative`: hero Alice Alpha 30/30, one minion squad "Goblin Squad" of five Goblins with 4 Stamina each (pool 20, cells `0-1`..`0-5`; SC-435) |

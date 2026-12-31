@@ -1,5 +1,5 @@
-// SC-438 e2e driver: helpers for the montage tracker and its three modals, composed from `dse` (the way driver/pool.ts is for the
-// minion pool modal). Per-test setup lives here, not in a `beforeEach`. Fixture notes are in vaults/shipped/Montage/.
+// SC-438 e2e driver: helpers for the montage tracker and its modals, composed from `dse` (the way driver/pool.ts is for the
+// minion pool modal). Per-test setup lives here, not in a `beforeEach`. Fixture notes are in vaults/shipped/Montage/ (one is in Callout/).
 import { expect } from '@wdio/globals';
 import { dse } from './dse';
 
@@ -17,6 +17,7 @@ export const WIDE_ENTRIES = 'Montage/wide-entries.md'; // the wide board with Ki
 export const HAND = 'Montage/hand-written.md'; // scalar `skills_used`, a hero with no list, an entry with an unrecognised result
 export const TWO = 'Montage/two-blocks.md'; // two different blocks with prose above, between and below
 export const TWINS = 'Montage/twins.md'; // two IDENTICAL blocks with prose above, between and below
+export const CALLOUT_TWO = 'Callout/montages.md'; // two different blocks in one callout, success limits 3 and 4 (GH #252)
 export const UNKNOWN = 'Montage/unknown-keys.md'; // a top-level key, an entry key and a participant key the product does not know (SC-625)
 export const MONTAGE = 'ds-montage';
 /** Tab presses from the top of the note to a control (the chrome panel and the whole board are in the way). */
