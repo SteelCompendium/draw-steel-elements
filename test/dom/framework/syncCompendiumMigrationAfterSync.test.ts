@@ -332,7 +332,7 @@ describe('R: moves recorded but never adopted are adopted BEFORE the Sync that f
 	test.each([
 		['Sync without moving', 'migration.preview.sync-anyway'],
 		['Sync the compendium now', 'migration.summary.sync-now'],
-	])('R3 "%s" with a failing reconcile: no Sync, the failure is logged (not swallowed), nothing stays busy', async (_name, ctl) => {
+	])('R3 "%s" with a failing reconcile: no Sync, the failure is shown and logged, nothing stays busy', async (_name, ctl) => {
 		const h = await makeSyncHarness();
 		const pairs = seedLegacyTree(h.vault, 3);
 		h.server.publish('v4', Object.fromEntries(pairs.map((p) => [p.newRelative, `official ${p.newRelative}`])));
@@ -349,6 +349,7 @@ describe('R: moves recorded but never adopted are adopted BEFORE the Sync that f
 		await settle(5);
 		expect(syncSpy).not.toHaveBeenCalled();
 		expect(console.error).toHaveBeenCalledWith('Draw Steel Elements: compendium sync could not start:', expect.objectContaining({ message: 'EIO reconcile' }));
+		expect(Notice.notices.filter((n) => n.includes('compendium sync failed'))).toEqual(['Draw Steel Elements: compendium sync failed — EIO reconcile']);
 		expect(h.plugin.syncService.isBusy()).toBe(false);
 	});
 });

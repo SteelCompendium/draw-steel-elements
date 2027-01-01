@@ -268,10 +268,12 @@ describe('SC-243 fix round 1 (review L1) — legacy-flow callbacks are lock-firs
 // SC-646 — every place main.ts starts a sync or a migration without awaiting it leaves no
 // unhandled promise rejection when it fails, and no failure that used to be visible goes silent.
 // `CompendiumSyncService.sync` reports a failure itself (the "compendium sync failed" Notice +
-// console.error) and rethrows by design, so the callers' catch is empty. A failure BEFORE `sync`
+// console.error) and rethrows by design, so the callers add nothing for it. A failure BEFORE `sync`
 // (the `syncCompendium` prelude, the check at the trash click, settling migration state) has no other
-// reporter and is logged exactly once. Jest fails a test on an unhandled rejection, so each test
-// gives Node a few real macrotasks to report one (`settle`) and the test goes red if one slips out.
+// reporter: it is logged and gets the same Notice, exactly once (GH #147). A migration that cannot
+// start or go on (the Migrate command, `finishRemaining`) is only logged. Jest fails a test on an
+// unhandled rejection, so each test gives Node a few real macrotasks to report one (`settle`) and
+// the test goes red if one slips out.
 describe('SC-646 — fire-and-forget sync and migration starts leave no unhandled rejection', () => {
 	let errorSpy: jest.SpyInstance;
 	beforeEach(() => {
@@ -311,24 +313,25 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		['migrationService.reconcile', (p: DrawSteelAdmonitionPlugin) => jest.spyOn(p.migrationService, 'reconcile').mockRejectedValue(new Error('boom'))],
 		['manifestStore.load', (p: DrawSteelAdmonitionPlugin) => jest.spyOn(p.manifestStore, 'load').mockRejectedValue(new Error('boom'))],
 		['migrationService.isPending', (p: DrawSteelAdmonitionPlugin) => jest.spyOn(p.migrationService, 'isPending').mockRejectedValue(new Error('boom'))],
-	])('the "Sync compendium" command: %s throwing in the prelude is logged once (not silent), no failure Notice, nothing unhandled, lock released', async (_label, arrange) => {
+	])('the "Sync compendium" command: %s throwing in the prelude shows the one failure Notice and is logged once, nothing unhandled, lock released', async (_label, arrange) => {
 		const plugin = await makeLoadedPlugin();
 		arrange(plugin);
 		command(plugin, 'sync-compendium').callback();
 		await settle();
 		expect(logged('compendium sync could not start')).toHaveLength(1);
 		expect(errorSpy).toHaveBeenCalledTimes(1);
-		expect(failureNotices()).toHaveLength(0);
+		expect(failureNotices()).toEqual(['Draw Steel Elements: compendium sync failed — boom']);
 		expect(plugin.syncService.isBusy()).toBe(false);
 	});
 
-	test('syncCompendium: markSettled throwing in the prelude (nothing left to migrate, or inside offerMigration) is logged once each, and the promise still rejects', async () => {
+	test('syncCompendium: markSettled throwing in the prelude (nothing left to migrate, or inside offerMigration) is reported once each, and the promise still rejects', async () => {
 		const plugin = await makeLoadedPlugin();
 		await seedLegacyModalTrigger(plugin);
 		jest.spyOn(plugin.migrationService, 'isPending').mockResolvedValue(true);
 		jest.spyOn(plugin.migrationService, 'markSettled').mockRejectedValue(new Error('settle boom'));
 		await expect(plugin.syncCompendium()).rejects.toThrow('settle boom'); // nothing to migrate: the prelude's own markSettled
 		expect(logged('compendium sync could not start')).toHaveLength(1);
+		expect(failureNotices()).toHaveLength(1);
 
 		errorSpy.mockClear();
 		jest.spyOn(plugin.migrationService, 'detect').mockReturnValue({
@@ -336,6 +339,7 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		stubEmptyPlan(plugin);
 		await expect(plugin.syncCompendium()).rejects.toThrow('settle boom'); // offerMigration's markSettled
 		expect(logged('compendium sync could not start')).toHaveLength(1);
+		expect(failureNotices()).toHaveLength(2);
 		expect(plugin.syncService.isBusy()).toBe(false);
 	});
 
@@ -367,7 +371,7 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		expect(errorSpy).not.toHaveBeenCalled(); // no second log line from the caller
 	});
 
-	test("offerMigration's syncAnyway: a failed sync is not left unhandled and adds no log line; a failure BEFORE the sync (markSettled) is logged once", async () => {
+	test("offerMigration's syncAnyway: a failed sync is not left unhandled and adds no log line; a failure BEFORE the sync (markSettled) is reported once", async () => {
 		const plugin = await makeLoadedPlugin();
 		stubMigrationPlan(plugin, plugin.settings.compendiumDestinationDirectory);
 		await plugin.migrateCompendium();
@@ -385,10 +389,11 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		await settle();
 		expect(syncSpy).toHaveBeenCalledTimes(1); // never reached
 		expect(logged('compendium sync could not start')).toHaveLength(1);
+		expect(failureNotices()).toHaveLength(1);
 		expect(plugin.syncService.isBusy()).toBe(false);
 	});
 
-	test('LegacyCompendiumModal onChoice: a failed sync is not left unhandled and adds no log line; a failure before the sync (the check at the trash click) is logged once and no sync runs', async () => {
+	test('LegacyCompendiumModal onChoice: a failed sync is not left unhandled and adds no log line; a failure before the sync (the check at the trash click) is reported once and no sync runs', async () => {
 		const plugin = await makeLoadedPlugin();
 		await seedLegacyModalTrigger(plugin);
 		await plugin.syncCompendium();
@@ -406,6 +411,7 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		await settle();
 		expect(syncSpy).toHaveBeenCalledTimes(1); // never reached
 		expect(logged('compendium sync could not start')).toHaveLength(1);
+		expect(failureNotices()).toHaveLength(1);
 		expect(plugin.syncService.isBusy()).toBe(false);
 	});
 
@@ -437,6 +443,7 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		await settle();
 		expect(logged('the compendium migration could not continue')).toHaveLength(1);
 		expect(errorSpy).toHaveBeenCalledTimes(1);
+		expect(failureNotices()).toHaveLength(0);
 	});
 
 	test('the "Migrate compendium" command: a markSettled failure inside offerMigration is logged once, nothing unhandled', async () => {
@@ -447,5 +454,6 @@ describe('SC-646 — fire-and-forget sync and migration starts leave no unhandle
 		await settle();
 		expect(logged('the compendium migration could not continue')).toHaveLength(1);
 		expect(errorSpy).toHaveBeenCalledTimes(1);
+		expect(failureNotices()).toHaveLength(0);
 	});
 });

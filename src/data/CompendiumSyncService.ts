@@ -618,9 +618,8 @@ export class CompendiumSyncService {
 				return report;
 			} catch (error) {
 				notice.hide();
-				const message = error instanceof Error ? error.message : String(error);
 				console.error("Draw Steel Elements: compendium sync failed:", error);
-				new Notice(`Draw Steel Elements: compendium sync failed — ${message}`, 8000);
+				new Notice(syncFailedNotice(error), 8000);
 				throw error;
 			}
 		} finally {
@@ -857,4 +856,9 @@ function pathKey(path: string): string {
 function isUnsafeRelativePath(relativePath: string): boolean {
 	if (/^[\\/]/.test(relativePath) || /^[a-zA-Z]:[\\/]/.test(relativePath)) return true;
 	return normalizePath(relativePath).split("/").includes("..");
+}
+
+/** The Notice for a Sync that failed, whether or not it got as far as `sync` (GH #147). */
+export function syncFailedNotice(error: unknown): string {
+	return `Draw Steel Elements: compendium sync failed — ${error instanceof Error ? error.message : String(error)}`;
 }
