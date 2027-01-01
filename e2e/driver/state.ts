@@ -1,8 +1,7 @@
 // SC-408 e2e driver: per-worker, per-test mutable state shared by dse.ts, the root hooks
 // (session.ts), the invariants and the failure artifacts. A worker is one process running one
 // spec file against one Obsidian, so module-level state is per session.
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { fs, path } from './node';
 import { E2E } from './env';
 
 export interface Drive {

@@ -2,10 +2,7 @@
 // e2e/.out/<run>/<test-id>/. Best-effort throughout: a half-dead session must still leave
 // whatever evidence it can, and must never mask the original failure.
 import { browser, $ } from '@wdio/globals';
-import { spawnSync } from 'node:child_process';
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
+import { fs, os, path, spawnSync } from './node';
 import { E2E } from './env';
 import { readNote } from './invariants';
 import { ev } from './page';

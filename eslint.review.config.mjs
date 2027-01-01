@@ -9,8 +9,9 @@
 //
 //   rules    obsidianmd `recommended` (eslint-plugin-obsidianmd 0.6.0) + typescript-eslint
 //            `recommendedTypeChecked` + the two eslint-comments rules the review enforces. 0.6.0's
-//            `recommended` skips e2e/ and test paths for most obsidianmd/import rules, so the
-//            e2e node-import / config-path / console findings the review printed do not show here.
+//            `recommended` skips e2e/ and test paths for its Obsidian-runtime rules (node imports,
+//            config path, console, window timers, ...), but the review still reports them in e2e/
+//            (it skips test/, mocks/ and scripts/, not e2e/), so `scannerOnE2e` below puts them back.
 //   types    ./tsconfig.review.json = tsconfig.json + strictBindCallApply. The review's TypeScript treats
 //            `fn.bind(x)` as typed (a `.bind(x) as () => void` is then an "unnecessary assertion");
 //            this repo's TS 5.9.2 + tsconfig types it `any`. The extra flag makes the mirror see it.
@@ -27,9 +28,9 @@
 //
 // Reading the output: errors must be 0 before a submission. Warnings in src/ and main.ts should be
 // 0 too except the documented `prefer-file-manager-trash-file` (SC-653 D2: the folder trash must
-// never delete permanently) and, since #311, `hardcoded-config-path` in
-// src/model/CompendiumDestination.ts (to be cleared). Warnings in e2e/ that are Node-side by design are left, see the
-// SC-736 ledger.
+// never delete permanently). In e2e/ the Node-side findings are kept to two files: the built-in imports in
+// e2e/driver/node.ts and the config folder's name in e2e/driver/env.ts (`CONFIG_DIR`). Import the built-ins and
+// the name from there, log with `console.debug`, wait with `browser.pause`, and await `el.getElement()`.
 import tsparser from "@typescript-eslint/parser";
 import { defineConfig } from "eslint/config";
 import obsidianmd from "eslint-plugin-obsidianmd";
@@ -86,6 +87,13 @@ const noObsidianRules = Object.fromEntries(
   Object.keys(obsidianmd.rules ?? {}).map((name) => [`obsidianmd/${name}`, "off"]),
 );
 
+// The rule blocks 0.6.0's `recommended` withholds from test paths (they carry its TEST_FILES ignores),
+// re-applied to e2e/ with no ignores: what the review really runs there.
+const TEST_DIRS = "**/{test,tests,__tests__,mocks,__mocks__,e2e,e2e-tests}/**";
+const scannerOnE2e = obsidianmd.configs.recommended
+  .filter((c) => c.rules && c.ignores?.includes(TEST_DIRS) && c.files?.some((f) => String(f).includes("ts")))
+  .map((c) => downgrade({ files: e2eFiles, rules: c.rules }));
+
 export default defineConfig([
   {
     ignores: [
@@ -105,6 +113,7 @@ export default defineConfig([
   // prefer-const off, ...) win, as they do in the plugin's own `recommended`.
   ...tseslint.configs.recommendedTypeChecked.map((c) => downgrade({ ...c, files: [...tsFiles, ...e2eFiles] })),
   ...obsidianmd.configs.recommended.map(downgrade),
+  ...scannerOnE2e,
   {
     files: tsFiles,
     languageOptions: { parser: tsparser, parserOptions: { project: "./tsconfig.review.json" } },

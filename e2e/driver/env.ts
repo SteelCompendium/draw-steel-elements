@@ -1,6 +1,12 @@
 // SC-408 e2e driver: the run-wide settings run.mjs hands every worker through the environment.
 // Workers are separate processes (one per spec file), so env vars are the only channel.
-import * as path from 'node:path';
+import { path } from './node';
+
+/**
+ * The vault's configuration folder in the e2e vaults. They are staged on disk by this Node-side layer before Obsidian starts and never
+ * change the default, so the name is fixed here (plugin code asks `Vault#configDir`). The one place the e2e layer spells it.
+ */
+export const CONFIG_DIR = '.obsidian';
 
 const e = process.env;
 

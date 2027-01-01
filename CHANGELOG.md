@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- [INTERNAL] **Fewer warnings in Obsidian's automated plugin review.**
+  The end-to-end test code no longer trips most of the review's rules. One notice changed its wording: a refused Destination folder now says "such as Obsidian's settings folder or .trash".
+
 ## 7.1.0
 
 - [FEATURE] **Initiative tracker: a captain can lead just one of two squads with the same name** (#238).

@@ -24,7 +24,7 @@ before(async function () {
 	const chrome = await ev<string>(`navigator.userAgent.match(/Chrome\\/([\\d.]+)/)?.[1] ?? '?'`);
 	const hasFocus = await ev<boolean>('document.hasFocus()');
 	const viewport = await ev<string>(`window.innerWidth + 'x' + window.innerHeight`);
-	console.log(
+	console.debug(
 		`OBSIDIAN-E2E session: obsidian app ${browser.getObsidianVersion()}, installer ${browser.getObsidianInstallerVersion()}, chrome ${chrome}, viewport ${viewport}, hasFocus ${hasFocus}, ${E2E.headed ? 'headed' : 'headless'}, pid ${process.pid}`,
 	);
 });

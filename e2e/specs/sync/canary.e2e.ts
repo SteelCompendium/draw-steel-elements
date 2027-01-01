@@ -6,11 +6,11 @@ import { assertDisposableVault, setTrash, startSyncTest, trashCanary } from '../
 describe('sync: the disposable vault and the trash canary', () => {
 	it('[SYNC-G01] the open vault is the runner\'s temp copy, Obsidian\'s "Deleted files" can be put on the vault\'s own .trash, and a trashed throwaway file lands there', async () => {
 		const base = await assertDisposableVault();
-		console.log(`SYNC-CANARY vault ${base}`);
+		console.debug(`SYNC-CANARY vault ${base}`);
 		await setTrash('local');
 		await trashCanary(base);
 		const { canaryResult } = await import('../../driver/sync');
-		console.log(`SYNC-CANARY ${canaryResult}`);
+		console.debug(`SYNC-CANARY ${canaryResult}`);
 		expect(canaryResult).toContain('trashOption local');
 	});
 

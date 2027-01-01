@@ -9,12 +9,12 @@ import { dse } from '../../driver/dse';
 import { ev, waitFor } from '../../driver/page';
 import { allowPageErrors } from '../../driver/settingsDrive';
 import {
-	COMPLETE, PREVIEW, RUNNING, STATE, STOPPED, createNotes, dismiss, enterOn, fixtureRelease, hold, noWindows, noticeTexts, palette, startSyncTest, waitNotice, waitWindow, windows,
+	COMPLETE, MANIFEST, PREVIEW, RUNNING, STATE, STOPPED, createNotes, dismiss, enterOn, fixtureRelease, hold, noWindows, noticeTexts, palette, startSyncTest, waitNotice, waitWindow, windows,
 } from '../../driver/sync';
 import { BACKUP, DC, N, USER_IN, USER_OUT, completeRun, legacyFixture, planOrder, reachError, reachPreview, reachRunning, reachStopped } from '../../driver/syncMigration';
 
 const clearNotices = (): Promise<unknown> => ev(`(document.querySelectorAll('.notice').forEach((n) => n.click()), true)`);
-const MANIFEST_KEY = '.obsidian/plugins/draw-steel-elements/compendium-manifest.json';
+const MANIFEST_KEY = MANIFEST;
 const windowText = (): Promise<string> => dse.page<string>(`document.querySelector('.modal-container .dse-modal__body').textContent`);
 /** A destructive or moving button must never hold the focus when a window opens (ledger O15). */
 const MOVES_FILES = ['migration.preview.move', 'migration.preview.sync-anyway', 'migration.summary.sync-now', 'migration.stopped.finish', 'sync.legacy.trash'];
@@ -25,7 +25,7 @@ describe('migration window: running and Stop', () => {
 		const f = await legacyFixture(t);
 		await reachRunning(3);
 		const [w] = await windows();
-		console.log(`SYNC-FOCUS running: ${w.focus}`);
+		console.debug(`SYNC-FOCUS running: ${w.focus}`);
 		expect(MOVES_FILES).not.toContain(w.focus);
 		expect(w.buttons.map((b) => [b.id, b.disabled])).toEqual([['migration.running.stop', false]]);
 		await dse.click(dse.control('migration.running.stop'));
@@ -33,7 +33,7 @@ describe('migration window: running and Stop', () => {
 		await dse.click(dse.control('migration.running.stop')); // disabled: nothing happens (credits click-disabled)
 		await hold.release();
 		const w2 = await waitWindow(STOPPED);
-		console.log(`SYNC-FOCUS stopped: ${w2.focus}`);
+		console.debug(`SYNC-FOCUS stopped: ${w2.focus}`);
 		expect(MOVES_FILES).not.toContain(w2.focus);
 		expect(w2.buttons.map((b) => b.id)).toEqual(['migration.stopped.close', 'migration.stopped.finish']);
 		expect(w2.buttons[1].label).toBe(`Finish moving the remaining ${N - 4}`);
@@ -86,7 +86,7 @@ describe('migration window: running and Stop', () => {
 		await hold.release();
 		await waitNotice(/stopped after moving 3 file\(s\); 22 still to go/);
 		const all = (await noticeTexts()).join(' | ');
-		console.log(`SYNC-OBSERVED notices after a ${way} mid-run: ${all}`);
+		console.debug(`SYNC-OBSERVED notices after a ${way} mid-run: ${all}`);
 		await t.expectChange(completeRun(t, f, { moved: planOrder(f.pairs).slice(0, 3), backedUp: f.pairs }));
 		expect(JSON.parse(t.read(STATE))).toMatchObject({ incomplete: true });
 		expect(await fixtureRelease.calls()).toEqual([]);
@@ -134,7 +134,7 @@ describe('migration window: after a Stop', () => {
 		expect(preview.buttons[2].label).toBe(`Move ${N - 4} file(s)`);
 		// GH #353: the 4 files the first run moved are counted as already in place, not as files with no counterpart (only the user's own note is)
 		const previewText = await windowText();
-		console.log(`SYNC-OBSERVED second preview: ${JSON.stringify(previewText)}`);
+		console.debug(`SYNC-OBSERVED second preview: ${JSON.stringify(previewText)}`);
 		expect(previewText).toContain('4 file(s) are already at their 7.0.0 path — nothing to do for them.');
 		expect(previewText).toContain('1 file(s) have no 7.0.0 counterpart');
 		await t.expectSince(afterStop, {});
@@ -160,7 +160,7 @@ describe('migration window: after a Stop', () => {
 		const notes = Object.keys(after.files).filter((p) => p.startsWith('Draw Steel Elements migration report ') && !(p in afterStop.files));
 		expect(notes).toHaveLength(1);
 		const note = t.read(notes[0]);
-		console.log(`SYNC-OBSERVED second report note: ${JSON.stringify(note)}`);
+		console.debug(`SYNC-OBSERVED second report note: ${JSON.stringify(note)}`);
 		expect(note).toContain('**4** file(s) were already at their 7.0.0 path, so this run left them where they are.');
 		expect(note).toContain(`## Left in place — no 7.0.0 counterpart — 1\n`);
 		expect(note).toContain(`- \`${USER_IN}\``);
@@ -219,7 +219,7 @@ describe('migration window: the error screen', () => {
 		await legacyFixture(t);
 		await reachError();
 		const w = (await windows())[0];
-		console.log(`SYNC-FOCUS error: ${w.focus}`);
+		console.debug(`SYNC-FOCUS error: ${w.focus}`);
 		expect(MOVES_FILES).not.toContain(w.focus);
 		expect(w.buttons.map((b) => b.id)).toEqual(['migration.error.close']);
 		await waitNotice(FAILED);
@@ -298,7 +298,7 @@ describe('migration and Sync: folders that differ only in letter case', () => {
 		await waitFor(`app.workspace.getActiveFile()?.path === ${JSON.stringify(`${DC}/Movement/climb-or-swim.md`)}`, 'the link to open the moved page');
 		// what Obsidian does with a link a user writes in the release's spelling: it finds the page whatever the letters
 		const written = await ev<string | null>(`app.metadataCache.getFirstLinkpathDest('movement/climb-or-swim', ${JSON.stringify(USER_OUT)})?.path ?? null`);
-		console.log(`SYNC-OBSERVED the link movement/climb-or-swim resolves to ${JSON.stringify(written)}; the note reads ${JSON.stringify(t.read(USER_OUT))}`);
+		console.debug(`SYNC-OBSERVED the link movement/climb-or-swim resolves to ${JSON.stringify(written)}; the note reads ${JSON.stringify(t.read(USER_OUT))}`);
 		expect(written).toBe(`${DC}/Movement/climb-or-swim.md`);
 	});
 });

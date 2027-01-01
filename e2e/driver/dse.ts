@@ -10,11 +10,10 @@
 import { $, $$, browser, expect } from '@wdio/globals';
 import { loadYaml } from './loadYaml';
 import type { ChainablePromiseElement } from 'webdriverio';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { fs, path } from './node';
 import { closeEverything, closeModals, waitWriteIdle } from './cleanup';
 import { diskData } from './settings';
-import { E2E } from './env';
+import { CONFIG_DIR, E2E } from './env';
 import { fencesOf } from './noteFences';
 import { ev, REGISTRY, waitFor, waitForMenu } from './page';
 import { eventsSince, mark } from './recorders';
@@ -158,7 +157,7 @@ function fixtureFiles(): Record<string, string> {
 		for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
 			const full = path.join(dir, e.name);
 			if (e.isDirectory()) {
-				if (e.name !== '.obsidian') walk(full);
+				if (e.name !== CONFIG_DIR) walk(full);
 			} else out[path.relative(E2E.fixtureVault, full).split(path.sep).join('/')] = fs.readFileSync(full, 'utf8');
 		}
 	};
@@ -328,7 +327,7 @@ const labelOf = (el: El): string => controlLabels.get(el) ?? `selector:${String(
 async function beforeAction(el: El): Promise<void> {
 	if (!E2E.slowMs) return;
 	try {
-		const e = await el;
+		const e = await el.getElement();
 		await browser.execute('arguments[0].style.outline = "2px solid #ff3d9a"; arguments[0].style.outlineOffset = "2px";', e);
 		await browser.pause(E2E.slowMs);
 		await browser.execute('arguments[0].style.outline = ""; arguments[0].style.outlineOffset = "";', e);
@@ -348,7 +347,7 @@ export interface ClickOptions {
 
 /** Wait until `el`'s bounding rect is identical on three consecutive reads (about 100 ms). */
 async function waitStable(el: El): Promise<void> {
-	const e = await el;
+	const e = await el.getElement();
 	let last = '';
 	let same = 0;
 	await browser.waitUntil(
@@ -367,7 +366,7 @@ async function waitStable(el: El): Promise<void> {
 
 /** Click through the CDP mouse path (pseudo-elements, odd hit areas). */
 async function cdpClick(el: El, opts: ClickOptions): Promise<void> {
-	const e = await el;
+	const e = await el.getElement();
 	const loc = await e.getLocation();
 	const size = await e.getSize();
 	const x = opts.inset !== undefined ? loc.x + opts.inset : loc.x + size.width / 2;
@@ -457,7 +456,7 @@ async function blur(el: El, awayTarget?: El): Promise<void> {
 
 /** Is `document.activeElement` the element or inside it? */
 async function hasFocusWithin(el: El): Promise<boolean> {
-	return Boolean(await browser.execute('return arguments[0].contains(document.activeElement);', await el));
+	return Boolean(await browser.execute('return arguments[0].contains(document.activeElement);', await el.getElement()));
 }
 
 /**
@@ -465,7 +464,7 @@ async function hasFocusWithin(el: El): Promise<boolean> {
  * gets there. Fails if it is not reached. Records no coverage (it drives no control).
  */
 async function tabTo(el: El, max = 10): Promise<void> {
-	const target = await el;
+	const target = await el.getElement();
 	for (let i = 0; i < max; i++) {
 		const hit = await browser.execute('return document.activeElement === arguments[0];', target);
 		if (hit) return;
@@ -482,7 +481,7 @@ async function tabTo(el: El, max = 10): Promise<void> {
  * the key is real and credited as usual. Records no coverage (it drives no control).
  */
 async function focusByScript(el: El): Promise<void> {
-	const held = await browser.execute('arguments[0].focus({ focusVisible: true }); return document.activeElement === arguments[0];', await el);
+	const held = await browser.execute('arguments[0].focus({ focusVisible: true }); return document.activeElement === arguments[0];', await el.getElement());
 	if (!held) throw new Error(`focusByScript(${labelOf(el)}): the control did not take focus`);
 }
 

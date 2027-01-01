@@ -41,7 +41,7 @@ describe('counter: the stepper keeps keyboard focus across the write when "-" re
 		expect(await dse.focusedControl()).not.toBe('counter.input');
 		const input = root.control('counter.input');
 		await dse.expectNoWrite(NOTE, async () => {
-			for (let i = 0; i < 3; i++) await browser.action('wheel').scroll({ deltaY: -120, origin: await input, duration: 0 }).perform();
+			for (let i = 0; i < 3; i++) await browser.action('wheel').scroll({ deltaY: -120, origin: await input.getElement(), duration: 0 }).perform();
 			await $('.workspace-leaf.mod-active .markdown-reading-view h1').click(); // click away: a focused field would commit here
 		});
 		await expect(input).toHaveValue('0');

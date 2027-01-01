@@ -7,7 +7,7 @@
 import { dse } from './dse';
 import { ev } from './page';
 import {
-	COMPLETE, ERROR, PREVIEW, RUNNING, STOPPED, createNotes, fixtureRelease, hold, palette, seedLegacy, waitWindow,
+	COMPLETE, ERROR, MANIFEST, PREVIEW, RUNNING, STATE, STOPPED, createNotes, fixtureRelease, hold, palette, seedLegacy, waitWindow,
 } from './sync';
 import type { Expect, LegacyPair, SyncTest } from './sync';
 
@@ -53,7 +53,7 @@ export function completeRun(t: SyncTest, f: Fixture, over: { moved?: LegacyPair[
 	const backups = Object.fromEntries(backedUp.map((p) => [`${BACKUP}/${p.oldRelative}`, p.content]));
 	return {
 		moved: Object.fromEntries(moved.map((p) => [`${DC}/${p.oldRelative}`, `${DC}/${p.newRelative}`])),
-		created: { ...backups, '.obsidian/plugins/draw-steel-elements/compendium-migration-state.json': null, ...(over.manifest === false ? {} : { '.obsidian/plugins/draw-steel-elements/compendium-manifest.json': null }) },
+		created: { ...backups, [STATE]: null, ...(over.manifest === false ? {} : { [MANIFEST]: null }) },
 		createdMatching: [/^Draw Steel Elements migration report \d{4}-\d{2}-\d{2} \d{4}( \(\d+\))?\.md$/],
 		dirsCreated: t.dirsFor([...moved.map((p) => `${DC}/${p.newRelative}`), ...Object.keys(backups), ...(over.extraDirsFor ?? [])]),
 		// Obsidian rewrites the outside note's link when "Automatically update internal links" is on (the default of these scenarios)

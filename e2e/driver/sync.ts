@@ -12,11 +12,8 @@
 //   4. `resetSyncTree()`, the network guard / fixture release and the pristine-tree assertion (see below).
 import { browser } from '@wdio/globals';
 import { obsidianPage } from 'wdio-obsidian-service';
-import * as crypto from 'node:crypto';
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
-import { E2E } from './env';
+import { crypto, fs, os, path } from './node';
+import { CONFIG_DIR, E2E } from './env';
 import { zipSync, strToU8 } from 'fflate';
 import migrationMapJson from '../../src/data/migrationMap.json';
 import { dse } from './dse';
@@ -45,7 +42,7 @@ export async function assertDisposableVault(): Promise<string> {
 	if (inside(base, fixture) || inside(fixture, base)) throw new Error(`O2: the open vault ${base} is (or contains) the tracked fixture vault ${fixture}`);
 	if (inside(base, REPO) || inside(REPO, base)) throw new Error(`O2: the open vault ${base} overlaps the repository ${REPO}`);
 	if (base.split(path.sep).includes('demo-vault') || base === real(os.homedir())) throw new Error(`O2: the open vault ${base} looks like a real vault`);
-	if (!fs.existsSync(path.join(base, '.obsidian', 'plugins', 'draw-steel-elements'))) throw new Error(`O2: ${base} holds no staged draw-steel-elements plugin: not the e2e copy`);
+	if (!fs.existsSync(path.join(base, CONFIG_DIR, 'plugins', 'draw-steel-elements'))) throw new Error(`O2: ${base} holds no staged draw-steel-elements plugin: not the e2e copy`);
 	return base;
 }
 
@@ -93,9 +90,9 @@ export interface Tree {
 	dirs: string[];
 }
 
-export const MANIFEST = '.obsidian/plugins/draw-steel-elements/compendium-manifest.json';
-export const STATE = '.obsidian/plugins/draw-steel-elements/compendium-migration-state.json';
-export const DATA = '.obsidian/plugins/draw-steel-elements/data.json';
+export const MANIFEST = `${CONFIG_DIR}/plugins/draw-steel-elements/compendium-manifest.json`;
+export const STATE = `${CONFIG_DIR}/plugins/draw-steel-elements/compendium-migration-state.json`;
+export const DATA = `${CONFIG_DIR}/plugins/draw-steel-elements/data.json`;
 /** The plugin's own state inside `.obsidian/`: removed by the reset, compared like any other file in a scenario. */
 const PLUGIN_STATE = new Set([MANIFEST, `${MANIFEST}.tmp`, STATE, DATA]);
 /**
@@ -104,7 +101,7 @@ const PLUGIN_STATE = new Set([MANIFEST, `${MANIFEST}.tmp`, STATE, DATA]);
  * `.obsidian/` is part of the tree (a product write anywhere in the config folder must show). `app.json` is compared with the two keys the harness
  * sets (`trashOption`, `alwaysUpdateLinks`) taken out.
  */
-const VOLATILE = new Set(['.obsidian/workspace.json', '.obsidian/workspaces.json', '.obsidian/appearance.json']);
+const VOLATILE = new Set(['workspace.json', 'workspaces.json', 'appearance.json'].map((name) => `${CONFIG_DIR}/${name}`));
 const HARNESS_APP_KEYS = ['trashOption', 'alwaysUpdateLinks'];
 /** Obsidian's in-memory config (what `app.json` will hold once it has saved: the save is delayed), at the start of the session, minus the two keys the harness sets. */
 let configBaseline: Record<string, unknown> | null = null;
@@ -127,7 +124,7 @@ async function assertConfigUnchanged(): Promise<void> {
 }
 const sha = (buf: Buffer | string): string => crypto.createHash('sha256').update(buf).digest('hex');
 function entryOf(rel: string, buf: Buffer): Entry {
-	if (rel === '.obsidian/app.json') {
+	if (rel === `${CONFIG_DIR}/app.json`) {
 		try {
 			const o = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
 			for (const k of HARNESS_APP_KEYS) delete o[k];
@@ -568,7 +565,7 @@ function fixtureTree(): Tree {
 	const dirs: string[] = [];
 	const walk = (dir: string, rel: string): void => {
 		for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-			if (e.name === '.obsidian') continue;
+			if (e.name === CONFIG_DIR) continue;
 			const r = rel ? `${rel}/${e.name}` : e.name;
 			if (e.isDirectory()) {
 				dirs.push(r);
@@ -589,7 +586,7 @@ interface ObsBaseline {
 	dirs: string[];
 }
 let obsBaseline: ObsBaseline | null = null;
-const isObs = (p: string): boolean => p === '.obsidian' || p.startsWith('.obsidian/');
+const isObs = (p: string): boolean => p === CONFIG_DIR || p.startsWith(`${CONFIG_DIR}/`);
 const obsOf = (t: Tree): ObsBaseline => ({
 	files: Object.fromEntries(Object.entries(t.files).filter(([p]) => isObs(p) && !PLUGIN_STATE.has(p))),
 	dirs: t.dirs.filter(isObs),
@@ -630,7 +627,7 @@ async function resetSyncTree(): Promise<void> {
 				else await walk(d);
 			}
 		};
-		await walk('.obsidian');
+		await walk(app.vault.configDir);
 		// Obsidian's own settings a scenario's product code changed: back to the session's start (the two harness keys are set by startSyncTest)
 		const base = ${JSON.stringify(cfg)};
 		const mem = app.vault.config ?? {};
@@ -682,7 +679,7 @@ async function quiesce(base: string): Promise<Tree> {
 	let quiet = 0;
 	await browser.waitUntil(
 		async () => {
-			await new Promise((r) => setTimeout(r, 150));
+			await browser.pause(150);
 			const now = snapshot(base);
 			quiet = same(now, last) ? quiet + 1 : 0;
 			last = now;
@@ -727,7 +724,7 @@ export async function startSyncTest(opts: StartOptions = {}): Promise<SyncTest> 
 		let last = snapshot(base);
 		await browser.waitUntil(
 			async () => {
-				await new Promise((r) => setTimeout(r, 150));
+				await browser.pause(150);
 				const now = snapshot(base);
 				const stable = same(now, last);
 				last = now;

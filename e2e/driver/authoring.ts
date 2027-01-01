@@ -11,8 +11,7 @@
 //     list is open and that row carries a manifest id (`pressList`).
 //   - The compendium fixture (`installCompendium`) is copied from test/fixtures/md-dse into the vault at run time and absent otherwise.
 import { browser, expect } from '@wdio/globals';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { fs, path } from './node';
 import { waitWriteIdle } from './cleanup';
 import { dse } from './dse';
 import { ev, waitFor } from './page';

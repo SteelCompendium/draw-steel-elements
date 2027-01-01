@@ -3,8 +3,7 @@
 // Cancel (the X, the backdrop) and Escape. Initiative/squad.md: five Goblins of 4 Stamina (pool 20);
 // Initiative/squad-hurt.md: pool 10, Goblins #1 and #2 dead.
 import { $, browser, expect } from '@wdio/globals';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { fs, path } from '../../driver/node';
 import { dse } from '../../driver/dse';
 import { E2E } from '../../driver/env';
 import { setWindowSize } from '../../driver/recorders';
@@ -137,7 +136,7 @@ describe('minion pool: opening', () => {
 					modalLeft: m.left, modalRight: m.right, modalTop: m.top, modalBottom: m.bottom, viewportW: innerWidth };
 			})()`);
 			if (typeof g === 'string') throw new Error(g);
-			console.log(`POOL-E08: measured at a page ${g.viewportW} px wide`); // in the CI log, should a check below fail
+			console.debug(`POOL-E08: measured at a page ${g.viewportW} px wide`); // in the CI log, should a check below fail
 			// every part of the row, Apply Damage too, stays inside the window: inside both of its boxes and the page (half
 			// a pixel of slack)
 			expect(g.rowRight).toBeLessThanOrEqual(Math.min(g.modalRight, g.viewportW) + 0.5);
@@ -159,7 +158,7 @@ describe('minion pool: opening', () => {
 					fs.mkdirSync(dir, { recursive: true });
 					await take(path.join(dir, name));
 				} catch (shotError) {
-					console.log(`POOL-E08: ${name} could not be taken: ${String(shotError)}`);
+					console.debug(`POOL-E08: ${name} could not be taken: ${String(shotError)}`);
 				}
 			};
 			// the pool window first, the more useful picture; each one on its own, so one failing does not skip the other
@@ -183,7 +182,7 @@ describe('minion pool: opening', () => {
 						// logged as well as kept: on this path the open already failed, and that error is the one the test reports
 						if (!clicked) {
 							cleanupError ??= new Error('POOL-E08: the open pool window has no X to click');
-							console.log(cleanupError.message);
+							console.debug(cleanupError.message);
 						}
 						closing = clicked;
 					}
@@ -193,7 +192,7 @@ describe('minion pool: opening', () => {
 				}
 			} catch (error) {
 				cleanupError ??= error instanceof Error ? error : new Error(String(error));
-				console.log(`POOL-E08: closing the pool window failed: ${String(error)}`); // the restore below still runs
+				console.debug(`POOL-E08: closing the pool window failed: ${String(error)}`); // the restore below still runs
 			} finally {
 				try {
 					const restore = async () => {
@@ -207,7 +206,7 @@ describe('minion pool: opening', () => {
 					};
 					// a second try before giving up: a window left at 420 px would carry into every later spec
 					await restore().catch(async (error: unknown) => {
-						console.log(`POOL-E08: restoring the window failed once, trying again: ${String(error)}`);
+						console.debug(`POOL-E08: restoring the window failed once, trying again: ${String(error)}`);
 						await browser.pause(200); // let the window manager settle first
 						await restore();
 					});
@@ -215,7 +214,7 @@ describe('minion pool: opening', () => {
 					// logged here, so a failed check above stays the error the run reports; thrown below when the
 					// checks passed, so this test fails instead of passing over a window left open or at 420 px
 					cleanupError ??= error instanceof Error ? error : new Error(String(error));
-					console.log(`POOL-E08: restoring the ${width} x ${height} window failed: ${String(error)}`);
+					console.debug(`POOL-E08: restoring the ${width} x ${height} window failed: ${String(error)}`);
 				}
 			}
 		}

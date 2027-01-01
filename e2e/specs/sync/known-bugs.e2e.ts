@@ -4,8 +4,8 @@
 //   K the markers (a fixed one becomes a plain test, id kept)
 //   D08..D10 a `.trash` / `.obsidian` / file Destination is refused in real Obsidian (SC-700 / #273, fixed)
 import { expect } from '@wdio/globals';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { fs, path } from '../../driver/node';
+import { CONFIG_DIR } from '../../driver/env';
 import '../../driver/dse';
 import { dse, knownBug } from '../../driver/dse';
 import { ev } from '../../driver/page';
@@ -29,7 +29,7 @@ function everyText(base: string): Record<string, string> {
 		for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
 			const r = rel ? `${rel}/${e.name}` : e.name;
 			if (e.isDirectory()) walk(path.join(dir, e.name), r);
-			else if (!r.startsWith('.obsidian/')) out[r] = fs.readFileSync(path.join(dir, e.name), 'utf8');
+			else if (!r.startsWith(`${CONFIG_DIR}/`)) out[r] = fs.readFileSync(path.join(dir, e.name), 'utf8');
 		}
 	};
 	walk(base, '');
@@ -172,8 +172,8 @@ describe('sync: known bugs', () => {
 
 	// SC-700 / #273 (fixed): the marker is a plain test now (id kept). It compares against the vault as the test found it: `.obsidian` always holds
 	// Obsidian's own files, so "a path under the Destination exists" is not the question. D08..D09 below pin each refusal with no request too.
-	it('[SYNC-K09] a Destination of ".trash" or ".obsidian" is refused with a Notice and nothing is written', async () => {
-		for (const dest of ['.trash', '.obsidian']) {
+	it(`[SYNC-K09] a Destination of ".trash" or "${CONFIG_DIR}" is refused with a Notice and nothing is written`, async () => {
+		for (const dest of ['.trash', CONFIG_DIR]) {
 			const t = await startSyncTest();
 			await setDestination(dest);
 			await fixtureRelease.publish('v1', RELEASE_A);
@@ -220,7 +220,7 @@ describe('sync: odd Destinations are refused in real Obsidian (SC-700 / #273)', 
 		expect(await fixtureRelease.calls()).toEqual([]);
 	}
 	it('[SYNC-D08] a Destination of ".trash" is refused with the Destination Notice: no request, no window, nothing written into the vault\'s trash folder', () => refusedHidden('.trash'));
-	it('[SYNC-D09] a Destination of ".obsidian" is refused with the Destination Notice: no request, no window, nothing written into the vault\'s configuration folder', () => refusedHidden('.obsidian'));
+	it(`[SYNC-D09] a Destination of "${CONFIG_DIR}" is refused with the Destination Notice: no request, no window, nothing written into the vault's configuration folder`, () => refusedHidden(CONFIG_DIR));
 
 	it('[SYNC-D10] a Destination that is a FILE is refused before the download: a Notice names the file, no request, no window, the note is left alone', async () => {
 		const t = await startSyncTest();

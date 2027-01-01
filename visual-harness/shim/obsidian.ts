@@ -49,11 +49,9 @@ export class MarkdownRenderer {
 export class Notice {
 	noticeEl: HTMLElement;
 	constructor(message: string | DocumentFragment, _timeout?: number) {
-		this.noticeEl = document.createElement('div');
-		this.noticeEl.className = 'dse-harness-notice';
+		this.noticeEl = document.body.createDiv({ cls: 'dse-harness-notice' });
 		if (typeof message === 'string') this.noticeEl.textContent = message;
 		else this.noticeEl.append(message);
-		document.body.appendChild(this.noticeEl);
 	}
 	hide(): void {
 		this.noticeEl.remove();

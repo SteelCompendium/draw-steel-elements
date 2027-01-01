@@ -2,8 +2,7 @@
 // "has no renderer in this plugin" card, and the compact chapter card's "Open chapter" link opens the synced note when clicked with the real
 // pointer. The compendium is two real md-dse files (test/fixtures/md-dse), written into the vault at run time; the notes are the specs' own.
 import { expect } from '@wdio/globals';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { fs, path } from '../../driver/node';
 import { dse } from '../../driver/dse';
 import { openEditor, toReading, drawn } from '../../driver/authoring';
 import { ev, waitFor } from '../../driver/page';

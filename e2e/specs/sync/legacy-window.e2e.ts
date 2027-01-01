@@ -137,7 +137,7 @@ describe('sync: "Existing compendium folder found"', () => {
 		});
 		// what Obsidian's own trash did with the folder is recorded, not assumed
 		const trashed = Object.keys(after.files).filter((p) => p.startsWith('.trash/'));
-		console.log(`SYNC-OBSERVED trash of a folder: ${trashed.length} files, e.g. ${JSON.stringify(trashed.slice(0, 3))}`);
+		console.debug(`SYNC-OBSERVED trash of a folder: ${trashed.length} files, e.g. ${JSON.stringify(trashed.slice(0, 3))}`);
 		expect(trashed.sort()).toEqual([...trashPaths].sort());
 		for (const [from, bytes] of [[`${DC}/old-download.md`, USER[`${DC}/old-download.md`]], [`${DC}/class/shadow.md`, USER[`${DC}/class/shadow.md`]], [`${DC}/My homebrew.md`, USER[`${DC}/My homebrew.md`]]] as const) {
 			expect(t.read(`.trash/${from}`)).toBe(bytes);

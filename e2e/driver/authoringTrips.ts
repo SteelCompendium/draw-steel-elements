@@ -1,8 +1,7 @@
 // SC-443 e2e driver: the element table of the insert commands and the shared round trip the specs run per element.
 import { expect } from '@wdio/globals';
 import { loadYaml } from './loadYaml';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { fs, path } from './node';
 import {
 	drawn,
 	editorState,

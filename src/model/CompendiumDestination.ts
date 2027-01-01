@@ -88,7 +88,7 @@ export const DESTINATION_CHANGED_AFTER_MOVE_NOTICE =
 /** The Notice shown when Sync / Migrate is refused because of the Destination folder. */
 export const DESTINATION_REFUSED_NOTICE =
 	"Draw Steel Elements: the Destination folder can't be the vault root, outside the vault, or a folder whose name starts " +
-	'with a dot (such as .obsidian or .trash). Choose a folder inside the vault in Settings → Draw Steel Elements → Compendium.';
+	"with a dot (such as Obsidian's settings folder or .trash). Choose a folder inside the vault in Settings → Draw Steel Elements → Compendium.";
 
 /** #273 (SC-700): the Notice shown when Sync / Migrate is refused because the Destination folder, or a folder on its path, is an
  *  existing file (`Notes.md`). Without it the Sync downloaded the release and then failed with the raw `ENOTDIR` error, which

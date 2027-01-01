@@ -53,7 +53,7 @@ describe('migration window: the summary after a complete run', () => {
 		await publishNewTree(f.pairs);
 		await reachSummary();
 		const w = (await windows())[0];
-		console.log(`SYNC-FOCUS summary: ${w.focus}`);
+		console.debug(`SYNC-FOCUS summary: ${w.focus}`);
 		expect(MOVES_FILES).not.toContain(w.focus);
 		expect(w.buttons.map((b) => b.id)).toEqual(['migration.summary.close', 'migration.summary.sync-now']);
 		const afterRun = await t.expectChange(completeRun(t, f));
@@ -62,7 +62,7 @@ describe('migration window: the summary after a complete run', () => {
 		await noWindows();
 		await t.expectSince(afterRun, {});
 		expect(await fixtureRelease.calls()).toEqual([]);
-		expect(JSON.parse(t.read('.obsidian/plugins/draw-steel-elements/compendium-migration-state.json'))).toMatchObject({ declined: false, incomplete: false });
+		expect(JSON.parse(t.read(STATE))).toMatchObject({ declined: false, incomplete: false });
 		expect(t.read(USER_IN)).toContain('the user\'s own note');
 	});
 
@@ -146,7 +146,7 @@ describe('migration window: what happens to the user\'s links', () => {
 		await t.expectChange(completeRun(t, f));
 		const after = t.read(USER_OUT).split('\n');
 		const before = f.journal.split('\n');
-		console.log(`SYNC-OBSERVED links ON: ${JSON.stringify(after[1])}`);
+		console.debug(`SYNC-OBSERVED links ON: ${JSON.stringify(after[1])}`);
 		expect(after).toHaveLength(3);
 		expect(after[0]).toBe(before[0]);
 		expect(after[2]).toBe(before[2]);
@@ -170,7 +170,7 @@ describe('migration window: what happens to the user\'s links', () => {
 		await reachPreview();
 		await dse.click(dse.control('migration.preview.move'));
 		const prompt = await waitUpdateLinksPrompt();
-		console.log(`SYNC-OBSERVED links OFF, Obsidian's prompt: ${JSON.stringify(prompt)}`);
+		console.debug(`SYNC-OBSERVED links OFF, Obsidian's prompt: ${JSON.stringify(prompt)}`);
 		expect(await windows().then((ws) => ws.map((w) => w.title))).toContain('Moving your compendium…'); // our window is still running, waiting on it
 		expect(t.read(USER_OUT)).toBe(f.journal);
 		await answerUpdateLinks(answer);
@@ -184,7 +184,7 @@ describe('migration window: what happens to the user\'s links', () => {
 		await t.expectChange(completeRun(t, f, { links: false }));
 		const resolved = await ev<string[]>(`Object.keys(app.metadataCache.resolvedLinks[${JSON.stringify(USER_OUT)}] ?? {})`);
 		const unresolved = await ev<string[]>(`Object.keys(app.metadataCache.unresolvedLinks[${JSON.stringify(USER_OUT)}] ?? {})`);
-		console.log(`SYNC-OBSERVED links OFF, "Do not update": note ${JSON.stringify(t.read(USER_OUT))}; resolved ${JSON.stringify(resolved)}; unresolved ${JSON.stringify(unresolved)}; summary contains "links updated by Obsidian": ${/links updated by Obsidian/.test(body)}`);
+		console.debug(`SYNC-OBSERVED links OFF, "Do not update": note ${JSON.stringify(t.read(USER_OUT))}; resolved ${JSON.stringify(resolved)}; unresolved ${JSON.stringify(unresolved)}; summary contains "links updated by Obsidian": ${/links updated by Obsidian/.test(body)}`);
 		expect(t.read(USER_OUT)).toBe(f.journal);
 		expect(resolved).toEqual([`${DC}/${f.linked.newRelative}`]); // a link BY NAME ([[Abyssal]]) still finds the moved file: only the folder changed
 		expect(body).not.toMatch(/links updated by Obsidian/);
@@ -230,14 +230,14 @@ describe('migration window: path-qualified links with the setting OFF', () => {
 		for (let i = 0; i < 2; i++) { // one prompt per moved file that has incoming links: the journal's target and this note's
 			await waitUpdateLinksPrompt();
 			await answerUpdateLinks('Do not update');
-			if (i === 0) await new Promise((r) => setTimeout(r, 300));
+			if (i === 0) await browser.pause(300);
 			if ((await windows().then((ws) => ws.some((w) => w.title === COMPLETE)))) break;
 		}
 		await waitWindow(COMPLETE);
 		const body = await dse.page<string>(`document.querySelector('.modal-container .dse-modal__body').textContent`);
 		const unresolved = await ev<string[]>(`Object.keys(app.metadataCache.unresolvedLinks['Pathy.md'] ?? {})`);
 		const resolved = await ev<string[]>(`Object.keys(app.metadataCache.resolvedLinks['Pathy.md'] ?? {})`);
-		console.log(`SYNC-OBSERVED links OFF, path-qualified, "Do not update": note ${JSON.stringify(t.read('Pathy.md'))}; resolved ${JSON.stringify(resolved)}; unresolved ${JSON.stringify(unresolved)}; summary contains "links updated by Obsidian": ${/links updated by Obsidian/.test(body)}`);
+		console.debug(`SYNC-OBSERVED links OFF, path-qualified, "Do not update": note ${JSON.stringify(t.read('Pathy.md'))}; resolved ${JSON.stringify(resolved)}; unresolved ${JSON.stringify(unresolved)}; summary contains "links updated by Obsidian": ${/links updated by Obsidian/.test(body)}`);
 		expect(t.read('Pathy.md')).toBe(`Linked with its path: [[${pathy}]] and that is all.`);
 		expect(resolved).toEqual([]);
 		expect(unresolved).toEqual([pathy]);

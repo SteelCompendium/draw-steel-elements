@@ -59,7 +59,7 @@ describe('stamina-edit-modal: a stepper keeps keyboard focus when "-" / "+" disa
 		// The focus check is what carries this test: a wheel changes no number field of ours, focused or not (SF04).
 		expect(await dse.focusedControl()).not.toBe('sedit.temp.input');
 		const label = await modal.control('sedit.apply').getText();
-		for (let i = 0; i < 3; i++) await browser.action('wheel').scroll({ deltaY: -120, origin: await input, duration: 0 }).perform();
+		for (let i = 0; i < 3; i++) await browser.action('wheel').scroll({ deltaY: -120, origin: await input.getElement(), duration: 0 }).perform();
 		await expect(input).toHaveValue('0');
 		await expect(modal.control('sedit.apply')).toHaveText(label);
 		await dse.click(modal.control('modal.close'));

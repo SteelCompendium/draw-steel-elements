@@ -3,8 +3,7 @@
 // pending test, so without this a skip silently shrinks the run's denominator.
 import WDIOReporter from '@wdio/reporter';
 import type { TestStats } from '@wdio/reporter';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { fs, path } from './node';
 import { E2E } from './env';
 import { testIdOf } from './state';
 

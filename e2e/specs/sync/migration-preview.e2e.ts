@@ -21,7 +21,7 @@ describe('migration window: the preview', () => {
 		await publishNewTree(f.pairs);
 		await reachPreview();
 		const [w] = await windows();
-		console.log(`SYNC-FOCUS preview: ${w.focus}`);
+		console.debug(`SYNC-FOCUS preview: ${w.focus}`);
 		expect(w.focus).toBe('migration.preview.not-now');
 		expect(w.buttons.map((b) => b.id)).toEqual(['migration.preview.not-now', 'migration.preview.sync-anyway', 'migration.preview.move']);
 		expect(w.buttons[2].label).toBe(`Move ${N} file(s)`);
