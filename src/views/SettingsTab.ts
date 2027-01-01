@@ -726,7 +726,8 @@ export class DseSettingTab extends PluginSettingTab {
 	 * "no listener remains after teardown").
 	 *
 	 * O4: BOTH buttons disable whenever ANYTHING is in flight; only the in-flight
-	 * button's own label swaps (Sync -> Syncing…, Check for updates -> Checking…) — the
+	 * button's own label swaps (Sync -> Syncing…, Check for updates -> Checking…; a
+	 * migration has no button here, so both keep their resting labels, GH #146) — the
 	 * other button stays disabled but keeps its resting label.
 	 */
 	private mountCompendiumBusyButtons(syncButton: ButtonComponent, checkButton: ButtonComponent): () => void {

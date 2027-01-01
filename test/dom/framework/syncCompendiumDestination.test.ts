@@ -534,12 +534,17 @@ describe('SC-643 (review L2) — the migration window\'s callbacks and offerMigr
 		const { plugin, callbacks } = await openMigrationWindow();
 		const sync = stubSync(plugin);
 
+		const begin = jest.spyOn(plugin.syncService, 'beginOperation');
 		callbacks.syncAfter(report);
+		await flushAsync(3); // let syncAfter release the busy lock first: syncAnyway is refused otherwise (GH #146)
 		callbacks.syncAnyway();
 		await flushAsync(3);
 
 		expect(sync).toHaveBeenCalledTimes(2);
 		for (const call of sync.mock.calls) expect(call[0]).toMatchObject({ root: 'DS Compendium' });
+		// each hands over the lock it holds, or `sync` would refuse it (GH #146), and releases it afterwards
+		expect(sync.mock.calls.map((call) => call[1])).toEqual(begin.mock.results.map((result) => result.value));
+		expect(plugin.syncService.isBusy()).toBe(false);
 	});
 
 	test.each(['', '/', '.', '..'])('offerMigration(%j) called directly: Notice, no plan, no window, no state write', async (root) => {

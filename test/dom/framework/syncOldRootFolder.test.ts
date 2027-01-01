@@ -4,7 +4,7 @@
 import DrawSteelAdmonitionPlugin from 'main';
 import { App, Notice } from '../../mocks/obsidian';
 import { DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE } from '@model/CompendiumDestination';
-import { SYNC_BUSY_NOTICE, type SyncReport } from '@/data/CompendiumSyncService';
+import { MIGRATION_BUSY_NOTICE, SYNC_BUSY_NOTICE, type SyncReport } from '@/data/CompendiumSyncService';
 
 jest.mock('@views/OldCompendiumFolderModal', () => ({
 	OldCompendiumFolderModal: jest.fn().mockImplementation(() => ({ open: jest.fn() })),
@@ -142,16 +142,28 @@ describe('GH #277: the old compendium folder after a Destination change', () => 
 		expect(Notice.notices).toContain(DESTINATION_CHANGED_NOTICE);
 	});
 
-	test('another compendium operation running: nothing is trashed and the busy Notice shows', async () => {
+	test.each([
+		['sync', SYNC_BUSY_NOTICE],
+		['migrate', MIGRATION_BUSY_NOTICE], // GH #146
+	] as const)('another compendium operation running (%s): nothing is trashed, its busy Notice shows, and the window opens again', async (kind, busy) => {
 		const plugin = await loadedPlugin('Compendium');
 		const trash = jest.spyOn(plugin.syncService, 'trashOldRootFiles');
-		const token = plugin.syncService.beginOperation('sync');
+		const token = plugin.syncService.beginOperation(kind);
 		plugin.syncService.afterSyncLeftOldRoot!(report(LEFT), 'Compendium');
 		opened().trash();
+		plugin.syncService.endOperation(token!); // at once: the Notice still names the operation that refused it
 		await flush();
-		plugin.syncService.endOperation(token!);
-		expect(Notice.notices).toContain(SYNC_BUSY_NOTICE);
+		expect(Notice.notices).toEqual([busy]);
 		expect(trash).toHaveBeenCalledTimes(1);
 		expect(await trash.mock.results[0].value).toBeNull(); // the service refused: it trashed nothing
+		const calls = (OldCompendiumFolderModal as unknown as jest.Mock).mock.calls as unknown[][];
+		expect(calls).toHaveLength(2);
+		expect(calls[1].slice(1, 5)).toEqual(calls[0].slice(1, 5));
+		trash.mockResolvedValue({ trashed: 2, changed: 0, failed: 0, noCopy: 0 });
+		(calls[1][5] as () => void)(); // the lock is free now
+		await flush();
+		expect(trash).toHaveBeenCalledTimes(2);
+		expect(Notice.notices[1]).toContain('moved 2 old compendium files');
+		expect(calls).toHaveLength(2);
 	});
 });

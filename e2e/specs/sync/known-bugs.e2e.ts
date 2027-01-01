@@ -7,7 +7,7 @@ import { expect } from '@wdio/globals';
 import { fs, path } from '../../driver/node';
 import { CONFIG_DIR } from '../../driver/env';
 import '../../driver/dse';
-import { dse, knownBug } from '../../driver/dse';
+import { dse } from '../../driver/dse';
 import { ev } from '../../driver/page';
 import { allowPageErrors } from '../../driver/settingsDrive';
 import {
@@ -102,25 +102,28 @@ describe('sync: known bugs', () => {
 		await t.expectChange({});
 	});
 
-	knownBug('SC-357', '[SYNC-K05] while a migration run is still going, a second Migrate command opens no second window', async () => {
+	// SC-357 / #146 (fixed): the marker is a plain test now (id kept).
+	it('[SYNC-K05] while a migration run is still going, a second Migrate command and a Sync open no second window and say why', async () => {
 		const t = await startSyncTest();
 		await legacyFixture(t);
 		try {
 			// The open window blocks the palette (its scope takes Ctrl+P), so the second command can only come after the window is dismissed; the run
-			// itself carries on until its file in flight is done (here: held), and it holds no busy lock in the meantime.
+			// itself carries on until its file in flight is done (here: held), and it holds the busy lock until then.
 			await reachRunning(2);
-			await clearNotices();
 			await dismiss('running', 'x');
 			await noWindows();
-			await palette.migrate();
-			const opened = await windowsWithin(1, 5000);
-			const titles = (await windows()).map((w) => w.title);
-			if (opened) throw new Error(`a second window opened over the running migration: ${JSON.stringify(titles)}`);
+			for (const command of [palette.migrate, palette.sync]) {
+				await clearNotices();
+				await command();
+				await waitNotice(/a compendium migration is already in progress/);
+				await noWindows();
+			}
+			expect(await fixtureRelease.calls()).toEqual([]);
 		} finally {
 			await hold.release();
 			await within(10000, async () => (await noticeTexts()).some((n) => /stopped after moving/.test(n))); // let the run end before the next scenario starts
 		}
-	}, { failsWith: /a second window opened over the running migration/ });
+	});
 
 	// SC-696 / #269 (fixed): the marker is a plain test now (id kept).
 	it('[SYNC-K06] closing the migration window in the middle of a run does not say the compendium was left as it is', async () => {

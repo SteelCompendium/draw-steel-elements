@@ -30,12 +30,13 @@ const LIST_LIMIT = 40;
 
 export interface MigrationModalCallbacks {
 	/** Run the plan. Resolves with the report; the modal shows the summary. `linksAutomatic` is the links setting
-	 *  as read in the Move click, for the report (#339). */
+	 *  as read in the Move click, for the report (#339). Null: refused, because another compendium operation is
+	 *  running (GH #146); the caller has told the user, and the preview stays open. */
 	run: (
 		onProgress: (done: number, total: number, phase?: MigrationPhase) => void,
 		shouldAbort: () => boolean,
 		linksAutomatic: LinksSetting,
-	) => Promise<MigrationReport>;
+	) => Promise<MigrationReport> | null;
 	/** "Not now". Records the decline; does NOT sync. Escape, the X, a click outside or an unload at the preview is `dismissed(null)`. */
 	decline: () => void;
 	/** Explicit, labelled consent to sync without migrating. Links will break. */
@@ -56,7 +57,7 @@ export interface MigrationModalCallbacks {
 export class CompendiumMigrationModal extends DseModal {
 	private aborted = false;
 	private closed = false;
-	/** True from the click on Move until the run has ended. */
+	/** True from when a run starts (Move was not refused) until it has ended. */
 	private running = false;
 	/** Set before the outcome goes to a callback (a footer button, a dismissal, a failed run, or the
 	 *  report of a run whose window was closed), so that onClose does not report it again. */
@@ -268,10 +269,22 @@ export class CompendiumMigrationModal extends DseModal {
 		// GH #274: the links setting as it was when the run started. The summary reports on that, not on the setting at
 		// the end: answering Obsidian's prompt with "Always update" turns it on mid-run, after some links were declined.
 		const linksAutomaticAtRun = linksUpdateAutomatically(this.app);
+		let progress: HTMLElement | null = null; // drawn once the run is accepted
+		const run = this.callbacks.run(
+			(done, total, phase) => {
+				if (this.closed) return;
+				progress?.setText(phase === 'backup'
+					? `${done} / ${total} backed up`
+					: `${done} / ${total} moved`);
+			},
+			() => this.aborted,
+			linksAutomaticAtRun,
+		);
+		if (run === null) return;
 		this.running = true;
 		this.setDseTitle('Moving your compendium…');
 		this.body.empty();
-		const progress = this.body.createEl('p', {
+		progress = this.body.createEl('p', {
 			text: this.plan.backupCount > 0
 				? `0 / ${this.plan.backupCount} backed up`
 				: `0 / ${this.plan.renames.length} moved`,
@@ -295,16 +308,7 @@ export class CompendiumMigrationModal extends DseModal {
 
 		let report: MigrationReport;
 		try {
-			report = await this.callbacks.run(
-				(done, total, phase) => {
-					if (this.closed) return;
-					progress.setText(phase === 'backup'
-						? `${done} / ${total} backed up`
-						: `${done} / ${total} moved`);
-				},
-				() => this.aborted,
-				linksAutomaticAtRun,
-			);
+			report = await run;
 		} catch (error: unknown) {
 			// Review round 2, item 6. The engine swallows its own bookkeeping failures,
 			// but something further out (a vault write refused, a storage error) can
