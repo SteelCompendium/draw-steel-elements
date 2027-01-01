@@ -20,6 +20,7 @@
 // Escape counts as "not now" at the preview (review M2) and as Stop during a run (GH #269), never as consent.
 import type { App } from 'obsidian';
 import { DseModal, collapsible } from '@/framework/kit';
+import type { IconButtonHandle, IconButtonOptions } from '@/framework/kit';
 import { landingRelative, linksSentence } from '@/data/CompendiumMigration';
 import type { LinksSetting, MigrationPhase, MigrationPlan, MigrationReport } from '@/data/CompendiumMigration';
 
@@ -71,6 +72,11 @@ export class CompendiumMigrationModal extends DseModal {
 	}
 
 	onOpen(): void {
+		// GH #275: the steps after the preview focus their first button, so an Enter still held since Move would press Stop, then
+		// Close. Repeats are ignored in the whole window; a new press works.
+		this.lifecycle.registerDomEvent(this.containerEl, 'keydown', (evt) => {
+			if (evt.repeat && evt.key === 'Enter') evt.preventDefault();
+		});
 		this.renderPreview();
 	}
 
@@ -244,6 +250,19 @@ export class CompendiumMigrationModal extends DseModal {
 		]);
 	}
 
+	/**
+	 * GH #275: the footer of every step after the preview. Drawing a step removes the buttons of the one before, and a
+	 * focused button takes the keyboard focus with it. The focus then goes to the step's first button (Stop, or Close),
+	 * never to one that moves files or syncs. It counts as lost when nothing has it, or an element around the content
+	 * (normally the page's body); focus still on a control, such as the window's X, is left alone.
+	 */
+	private footerWithFocus(buttons: IconButtonOptions[]): IconButtonHandle[] {
+		const handles = this.footer(buttons);
+		const active = this.containerEl.ownerDocument.activeElement;
+		if (active === null || active.contains(this.contentEl)) handles[0].buttonEl.focus();
+		return handles;
+	}
+
 	// -- phase 2 -------------------------------------------------------------
 	private async runMigration(): Promise<void> {
 		// GH #274: the links setting as it was when the run started. The summary reports on that, not on the setting at
@@ -260,7 +279,7 @@ export class CompendiumMigrationModal extends DseModal {
 		this.body.createEl('p', {
 			text: 'You can stop at any point. Files already moved stay moved — each move is complete on its own.',
 		});
-		const [stop] = this.footer([
+		const [stop] = this.footerWithFocus([
 			{
 				label: 'Stop',
 				text: 'Stop',
@@ -329,7 +348,7 @@ export class CompendiumMigrationModal extends DseModal {
 			cls: 'dse-migration__error',
 			text: error instanceof Error ? error.message : String(error),
 		});
-		this.footer([
+		this.footerWithFocus([
 			{
 				label: 'Close',
 				text: 'Close',
@@ -410,7 +429,7 @@ export class CompendiumMigrationModal extends DseModal {
 			'Index pages, book-level pages, and anything of your own in that folder.',
 			report.unmapped);
 
-		this.footer(report.aborted
+		this.footerWithFocus(report.aborted
 			? [
 				{
 					label: 'Close',

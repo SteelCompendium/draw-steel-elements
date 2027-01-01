@@ -5,7 +5,7 @@
 //
 // ALREADY COVERED one case at a time by legacy-compendium-modal.test.ts and compendium-migration-modal.test.ts (not repeated as separate tests): the
 // scaffold, focus, labels, each primary button once, a mid-run dismissal delivering the report, the error screen closing quietly. THIS file is the
-// whole table, plus "exactly once" and "idempotent after the first answer".
+// whole table, plus "exactly once" and "idempotent after the first answer", and where the keyboard focus is after each step (GH #275).
 import { CompendiumMigrationModal } from '@views/CompendiumMigrationModal';
 import { LegacyCompendiumModal } from '@views/LegacyCompendiumModal';
 import type { MigrationPhase, MigrationPlan, MigrationReport } from '@/data/CompendiumMigration';
@@ -219,6 +219,61 @@ describe('the migration window: Escape and the X, in every phase', () => {
 		expect(cb.failed).toHaveBeenCalledTimes(1);
 		expect(cb.dismissed).not.toHaveBeenCalled();
 		for (const never of ['syncAnyway', 'syncAfter', 'finishRemaining', 'decline'] as const) expect(cb[never]).not.toHaveBeenCalled();
+	});
+});
+
+describe('the migration window: keyboard focus after each step (GH #275)', () => {
+	const focused = (): string | null => document.activeElement?.getAttribute('data-dse-control') ?? null;
+	test.each([
+		['preview', 'migration.preview.not-now'],
+		['running', 'migration.running.stop'],
+		['summary', 'migration.summary.close'],
+		['stopped', 'migration.stopped.close'],
+		['error', 'migration.error.close'],
+	] as Array<[Phase, string]>)('%s: the focus is on %s', async (phase, id) => {
+		await rigAt(phase);
+		expect(focused()).toBe(id);
+	});
+
+	test('after Stop is pressed, the stopped summary has the focus on Close', async () => {
+		const rig = await rigAt('running');
+		click(rig.modal, 'migration.running.stop');
+		await rig.finish(report(true));
+		expect(focused()).toBe('migration.stopped.close');
+	});
+
+	test('focus that is still on a control when the run ends stays there', async () => {
+		const rig = await rigAt('running');
+		const other = rig.modal.containerEl.createEl('button'); // beside the content, like the window's X
+		other.focus();
+		await rig.finish(report(false));
+		expect(document.activeElement).toBe(other);
+	});
+
+	test('a run that ends after the window was closed moves no focus', async () => {
+		const rig = await rigAt('running');
+		rig.modal.close();
+		const other = document.body.createEl('button');
+		other.focus();
+		const focus = jest.spyOn(HTMLElement.prototype, 'focus');
+		await rig.finish(report(true));
+		const calls = focus.mock.calls.length;
+		focus.mockRestore();
+		expect(calls).toBe(0);
+		expect(document.activeElement).toBe(other);
+	});
+
+	test('a repeated Enter (held since Move) is cancelled on Stop; a new one is not', async () => {
+		await rigAt('running');
+		// (jsdom presses no button on Enter: a cancelled keydown is what keeps the browser from doing it)
+		const enter = (repeat: boolean): boolean => {
+			const evt = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true });
+			document.activeElement!.dispatchEvent(evt);
+			return evt.defaultPrevented;
+		};
+		expect(focused()).toBe('migration.running.stop');
+		expect(enter(true)).toBe(true);
+		expect(enter(false)).toBe(false);
 	});
 });
 

@@ -16,8 +16,6 @@ import { BACKUP, DC, N, USER_IN, USER_OUT, completeRun, legacyFixture, planOrder
 const clearNotices = (): Promise<unknown> => ev(`(document.querySelectorAll('.notice').forEach((n) => n.click()), true)`);
 const MANIFEST_KEY = MANIFEST;
 const windowText = (): Promise<string> => dse.page<string>(`document.querySelector('.modal-container .dse-modal__body').textContent`);
-/** A destructive or moving button must never hold the focus when a window opens (ledger O15). */
-const MOVES_FILES = ['migration.preview.move', 'migration.preview.sync-anyway', 'migration.summary.sync-now', 'migration.stopped.finish', 'sync.legacy.trash'];
 
 describe('migration window: running and Stop', () => {
 	it('[SYNC-M10] a click on Stop while the run is held at the 4th move: it reads "Stopping…" and is disabled (a second click does nothing), the file in flight finishes, the rest stays put, the summary offers "Finish moving the remaining 21"', async () => {
@@ -25,16 +23,14 @@ describe('migration window: running and Stop', () => {
 		const f = await legacyFixture(t);
 		await reachRunning(3);
 		const [w] = await windows();
-		console.debug(`SYNC-FOCUS running: ${w.focus}`);
-		expect(MOVES_FILES).not.toContain(w.focus);
+		expect(w.focus).toBe('migration.running.stop');
 		expect(w.buttons.map((b) => [b.id, b.disabled])).toEqual([['migration.running.stop', false]]);
 		await dse.click(dse.control('migration.running.stop'));
 		expect((await windows())[0].buttons).toEqual([{ id: 'migration.running.stop', label: 'Stopping…', disabled: true }]);
 		await dse.click(dse.control('migration.running.stop')); // disabled: nothing happens (credits click-disabled)
 		await hold.release();
 		const w2 = await waitWindow(STOPPED);
-		console.debug(`SYNC-FOCUS stopped: ${w2.focus}`);
-		expect(MOVES_FILES).not.toContain(w2.focus);
+		expect(w2.focus).toBe('migration.stopped.close');
 		expect(w2.buttons.map((b) => b.id)).toEqual(['migration.stopped.close', 'migration.stopped.finish']);
 		expect(w2.buttons[1].label).toBe(`Finish moving the remaining ${N - 4}`);
 		const moved = planOrder(f.pairs).slice(0, 4);
@@ -219,8 +215,7 @@ describe('migration window: the error screen', () => {
 		await legacyFixture(t);
 		await reachError();
 		const w = (await windows())[0];
-		console.debug(`SYNC-FOCUS error: ${w.focus}`);
-		expect(MOVES_FILES).not.toContain(w.focus);
+		expect(w.focus).toBe('migration.error.close');
 		expect(w.buttons.map((b) => b.id)).toEqual(['migration.error.close']);
 		await waitNotice(FAILED);
 		return t;
