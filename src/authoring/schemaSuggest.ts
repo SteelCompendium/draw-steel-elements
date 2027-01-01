@@ -1,8 +1,7 @@
 // Plan 15 Task 4 (D9 §5.1) — key/enum autocomplete inside a ds-* fence. A supported
 // EditorSuggest (NOT a CM6 extension — the squiggle linter, §5.2, stays deferred per OD-3).
-// onTrigger uses the SAME top-down fence scan as the /ds suggester (./fenceScan — shared,
-// not re-implemented, to avoid drift) to find the enclosing opening fence's language,
-// resolves the element by that language, and offers either property names or, after "key:",
+// onTrigger uses a top-down fence scan (./fenceScan `scanOpenFence`) to find the enclosing
+// opening fence's language, resolves the element by that language, and offers either property names or, after "key:",
 // that key's enum values. Reads def.schema, else authoring.suggestSchema (parsed once per id, cached).
 //
 // Fix round 1 (review findings):

@@ -4,7 +4,7 @@
 // inside a fence), 'properties' (refused, inside the properties) or null (allowed). The cases are the ones the ticket names plus the shapes
 // `planBlockInsert` itself writes under a list item (so a second insert in a row is seen), and what real Obsidian 1.14.4 does with properties
 // (measured, SC-687: the editor's rule, not the metadata cache's).
-import { insertRefusal, insertRefusalAt, placeOfLine, scanFenceState } from '../../../src/authoring/fenceScan';
+import { insertRefusal, insertRefusalAt, placeOfLine, scanOpenFence } from '../../../src/authoring/fenceScan';
 import type { InsertRefusal } from '../../../src/authoring/fenceScan';
 import { CmEditor } from './_cmEditor';
 
@@ -283,7 +283,7 @@ describe('SC-687 scan: two blocks in one note do not cross-talk', () => {
 	});
 });
 
-describe('SC-687 scan: placeOfLine answers what SC-676 needs (in a fence? which language? opening / closing line and where the marker is? properties?)', () => {
+describe('SC-687 scan: placeOfLine (in a fence? which language? opening / closing line and where the marker is? properties?)', () => {
 	test('a fence: role, language, marker start and end on the opening and closing lines', () => {
 		const lines = ['> - item', '>   ```ds-ct extra', '>   x', '>   ````', '> ```js', '> ```'];
 		expect(placeOfLine(lines, 0)).toEqual({ kind: 'outside' });
@@ -303,15 +303,17 @@ describe('SC-687 scan: placeOfLine answers what SC-676 needs (in a fence? which 
 	});
 });
 
-describe('SC-687 scan: scanFenceState (the suggesters\' scan) is untouched', () => {
-	// The scan the suggesters use does not see what this one sees (SC-676): it answers the same as before for these notes.
-	const inFence = (doc: string, line: number) => scanFenceState(new CmEditor(doc) as never, line);
-	test('it still sees a plain fence and still misses a list-indented one, the properties and an opening line', () => {
-		expect(inFence('```ds-ct\na\n```', 1)).toEqual({ inFence: true, lang: 'ds-ct' });
-		expect(inFence('```ds-ct\na\n```', 3)).toEqual({ inFence: false, lang: null });
-		expect(inFence('- item\n    ```ds-counter\n    name: x\n    ```', 2)).toEqual({ inFence: false, lang: null });
-		expect(inFence('---\ntags: x\n---', 1)).toEqual({ inFence: false, lang: null });
-		expect(inFence('```js x', 0)).toEqual({ inFence: false, lang: null });
-		expect(inFence('```ds-ct `x`\nt', 1)).toEqual({ inFence: false, lang: null });
+describe('SC-687 scan: scanOpenFence (the key list\'s scan) is the simpler one', () => {
+	// The key autocomplete does not read a block indented 4+ spaces, or by tabs, under a list item: this scan does not see one, nor the properties or an
+	// opening line. (Up to 3 spaces are allowed in front of any fence, so the usual two-space block under `- item` is seen.)
+	const openAt = (doc: string, line: number) => scanOpenFence(new CmEditor(doc) as never, line);
+	test('it sees a plain fence and a two-space one, and misses a deeper list-indented one, the properties and an opening line', () => {
+		expect(openAt('```ds-ct\na\n```', 1)).toEqual({ lang: 'ds-ct', openLine: 0 });
+		expect(openAt('```ds-ct\na\n```', 3)).toBeNull();
+		expect(openAt('- item\n  ```ds-counter\n  name: x\n  ```', 2)).toEqual({ lang: 'ds-counter', openLine: 1 });
+		expect(openAt('- item\n    ```ds-counter\n    name: x\n    ```', 2)).toBeNull();
+		expect(openAt('---\ntags: x\n---', 1)).toBeNull();
+		expect(openAt('```js x', 0)).toBeNull();
+		expect(openAt('```ds-ct `x`\nt', 1)).toBeNull();
 	});
 });

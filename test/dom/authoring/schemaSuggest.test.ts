@@ -7,7 +7,7 @@
 // so their own properties + the shared collapsible/collapse_default only surface if allOf
 // and $ref are both walked), and key-context suggestions bail on indented lines (Finding 2).
 import { DsSchemaSuggest } from '../../../src/authoring/schemaSuggest';
-import { fenceCloseLine, scanFenceState } from '../../../src/authoring/fenceScan';
+import { fenceCloseLine, scanOpenFence } from '../../../src/authoring/fenceScan';
 import { createElementRegistry, type ElementDefinition } from '../../../src/framework/registry';
 import { skillsElement } from '../../../src/elements/skills/definition';
 import { staminaBarElement } from '../../../src/elements/stamina-bar/definition';
@@ -192,9 +192,9 @@ describe('SC-406 — deferred elements and key autocomplete', () => {
 });
 
 // SC-476 — the block's type is the FIRST whitespace-delimited token of the opening line's info
-// string (the rest of DSE reads it that way); scanFenceState used to return the whole info string.
+// string (the rest of DSE reads it that way); the scan used to return the whole info string.
 describe('SC-476 — extra words after the fence language', () => {
-	const langAt = (opener: string) => scanFenceState(new Editor(opener + '\nbody') as never, 1).lang;
+	const langAt = (opener: string) => scanOpenFence(new Editor(opener + '\nbody') as never, 1)?.lang ?? null;
 
 	test.each([
 		['extra words after the language', '```ds-counter extra', 'ds-counter'],
@@ -212,19 +212,19 @@ describe('SC-476 — extra words after the fence language', () => {
 		['SC-457: U+3000 before the name is not a ds-counter', '``` \u3000ds-counter', '\u3000ds-counter'],
 		['mixed case is kept: Obsidian only renders an exact-case language', '```DS-Counter extra', 'DS-Counter'],
 		['a tilde fence may carry a backtick in its info string', '~~~ds-counter `x`', 'ds-counter'],
-	])('scanFenceState lang: %s', (_name, opener, expected) => {
+	])('scanOpenFence lang: %s', (_name, opener, expected) => {
 		expect(langAt(opener)).toBe(expected);
 	});
 
 	test('a backtick fence whose info string contains a backtick is not an opener (CommonMark)', () => {
 		expect(langAt('```ds-counter `x`')).toBeNull();
-		expect(scanFenceState(new Editor('```ds-counter `x`\n```js\nbody') as never, 2).lang).toBe('js');
+		expect(scanOpenFence(new Editor('```ds-counter `x`\n```js\nbody') as never, 2)?.lang).toBe('js');
 	});
 
 	test('a bare fence has the empty language; outside a fence it is null', () => {
 		expect(langAt('```')).toBe('');
 		expect(langAt('```   ')).toBe('');
-		expect(scanFenceState(new Editor('prose\nbody') as never, 1).lang).toBeNull();
+		expect(scanOpenFence(new Editor('prose\nbody') as never, 1)).toBeNull();
 	});
 
 	test('a block opened with extra info words still gets key completions', () => {

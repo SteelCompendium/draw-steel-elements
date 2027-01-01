@@ -11,7 +11,6 @@ import {
 	closeList,
 	drawn,
 	editorState,
-	expectNoList,
 	insertCommandIds,
 	isParagraphLine,
 	isReadingParagraph,
@@ -20,16 +19,13 @@ import {
 	openEditor,
 	palette,
 	paletteRows,
-	pressList,
 	savedText,
 	scaffoldOf,
 	setCursor,
 	spliced,
 	toReading,
 	typeKeys,
-	typeThenEnter,
 	underPrefix,
-	waitList,
 	waitNotice,
 	type EditMode,
 	type Pos,
@@ -364,38 +360,6 @@ describe('insert commands: the r3 fixes of SC-687', () => {
 			expect(await savedText(rel)).toBe(note);
 			expect(await ev<number>(`${VIEW}.editor.listSelections().length`)).toBe(2);
 		}
-	});
-
-	it('[AUTH-I40] a `/ds` pick refused in the properties closes the list: one Notice, no row left on screen, the typed token stays', async () => {
-		const before = '---\ntags: a\n\n---\nbody\n';
-		const rel = 'Authoring/ds-refused.md';
-		await openEditor(rel, before, 'source', { line: 2, ch: 0 });
-		await clearNotices();
-		await typeKeys('/dscounter', 'authoring.ds.trigger');
-		await waitList(1);
-		await pressList('Enter');
-		await waitNotice(INSIDE_PROPERTIES);
-		await expectNoList();
-		expect((await noticeTexts()).filter((t) => t.includes('nothing was inserted'))).toEqual([INSIDE_PROPERTIES]);
-		expect(await savedText(rel)).toBe('---\ntags: a\n/dscounter\n---\nbody\n');
-	});
-
-	it('[AUTH-I51] a `/ds` pick refused in the properties, made in a burst (`/dscounte`, then `r` + Enter): one Notice, the token stays, no list comes back, and the next Enter is a plain new line with no second Notice (SC-693)', async () => {
-		const before = '---\ntags: a\n\n---\nbody\n';
-		const rel = 'Authoring/ds-refused-burst.md';
-		await openEditor(rel, before, 'source', { line: 2, ch: 0 });
-		await clearNotices();
-		await typeKeys('/dscounte', 'authoring.ds.trigger');
-		await waitList(1);
-		await typeThenEnter('r');
-		await waitNotice(INSIDE_PROPERTIES);
-		await expectNoList(2000);
-		expect(await savedText(rel)).toBe('---\ntags: a\n/dscounter\n---\nbody\n');
-		await browser.keys('Enter');
-		await dse.settle();
-		expect((await noticeTexts()).filter((t) => t.includes('nothing was inserted'))).toEqual([INSIDE_PROPERTIES]);
-		await expectNoList();
-		expect(await savedText(rel)).toBe('---\ntags: a\n/dscounter\n\n---\nbody\n');
 	});
 
 	it('[AUTH-I41] a line-0 `---` that is never closed is not properties: the insert below it is written and Reading view draws the block', async () => {

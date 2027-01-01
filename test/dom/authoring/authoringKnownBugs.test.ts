@@ -1,13 +1,12 @@
-// SC-443 — expected failures for the authoring bugs found by the e2e survey. Each `test.failing` encodes the CORRECT behaviour and goes
-// green-as-failing while the bug exists; the moment the fix lands it fails with "expected to fail" and the marker comes off with the fix.
-// Still open: SC-676 (/ds guard misses fences it cannot see). Each marker states only the OUTCOME the ticket asks for, so any reasonable
-// fix (refuse, suppress, move below) flips it.
+// SC-443 — the authoring bugs found by the e2e survey, each first written as a `test.failing` that encodes the CORRECT behaviour; the marker came off with
+// the fix. None is open now.
 // Fixed, and now plain tests that pin exact bytes: SC-675 (an insert not at the start of an empty line broke the block; related SC-462), SC-679
 // (accepting a suggestion with nothing typed left the cursor in front of it), SC-688 (a value accepted right after `key:` wrote `key:value`; a
 // value accepted mid-word doubled its tail) and SC-678 / #261 (a key accepted mid-word doubled its tail). The helper has its own matrix in insertOwnLines.test.ts.
 // Fixed, and kept as plain tests of the outcome: SC-687 (an insert command or a compendium insert run inside an existing block, or the properties,
-// wrote into it: it is refused with a Notice now; the exact refusals are in insertRefusal.test.ts and insertPositionScan.test.ts) and SC-677 / #260
-// (a Ctrl/Cmd-click copy the clipboard refused showed nothing and left an unhandled rejection).
+// wrote into it: it is refused with a Notice now; the exact refusals are in insertRefusal.test.ts and insertPositionScan.test.ts), SC-677 / #260
+// (a Ctrl/Cmd-click copy the clipboard refused showed nothing and left an unhandled rejection) and SC-676 / #259 (the `/ds` list opened inside a block it
+// could not see, in the properties and on a fence's opening line; every place is in dsSuggestMatrix.test.ts).
 import { DsElementSuggest } from '../../../src/authoring/suggest';
 import { DsSchemaSuggest } from '../../../src/authoring/schemaSuggest';
 import { insertScaffold } from '../../../src/authoring/insert';
@@ -15,7 +14,7 @@ import { buildScaffold } from '../../../src/authoring/scaffold';
 import { dispatchReferenceChoice, insertFullBlock, insertReferenceBlock } from '../../../src/authoring/compendiumInsert';
 import { createElementRegistry } from '../../../src/framework/registry';
 import { registerFrameworkElementDefinitions } from 'main';
-import { App, Notice, TFile, flushAsync } from '../../mocks/obsidian';
+import { App, Notice, flushAsync } from '../../mocks/obsidian';
 import { existingBlocksIntactProblem } from '../../../e2e/driver/authoringIntact';
 import { loadMdDseFixture, makeCompendiumDeps } from '../elements/_refHarness';
 import { CmEditor } from './_cmEditor';
@@ -93,38 +92,16 @@ describe('SC-675 (fixed): an insert not at the start of an empty line puts the b
 	});
 });
 
-describe('SC-676: /ds offers itself where it must not', () => {
-	// A fix may find the place from the note's text or from Obsidian's metadata cache (`onTrigger` is handed the file), so the markers give both:
-	// the file and a cache shaped like Obsidian's (`frontmatterPosition`, and `sections` with the code / list sections of the note).
-	const FILE = new TFile('Note.md');
-	const cacheOf = (doc: string) => {
-		const lines = doc.split('\n');
-		const end = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
-		const at = (line: number) => ({ line, col: 0, offset: 0 });
-		const sections: Array<{ type: string; position: unknown }> = [];
-		for (let i = Math.max(end + 1, 0); i < lines.length; i++) {
-			if (/^\s*(```|~~~)/.test(lines[i])) {
-				let j = i + 1;
-				while (j < lines.length && !/^\s*(```|~~~)\s*$/.test(lines[j])) j++;
-				sections.push({ type: /^\s/.test(lines[i]) ? 'list' : 'code', position: { start: at(i - (/^\s/.test(lines[i]) ? 1 : 0)), end: at(Math.min(j, lines.length - 1)) } });
-				i = j;
-			}
-		}
-		return { ...(end > 0 ? { frontmatterPosition: { start: at(0), end: at(end) } } : {}), sections };
-	};
-	const triggers = (doc: string, line: number, ch: number): boolean => {
-		const app = new App();
-		jest.spyOn(app.metadataCache, 'getFileCache').mockImplementation(() => cacheOf(doc) as never);
-		return new DsElementSuggest(app as any, registry()).onTrigger({ line, ch }, new CmEditor(doc) as never, FILE as never) !== null;
-	};
+describe('SC-676 / #259 (fixed): /ds stays closed where a pick must not be written', () => {
+	const triggers = (doc: string, line: number, ch: number): boolean => new DsElementSuggest(new App() as any, registry()).onTrigger({ line, ch }, new CmEditor(doc) as never, null) !== null;
 
-	test.failing('inside a list-indented code block', () => {
+	test('inside a list-indented code block', () => {
 		expect(triggers('- item\n    ```ds-counter\n    name: /dsct\n    ```', 2, 14)).toBe(false);
 	});
-	test.failing('in the YAML frontmatter', () => {
+	test('in the YAML frontmatter', () => {
 		expect(triggers('---\ntags: /dsct\n---', 1, 10)).toBe(false);
 	});
-	test.failing('on a fence\'s own opening line', () => {
+	test('on a fence\'s own opening line', () => {
 		expect(triggers('```js /dsct', 0, 11)).toBe(false);
 	});
 });

@@ -1,7 +1,8 @@
 // SC-687 — an insert never writes inside an existing fenced block or the note's properties. The four insert paths (the Insert commands, the /ds pick,
 // the compendium reference and the compendium snapshot) all write through blockInsert.ts `insertBlock`, so the guard is there; the two compendium commands
 // also check when they start, before the search opens. These tests run each path against a REAL CodeMirror 6 state (`_cmEditor.ts`) and assert what the user
-// is left with: the note, the cursor and the selection exactly as they were, no write (so no undo entry), and ONE Notice with the ruled text.
+// is left with: the note, the cursor and the selection exactly as they were, no write (so no undo entry), and ONE Notice with the ruled text (none for a `/ds`
+// pick: its list does not open there, #259).
 // The position scan itself (every verdict, as a table) is in insertPositionScan.test.ts.
 import { insertScaffold } from '../../../src/authoring/insert';
 import { DsElementSuggest } from '../../../src/authoring/suggest';
@@ -150,44 +151,24 @@ describe('SC-687: the other three insert paths', () => {
 			return { editor, notices: noticesSince(told), closed: close.mock.calls.length };
 		};
 
-		test('a refused pick closes the suggestion list (a second Enter must not show a second Notice); the token stays as typed', () => {
-			const note = '---\ntags: /dsct\n---\nbody';
-			const refused = pick(note, { line: 1, ch: 11 }, '/dsct');
-			expect(refused.closed).toBe(1);
-			expect(refused.editor.getValue()).toBe(note);
-			expect(refused.notices).toEqual([PROPERTIES_NOTICE]);
-			// a pick that writes closes it too (SC-682: it used to leave the closing to Obsidian, which left the row on screen)
-			expect(pick('/dsct', { line: 0, ch: 5 }, '/dsct').closed).toBe(1);
-		});
-
-		test('typed inside a block the suggester did not see (a block indented under a list item: SC-676): refused, the typed token stays as typed', () => {
-			// four spaces: the fence scan does not see this fence, so the list opens here (a two-space fence is seen, and no list opens inside it);
-			// SC-693: a pick reads the token at the cursor again, so the cursor is at the token's real end (the line is 15 characters long)
-			const note = '- item\n    ```ds-ct\n    name: /dsct\n    ```\n';
-			const { editor, notices } = pick(note, { line: 2, ch: 15 }, '/dsct');
+		// #259: no list opens in these places, so a pick there can only come from a list drawn before the note changed around its token.
+		test.each([
+			['inside a block indented under a list item', '- item\n    ```ds-ct\n    name: /dsct\n    ```\n', { line: 2, ch: 15 }],
+			['in the properties', '---\ntags: /dsct\n---\nbody', { line: 1, ch: 11 }],
+			['on a fence\'s own opening line', '```js /dsct\nx\n```', { line: 0, ch: 11 }],
+		])('%s: nothing is written, the list closes, the typed token stays, no Notice', (_name, note, at) => {
+			const { editor, notices, closed } = pick(note, at, '/dsct');
 			expect(editor.getValue()).toBe(note);
 			expect(editor.writes).toHaveLength(0);
-			expect(notices).toEqual([BLOCK_NOTICE]);
-		});
-
-		test('typed in the properties (SC-676): refused, the token stays', () => {
-			const note = '---\ntags: /dsct\n---\nbody';
-			const { editor, notices } = pick(note, { line: 1, ch: 11 }, '/dsct');
-			expect(editor.getValue()).toBe(note);
-			expect(notices).toEqual([PROPERTIES_NOTICE]);
-		});
-
-		test('typed on a fence\'s own opening line (SC-676): refused, the token stays', () => {
-			const note = '```js /dsct\nx\n```';
-			const { editor, notices } = pick(note, { line: 0, ch: 11 }, '/dsct');
-			expect(editor.getValue()).toBe(note);
-			expect(notices).toEqual([BLOCK_NOTICE]);
+			expect(notices).toEqual([]);
+			expect(closed).toBe(1);
 		});
 
 		test('typed outside every block: the token is replaced by the block, no Notice (as before)', () => {
-			const { editor, notices } = pick('/dsct', { line: 0, ch: 5 }, '/dsct');
+			const { editor, notices, closed } = pick('/dsct', { line: 0, ch: 5 }, '/dsct');
 			expect(editor.getValue()).toBe(CT());
 			expect(notices).toEqual([]);
+			expect(closed).toBe(1); // SC-682: it used to leave the closing to Obsidian, which left the row on screen
 		});
 	});
 });

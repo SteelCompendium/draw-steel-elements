@@ -32,12 +32,13 @@
 // opening line after the start of the fence marker, on its closing line anywhere but the end, or in the note's properties, nothing is written,
 // the cursor and selection stay where they were, the undo history gets no entry, and ONE Notice says why. Before the marker of an opening line
 // the block lands above the fence; at the end of a closing line, below it. The position scan is fenceScan.ts `insertRefusal` (text only).
+// For the /ds token the properties are read without it (#259, `insertRefusalFor`).
 import { Notice } from 'obsidian';
 import type { Editor, EditorPosition } from 'obsidian';
 import { addBlockPrefix, quoteMarkersOf } from '@/framework/host/blockPrefix';
 import { advancePosition } from './scaffold';
 import { columnAfter, listItemOf } from './listItem';
-import { insertRefusal } from './fenceScan';
+import { insertRefusal, insertRefusalAt, placeOfLine } from './fenceScan';
 import type { InsertRefusal } from './fenceScan';
 
 export interface BlockToInsert {
@@ -207,7 +208,14 @@ export const INSERT_REFUSED_NOTICE: Record<InsertRefusal, string> = {
 export function insertRefusalFor(editor: Editor, range?: { start: EditorPosition; end: EditorPosition }): InsertRefusal | null {
 	const lines: string[] = [];
 	for (let i = 0, n = editor.lineCount(); i < n; i++) lines.push(editor.getLine(i));
-	if (range) return insertRefusal(lines, range.start, range.end);
+	if (range) {
+		// #259: a token typed on a `---` line of the properties changes where they start or end, and the write takes it away. So the properties are read
+		// from the note without the token and without the space in front of it, as line 0 must be exactly `---`.
+		const { start, end } = range;
+		const bare = [...lines];
+		bare[start.line] = (lines[start.line].slice(0, start.ch) + lines[end.line].slice(end.ch)).trimEnd();
+		return placeOfLine(bare, start.line).kind === 'properties' ? insertRefusalAt(bare, start) : insertRefusal(lines, start, end);
+	}
 	// Without a range the write goes over EVERY selection range (one block per range, in one `editor.transaction`, SC-692), so any range with an end inside refuses.
 	for (const { anchor, head } of editor.listSelections()) {
 		const why = insertRefusal(lines, anchor, head);
