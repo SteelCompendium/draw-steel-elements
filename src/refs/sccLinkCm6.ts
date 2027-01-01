@@ -10,13 +10,37 @@
 // plugin relies on, so no separate per-window attach/detach is needed here (contrast
 // sccLinkClickHandler.ts's DOM listener, which does need that, because registerDomEvent is
 // document-scoped).
+import { syntaxTree } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { Prec } from '@codemirror/state';
-import type { Extension } from '@codemirror/state';
+import type { Extension, Line } from '@codemirror/state';
 import { Keymap, editorLivePreviewField } from 'obsidian';
 import { SccAnchorResolver } from './rewriteSccAnchors';
 import type { SccClickActions } from './sccLinkClickHandler';
 import { findSccLinkAtPos, shouldFollowOnClick } from './sccLinkAtPos';
+
+/** GH #110: Obsidian's editor names a syntax node after its CSS classes, joined with `_`:
+ *  `inline-code` for a code span, `hmd-codeblock` / `HyperMD-codeblock` for the lines of a
+ *  code block (checked in e2e/specs/compendium/scc-link-in-code.e2e.ts). */
+const CODE_NODE = /(?:^|_)(?:inline-code|(?:hmd|HyperMD)-codeblock)/;
+
+/** GH #110: the text of the line with its code blanked out, at the same length. A link typed
+ *  in code is an example, which Reading view shows as plain text, and a bracket in code is
+ *  no part of a link around it. */
+function lineWithoutCode(view: EditorView, line: Line): string {
+	let text = line.text;
+	syntaxTree(view.state).iterate({
+		from: line.from,
+		to: line.to,
+		enter: ({ name, from, to }) => {
+			if (!CODE_NODE.test(name)) return;
+			const start = Math.max(from - line.from, 0);
+			const end = Math.min(to - line.from, text.length);
+			text = text.slice(0, start) + ' '.repeat(end - start) + text.slice(end);
+		},
+	});
+	return text;
+}
 
 /**
  * The mousedown body: locate an scc link under the pointer via CM6's own document model
@@ -39,7 +63,8 @@ function handlePointerEvent(
 	if (pos === null) return false;
 
 	const line = view.state.doc.lineAt(pos);
-	const link = findSccLinkAtPos(line.text, line.from, pos);
+	if (!line.text.includes('](')) return false; // most clicks: no link on the line
+	const link = findSccLinkAtPos(lineWithoutCode(view, line), line.from, pos);
 	if (!link) return false;
 
 	const livePreview = view.state.field(editorLivePreviewField, false) ?? false;

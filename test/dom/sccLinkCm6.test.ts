@@ -27,6 +27,7 @@
 import { EditorState, EditorSelection, StateField, Prec } from '@codemirror/state';
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { StreamLanguage } from '@codemirror/language';
 
 // Must be declared before the jest.mock factory runs (hoisted); `StateField.define` has no
 // dependency on the module under test, so evaluating it this early is safe.
@@ -99,6 +100,10 @@ interface ViewOpts {
 	posAtCoords?: number | null;
 	/** Records whether the event survived past the extension (see `downstream` below). */
 	downstream?: string[];
+	/** Extra extensions, e.g. a language (see `obsidianLike`). */
+	extra?: Extension[];
+	/** The note. Default: DOC. */
+	text?: string;
 	/** Mount the editor in this Document instead of the main one (see popoutWindow). */
 	doc?: Document;
 }
@@ -185,13 +190,14 @@ beforeAll(() => stubRects(window as Window & typeof globalThis));
 function mkView(opts: ViewOpts): EditorView {
 	const extensions: Extension[] = [opts.extension];
 	if (opts.livePreview !== false) extensions.push(LIVE_PREVIEW_FIELD);
+	if (opts.extra) extensions.push(...opts.extra);
 	if (opts.downstream) extensions.push(downstreamObserver(opts.downstream));
 	// Without this facet CM6 collapses any selection down to its main range at state
 	// construction — so a multi-cursor test would silently become a single-cursor one.
 	extensions.push(EditorState.allowMultipleSelections.of(true));
 	const cursors = opts.cursors ?? [0];
 	const state = EditorState.create({
-		doc: DOC,
+		doc: opts.text ?? DOC,
 		selection: EditorSelection.create(
 			cursors.map((c) => EditorSelection.cursor(c)),
 			0,
@@ -528,5 +534,85 @@ describe('createSccLinkCm6Extension — the Prec.highest requirement (SC-135 pha
 
 		expect(actions.vaultCalls).toHaveLength(1);
 		expect(log).toEqual([]);
+	});
+});
+
+/**
+ * A language that names its nodes the way Obsidian's editor does: a node carries its CSS
+ * classes joined with `_`. Only code is told apart.
+ * e2e/specs/compendium/scc-link-in-code.e2e.ts clicks links in inline code, fences and an
+ * indented block against Obsidian's own syntax tree.
+ *
+ * Each style also names `monospace`, a highlighting tag CM6 knows: StreamLanguage makes no
+ * syntax node for a token whose style names are all unknown to it.
+ */
+const obsidianLike = StreamLanguage.define<{ fence: boolean; inline: boolean }>({
+	startState: () => ({ fence: false, inline: false }),
+	token(stream, state) {
+		if (stream.sol() && stream.match(/^```/)) {
+			state.fence = !state.fence;
+			stream.skipToEnd();
+			return 'formatting formatting-code-block HyperMD-codeblock hmd-codeblock monospace';
+		}
+		if (state.fence) {
+			stream.skipToEnd();
+			return 'hmd-codeblock monospace';
+		}
+		if (stream.eat('`')) {
+			state.inline = !state.inline; // a code span may run over a line end
+			return 'formatting formatting-code inline-code monospace';
+		}
+		stream.eatWhile(/[^`]/);
+		return state.inline ? 'inline-code monospace' : null;
+	},
+});
+
+describe('GH #110: a link typed inside code is an example, not a link', () => {
+	const LINK = `[test](${HREF})`;
+	const at = (text: string, n = 0): number => {
+		let i = text.indexOf('[test]');
+		while (n-- > 0) i = text.indexOf('[test]', i + 1);
+		return i + 1;
+	};
+	const press = (text: string, pos: number, init: MouseEventInit = {}, livePreview = true) => {
+		const actions = stubActions();
+		const downstream: string[] = [];
+		const view = mkView({
+			text,
+			posAtCoords: pos,
+			livePreview,
+			downstream,
+			extra: [obsidianLike],
+			extension: createSccLinkCm6Extension(stubResolver(), actions),
+		});
+		fire(view, 'mousedown', { button: 0, ...init });
+		return { followed: actions.vaultCalls.length, passedOn: downstream.length };
+	};
+	const FOLLOWED = { followed: 1, passedOn: 0 };
+	const LEFT_ALONE = { followed: 0, passedOn: 1 };
+	beforeEach(() => jest.spyOn(console, 'warn').mockImplementation(() => {})); // CM6 warns about each name it does not know
+	afterEach(() => jest.restoreAllMocks());
+	const INLINE = `padding\n\nType \`${LINK}\` to get ${LINK} here.`;
+	const FENCE = `padding\n\n\`\`\`md\n${LINK}\n\`\`\`\n\n${LINK}`;
+
+	test.each([
+		['inline code', INLINE],
+		['a code block', FENCE],
+	])('in %s: a click, a Ctrl/Cmd-click and a middle click all stay with the editor; the real link after it still opens', (_where, text) => {
+		expect(press(text, at(text))).toEqual(LEFT_ALONE);
+		expect(press(text, at(text), { ctrlKey: true })).toEqual(LEFT_ALONE);
+		expect(press(text, at(text), { button: 1 })).toEqual(LEFT_ALONE);
+		expect(press(text, at(text), { ctrlKey: true }, false)).toEqual(LEFT_ALONE); // Source mode
+		expect(press(text, at(text, 1))).toEqual(FOLLOWED);
+	});
+
+	test.each([
+		['inline code in the link text', `padding\n\nSee [a \`b\` c](${HREF}).`, 'b` c', FOLLOWED],
+		['a bracket in inline code in the link text', `padding\n\nSee [a \`b[0\` c](${HREF}).`, ' c]', FOLLOWED],
+		['a link between two code spans that run over the line ends', `padding\n\n\`one\nend\` ${LINK} \`two\nend\``, 'test]', FOLLOWED],
+		['a code span that starts in the text and ends after the link', `padding\n\nSee [a \`b](${HREF})\` c`, 'a `b', LEFT_ALONE],
+		['a link in a code span that runs over the line ends', `padding\n\n\`one\n${LINK}\nend\``, 'test]', LEFT_ALONE],
+	])('%s', (_what, text, clicked, expected) => {
+		expect(press(text, text.indexOf(clicked) + 1)).toEqual(expected);
 	});
 });

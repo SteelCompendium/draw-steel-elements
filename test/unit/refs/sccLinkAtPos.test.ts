@@ -85,6 +85,46 @@ describe('findSccLinkAtPos', () => {
 		expect(findSccLinkAtPos(line, 0, 2)?.href).toBe('scc.v1:a/b');
 	});
 
+	// GH #110: hand-written shapes, read as Reading view reads them.
+	test.each([
+		['brackets in the link text', '[a [b] c](scc.v1:a/b)'],
+		['an image as the link text', '[![x](y.png)](scc.v1:a/b)'],
+		['an escaped bracket in the link text', String.raw`[a \] b](scc.v1:a/b)`],
+		['an escaped backslash in front of the link', String.raw`\\[x](scc.v1:a/b)`],
+		['a stray bracket in front of the link', 'see [ this [x](scc.v1:a/b)'],
+		['an escaped exclamation mark before a link', String.raw`\![x](scc.v1:a/b)`],
+		['an escaped bracket in brackets in the link text', String.raw`[a [b \] c] d](scc.v1:a/b)`],
+		['an escaped backslash at the end of the link text', String.raw`[a\\](scc.v1:a/b)`],
+		['a link inside the text of another', '[a [b](scc.v1:a/b) c](https://example.com)'],
+		['a link inside the text of another scc link', '[a [b](scc.v1:a/b) c](scc.v1:c/d)'],
+	])('%s: a link', (_what, line) => {
+		const at = line.indexOf('](scc') - 1;
+		expect(findSccLinkAtPos(line, 0, at)?.href).toBe('scc.v1:a/b');
+	});
+
+	test.each([
+		['the text around an inner link', '[a [b](https://example.com) c](scc.v1:a/b)', 1],
+		['an image', '![x](scc.v1:a/b)', 2],
+		['an image with brackets in its text', '![a [b] c](scc.v1:a/b)', 2],
+		['a link in the text of an image', '![a [b](scc.v1:a/b) c](pic.png)', 6],
+		['an escaped opening bracket', String.raw`\[x](scc.v1:a/b)`, 2],
+	])('%s: not a link', (_what, line, at) => {
+		expect(findSccLinkAtPos(line, 0, at)).toBeNull();
+	});
+
+	test('a long line of unclosed brackets does not backtrack without end', () => {
+		const started = Date.now();
+		for (const part of ['[', '![', '[a', '[a]', '![a]', '\\\\']) findSccLinkAtPos(`[${part.repeat(1000)}`, 0, 900);
+		expect(Date.now() - started).toBeLessThan(2000);
+	});
+
+	test('escaped brackets are not a link, and the link after them still is', () => {
+		const line = String.raw`\[x\](scc.v1:a/b) then [y](scc.v1:c/d)`;
+		expect(findSccLinkAtPos(line, 0, line.indexOf('x'))).toBeNull();
+		expect(findSccLinkAtPos(line, 0, line.indexOf('a/b'))).toBeNull();
+		expect(findSccLinkAtPos(line, 0, line.indexOf('y'))?.href).toBe('scc.v1:c/d');
+	});
+
 	// SC-135 fix round 1 (review finding M-2): the link pattern used to be a module-level
 	// `/g` RegExp, whose `lastIndex` is mutated by every `exec`. It was reset on entry so it
 	// was never actually wrong — but it made the module's behaviour depend on hidden global
