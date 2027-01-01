@@ -289,10 +289,10 @@ describe('SC-707 the path walk on a synthetic schema', () => {
 		expect(init("heroes:\n  - name: 'Bob''s #1'\nenemy_groups:\n  - name: G\n    ")).toEqual(without(GROUP_KEYS, 'name'));
 	});
 
-	test('a callout-quoted block offers nothing at any depth (the `> ` prefix is not skipped, as before)', () => {
+	test('#398: a nested key in a callout-quoted block resolves as at the left margin; the range is in the note\'s own columns', () => {
 		const s = new DsSchemaSuggest(new App() as any, synth());
 		const editor = new CmEditor('> ```ds-x\n> box:\n>   wi');
-		expect(s.onTrigger({ line: 2, ch: 7 }, editor as never, null)).toBeNull();
+		expect(s.onTrigger({ line: 2, ch: 6 }, editor as never, null)).toEqual({ start: { line: 2, ch: 4 }, end: { line: 2, ch: 6 }, query: 'wi' });
 	});
 
 	test('a comment line, a list-in-list and a flow item on the cursor line offer nothing', () => {

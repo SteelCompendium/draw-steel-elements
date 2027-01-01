@@ -6,7 +6,8 @@
 // a nested object or a list entry (a hero's `max_stamina`, a creature two lists deep, a ds-skills `custom_skills` entry).
 // (The enum value list exists only with the gate ON: AUTH-G10.) #261: a key accepted with the cursor in the middle of a word replaces the whole
 // key, not just the part before the cursor (AUTH-K27). #281: a key the object already has, on a line above the cursor or below it, is not offered
-// again (AUTH-K28).
+// again (AUTH-K28). #398: the keys are offered in a block in a callout (AUTH-K29) and in one indented four spaces under a nested list item
+// (AUTH-K30) too; Enter on a body line of either opens no list (AUTH-K31, AUTH-K32).
 import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import { clickRow, closeList, drawn, editorState, expectNoList, leaveBlock, listRows, openEditor, pressList, savedText, setCursor, spliced, toReading, typeKeys, typeThenEnter, waitList, waitNoList, waitSelectedRow } from '../../driver/authoring';
@@ -402,5 +403,63 @@ describe('in-fence key autocomplete', () => {
 		await closeList();
 		expect(await savedText(rel)).toBe(spliced(note, at, undefined, 'recoveries_max'));
 		expect((await editorState()).cursor).toEqual({ line: 2, ch: 14 });
+	});
+
+	it('[AUTH-K29] #398: in a callout (Live Preview) `cur` offers current_stamina; Enter writes it behind the `> `, nothing else changes; once the line is finished the block draws', async () => {
+		const rel = 'Authoring/key-callout.md';
+		const note = '> [!note] Camp\n> ```ds-stam\n> max_stamina: 20\n> \n> ```\n\nafter\n';
+		const at = { line: 3, ch: 2 };
+		await openEditor(rel, note, 'live-preview', at);
+		await typeKeys('cur', TRIGGER);
+		expect(await waitList(1)).toEqual([{ id: KEY, text: 'current_stamina', selected: true }]);
+		await pressList('Enter');
+		await closeList();
+		expect(await savedText(rel)).toBe(spliced(note, at, undefined, 'current_stamina'));
+		expect((await editorState()).cursor).toEqual({ line: 3, ch: 17 });
+		await typeKeys(': 5');
+		expect(await savedText(rel)).toBe(spliced(note, at, undefined, 'current_stamina: 5'));
+		await leaveBlock(1, { line: 6, ch: 0 });
+		expect(await drawn('live-preview')).toEqual({ roots: ['stamina-bar'], errors: [] });
+	});
+
+	it('[AUTH-K30] #398: in a block indented four spaces under a nested list item (Source mode) `max` offers nothing (max_stamina is written) and `cur` offers current_stamina; Enter writes it at the block\'s indentation; Reading view draws the finished block', async () => {
+		const rel = 'Authoring/key-list.md';
+		const note = '- a\n  - b\n    ```ds-stam\n    max_stamina: 20\n    \n    ```\n\nafter\n';
+		const at = { line: 4, ch: 4 };
+		await openEditor(rel, note, 'source', at);
+		await typeKeys('max', TRIGGER);
+		await expectNoList(2000);
+		await browser.keys(['Backspace', 'Backspace', 'Backspace']);
+		await typeKeys('cur', TRIGGER);
+		expect(await waitList(1)).toEqual([{ id: KEY, text: 'current_stamina', selected: true }]);
+		await pressList('Enter');
+		await closeList();
+		expect(await savedText(rel)).toBe(spliced(note, at, undefined, 'current_stamina'));
+		await typeKeys(': 5');
+		expect(await savedText(rel)).toBe(spliced(note, at, undefined, 'current_stamina: 5'));
+		await toReading(rel);
+		expect(await drawn('reading')).toEqual({ roots: ['stamina-bar'], errors: [] });
+	});
+
+	// Obsidian's own second Enter, on the empty `> ` line, ends the quote: it takes that `> ` away and adds a line, so two empty lines follow the key.
+	it('[AUTH-K31] #398: Enter at the end of a body line in a callout (Source mode) opens no list, and a second Enter writes no key', async () => {
+		const rel = 'Authoring/key-callout-enter.md';
+		await openEditor(rel, '> [!note] Camp\n> ```ds-stam\n> max_stamina: 20\n> ```\n\nafter\n', 'source', { line: 2, ch: 17 });
+		await browser.keys('Enter');
+		await expectNoList(1500);
+		expect(await savedText(rel)).toBe('> [!note] Camp\n> ```ds-stam\n> max_stamina: 20\n> \n> ```\n\nafter\n');
+		await browser.keys('Enter');
+		await expectNoList();
+		expect(await savedText(rel)).toBe('> [!note] Camp\n> ```ds-stam\n> max_stamina: 20\n\n\n> ```\n\nafter\n');
+	});
+
+	it('[AUTH-K32] #398: the same in a block indented four spaces under a nested list item: two Enters are two new lines at its indentation', async () => {
+		const rel = 'Authoring/key-list-enter.md';
+		await openEditor(rel, '- a\n  - b\n    ```ds-stam\n    max_stamina: 20\n    ```\n\nafter\n', 'source', { line: 3, ch: 19 });
+		await browser.keys('Enter');
+		await expectNoList(1500);
+		await browser.keys('Enter');
+		await expectNoList();
+		expect(await savedText(rel)).toBe('- a\n  - b\n    ```ds-stam\n    max_stamina: 20\n    \n    \n    ```\n\nafter\n');
 	});
 });

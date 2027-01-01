@@ -128,7 +128,29 @@ describe('onTrigger: where the lists open, and which block\'s schema they use', 
 		['a comment line', '```ds-roll\n# mod', null],
 		['a value that already has a space in it', '```ds-roll\nmode: power roll', null],
 		['a list item', '```ds-roll\n- mod', null],
-		['a callout-quoted block body (the "> " prefix is not skipped)', '> ```ds-roll\n> mod', null],
+		['#398: a callout', '> [!note] T\n> ```ds-roll\n> mod', 'key'],
+		['#398: a callout, no space after the marker', '>```ds-roll\n>mod', 'key'],
+		['#398: a callout in a callout', '> > ```ds-roll\n> > mod', 'key'],
+		['#398: a value in a callout', '> ```ds-roll\n> mode: ', 'enum'],
+		['#398: a nested key in a callout', '> ```ds-roll\n> tiers:\n>   t', 'key'],
+		['#398: a new line in a callout, before a letter is typed', '> ```ds-roll\n> ', null],
+		['#398: ... and an indented one', '> ```ds-roll\n> tiers:\n>   ', null],
+		['#398: ... and a list entry\'s', '> ```ds-init\n> heroes:\n>   - ', null],
+		['#398: under a list item, two spaces', '- a\n  ```ds-roll\n  mod', 'key'],
+		['#398: under a nested list item, four spaces', '- a\n  - b\n    ```ds-roll\n    mod', 'key'],
+		['#398: a nested key there', '- a\n  - b\n    ```ds-roll\n    tiers:\n      t', 'key'],
+		['#398: a value there', '- a\n  - b\n    ```ds-roll\n    mode: ', 'enum'],
+		['#398: under a numbered item', '10. a\n    ```ds-roll\n    mod', 'key'],
+		['#398: indented with tabs', '- a\n\t- b\n\t\t```ds-roll\n\t\tmod', 'key'],
+		['#398: on the item\'s own line', '- ```ds-roll\n  mod', 'key'],
+		['#398: a list item in a callout', '> - a\n>   ```ds-roll\n>   mod', 'key'],
+		['#398: an empty line of the block, indented', '- a\n  - b\n    ```ds-roll\n    ', 'key'],
+		['#398: ... and one that stops short of the item\'s text', '- a\n  - b\n    ```ds-roll\n', null],
+		['#398: text left of the item\'s text', '- a\n  - b\n    ```ds-roll\nmod', null],
+		['#398: a line of the callout\'s block without its marker', '> ```ds-roll\nmod', null],
+		['#398: ... or below such a line', '> ```ds-roll\nx\n> mod', null],
+		['#398: a tab that is only partly the item\'s indentation', '- a\n  ```ds-roll\n\tmod', null],
+		['#398: indented four spaces under no list item (code text, not a block)', 'a\n\n    ```ds-roll\n    mod', null],
 		['the key line of a value being typed', '```ds-roll\nmode: ', 'enum'],
 		['two blocks: the second is a ds-roll', '```ds-stam\nmax_stamina: 5\n```\n\n```ds-roll\nmod', 'key'],
 	];
@@ -146,6 +168,87 @@ describe('onTrigger: where the lists open, and which block\'s schema they use', 
 		};
 		expect(at(note('first'), 1)).toEqual(['max_stamina']);
 		expect(at(note('second'), 5)).toEqual(['main_action']);
+	});
+});
+
+describe('#398: a block in a callout or under a list item reads like the same block at the left margin', () => {
+	/** The list at `|`, and the note after picking `pick` from it. */
+	const at = (spec: string, pick?: string): { values: string[]; text: string } | null => {
+		const before = spec.slice(0, spec.indexOf('|')).split('\n');
+		const cursor = { line: before.length - 1, ch: before[before.length - 1].length };
+		const editor = new CmEditor(spec.replace('|', ''), cursor);
+		const s = make();
+		const info = s.onTrigger(cursor, editor as never, null);
+		if (!info) return null;
+		const context = { editor: editor as never, file: null as never, ...info };
+		const values = s.getSuggestions(context) as string[];
+		if (pick !== undefined) {
+			s.context = context;
+			s.selectSuggestion(pick);
+		}
+		return { values, text: editor.getValue() };
+	};
+	const SHAPES: Array<[name: string, lead: string, first: string, rest: string]> = [
+		['in a callout', '> [!note] T\n', '> ', '> '],
+		['in a callout, no space after the marker', '', '>', '>'],
+		['in a nested callout', '> > [!note] T\n', '> > ', '> > '],
+		['under a list item', '- a\n', '  ', '  '],
+		['under a nested list item', '- a\n  - b\n', '    ', '    '],
+		['under a nested list item, with tabs', '- a\n\t- b\n', '\t\t', '\t\t'],
+		['on a list item\'s own line', '', '- ', '  '],
+		['under a list item in a callout', '> - a\n', '>   ', '>   '],
+		['at the left margin, indented three spaces', '', '   ', '   '],
+	];
+	// [block, pick, the block after the pick]
+	const BLOCKS: Array<[name: string, block: string, pick: string, after: string]> = [
+		['a top-level key; the one below is left out', '```ds-stam\nre|\nrecoveries: 3\n```', 'recoveries_max', '```ds-stam\nrecoveries_max\nrecoveries: 3\n```'],
+		['a top-level key; the one above is left out', '```ds-stam\nrecoveries: 3\nre|\n```', 'recoveries_max', '```ds-stam\nrecoveries: 3\nrecoveries_max\n```'],
+		['a key in the middle of a word', '```ds-stam\nmax|_stam: 30\n```', 'max_stamina', '```ds-stam\nmax_stamina: 30\n```'],
+		['a value right after the colon', '```ds-roll\nmode:|\n```', 'test', '```ds-roll\nmode: test\n```'],
+		['a key in a hero entry', '```ds-initiative\nheroes:\n  - name: A\n    ma|\n  - name: B\n```', 'max_stamina', '```ds-initiative\nheroes:\n  - name: A\n    max_stamina\n  - name: B\n```'],
+		['the first key of an entry', '```ds-initiative\nheroes:\n  - na|\n```', 'name', '```ds-initiative\nheroes:\n  - name\n```'],
+		['another block opens before the close: nothing below is left out', '```ds-stam\nh|\n```ds-stam\nheight: 1\n```', 'height', '```ds-stam\nheight\n```ds-stam\nheight: 1\n```'],
+	];
+	const shaped = (block: string, [, lead, first, rest]: (typeof SHAPES)[number]): string =>
+		lead + block.split('\n').map((l, i) => (i === 0 ? first : rest) + l).join('\n') + '\n\nafter';
+
+	describe.each(BLOCKS)('%s', (_name, block, pick, after) => {
+		const plain = at(block + '\n\nafter')!;
+		test('the margin block offers it', () => expect(plain.values).toContain(pick));
+		test.each(SHAPES)('%s', (...shape) => {
+			const got = at(shaped(block, shape), pick)!;
+			expect(got.values).toEqual(plain.values);
+			expect(got.text).toBe(shaped(after, shape));
+		});
+	});
+
+	test('the lines below are not read past the end of the quote or the list item: that block is not closed', () => {
+		const keys = at('```ds-stam\nh|\n```')!.values;
+		expect(keys).toEqual(['height']);
+		expect(at('> ```ds-stam\n> h|\n\n```ds-stam\nheight: 1\n```')!.values).toEqual(keys);
+		expect(at('- a\n  - b\n    ```ds-stam\n    h|\nheight: 1\n    ```')!.values).toEqual(keys);
+	});
+
+	test('typing prose does not read the note: only a line that can hold a key or a value is looked up', () => {
+		const editor = new CmEditor('```ds-stam\nmax_stamina: 20\n```\nsome more words');
+		const read = jest.spyOn(editor, 'getLine');
+		expect(make().onTrigger({ line: 3, ch: 15 }, editor as never, null)).toBeNull();
+		expect(read.mock.calls.every(([line]) => line === 3)).toBe(true);
+	});
+
+	test('the cursor in front of a fence-looking line inside the block offers nothing', () => {
+		expect(at('````ds-stam\n|```\n````')).toBeNull();
+		expect(at('- a\n  - b\n    ````ds-stam\n    |```\n    ````')).toBeNull();
+		expect(at('> ````ds-stam\n> |```\n> ````')).toBeNull();
+	});
+
+	test('the cursor in front of the block\'s text (in the `> ` or the indentation) offers nothing', () => {
+		expect(at('> ```ds-stam\n>| \n> ```')).toBeNull();
+		expect(at('- a\n  - b\n    ```ds-stam\n  |  \n    ```')).toBeNull();
+	});
+
+	test('a fence in the note\'s properties is YAML text, not a block', () => {
+		expect(at('---\nx: a\n```ds-stam\n|\n---\n')).toBeNull();
 	});
 });
 

@@ -499,11 +499,11 @@ free, derived from `def.schema`/`def.authoring`.
   with several cursors any selection range with an end inside refuses. Before the marker of an opening line and at the end of a closing line the
   block lands above / below and is allowed. The two compendium commands also check when they start,
   before the search opens. `/ds` asks the same question for the typed token (`insertRefusalFor`, GH #259), so
-  its list opens exactly where a pick would be written. The in-fence suggester below keeps a simpler scan of its
-  own (`fenceScan.ts`'s top-down `scanOpenFence`), which does not see list-indented fences.
+  its list opens exactly where a pick would be written.
 - **In-fence autocomplete** (`schemaSuggest.ts`): key/enum completion inside an open `ds-*`
-  fence only, top-level keys only (an indented line suppresses suggestion, never resolves
-  against the wrong scope). Schema shapes (`allOf`/`$ref` resolved against the same
+  fence only. The block comes from the same scan (`fenceScan.ts` `openBlockAt`, GH #398), its lines without the `> ` and
+  the list indentation in front of them, so callouts and list items need no case of their own. A nested line is resolved
+  against the schema by the block structure (`schemaPath.ts`), or gets nothing, never the wrong scope. Schema shapes (`allOf`/`$ref` resolved against the same
   `FRAMEWORK_V2_DEPENDENCY_SCHEMAS` AJV registers) come from `schemaShape.ts`'s
   `shapeFromSchemaYaml` — the SAME resolver `formModel.ts` uses for form fields, so the two
   never drift.
