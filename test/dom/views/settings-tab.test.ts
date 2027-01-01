@@ -4,6 +4,7 @@
 // Replaces test/dom/framework/review-commands.test.ts (the D3 temporary commands
 // this tab supersedes).
 import DrawSteelAdmonitionPlugin from 'main';
+import { sccPostProcessor } from '@/refs/rewriteSccAnchors';
 import { DseSettingTab } from '@views/SettingsTab';
 import { toSettingDefinitions } from '@views/settingsDeclarative';
 import { App, Plugin, Setting, Component, Notice, flushAsync } from '../../mocks/obsidian';
@@ -1128,6 +1129,25 @@ describe('SC-131 — declarative settings definitions', () => {
 		const tab = new DseSettingTab(plugin.app as never, plugin);
 		await (tab as any).setControlValue('textScale', 0.837);
 		expect(prefs.get('textScale')).toBe(0.85);
+	});
+
+	test('GH #242: the steelcompendium.io fallback applies to a link that is already drawn', async () => {
+		const plugin = await makeLoadedPlugin();
+		const tab = new DseSettingTab(plugin.app as never, plugin);
+		const section = document.createElement('div');
+		section.innerHTML = '<p><a href="scc.v1:mcdm.heroes.v1/class/shadow">Shadow</a></p>';
+		const owner: any = new Component();
+		owner.load();
+		sccPostProcessor(plugin.sccResolver)(section, owner);
+		try {
+			expect(section.querySelector('a.ds-scc-web')).not.toBeNull();
+			await (tab as any).setControlValue('sccWebFallback', false);
+			expect(section.querySelector('a')).toBeNull();
+			await (tab as any).setControlValue('sccWebFallback', true);
+			expect(section.querySelector('a.ds-scc-web')).not.toBeNull();
+		} finally {
+			owner.unload();
+		}
 	});
 
 	test('an unknown control key falls through to plugin.settings (the operational rows)', async () => {

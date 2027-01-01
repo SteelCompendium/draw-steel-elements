@@ -294,7 +294,7 @@ export abstract class ElementView<M> extends Component {
 	 */
 	protected async renderMarkdown(markdown: string, el: HTMLElement): Promise<void> {
 		await MarkdownRenderer.render(this.cx.app, markdown, el, this.cx.host.sourcePath, this);
-		if (this.cx.sccAnchors) rewriteSccAnchors(el, this.cx.sccAnchors);
+		if (this.cx.sccAnchors) rewriteSccAnchors(el, this.cx.sccAnchors, this);
 		wrapMarkdownTables(el);
 	}
 
