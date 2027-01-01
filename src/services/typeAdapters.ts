@@ -10,22 +10,21 @@ import {
 	Kit, Ancestry, Culture, Career, Class, Title, Perk, Treasure, Complication, Condition,
 } from "steel-compendium-sdk";
 import { FRONTMATTER_RE } from "@/refs/SccResolver";
+import { firstDsBlockText } from "@utils/firstDsBlock";
 import { StatblockConfig } from "@model/StatblockConfig";
 import { FeatureConfig } from "@model/FeatureConfig";
 import { FeatureblockConfig } from "@model/FeatureblockConfig";
 
 /**
- * First `ds-*` fenced block's RAW TEXT (no YAML parse) -- the ds-block-family SDK readers
+ * First non-blank `ds-*` block's text, before any YAML parse -- the ds-block-family SDK readers
  * (StatblockConfig/FeatureConfig/FeatureblockConfig `.readYaml`) parse text, not a
  * pre-parsed object, unlike `extractFirstDsBlock` (utils/firstDsBlock.ts) which returns
- * parsed YAML for the F1 reference-resolution seam. Mirrors that function's blockRegex so
- * the two never drift, but throws nothing -- callers treat a miss as "no model available."
+ * parsed YAML for the F1 reference-resolution seam. Both read the note through
+ * `firstDsBlockText` (GH #190), but this one returns null for a note without a block --
+ * callers treat a miss as "no model available."
  */
 export async function extractFirstDsBlockText(app: App, file: TFile): Promise<string | null> {
-	const content = await app.vault.read(file);
-	const blockRegex = /^([`~]{3,})ds-[\w-]+\s*\n([\s\S]+?)\n^\1/m;
-	const match = content.match(blockRegex);
-	return match ? match[2] : null;
+	return firstDsBlockText(await app.vault.read(file));
 }
 
 function frontmatterOf(app: App, file: TFile): Record<string, unknown> {

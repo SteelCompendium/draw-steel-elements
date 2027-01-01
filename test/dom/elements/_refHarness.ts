@@ -19,6 +19,7 @@ import { createValidationService } from '@/framework/validation';
 import { createSessionStore } from '@/framework/session';
 import { DSE_PREF_DESCRIPTORS } from '@/prefs/catalog';
 import { DEFAULT_SETTINGS } from '@model/Settings';
+import { firstDsBlockText } from '@utils/firstDsBlock';
 import { SccResolver } from '@/refs/SccResolver';
 import { SccRefProvider } from '@/refs/SccRefProvider';
 import { createCompendiumIndex } from '@/services/CompendiumIndex';
@@ -105,13 +106,12 @@ export function loadMdDseFixture(vault: App['vault'], relPath: string, vaultPath
 	return content;
 }
 
-/** Extract the first ds-* fenced block's RAW TEXT — mirrors typeAdapters.ts's
- *  extractFirstDsBlockText / SccResolver's block regex exactly, so a test can build
- *  an "inline" block body that is byte-identical to a fixture's own ds-* payload
- *  (the whole point of the by-SCC == inline golden-render comparison). Test-only:
- *  production code never needs this from raw content directly. */
+/** The first ds-* fenced block's text, read as production reads it (GH #190), so a
+ *  test can build an "inline" block body from a fixture's own ds-* payload (the whole
+ *  point of the by-SCC == inline golden-render comparison). refs.test.ts pins what that
+ *  reader returns. */
 export function extractDsBlockText(content: string): string {
-	const match = /^([`~]{3,})ds-[\w-]+\s*\n([\s\S]+?)\n^\1/m.exec(content);
-	if (!match) throw new Error('fixture has no ds-* block');
-	return match[2];
+	const text = firstDsBlockText(content);
+	if (text === null) throw new Error('fixture has no ds-* block');
+	return text;
 }

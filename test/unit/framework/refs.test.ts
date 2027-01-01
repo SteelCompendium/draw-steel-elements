@@ -1,7 +1,8 @@
 import { createReferenceService } from '../../../src/framework/seams/refs';
 import type { ReferenceService, RefProvider, ResolvedRef } from '../../../src/framework/seams/refs';
 import { DEFAULT_SETTINGS } from '@model/Settings';
-import { App } from '../../mocks/obsidian';
+import { extractFirstDsBlockText } from '@/services/typeAdapters';
+import { App, parseYaml } from '../../mocks/obsidian';
 
 const GOBLIN_NOTE = ['# Goblin', '', '```ds-sb', 'name: Goblin', 'stamina: "20"', '```'].join('\n');
 
@@ -82,6 +83,47 @@ describe('T-3 (Plan 02): ReferenceService (F1 §3.7)', () => {
 			app.vault.setFile('Tilde.md', ['~~~ds-sb', 'name: Orc', '~~~'].join('\n'));
 			const resolved = await service.resolve('@Tilde', 'Notes/Source.md');
 			expect(resolved.data).toEqual({ name: 'Orc' });
+		});
+
+		// GH #190: the block of the note may sit inside a callout or a quote.
+		test.each([
+			['a callout', ['> [!note] Goblin', '> ```ds-sb', '> name: Goblin', '> stats:', '>   might: 2', '>', '> level: 1', '> ```']],
+			['a callout, no space after the marker', ['>[!note] Goblin', '>```ds-sb', '>name: Goblin', '>stats:', '>  might: 2', '>level: 1', '>```']],
+			['a nested callout', ['> [!note] A', '> > [!note] B', '> > ```ds-sb', '> > name: Goblin', '> > stats:', '> >   might: 2', '> > level: 1', '> > ```']],
+			['a quote, tildes', ['> ~~~ds-sb', '> name: Goblin', '> stats:', '>   might: 2', '> level: 1', '> ~~~']],
+		])('a block inside %s is found, without its quote markers', async (_where, lines) => {
+			const { app, service } = makeService();
+			app.vault.setFile('Goblin.md', ['# Goblin', '', ...lines, '', 'After.'].join('\n'));
+			const resolved = await service.resolve('@Goblin', 'Notes/Source.md');
+			expect(resolved.data).toEqual({ name: 'Goblin', stats: { might: 2 }, level: 1 });
+			const text = await extractFirstDsBlockText(app as any, resolved.file!); // the reader behind compendium codes
+			expect(parseYaml(text!)).toEqual(resolved.data);
+		});
+
+		test.each([
+			['a quoted', '> [!note]\n> ```ds-sb\n> # mine\n> name: A\n>\n> stats:\n>   might: 2\n> ```\n'],
+			['a plain', '```ds-sb extra\n# mine\nname: A\n\nstats:\n  might: 2\n```\n'],
+		])('GH #190: the text of %s block keeps its comments, blank lines and indentation', async (_kind, note) => {
+			const { app } = makeService();
+			const file = app.vault.setFile('A.md', note);
+			expect(await extractFirstDsBlockText(app as any, file as any)).toBe('# mine\nname: A\n\nstats:\n  might: 2');
+		});
+
+		test('GH #190: the first block wins whether or not it is in a callout', async () => {
+			const { app, service } = makeService();
+			const quoted = ['> ```ds-sb', '> name: Quoted', '> ```'];
+			const plain = ['```ds-sb', 'name: Plain', '```'];
+			app.vault.setFile('A.md', [...quoted, '', ...plain].join('\n'));
+			app.vault.setFile('B.md', [...plain, '', ...quoted].join('\r\n'));
+			expect((await service.resolve('@A', 'N.md')).data).toEqual({ name: 'Quoted' });
+			expect((await service.resolve('@B', 'N.md')).data).toEqual({ name: 'Plain' });
+		});
+
+		test('GH #190: an example inside another code block, a block without a type and an empty block are passed over', async () => {
+			const { app, service } = makeService();
+			const example = ['````md', '```ds-sb', 'name: Example', '```', '````'];
+			app.vault.setFile('A.md', [...example, '```ds-', 'name: No type', '```', '```ds-sb', '```', '```ds-sb', 'name: Real', '```'].join('\n'));
+			expect((await service.resolve('@A', 'N.md')).data).toEqual({ name: 'Real' });
 		});
 
 		test('missing file rejects naming the searched locations', async () => {

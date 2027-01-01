@@ -264,8 +264,8 @@ export class RefUnwrapView<M> extends ElementView<RefOrInline<M>> {
 	 * Resolved through `cx.refs` (the at-path/wikilink `RefProvider`s, F1 §3.7), NOT
 	 * `cx.sccAnchors`/`cx.compendium` — these raw strings carry no SCC code to classify,
 	 * so the SCC ladder always misclassified them as "not an SCC code". `ResolvedRef.data`
-	 * is the target's parsed first-`ds-*`-block payload (an already-parsed object, per
-	 * `extractFirstDsBlock`'s `parseYaml(match[2])` — NOT the raw block text).
+	 * is the target's parsed first-`ds-*`-block payload (the object
+	 * `extractFirstDsBlock` returns after parsing the YAML — NOT the raw block text).
 	 *
 	 * Task 4 fix (statblock/feature/featureblock e2e verification): spec §1.2's original
 	 * sketch called `base.parse(resolved.data, "")` — empty raw — which is correct for a
@@ -277,16 +277,15 @@ export class RefUnwrapView<M> extends ElementView<RefOrInline<M>> {
 	 *
 	 * Fix round 1 (Low, task-4-review.md finding 3): `ResolvedRef` always carries `.file`
 	 * for both built-in providers (at-path/wikilink — `resolveByPath` in
-	 * `src/framework/seams/refs.ts` always sets it), so prefer the byte-original block
-	 * TEXT via `extractFirstDsBlockText` (the same helper `TYPE_ADAPTERS`' by-SCC path
-	 * uses) — this makes the legacy-ref path byte-identical to inline, matching the
-	 * guarantee already established for by-SCC, rather than merely "value-identical after
-	 * a `stringifyYaml` round-trip." The round-trip (mirroring `FormModal.ts`'s own
-	 * `def.parse(data, stringifyYaml(data))`) is kept ONLY as a fallback for a
-	 * `RefProvider` that resolves data without a backing vault file (none of the built-ins
-	 * do this today, but the seam is public — `ReferenceService.register` — so a future/
-	 * custom provider could), or for the defensive case where the file's own ds-* block
-	 * text can't be re-extracted despite `.data` having parsed successfully upstream.
+	 * `src/framework/seams/refs.ts` always sets it), so prefer the block's own
+	 * TEXT (GH #190: without quote prefix, LF line endings) via `extractFirstDsBlockText`,
+	 * the same helper `TYPE_ADAPTERS`' by-SCC path uses: a legacy reference then parses the
+	 * same text an inline block would. A `stringifyYaml` round-trip (as in `FormModal.ts`:
+	 * `def.parse(data, stringifyYaml(data))`) keeps the values but loses comments and
+	 * formatting, so it is used ONLY as a fallback: for a `RefProvider` that resolves
+	 * data without a backing vault file (none of the built-ins do this today, but the seam is
+	 * public — `ReferenceService.register` — so a future/custom provider could), or for the
+	 * defensive case where the file's own ds-* block text can't be re-extracted despite `.data` having parsed successfully upstream.
 	 *
 	 * Source threading (`RefSource` / `SourceAware`) has no direct `ResolvedRef`
 	 * equivalent for this path (no frontmatter/type contract the way a compendium
@@ -328,7 +327,7 @@ export class RefUnwrapView<M> extends ElementView<RefOrInline<M>> {
 		return true;
 	}
 
-	/** Fix round 1 (Low, finding 3): byte-original block text over a `stringifyYaml`
+	/** Fix round 1 (Low, finding 3): prefer the block's own text to a `stringifyYaml`
 	 *  round-trip whenever a vault file backs the resolution — see resolveLegacyRef's
 	 *  doc comment above for why. */
 	private async legacyRefRawText(resolved: ResolvedRef): Promise<string> {
