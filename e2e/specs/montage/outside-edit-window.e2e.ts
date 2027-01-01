@@ -3,10 +3,11 @@
 // change. The user is now told ("The note changed outside, so this window closed without saving") and keyboard focus lands on the redrawn
 // montage's replacement of the control that opened the window, not on <body>; the initiative tracker has done the same since SC-608
 // (initiative/outside-edit-window.e2e.ts). A window closed by the montage's own write shows no Notice.
-//   Montage/fresh.md (Kira and Bram, round 1 of 3, limits 3 / 2), Montage/mid.md (Kira's round-1 entry, round 2 of 3, limits 4 / 3).
+//   Montage/fresh.md (Kira and Bram, round 1 of 3, limits 3 / 2), Montage/mid.md (Kira's round-1 entry, round 2 of 3, limits 4 / 3),
+//   Callout/montages.md (two montages in one callout: an edit to the first redraws both, GH #252).
 import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
-import { blockOf, FRESH, MID, MONTAGE, TABS } from '../../driver/montage';
+import { blockOf, CALLOUT_TWO, FRESH, MID, MONTAGE, TABS } from '../../driver/montage';
 
 const NOTICE = 'The note changed outside, so this window closed without saving';
 /** An outside edit INSIDE the block (the success limit). */
@@ -179,4 +180,32 @@ describe('montage: a window open while an outside edit changes the note', () => 
 		expect(await noticeCount()).toBe(1);
 		expect(await focusState()).toMatchObject({ ctl: 'montage.cell', cell: '1:Kira', surface: 'source', ring: true, inMontage: true });
 	});
+
+	/** GH #252: a window open on the second of two montages in one callout, and an outside edit of only the first. */
+	const editSiblingInCallout = async (mode: 'reading' | 'live-preview', surface: 'reading' | 'source') => {
+		await dse.openNote(CALLOUT_TWO, { mode });
+		const item = dse.block(MONTAGE, 1).control('montage.chrome.add-hero');
+		await dse.focusByScript(item);
+		await dse.press('Enter', item);
+		const modal = await dse.modal('montage-add-hero');
+		await dse.type(modal.control('montage.add-hero.name'), 'Osric');
+		await dse.externalEdit(CALLOUT_TWO, LIMIT_FRESH); // (the first block's: the second has a limit of 4)
+		await expect(modal.root).not.toBeExisting();
+		await waitNotice();
+		await browser.pause(500);
+		expect(await noticeCount()).toBe(1);
+		expect(await focusState()).toMatchObject({ ctl: 'montage.chrome.add-hero', surface, ring: true, inMontage: true });
+		expect(await dse.page(`document.activeElement?.closest('[data-dse-element="montage"]')?.textContent?.includes('Bram')`)).toBe(true); // the second card
+		const text = await dse.noteText(CALLOUT_TWO);
+		expect(text).toContain('success_limit: 6');
+		expect(text).not.toContain('success_limit: 3');
+		expect(text).toContain('success_limit: 4');
+		expect(text).not.toContain('Osric');
+	};
+
+	it('[MONT-OW10] Reading view, two montages in one callout, Add a hero open on the second: an outside edit of only the first closes it, with one Notice', () =>
+		editSiblingInCallout('reading', 'reading'));
+
+	it('[MONT-OW11] Live Preview, two montages in one callout, Add a hero open on the second: an outside edit of only the first closes it, with one Notice', () =>
+		editSiblingInCallout('live-preview', 'source'));
 });

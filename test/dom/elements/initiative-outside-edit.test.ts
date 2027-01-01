@@ -482,6 +482,25 @@ describe('SC-608: an outside edit redraws the tracker while a window is open (Re
 		expect(document.activeElement).toBe(ctl(fresh.root, 'init.detail.stamina'));
 	});
 
+	test('[O20d] GH #252: a callout redrawn because the OTHER tracker was edited (the open one comes back unchanged): one Notice, focus lands on the open one', async () => {
+		const callout = newPane().appendChild(document.createElement('div'));
+		callout.className = 'callout';
+		const first = await mount(TRACKER, callout, 'Encounter.md', true);
+		const second = await mount(SQUAD, callout, 'Encounter.md', true);
+		openPool(second.root);
+		first.view.unload();
+		first.root.remove();
+		second.view.unload();
+		second.root.remove();
+		const redrawn = document.createElement('div'); // the callout comes into the page with both cards built
+		await mount(`# edited elsewhere\n${TRACKER}`, redrawn, 'Encounter.md', true);
+		const fresh = await mount(SQUAD, redrawn, 'Encounter.md', true);
+		callout.append(...Array.from(redrawn.children));
+		await later(700);
+		expect(notices()).toHaveLength(1);
+		expect(document.activeElement).toBe(ctl(fresh.root, 'init.detail.stamina'));
+	});
+
 	test('[O21] the inserted tracker is invalid (an error card): the Notice shows at once, nothing is focused, nothing waits for the TTL', async () => {
 		const first = await mount(TRACKER);
 		const second = await mount(SQUAD, first.pane);

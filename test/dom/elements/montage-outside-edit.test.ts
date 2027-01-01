@@ -557,6 +557,155 @@ describe('SC-650: an outside edit redraws the montage while a window is open (Re
 		expect(document.activeElement).toBe(ctl(fresh.root, 'montage.bar.log'));
 	});
 
+	/** GH #252: two montages in one callout, a Log window open on the one at `open`, thrown away by Obsidian. */
+	const calloutDropped = async (sources = [OTHER, BASE], open = 1): Promise<HTMLElement> => {
+		const callout = newPane().appendChild(document.createElement('div'));
+		callout.className = 'callout';
+		const cards = [await mount(sources[0], callout, 'Montage.md', true), await mount(sources[1], callout, 'Montage.md', true)];
+		press(ctl(cards[open].root, 'montage.bar.log'));
+		for (const m of cards) {
+			m.view?.unload(); // (an error card has no view)
+			m.root.parentElement!.remove();
+		}
+		return callout;
+	};
+	const EDITED_OTHER = OTHER.replace('rounds: 3', 'rounds: 4');
+
+	test('[OW18j] GH #252: a callout redrawn because the OTHER montage was edited: one Notice, focus lands on the open one', async () => {
+		const callout = await calloutDropped();
+		const redrawn = document.createElement('div'); // the callout comes into the page with both cards built
+		await mount(EDITED_OTHER, redrawn, 'Montage.md', true);
+		const fresh = await mount(BASE, redrawn, 'Montage.md', true); // the open one: the same content
+		callout.append(...Array.from(redrawn.children));
+		await later(700);
+		expect(document.activeElement).toBe(ctl(fresh.root, 'montage.bar.log'));
+		expect(notices()).toHaveLength(1);
+		await later(HANDOFF_SETTLE_MS);
+		expect(notices()).toHaveLength(1);
+	});
+
+	test('[OW18k] GH #252: the edited montage is still being built when the open one is back: the Notice comes with it', async () => {
+		const callout = await calloutDropped();
+		const unbuilt = callout.appendChild(document.createElement('div'));
+		unbuilt.setAttribute('data-dse-element', 'montage');
+		await mount(BASE, callout, 'Montage.md', true);
+		await later(100);
+		expect(notices()).toHaveLength(0); // nothing says yet that anything was edited
+		const late = await mount(EDITED_OTHER, callout, 'Montage.md', true);
+		unbuilt.replaceWith(late.root.parentElement!);
+		await later(100);
+		expect(notices()).toHaveLength(1);
+	});
+
+	test('[OW18l] GH #252: the edit broke the OTHER montage (an error card): one Notice', async () => {
+		const callout = await calloutDropped();
+		await mount('rounds: [', callout, 'Montage.md', true);
+		await mount(BASE, callout, 'Montage.md', true);
+		await later();
+		expect(callout.querySelectorAll('[data-dse-error-stage]')).toHaveLength(1);
+		expect(notices()).toHaveLength(1);
+	});
+
+	test('[OW18m] GH #252: the OTHER montage was an error card before: a redraw with the same content shows no Notice', async () => {
+		const callout = await calloutDropped(['rounds: [', BASE]);
+		await mount('rounds: [', callout, 'Montage.md', true);
+		await mount(BASE, callout, 'Montage.md', true);
+		await later();
+		expect(notices()).toHaveLength(0);
+	});
+
+	test.each(['only the sibling', 'the whole callout'])('[OW18n] GH #252: a save in the sibling right after an unchanged redraw, which redraws %s, is not an outside edit: no Notice', async (what) => {
+		const callout = await calloutDropped();
+		const sibling = await mount(OTHER, callout, 'Montage.md', true);
+		const fresh = await mount(BASE, callout, 'Montage.md', true);
+		await later();
+		ctl(sibling.root, 'montage.quick.success').click();
+		await later(PERSIST_DEBOUNCE_MS + 100); // (inside the settle period)
+		expect(sibling.writes).toHaveLength(1);
+		sibling.view.unload();
+		const again = await mount(sibling.writes[0], callout, 'Montage.md', true);
+		sibling.root.parentElement!.replaceWith(again.root.parentElement!);
+		if (what === 'the whole callout') {
+			fresh.view.unload();
+			fresh.root.parentElement!.remove();
+			await mount(BASE, callout, 'Montage.md', true);
+		}
+		await later(100);
+		callout.appendChild(document.createElement('div')); // any later change of the page
+		await later(100);
+		expect(notices()).toHaveLength(0);
+	});
+
+	test('[OW18o] GH #252: an edited montage outside the callout did not close the window: no Notice', async () => {
+		const callout = await calloutDropped();
+		await mount(OTHER, callout, 'Montage.md', true);
+		await mount(EDITED_OTHER, callout.parentElement!, 'Montage.md', true);
+		await mount(BASE, callout, 'Montage.md', true);
+		await later();
+		expect(notices()).toHaveLength(0);
+	});
+
+	test('[OW18p] GH #252: the window is on the FIRST montage and the edited second one is drawn later: the Notice comes with it', async () => {
+		const callout = await calloutDropped([BASE, OTHER], 0);
+		await mount(BASE, callout, 'Montage.md', true);
+		await later(100);
+		expect(notices()).toHaveLength(0);
+		await mount(EDITED_OTHER, callout, 'Montage.md', true);
+		await later(100);
+		expect(notices()).toHaveLength(1);
+	});
+
+	test('[OW18q] GH #252: the edit made the OTHER montage a copy of the open one: one Notice', async () => {
+		const callout = await calloutDropped();
+		await mount(BASE, callout, 'Montage.md', true);
+		await mount(BASE, callout, 'Montage.md', true);
+		await later();
+		expect(notices()).toHaveLength(1);
+	});
+
+	test('[OW18r] GH #252: the sibling had an edit waiting to be written when the window opened; that write redraws the callout: no Notice', async () => {
+		const callout = newPane().appendChild(document.createElement('div'));
+		callout.className = 'callout';
+		const first = await mount(OTHER, callout, 'Montage.md', true);
+		const second = await mount(BASE, callout, 'Montage.md', true);
+		ctl(first.root, 'montage.quick.success').click();
+		press(ctl(second.root, 'montage.bar.log'));
+		await later(PERSIST_DEBOUNCE_MS + 100);
+		expect(first.writes).toHaveLength(1);
+		for (const m of [first, second]) {
+			m.view.unload();
+			m.root.parentElement!.remove();
+		}
+		await mount(first.writes[0], callout, 'Montage.md', true);
+		await mount(BASE, callout, 'Montage.md', true);
+		await later();
+		expect(notices()).toHaveLength(0);
+	});
+
+	test('[OW18s] GH #252: a second redraw comes before the edited sibling of the first was built: one Notice', async () => {
+		const callout = await calloutDropped([BASE, OTHER], 0);
+		const fresh = await mount(BASE, callout, 'Montage.md', true);
+		await later(100);
+		fresh.view.unload();
+		fresh.root.parentElement!.remove();
+		await mount(BASE, callout, 'Montage.md', true);
+		await later(100);
+		expect(notices()).toHaveLength(0);
+		await mount(EDITED_OTHER, callout, 'Montage.md', true);
+		await later(100);
+		expect(notices()).toHaveLength(1);
+	});
+
+	test('[OW18t] GH #252: the edit added a montage below the open one in the callout: one Notice, focus is not moved', async () => {
+		const callout = await calloutDropped();
+		const redrawn = document.createElement('div');
+		for (const source of [OTHER, BASE, EDITED_OTHER]) await mount(source, redrawn, 'Montage.md', true);
+		callout.append(...Array.from(redrawn.children));
+		await later();
+		expect(notices()).toHaveLength(1);
+		expect(document.activeElement).toBe(document.body);
+	});
+
 	test('[OW19] a burst of outside edits (Sync): focus follows each redraw, one Notice', async () => {
 		const old = await mount(BASE);
 		press(ctl(old.root, 'montage.bar.log'));
