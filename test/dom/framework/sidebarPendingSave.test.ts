@@ -5,9 +5,10 @@
 //   - a window the card owns through a child component (ds-conditions) closed with the old card and saved its staged list over the new note;
 //   - a window the view owns (the stamina bar's) stayed open on the OLD model, so its Apply mutated an object nobody serializes.
 // The rules now (SidebarPanel.handleExternalChange): a refresh whose block text is what the view last loaded or wrote does nothing at all (the
-// window stays, the live model stays the live one, a pending save is written on time); a refresh whose block changed first starts the view's own
-// pending save (which the host refuses if the block changed on disk first, with the dropped-write Notice a Reading-view card shows for the same
-// sequence), closes every window over the card WITHOUT saving what it staged, rebuilds the card, and says so (OUTSIDE_CLOSE_NOTICE).
+// window stays, the live model stays the live one, a pending save is written on time); a refresh whose block changed first settles the view's own
+// pending saves, including any started during that wait (GH #374). The host refuses each one if the block changed on disk first, with the
+// dropped-write Notice a Reading-view card shows for the same sequence. The refresh then closes every window over the card WITHOUT saving what it
+// staged, rebuilds the card, and says so (OUTSIDE_CLOSE_NOTICE).
 //
 // Harness: the real stack (sendToSidebar -> DseSidebarView -> SidebarPanel -> SidebarBlockHost -> ElementPipeline), as sidebarInitiative.test.ts,
 // with a FAKE clock: the 400 ms write and every gap between steps are literal fake-time numbers, never the product's constant.
@@ -214,6 +215,63 @@ describe('SC-662: a pending save of a pinned card is never lost by a refresh', (
 		expect(blockOf(env, 'Session.md', 'ds-counter').current_value).toBe(1);
 		expect(noticeCount(NOT_SAVED)).toBe(1);
 		void file;
+	});
+
+	/** GH #374: `vault.process` answers late (a slow disk, a busy Sync): nothing runs until the returned function is called, and then, as in Obsidian, one
+	 *  file's writes run one after another, each reading the file first. */
+	function holdWrites(env: Env): () => void {
+		const realProcess = env.app.vault.process.bind(env.app.vault);
+		let release: () => void = () => undefined;
+		let queue: Promise<unknown> = new Promise<void>((resolve) => (release = resolve));
+		env.app.vault.process = ((file: TFile, fn: (data: string) => string) => {
+			const write = queue.then(() => new Promise((read) => setTimeout(read, 20))).then(() => realProcess(file, fn));
+			queue = write.catch(() => undefined);
+			return write;
+		}) as typeof env.app.vault.process;
+		return release;
+	}
+
+	test('[PS32] a press whose save is slow, an outside edit to the block, and a second press while the card still waits for that save: the outside edit is kept, both presses are refused, the card shows the outside block', async () => {
+		const env = setup();
+		const panel = await pin(env, 'Session.md', COUNTER_NOTE, 'ds-counter');
+		const release = holdWrites(env);
+		control(panel, 'counter.inc').click(); // 1 -> 2
+		await later(600); // its save has started, and hangs
+		await outsideEdit(env, 'Session.md', (c) => c.replace('max_value: 3', 'max_value: 5'));
+		control(panel, 'counter.inc').click(); // the card is still the old one: 2 -> 3
+		await later(600); // its save waits behind the first
+		release();
+		await later(1000);
+		expect(blockOf(env, 'Session.md', 'ds-counter')).toMatchObject({ current_value: 1, max_value: 5 });
+		expect(noticeCount(NOT_SAVED)).toBe(1); // one Notice per note per 5 s, for both
+		expect((control(panel, 'counter.input') as HTMLInputElement).value).toBe('1');
+		control(panel, 'counter.inc').click(); // and the redrawn card saves again
+		await later(600);
+		expect(blockOf(env, 'Session.md', 'ds-counter')).toMatchObject({ current_value: 2, max_value: 5 });
+	});
+
+	test('[PS33] the same, and the block is deleted while both saves hang: the panel degrades, nothing is written, and the block coming back (an editor undo) is drawn and saves again', async () => {
+		const env = setup();
+		const panel = await pin(env, 'Session.md', COUNTER_NOTE, 'ds-counter');
+		const release = holdWrites(env);
+		control(panel, 'counter.inc').click();
+		await later(600);
+		await outsideEdit(env, 'Session.md', (c) => c.replace('max_value: 3', 'max_value: 5'));
+		control(panel, 'counter.inc').click();
+		await later(600);
+		const edited = content(env, 'Session.md');
+		const deleted = edited.replace(/```ds-counter[\s\S]*?```\n/, '');
+		await outsideEdit(env, 'Session.md', () => deleted);
+		expect(panel.textContent).toContain('Backing block not found');
+		release();
+		await later(1000);
+		expect(content(env, 'Session.md')).toBe(deleted);
+		await outsideEdit(env, 'Session.md', () => edited);
+		await later(200);
+		expect(panel.textContent).not.toContain('Backing block not found');
+		control(panel, 'counter.inc').click();
+		await later(600);
+		expect(blockOf(env, 'Session.md', 'ds-counter')).toMatchObject({ current_value: 2, max_value: 5 });
 	});
 });
 

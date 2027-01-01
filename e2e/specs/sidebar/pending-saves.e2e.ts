@@ -9,7 +9,8 @@
 //   Sidebar/pending-conditions.md   one ds-conditions block (bleeding)
 //   Sidebar/pending-montage.md      one ds-montage block (Kira, Bram, round 1)
 //   Sidebar/pending-resource.md     one ds-resource block (fury 4), fixed anchor: its schema forbids extra keys (the block edit form)
-// The gaps between a press and the outside edit are in-page timers (50 ms), shorter than the write's 400 ms debounce.
+// The gaps between a press and the outside edit are in-page timers (50 ms), shorter than the write's 400 ms debounce, except in SIDE-OE18, where the save has
+// started and is slow.
 import { browser, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 
@@ -165,6 +166,37 @@ describe('sidebar: an outside change never drops the user\'s save or the outside
 		expect(text).toContain('_dse_anchor: spk01'); // the first own save kept the anchor line (SC-662 r3)...
 		expect(await dse.page<boolean>(`!document.querySelector('${SIDEBAR} .dse-sidebar__panel[data-dse-sidebar-unavailable]') && !!document.querySelector('${SIDEBAR} .dse-cond-strip__add')`)).toBe(true); // ...so the panel is still live
 		await restoreBelow(NOTE);
+	});
+
+	// Keep at least 5 s of other tests between this one and SIDE-OE03 / SIDE-OE09: they show the same Notice, which comes once per note per 5 s.
+	it('[SIDE-OE18] a sidebar counter pressed with saves taking 1.5 s, an outside edit to the block while its save runs, then a second press: the outside edit is kept, the presses are refused with the dropped-write Notice and the card shows the outside block (GH #374)', async () => {
+		const NOTE = 'Sidebar/pending-counter.md';
+		await pin(NOTE, 'ds-counter', ['spc01'], '[data-dse-control="counter.inc"]');
+		await dse.page(`(async () => {
+			const own = Object.getOwnPropertyDescriptor(app.vault, 'process');
+			const original = app.vault.process;
+			const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+			app.vault.process = async (...args) => { await wait(1500); return original.apply(app.vault, args); };
+			try {
+				const press = () => document.querySelector('${SIDEBAR} [data-dse-control="counter.inc"]').click();
+				press();
+				await wait(600); // past the 400 ms debounce: the save has started
+				await original.call(app.vault, app.vault.getAbstractFileByPath(${JSON.stringify(NOTE)}), (c) => c.replace('max_value: 3', 'max_value: 9'));
+				await wait(100);
+				press();
+				await wait(3000); // its save starts 400 ms later and ends 1.5 s after that
+			} finally {
+				if (own) Object.defineProperty(app.vault, 'process', own);
+				else delete app.vault.process;
+			}
+			return true;
+		})()`);
+		await browser.pause(500);
+		const text = await dse.noteText(NOTE);
+		expect(fieldN(text, 'max_value', 0)).toBe('9');
+		expect(fieldN(text, 'current_value', 0)).toBe('1');
+		expect(await dse.page<string>(`document.querySelector('${SIDEBAR} [data-dse-control="counter.input"]').value`)).toBe('1');
+		expect(await notices(NOT_SAVED)).toBe(1);
 	});
 
 	// ------------------------------------------------------------------------------------------------- ds-stamina-bar
