@@ -121,7 +121,9 @@ export interface BlockHost {
 	 * Reading mode: Vault.process (atomic) + section-info line splice, preserving the
 	 * fence style/language found live in the document. Live Preview later: a CM6
 	 * transaction. Resolves false when `!canPersist` or the block cannot be located at
-	 * write time — never throws, never logs.
+	 * write time, or when the note's file cannot be written (GH #210: the host then goes back to
+	 * the body the note holds, so the next write can land) — never throws. `lastWriteReported`
+	 * says whether the user was told why.
 	 *
 	 * SC-509 — `options.fromView`: true ONLY when the write is the mounted view's own persist
 	 * (`ElementView.flushPersist`). Such a write is the view's echo: the Reading-view host hands
@@ -160,7 +162,7 @@ export interface BlockHost {
 	keepFormOpenOn?(): Component | null;
 	/**
 	 * SC-455 — optional: true when the LAST `replaceSource` call that failed already told the user why
-	 * (the host showed its own Notice), false when it landed or failed silently. A caller that adds its
+	 * (the host showed its own Notice, or one for the same reason seconds before), false when it landed or failed silently. A caller that adds its
 	 * own Notice on a false result (the form editor) skips it when this is true: one Notice per attempt.
 	 */
 	readonly lastWriteReported?: boolean;

@@ -6,7 +6,7 @@
 import { Component } from 'obsidian';
 import type { App, Plugin, TFile } from 'obsidian';
 import { Notice, flushAsync } from '../../mocks/obsidian';
-import { droppedWriteMessage, resetDroppedWriteNotices } from '@/framework/host/droppedWriteNotice';
+import { droppedWriteMessage, failedWriteMessage, resetDroppedWriteNotices } from '@/framework/host/droppedWriteNotice';
 import { makeFakeApp, seedNote, fakeTFile } from '../../fakes/fakeObsidian';
 import { SidebarBlockHost } from '@/framework/host/SidebarBlockHost';
 
@@ -64,6 +64,8 @@ function makeHost(
 }
 
 describe('D8 Task 2: SidebarBlockHost (spec §1.4)', () => {
+	afterEach(() => jest.restoreAllMocks());
+
 	test('getBlockInfo locates the anchored fence by id, surviving line drift elsewhere in the note', async () => {
 		const { vault, file, app } = setup();
 		const { host } = makeHost(app, file);
@@ -210,6 +212,56 @@ describe('D8 Task 2: SidebarBlockHost (spec §1.4)', () => {
 		await flushAsync();
 		expect(onExternalChange).toHaveBeenCalledTimes(1);
 		expect(onExternalChange).toHaveBeenCalledWith(`current_value: 12\n_dse_anchor: ${ANCHOR_ID}`);
+	});
+
+	test('GH #210: a write the disk refuses resolves false with a Notice, and the next write is saved', async () => {
+		const { app, vault, file } = setup();
+		const onExternalChange = jest.fn();
+		const { host } = makeHost(app, file, onExternalChange);
+		await host.refresh();
+		host.adoptViewBody(`current_value: 1\n_dse_anchor: ${ANCHOR_ID}`);
+		resetDroppedWriteNotices();
+		Notice.notices.length = 0;
+		const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+		jest.spyOn(vault, 'process').mockImplementationOnce(async (_file, fn) => {
+			fn(vault.text('Note.md')!); // the host makes its change to the text, and the disk then refuses it
+			throw new Error('EACCES');
+		});
+
+		expect(await host.replaceSource(`current_value: 2\n_dse_anchor: ${ANCHOR_ID}`, { fromView: true })).toBe(false);
+		expect(host.lastWriteReported).toBe(true);
+		expect(Notice.notices).toEqual([failedWriteMessage('Note')]);
+		expect(error).toHaveBeenCalledTimes(1);
+
+		expect(await host.replaceSource(`current_value: 3\n_dse_anchor: ${ANCHOR_ID}`, { fromView: true })).toBe(true);
+		await flushAsync();
+		expect(vault.text('Note.md')!).toContain('current_value: 3');
+		expect(onExternalChange).not.toHaveBeenCalled();
+		expect(Notice.notices).toHaveLength(1);
+	});
+
+	test('GH #210: the block is deleted while a write the disk then fails is under way: undoing the delete is not taken for this host\'s own write', async () => {
+		const { app, vault, file } = setup();
+		const onExternalChange = jest.fn();
+		const { host } = makeHost(app, file, onExternalChange);
+		await host.refresh();
+		const written = `current_value: 2\n_dse_anchor: ${ANCHOR_ID}`;
+		await host.replaceSource(written, { fromView: true }); // the note, and the record of the host's own write
+		const note = vault.text('Note.md')!;
+		jest.spyOn(console, 'error').mockImplementation(() => {});
+		jest.spyOn(vault, 'process').mockImplementationOnce(async (_file, fn) => {
+			fn(note);
+			vault.setText('Note.md', '# Notes');
+			vault.emit('modify', file);
+			await flushAsync();
+			throw new Error('EACCES');
+		});
+		expect(await host.replaceSource(`current_value: 3\n_dse_anchor: ${ANCHOR_ID}`, { fromView: true })).toBe(false);
+		onExternalChange.mockClear();
+		vault.setText('Note.md', note);
+		vault.emit('modify', file);
+		await flushAsync();
+		expect(onExternalChange).toHaveBeenCalledTimes(1);
 	});
 
 	test('blockKey is filePath::alias::anchorId', async () => {

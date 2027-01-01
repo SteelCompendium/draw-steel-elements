@@ -509,7 +509,7 @@ describe('GH #381: an Undo and an open Stamina window change the bar they were s
 	const control = (root: ParentNode, id: string): HTMLButtonElement => root.querySelector<HTMLButtonElement>(`[data-dse-control="${id}"]`)!;
 	const addSurge = (card: ParentNode): HTMLButtonElement => card.querySelector<HTMLButtonElement>('.dse-surge__stepper button:last-of-type')!;
 	const undo = (toast: Notice): void => control(toast.noticeEl!, 'undo.action').click();
-	const refusals = (): string[] => Notice.notices.filter((n) => n.includes('was not saved'));
+	const refusals = (): string[] => Notice.notices.filter((n) => n.includes('was not saved') && !n.includes("couldn't be written")); // (not GH #210's Notice of a write the disk failed)
 
 	type Rig = Awaited<ReturnType<typeof open>>;
 	async function openTwo(block: (s: number, r: number) => string[], wrap: (b: string[]) => string[], where: Where | 'reading view'): Promise<Rig> {

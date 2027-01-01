@@ -531,9 +531,9 @@ export abstract class ElementView<M> extends Component {
 	 * calls `open` synchronously (no delay, no write). With a write pending it flushes it, waits, then
 	 * calls `open`; a second request meanwhile is dropped (one form), and nothing opens if the view
 	 * unloaded in the meantime. If the flushed write fails, `open` still runs and reads whatever body the
-	 * host still holds. A write the host drops because the block changed on disk shows the host's dropped-write
-	 * Notice; a disk failure (a read-only note) or a write rejected before it starts shows no Notice, only a
-	 * console error, and with the former the host body can already be ahead of the disk (SC-524).
+	 * host still holds: after a disk failure the one in the note (GH #210), after a refusal (the block changed on
+	 * disk, is gone or cannot be placed) the last one it knew. The host shows a Notice for either, at most one
+	 * per note and reason per 5 s. A write it could not attempt (`!canPersist`) shows none.
 	 */
 	openAfterPendingWrite(open: () => void): void {
 		if (!this.hasPendingWrite()) {
@@ -578,17 +578,10 @@ export abstract class ElementView<M> extends Component {
 			settled = true;
 			this.persistInFlight--;
 		};
-		// SC-282 r2 (LOW-2) — replaceSource can REJECT, not just resolve false: a write
-		// already scheduled by the debounce timer above can still be in flight when its
-		// backing file is deleted out from under it (e.g. SidebarBlockHost's underlying
-		// vault.process throwing ENOENT on the now-missing path — confirmed in real
-		// Obsidian, and pre-existing at c524fd2 for the reading-mode host too; SC-282's
-		// delete-follows-note behavior just makes it easy to trigger via the sidebar's
-		// unload-triggered flush). Without this .catch, that rejection went unhandled and
-		// every `persist()` caller coalesced into this flush round never resolved at all.
-		// A resolved `false` here is exactly what replaceSource itself already returns for
-		// every OTHER "couldn't write" case (`!canPersist`, block not found) — this only
-		// makes the rejecting case behave the same way as those already-handled ones.
+		// SC-282 r2 (LOW-2) — the shipped hosts resolve `false` for every write that did not land,
+		// a disk failure included (GH #210: they log it and tell the user). The `.catch` is the
+		// safety net for a host that rejects all the same: without it the rejection is unhandled
+		// and no `persist()` caller coalesced into this flush round ever resolves.
 		const write = this.cx.host
 			// SC-509: the view's own write. Marked so the host treats the rebuild/echo it causes as this
 			// view's (adopt / swallow); a write that does not carry the mark (the edit form) re-renders.
@@ -600,15 +593,7 @@ export abstract class ElementView<M> extends Component {
 			})
 			.catch((error: unknown) => {
 				settle();
-				// SC-282 r2 re-review (LOW-B) — the plain `.catch` above (LOW-2) turned every
-				// write failure silent: no unhandled rejection AND no console output, so the
-				// callers' own try/catch + console.error wrappers around persist() (e.g.
-				// montage/view.ts, initiative/view.ts, negotiation/view.ts) never fire either,
-				// because persist() now RESOLVES instead of rejecting. An EACCES/EBUSY/full-
-				// disk failure left the panel showing the new value while the disk kept the
-				// old one, with no trace anywhere. Logging here restores that one diagnostic
-				// without reintroducing the unhandled-rejection crash LOW-2 fixed — waiters
-				// still resolve `false`, same as every other "couldn't write" outcome.
+				// Log it: persist() resolves `false`, so no caller sees the error.
 				console.error('Draw Steel Elements: block write failed', error);
 				for (const resolve of waiters) resolve(false);
 				return false;

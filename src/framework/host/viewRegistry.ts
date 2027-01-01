@@ -122,8 +122,8 @@ export class ViewRegistry extends Component {
 	 *
 	 * Re-entrancy: a sibling's flush runs its own `replaceSource`, which calls this again. That nested call returns at once: this loop
 	 * already reaches every sibling, and a nested loop would flush the WRITER's own waiting view (`except` only guards the direct call)
-	 * and put the writes in the reverse order. So the writes are enqueued in the order the views were mounted, once each, and the writer's own write comes last. Reset in a `finally`, so a throw
-	 * from a sibling's write cannot leave the guard on.
+	 * and put the writes in the reverse order. So the writes are enqueued in the order the views were mounted, once each, and the writer's own write comes last. A
+	 * throw from a sibling's flush is logged and the round goes on (GH #210): the others must still be written before the writer.
 	 */
 	flushPendingWrites(sourcePath: string, except: ViewRegistryEntry | null): void {
 		if (this.flushingPendingWrites) return;
@@ -131,7 +131,11 @@ export class ViewRegistry extends Component {
 		try {
 			for (const entry of [...this.entries]) {
 				if (entry === except || entry.released || entry.host.sourcePath !== sourcePath) continue;
-				(entry.view as Partial<WriteTrackingView>).flushPendingWrite?.();
+				try {
+					(entry.view as Partial<WriteTrackingView>).flushPendingWrite?.();
+				} catch (error) {
+					console.error(`Draw Steel Elements: saving a card in ${sourcePath} failed`, error);
+				}
 			}
 		} finally {
 			this.flushingPendingWrites = false;

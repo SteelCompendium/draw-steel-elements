@@ -20,7 +20,7 @@ import { DseSidebarView, VIEW_TYPE_DSE_SIDEBAR } from '@/framework/sidebar/DseSi
 import type { DseSidebarServices } from '@/framework/sidebar/DseSidebarView';
 import { sendToSidebar } from '@/framework/sidebar/registration';
 import heroExampleBody from '@/elements/hero/example.yaml';
-import { resetDroppedWriteNotices } from '@/framework/host/droppedWriteNotice';
+import { failedWriteMessage, resetDroppedWriteNotices } from '@/framework/host/droppedWriteNotice';
 
 const NOTICE = 'The note changed outside, so this window closed without saving';
 const NOT_SAVED = 'Draw Steel Elements: a change to a block in Session was not saved — the block changed on disk first.';
@@ -627,6 +627,24 @@ describe('SC-662: the view\'s own saves', () => {
 		await later(600);
 		expect(blockOf(env, 'Session.md', 'ds-counter').current_value).toBe(3);
 		expect(Notice.notices).toEqual([]);
+	});
+	test('[PS31] GH #210: a press the disk refuses shows a Notice and stays on the card; the next press saves both', async () => {
+		const env = setup();
+		const panel = await pin(env, 'Session.md', COUNTER_NOTE, 'ds-counter');
+		jest.spyOn(console, 'error').mockImplementation(() => {});
+		jest.spyOn(env.app.vault as any, 'process').mockImplementationOnce(async (_file: any, fn: any) => {
+			fn(content(env, 'Session.md'));
+			throw new Error('EACCES');
+		});
+		control(panel, 'counter.inc').click();
+		await later(600);
+		expect(blockOf(env, 'Session.md', 'ds-counter').current_value).toBe(1);
+		expect(Notice.notices).toEqual([failedWriteMessage('Session')]);
+		expect((control(panel, 'counter.input') as HTMLInputElement).value).toBe('2');
+		control(panel, 'counter.inc').click();
+		await later(600);
+		expect(blockOf(env, 'Session.md', 'ds-counter').current_value).toBe(3);
+		expect(Notice.notices).toHaveLength(1);
 	});
 	test('[PS24] a refresh waiting for the view\'s save when the block is deleted: the panel degrades and the deleted block coming back (an editor undo) recovers it', async () => {
 		const env = setup();

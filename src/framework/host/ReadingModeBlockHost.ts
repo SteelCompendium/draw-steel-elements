@@ -66,7 +66,7 @@ import type { BlockHost, BlockInfo, BlockPin, BlockWriteOptions, HeldBlock, Rend
 import { editDistance, mapLine, mapLineFromTail, mapLineStrict, LINE_MAP_MAX_EDITS } from './lineMap';
 import type { PreviewScrollPin } from './previewScrollPin';
 import { listFences } from '../sidebar/anchor';
-import { notifyDroppedWrite, notifyUnsavableWrite } from './droppedWriteNotice';
+import { notifyDroppedWrite, notifyFailedWrite, notifyUnsavableWrite } from './droppedWriteNotice';
 import { splitLines, splitWithEols } from './lineEnding';
 import { hoverDrawnText, hoverLinkOf } from './hoverLinks';
 import { atxHeadings, normalizeHeadingName } from './headingNames';
@@ -509,9 +509,13 @@ interface UndrawnWrite {
 	result: Landed | null | undefined;
 	/** Made by the view this card took the edits over from. */
 	taken: boolean;
-	/** Refused, with a Notice: the note held another body. Not so when the disk failed it. Kept per write: the host's `reported` is that of its latest one. */
+	/** True when it ended as `refused` (see WriteOutcome): a conflict, so a later edit does not carry it. A later edit does carry a `failed` one. */
 	refused?: boolean;
 }
+
+/** How a write ended. `refused`: the note or the block is gone, the block holds another body or it cannot be placed. `failed` (GH #210): the disk
+ * failed it, this host cannot write, or something else threw. */
+type WriteOutcome = 'saved' | 'refused' | 'failed';
 
 /** GH #367: the place of a block in a note, whatever the blocks hold: its number among the fenced blocks, and an outline of the note without their bodies. */
 interface Place {
@@ -829,7 +833,7 @@ export class ReadingModeBlockHost implements BlockHost {
 	/**
 	 * This card was mounted with `body`, the edits of `from`'s view that the drawn section (`position`) does not show. `from`'s view writes them, not this
 	 * card; `settled` is that write. This host then counts as the one that wrote: the redraw of that write is its own. If the write does not land, the
-	 * note still holds the body the section shows: a later edit made here goes over that one (and carries the lost edits with it), and a card without one
+	 * note holds the body the section shows, or that of an earlier write of `from` which landed since: a later edit made here goes over that one (and carries the lost edits with it), and a card without one
 	 * is drawn again from the note.
 	 */
 	continueFrom(from: ReadingModeBlockHost, body: string, position: DrawnPosition, settled: Promise<boolean>): void {
@@ -837,15 +841,17 @@ export class ReadingModeBlockHost implements BlockHost {
 		this.knownBody = body;
 		this.lastWriteLine = position.lineStart;
 		this.edited = this.placeOf(position);
-		const landed = settled.then((ok) => (ok ? from.lastLanded : null));
+		// Its last write holds every edit made before it: when that one landed, an earlier one the disk failed (GH #210) does not matter.
+		const landed = settled.then((ok) => (ok || from.undrawn?.result ? from.lastLanded : null));
 		const write: UndrawnWrite = { landed, result: undefined, taken: true };
 		this.undrawn = write;
 		void landed.then((where) => {
 			// It can have landed in another block that read the same, or was moved from outside. It is saved there, so a later edit made here must not carry it.
 			write.result = where && this.isSamePlace(where) === false ? null : where;
-			// Only a write the disk failed is carried by a later edit made here. A refused one (`lastWriteReported`) met another body: that is an outside edit.
-			write.refused = where === null && from.lastWriteReported;
-			if (where === null && !write.refused) this.knownBody = position.body;
+			// Only a write the disk failed is carried by a later edit made here. A refused one met another body: that is an outside edit.
+			write.refused = where === null && from.undrawn?.refused === true;
+			// The body the note holds is the one the old card's host went back to (GH #210): a save before the failed one may have landed since this card was drawn.
+			if (where === null && !write.refused) this.knownBody = from.knownBody ?? position.body;
 			this.dropLostEdit();
 		});
 	}
@@ -1683,27 +1689,20 @@ export class ReadingModeBlockHost implements BlockHost {
 	}
 
 	replaceSource(newSource: string, options?: BlockWriteOptions): Promise<boolean> {
-		if (options?.fromView !== true || !this.followsEdits) return this.writeBlock(newSource, options);
+		const ended = this.writeBlock(newSource, options).catch((error: unknown): WriteOutcome => {
+			// GH #210: a safety net for the contract (never throws). `writeBlock` handles a disk failure itself.
+			console.error('Draw Steel Elements: block write failed', error);
+			return 'failed';
+		});
+		if (options?.fromView !== true || !this.followsEdits) return ended.then((outcome) => outcome === 'saved');
 		// GH #367: `result` is set before the caller hears of the write, so an edit or a form right after it sees a settled one.
 		const write: UndrawnWrite = { landed: Promise.resolve(null), result: undefined, taken: false };
-		const writing = this.writeBlock(newSource, options).then(
-			(ok) => {
-				write.result = ok ? this.lastLanded : null;
-				write.refused = !ok && this.reported;
-				return ok;
-			},
-			(error: unknown) => {
-				write.result = null;
-				// The disk refused it: the note still holds the body this write was to replace. A later edit goes over that one and carries this one with it
-				// (known one write ahead of the disk, every later write of a card that stays was refused as "changed on disk first", SC-524).
-				if (this.knownBody === newSource && this.replacedBodies.length > 0) this.knownBody = this.replacedBodies.pop()!;
-				throw error;
-			},
-		);
-		write.landed = writing.then(
-			() => write.result ?? null,
-			() => null,
-		);
+		const writing = ended.then((outcome) => {
+			write.result = outcome === 'saved' ? this.lastLanded : null;
+			write.refused = outcome === 'refused';
+			return outcome === 'saved';
+		});
+		write.landed = writing.then(() => write.result ?? null);
 		this.undrawn = write;
 		void write.landed.then((at) => {
 			if (at === null) window.setTimeout(() => this.leaveTwin(), 0); // once the view knows too
@@ -1716,7 +1715,7 @@ export class ReadingModeBlockHost implements BlockHost {
 		return this.registry?.enabled !== false;
 	}
 
-	private async writeBlock(newSource: string, options?: BlockWriteOptions): Promise<boolean> {
+	private async writeBlock(newSource: string, options?: BlockWriteOptions): Promise<WriteOutcome> {
 		this.reported = false;
 		const held = options?.held; // GH #381
 		const givenPin = held?.pin ?? options?.pin;
@@ -1731,7 +1730,7 @@ export class ReadingModeBlockHost implements BlockHost {
 		if (onceSettled) pin = await onceSettled; // GH #367
 		const cardRebase = pin ? pinRebased.get(pin) : undefined;
 		if (cardRebase) await cardRebase;
-		if (!this.canPersist) return false;
+		if (!this.canPersist) return 'failed';
 
 		const abstractFile = this.plugin.app.vault.getAbstractFileByPath(this.ctx.sourcePath);
 		if (!(abstractFile instanceof TFile)) {
@@ -1739,7 +1738,7 @@ export class ReadingModeBlockHost implements BlockHost {
 			const name = this.ctx.sourcePath.split('/').pop()?.replace(/\.md$/, '') ?? this.ctx.sourcePath;
 			notifyUnsavableWrite(this.ctx.sourcePath, name, false, Date.now(), options?.fromView !== true);
 			this.reported = true;
-			return false;
+			return 'refused';
 		}
 
 		// SC-544: every other view of this note with an edit still in its debounce writes first. This write's rebuild hands Obsidian's old
@@ -1762,6 +1761,8 @@ export class ReadingModeBlockHost implements BlockHost {
 		let listShape = false;
 		let changedContent = false;
 		let settled = false;
+		/** GH #210: puts back what this host knew of its block before this write, when the disk then fails the write. */
+		let undo = (): void => {};
 		// SC-340 §6.2: the claim ticket must exist before Vault.process — Obsidian fires
 		// `modify` inside it and runs the new section's processor right after. Task 4 review
 		// (carried fix): kept so it can be dropped below if this write changes nothing — a
@@ -1830,6 +1831,14 @@ export class ReadingModeBlockHost implements BlockHost {
 				// locate path hunting for a body nobody has any more — a dropped write + a false
 				// Notice for two writes that both actually landed.
 				if (!held) { // GH #381: a held write says nothing about the card's own block
+					const { knownBody, lastWrite, lastWriteLine } = this;
+					undo = () => {
+						if (this.knownBody !== newSource) return; // a later write has changed the text since: what this host knows is that one's
+						if (knownBody !== null && this.followsEdits) this.replacedBodies.pop();
+						this.knownBody = knownBody;
+						this.lastWrite = lastWrite;
+						this.lastWriteLine = lastWriteLine;
+					};
 					if (this.knownBody !== null && this.followsEdits) this.replacedBodies.push(this.knownBody); // GH #367
 					this.lastLanded = { text: next, lineStart: target.lineStart };
 					this.knownBody = newSource;
@@ -1858,13 +1867,19 @@ export class ReadingModeBlockHost implements BlockHost {
 				return next;
 			});
 			settled = true;
+		} catch (error) {
+			// GH #210: the disk failed it, so the note still holds the body this write was to replace. A later write replaces that body, and a card's later
+			// write includes this edit. Without the undo the host is one write ahead of the disk and refuses every later write (SC-524).
+			undo();
+			notifyFailedWrite(this.ctx.sourcePath, abstractFile.basename, error, Date.now(), options?.fromView !== true);
+			this.reported = true;
+			return 'failed';
 		} finally {
 			// Fix round 1 (I-1): a REJECTED vault.process (file deleted/renamed mid-write, I/O
 			// error, a throw in the callback) must not leave the ticket live for
 			// CLAIM_WINDOW_MS either — exactly the hazard carried fix 1 closed for a normal
 			// no-op return, just reached via an exception instead. `finally` runs on both the
-			// normal path and the rejection path; the rejection itself still propagates out of
-			// replaceSource unchanged (SC-350 owns making it not reject at all).
+			// normal path and the rejection path.
 			if (ticket && this.entry && this.registry && (!settled || !wrote || !changedContent)) {
 				this.registry.dropTicket(this.entry, ticket);
 			}
@@ -1875,7 +1890,8 @@ export class ReadingModeBlockHost implements BlockHost {
 		if (dropped) notifyDroppedWrite(this.ctx.sourcePath, abstractFile.basename, Date.now(), userSave);
 		if (unplaceable) notifyUnsavableWrite(this.ctx.sourcePath, abstractFile.basename, listShape, Date.now(), userSave);
 		this.reported = dropped || unplaceable;
-		return wrote;
+		if (wrote) return 'saved';
+		return this.reported ? 'refused' : 'failed';
 	}
 
 	/**

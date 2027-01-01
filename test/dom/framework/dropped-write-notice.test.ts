@@ -3,7 +3,9 @@
 import {
 	DROPPED_WRITE_NOTICE_INTERVAL_MS,
 	droppedWriteMessage,
+	failedWriteMessage,
 	notifyDroppedWrite,
+	notifyFailedWrite,
 	notifyUnsavableWrite,
 	resetDroppedWriteNotices,
 	unsavableWriteMessage,
@@ -91,5 +93,37 @@ describe('SC-455: unsavable-write Notice', () => {
 		expect(notifyDroppedWrite('A.md', 'A', 1_000 + DROPPED_WRITE_NOTICE_INTERVAL_MS + 1)).toBe(true);
 		expect(Notice.notices).toEqual([unsavableWriteMessage('A'), unsavableWriteMessage('A'), droppedWriteMessage('A')]);
 		expect(warn).toHaveBeenCalledTimes(4);
+	});
+});
+
+// GH #210: the third reason - the note's file could not be written.
+describe('GH #210: failed-write Notice', () => {
+	const error = new Error('EACCES');
+	let log: jest.SpyInstance;
+	beforeEach(() => {
+		resetDroppedWriteNotices();
+		Notice.notices.length = 0;
+		log = jest.spyOn(console, 'error').mockImplementation(() => {});
+		jest.spyOn(console, 'warn').mockImplementation(() => {});
+	});
+	afterEach(() => jest.restoreAllMocks());
+
+	test('names the note, says it was not saved, and logs the error every time', () => {
+		expect(notifyFailedWrite('Notes/Session 3.md', 'Session 3', error, 1_000)).toBe(true);
+		expect(notifyFailedWrite('Notes/Session 3.md', 'Session 3', error, 1_001)).toBe(false);
+		expect(Notice.notices).toEqual([
+			"Draw Steel Elements: a change to a block in Session 3 was not saved — the note's file couldn't be written. It may be read-only, locked or deleted, or the disk may be full.",
+		]);
+		expect(log).toHaveBeenCalledTimes(2);
+		expect(log.mock.calls[0]).toEqual([expect.stringContaining('Notes/Session 3.md'), error]);
+	});
+
+	test('shows again 5 s later, or at once for a form Save, on a clock of its own', () => {
+		notifyDroppedWrite('A.md', 'A', 1_000);
+		expect(notifyFailedWrite('A.md', 'A', error, 1_000)).toBe(true);
+		expect(notifyFailedWrite('A.md', 'A', error, 1_001, true)).toBe(true);
+		expect(notifyFailedWrite('A.md', 'A', error, 1_000 + DROPPED_WRITE_NOTICE_INTERVAL_MS)).toBe(false);
+		expect(notifyFailedWrite('A.md', 'A', error, 1_001 + DROPPED_WRITE_NOTICE_INTERVAL_MS)).toBe(true);
+		expect(Notice.notices).toEqual([droppedWriteMessage('A'), ...Array(3).fill(failedWriteMessage('A'))]);
 	});
 });
