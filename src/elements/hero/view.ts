@@ -6,8 +6,10 @@
 // the D7 spec's own `RollService.rollPower(req)` sketch is superseded by this, no new
 // roll interface here). One model (`HeroModel`), one persist target — every region
 // mutates `model.state` directly and calls `void this.persist()` (F1 §4.2's debounced
-// write-behind); the state-scoped splice (Task 7) keeps the authored `hero:` definition
-// byte-stable across every play edit.
+// write-behind). Exception (GH #381): when the card has moved to an identical block or is
+// gone, an Undo or the Stamina window's Apply leaves the model alone and writes the block
+// the edit belongs to (`offerUndo`, `openEditWindow`). The state-scoped splice (Task 7)
+// keeps the authored `hero:` definition byte-stable across every play edit.
 //
 // Container/presentational split (spec §2.1): Resource/Surges/Conditions reuse their
 // REAL `HeroPanel<S>` cores (Task 2/3/5) exactly as their own standalone containers do —
@@ -42,10 +44,9 @@ import { ElementView } from '@/framework/view';
 import type { RenderContext } from '@/framework/context';
 import type { ElementDefinition } from '@/framework/registry';
 import type { PanelHost } from '@/framework/kit';
-import { openManagedModal } from '@/framework/kit';
 import { StaminaBar, catchBreathBlockedReason, recoveryHealAmount } from '@model/StaminaBar';
 import { StaminaEditModal } from '@views/StaminaEditModal';
-import { charsAreSplit, iconButton, labelWithReason, renderCharacteristicsRow, renderRecoveriesStrip, renderStaminaBar, undoNotice, updateStaminaBar, tabs } from '@/framework/kit';
+import { charsAreSplit, iconButton, labelWithReason, renderCharacteristicsRow, renderRecoveriesStrip, renderStaminaBar, updateStaminaBar, tabs } from '@/framework/kit';
 import type { CharacteristicsValues, IconButtonHandle, RecoveriesStripHandle, StaminaBarValues } from '@/framework/kit';
 import { openFormEditor } from '@/authoring/FormModal';
 import { firstControlOf, focusControl, formOpenerOf, type FormOpener } from '@/framework/chrome/focusHandoff';
@@ -101,6 +102,17 @@ type AbilityTab = 'all' | 'signature' | 'heroic' | 'triggered';
 
 interface AbilityRowHandle {
 	rowEl: HTMLElement;
+}
+
+/** GH #381: `LaterEdit.snapshot` of everything an Undo or the Stamina window can change. */
+function snapshotStamina({ state }: HeroModel): () => void {
+	const { current, temp } = state.stamina;
+	const { recoveries } = state;
+	return () => {
+		Object.assign(state.stamina, { current, temp });
+		if (recoveries === undefined) delete state.recoveries;
+		else state.recoveries = recoveries;
+	};
 }
 
 export class HeroSheetView extends ElementView<HeroModel> {
@@ -400,7 +412,7 @@ export class HeroSheetView extends ElementView<HeroModel> {
 
 	/** The sheet's write path for Stamina, now that the stepper row is gone: the same
 	 *  unified modal the standalone `ds-stamina` element opens (D2 §3.5b), fed a
-	 *  throwaway `StaminaBar` view-model that writes straight back into HeroState.
+	 *  throwaway `StaminaBar` view-model that is copied into HeroState by Apply (GH #381).
 	 *
 	 *  Why a bridge object and not the hero model: `StaminaEditModal` is typed against
 	 *  the `StaminaBar` MODEL, and re-typing it against a union of two element models
@@ -442,26 +454,22 @@ export class HeroSheetView extends ElementView<HeroModel> {
 			tracked ? (model.state.recoveries ?? 0) : undefined,
 			tracked ? recoveriesMax : undefined,
 		);
-		openManagedModal(this, () =>
-			new StaminaEditModal(
-				this.cx.app,
-				bridge,
-				true,
-				model.defn.name,
-				() => {
-					model.state.stamina.current = bridge.current_stamina;
-					model.state.stamina.temp = bridge.temp_stamina;
-					if (tracked) model.state.recoveries = bridge.recoveries ?? 0;
-					this.refreshStaminaRegion(model);
-					void this.persist();
-				},
-				{
+		this.openEditWindow(
+			(apply) =>
+				new StaminaEditModal(this.cx.app, bridge, true, model.defn.name, apply, {
 					recoveryValue: this.stats.recoveryValue.value ?? undefined,
 					recoveryValueUnknown: this.stats.recoveryValue.value === null,
 					spendRecovery: tracked,
+				}),
+			{
+				change: () => {
+					model.state.stamina.current = bridge.current_stamina;
+					model.state.stamina.temp = bridge.temp_stamina;
+					if (tracked) model.state.recoveries = bridge.recoveries ?? 0;
 				},
-			),
-			this.cx.host.containerEl, // SC-595: keeps a hover preview alive while the modal is open
+				snapshot: () => snapshotStamina(model),
+				refresh: () => this.refreshStaminaRegion(model),
+			},
 		);
 	}
 
@@ -519,15 +527,13 @@ export class HeroSheetView extends ElementView<HeroModel> {
 		const model = this.model;
 		const before = model.state.recoveries ?? 0;
 		if (next === before) return;
-		const apply = (value: number): void => {
-			model.state.recoveries = value;
-			this.refreshStaminaRegion(model);
-			void this.persist();
-		};
-		apply(next);
-		undoNotice(`Recoveries: ${before} → ${next}`, () => {
-			if (this.undoIsStale(model)) return; // an outside edit replaced the model since (SC-662)
-			apply(before);
+		model.state.recoveries = next;
+		this.refreshStaminaRegion(model);
+		void this.persist();
+		this.offerUndo(`Recoveries: ${before} → ${next}`, {
+			change: () => (model.state.recoveries = before),
+			snapshot: () => snapshotStamina(model),
+			refresh: () => this.refreshStaminaRegion(model),
 		});
 	}
 
@@ -560,12 +566,13 @@ export class HeroSheetView extends ElementView<HeroModel> {
 
 		this.refreshStaminaRegion(model);
 		void this.persist();
-		undoNotice(`Caught breath: +${healed} Stamina, −1 Recovery`, () => {
-			if (this.undoIsStale(model)) return; // an outside edit replaced the model since (SC-662)
-			model.state.recoveries = remaining;
-			model.state.stamina.current = beforeStamina;
-			this.refreshStaminaRegion(model);
-			void this.persist();
+		this.offerUndo(`Caught breath: +${healed} Stamina, −1 Recovery`, {
+			change: () => {
+				model.state.recoveries = remaining;
+				model.state.stamina.current = beforeStamina;
+			},
+			snapshot: () => snapshotStamina(model),
+			refresh: () => this.refreshStaminaRegion(model),
 		});
 	}
 

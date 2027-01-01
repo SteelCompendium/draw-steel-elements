@@ -62,7 +62,7 @@
 // RESOLVES and a click writes the correct block, same as any other reading-mode context.
 import { MarkdownRenderChild, TFile, resolveSubpath } from 'obsidian';
 import type { CachedMetadata, Component, MarkdownPostProcessorContext, MarkdownSectionInformation, MarkdownView, Plugin } from 'obsidian';
-import type { BlockHost, BlockInfo, BlockPin, BlockWriteOptions, RenderMode } from './BlockHost';
+import type { BlockHost, BlockInfo, BlockPin, BlockWriteOptions, HeldBlock, RenderMode } from './BlockHost';
 import { editDistance, mapLine, mapLineFromTail, mapLineStrict, LINE_MAP_MAX_EDITS } from './lineMap';
 import type { PreviewScrollPin } from './previewScrollPin';
 import { listFences } from '../sidebar/anchor';
@@ -538,6 +538,9 @@ function placeIn(text: string, lineStart: number): Place {
 const pinFromSection = new WeakMap<object, BlockPin | null>();
 /** GH #367: a pin taken while a write of the block is on its way -> the pin to use once that write has settled. */
 const pinOnceSettled = new WeakMap<object, Promise<BlockPin | null>>();
+
+/** GH #381: where the block of a `HeldBlock` stood in the section it was drawn in. */
+const heldPlaces = new WeakMap<HeldBlock, Place | null>();
 
 /** GH #367: the embed or the editor a card is drawn in; null in a Reading view. (Not the pane: a pane keeps a Reading view and an editor of the note at the same time, one of them hidden.) */
 const scopeOf = (el: Element): Element | null => el.closest('.internal-embed, .markdown-embed, .cm-content');
@@ -1175,6 +1178,36 @@ export class ReadingModeBlockHost implements BlockHost {
 		return this.takePin();
 	}
 
+	/** GH #381 (BlockHost.holdBlock). The place is the section's, as in `lastWrite`: an embed of part of a note is not given the note's lines. */
+	holdBlock(saved = false): HeldBlock | null {
+		if (saved) return this.lastLanded && this.hold({ ...this.lastLanded }, this.edited);
+		const now = this.drawnPosition();
+		const pin = this.takePin();
+		return pin && this.hold(pin, now && this.placeOf(now));
+	}
+
+	private hold(pin: BlockPin, place: Place | null): HeldBlock | null {
+		if (this.knownBody === null) return null;
+		const held = { pin, body: this.knownBody };
+		heldPlaces.set(held, place);
+		return held;
+	}
+
+	/**
+	 * GH #381 (BlockHost.hasLeft): two blocks that come to read the same can swap elements, with their cards in them. Judged by place; when the
+	 * outline of the note has changed, by where the held line went, and a line that cannot be followed for certain counts as another block.
+	 * With no place to judge by: a card whose element is gone (the note was closed, or drawn again) counts as moved, since it may have been handed on before;
+	 * one still on screen (a Live Preview callout) counts as not moved, and its write is placed as ever.
+	 */
+	hasLeft(held: HeldBlock): boolean {
+		const now = this.drawnPosition();
+		if (!now) return !this.containerEl.isConnected;
+		const same = this.isSamePlace(now, heldPlaces.get(held) ?? null);
+		if (same !== null) return !same;
+		const at = mapLineStrict(held.pin.text, now.text, held.pin.lineStart);
+		return typeof at === 'string' || at.line !== now.lineStart;
+	}
+
 	/**
 	 * The pin of a block edit form (`pinPosition`) and of a card write (`notePersistIntent`): made exactly as before SC-584 outside an embed or
 	 * hover preview. SC-594 / SC-596: inside one, both are made the same way (the host's own last write, the r7 guard below) and placed by
@@ -1562,17 +1595,17 @@ export class ReadingModeBlockHost implements BlockHost {
 	 * true, nothing is written, and the next round saves.
 	 * A pin is also refused when more than `LINE_MAP_MAX_EDITS` lines changed on both sides of the block (see lineMap.ts).
 	 */
-	private pinnedTarget(content: string, pin: BlockPin): { lineStart: number; lineEnd: number } | null {
+	private pinnedTarget(content: string, pin: BlockPin, expected = this.knownBody): { lineStart: number; lineEnd: number } | null {
 		if (partialPins.has(pin)) return null; // SC-556: a pin in an embedded part's coordinates is not a place in the note
 		const line = mapLine(pin.text, content, pin.lineStart);
 		if (line === null) return null;
 		// SC-607: the head-first map reads the LOWER of two identical blocks as deleted; a pin placed in the note as drawn must not depend on that tie
 		if (strictPins.has(pin) && mapLineFromTail(pin.text, content, pin.lineStart) !== line) return null;
 		// SC-612: a pin of a block that has an identical twin (in the note as pinned or now) is placed only on the unique cheapest placement
-		if (this.twinned(content, pin) && !this.placedUniquely(content, pin, line)) return null;
+		if (this.twinned(content, pin, expected) && !this.placedUniquely(content, pin, line)) return null;
 		const fence = this.fenceAt(content, line);
 		if (!fence) return null;
-		if (this.knownBody !== null && normalizeBody(fence.body) !== normalizeBody(this.knownBody)) return null;
+		if (expected !== null && normalizeBody(fence.body) !== normalizeBody(expected)) return null;
 		return { lineStart: fence.lineStart, lineEnd: fence.lineEnd };
 	}
 
@@ -1624,9 +1657,9 @@ export class ReadingModeBlockHost implements BlockHost {
 	}
 
 	/** SC-480: another block holds this block's body, in the note as the pin was taken (`pin.text`) or in `content` now. */
-	private twinned(content: string, pin: BlockPin): boolean {
-		if (this.knownBody === null || this.knownLanguage === null) return false;
-		return countByBody(pin.text, this.knownLanguage, this.knownBody) > 1 || countByBody(content, this.knownLanguage, this.knownBody) > 1;
+	private twinned(content: string, pin: BlockPin, body = this.knownBody): boolean {
+		if (body === null || this.knownLanguage === null) return false;
+		return countByBody(pin.text, this.knownLanguage, body) > 1 || countByBody(content, this.knownLanguage, body) > 1;
 	}
 
 	/**
@@ -1685,9 +1718,12 @@ export class ReadingModeBlockHost implements BlockHost {
 
 	private async writeBlock(newSource: string, options?: BlockWriteOptions): Promise<boolean> {
 		this.reported = false;
-		if (options?.pin) await pinRebased.get(options.pin); // SC-556: a section pin is rebased onto the whole note first (rebaseCardPin)
+		const held = options?.held; // GH #381
+		const givenPin = held?.pin ?? options?.pin;
+		const pinOnly = held !== undefined || options?.pinOnly === true;
+		if (givenPin) await pinRebased.get(givenPin); // SC-556: a section pin is rebased onto the whole note first (rebaseCardPin)
 		// SC-552: the view's own write is placed through the pin its round's first click took (a form's Save brings its own).
-		let pin = options?.pin ?? (options?.fromView === true ? this.pendingPin : null);
+		let pin = givenPin ?? (options?.fromView === true ? this.pendingPin : null);
 		if (options?.fromView === true) this.pendingPin = null;
 		// SC-594: a card's pin is rebased onto the note (rebaseCardPin) before the write, awaited only when there is one: an unconditional
 		// await moves every other write a tick later (it broke the SC-340 / SC-544 ordering of a view's write against its siblings').
@@ -1752,20 +1788,21 @@ export class ReadingModeBlockHost implements BlockHost {
 					listShape = this.looksLikeList(content, section);
 					return content;
 				}
-				const pinned = pin ? this.pinnedTarget(content, pin) : null;
-				if (pinned) this.knownLineStart = pinned.lineStart;
+				const pinned = pin ? this.pinnedTarget(content, pin, held?.body) : null;
+				if (pinned && !held) this.knownLineStart = pinned.lineStart;
 				// SC-480: a card write whose pin missed falls back to today's placement only when its block's body was unique in the note as
 				// clicked (pin.text) and is unique now; with an identical twin the pin was the only identity, so nothing is written (the
 				// dropped-write Notice) rather than a click landing in a block the user never touched. Evaluated on a miss only; a write
 				// with no pin at all keeps today's path.
-				const twinned = !pinned && pin !== null && !options?.pinOnly && this.twinned(content, pin);
+				const twinned = !pinned && pin !== null && !pinOnly && this.twinned(content, pin);
 				// SC-594: a card write whose pin is still in the part's coordinates has no place in the note: refused, never `twinned` /
 				// `resolveWriteTarget` (a search by body that picks the twin when the part's text occurs twice).
 				const partialCard = !pinned && pin !== null && (partialPins.has(pin) || strictPins.has(pin));
-				let target = pinned ?? (pin && (options?.pinOnly || twinned || partialCard) ? 'miss' : this.resolveWriteTarget(content, section));
+				const strict = pinOnly && !!givenPin; // also when `pinFromSection` replaced the pin with null above
+				let target = pinned ?? (strict || (pin && (twinned || partialCard)) ? 'miss' : this.resolveWriteTarget(content, section));
 				// SC-480: the same refusal when the fallback lands in a block that was already a different block in the note as clicked (one
 				// outside edit deleted the clicked block and made a neighbour read the same: the counts above see one block each time).
-				if (!pinned && pin !== null && !options?.pinOnly && typeof target === 'object' && this.landsOnOtherBlock(content, pin, target)) target = 'miss';
+				if (!pinned && pin !== null && !pinOnly && typeof target === 'object' && this.landsOnOtherBlock(content, pin, target)) target = 'miss';
 				if (target === 'abort') {
 					unplaceable = true; // SC-455: a write that cannot land is never silent
 					listShape = this.looksLikeList(content, section);
@@ -1792,13 +1829,15 @@ export class ReadingModeBlockHost implements BlockHost {
 				// content the first call just wrote, sending the second write down the durable-
 				// locate path hunting for a body nobody has any more — a dropped write + a false
 				// Notice for two writes that both actually landed.
-				if (this.knownBody !== null && this.followsEdits) this.replacedBodies.push(this.knownBody); // GH #367
-				this.lastLanded = { text: next, lineStart: target.lineStart };
-				this.knownBody = newSource;
-				this.lastWriteLine = target.lineStart; // SC-481
-				// SC-584: where this write put the block, in the note as it leaves (only a host drawn in an embed or hover preview needs it).
-				this.lastWrite = null;
-				if (inEmbed && this.fenceAt(next, target.lineStart) !== null) this.lastWrite = { body: newSource, text: next, lineStart: target.lineStart, seq: ++this.drawnSeq, place: options?.fromView === true ? this.edited : null };
+				if (!held) { // GH #381: a held write says nothing about the card's own block
+					if (this.knownBody !== null && this.followsEdits) this.replacedBodies.push(this.knownBody); // GH #367
+					this.lastLanded = { text: next, lineStart: target.lineStart };
+					this.knownBody = newSource;
+					this.lastWriteLine = target.lineStart; // SC-481
+					// SC-584: where this write put the block, in the note as it leaves (only a host drawn in an embed or hover preview needs it).
+					this.lastWrite = null;
+					if (inEmbed && this.fenceAt(next, target.lineStart) !== null) this.lastWrite = { body: newSource, text: next, lineStart: target.lineStart, seq: ++this.drawnSeq, place: options?.fromView === true ? this.edited : null };
+				}
 				changedContent = next !== content;
 				// SC-198: hold the preview's height across the rebuild this write is about to
 				// provoke (only meaningful while the block is on screen, i.e. its section

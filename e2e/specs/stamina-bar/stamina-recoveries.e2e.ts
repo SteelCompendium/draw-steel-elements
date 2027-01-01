@@ -5,6 +5,7 @@
 //   dying.md            -2/30, 3 of 6      legacy-low.md       2/30, Recoveries not tracked
 //   info-string.md      12/30, 3 of 6, fence line "```ds-stamina-bar  extra words" (SC-290)
 //   inf-recoveries.md   `recoveries_max: .inf`, an error card (GH #379)
+//   twins.md            28/30, 5 of 6, and below it 12/30, 3 of 6: two bars, for a test to make them read the same (GH #381)
 import { expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import { applyAmount, applyAndWrite, expectApplyLabel, noticeTexts, openBarModal } from '../../driver/stamina';
@@ -410,5 +411,54 @@ describe('ds-stamina-bar: a Recoveries pool typed by hand', () => {
 		expect(await dse.page<string>(`document.querySelector('${card}')?.textContent`)).toContain('recoveries_max must be a whole, non-negative number');
 		expect(await dse.page<number>(`document.querySelectorAll('.dse-stamina-rec__pip').length`)).toBe(0);
 		await dse.waitFor(`[...document.querySelectorAll('.markdown-reading-view p')].some((p) => p.textContent === 'BELOW')`, 'the text below the block');
+	});
+});
+
+// GH #381: when the upper of two bars comes to read like the lower one, Obsidian gives the lower bar's element, with its card, to the upper block.
+describe('ds-stamina-bar: two bars that come to read the same', () => {
+	const TWINS = 'Stamina/twins.md';
+	const cards = `[...document.querySelectorAll('.markdown-reading-view [data-dse-element="stamina-bar"]')]`;
+	const markLower = (): Promise<unknown> => dse.page(`(${cards}[1].dataset.e2eLower = '1')`);
+	/** Something outside makes the upper block the same text as the lower one, and the lower card is then drawn at the upper block. */
+	const copyLowerUp = async (): Promise<void> => {
+		const fence = '/```ds-stamina-bar[^]*?```/';
+		await dse.externalEdit(TWINS, `c.replace(${fence}, () => c.match(${fence}g)[1])`);
+		await dse.waitFor(`${cards}.length === 2 && ${cards}[0].dataset.e2eLower === '1'`, 'the lower card to be drawn at the upper block');
+	};
+	/** Wait until the cards show these numbers: 'Stamina/Recoveries' of the upper one, then of the lower one. */
+	const cardsShow = (want: string): Promise<void> =>
+		dse.waitFor(
+			`${cards}.map((c) => [c.querySelector('.dse-stamina__ccur')?.textContent, c.querySelector('.dse-stamina-rec__pips')?.getAttribute('aria-valuenow')].join('/')).join(', ') === '${want}'`,
+			`the cards to show ${want}`,
+		);
+
+	it('[RECOV-R13] Undo of a Catch Breath on the lower bar changes the lower bar, and both cards show their own block', async () => {
+		await dse.openNote(TWINS);
+		await markLower();
+		await dse.page(`(${cards}[1].parentElement.dataset.e2eOld = '1')`);
+		await dse.waitForWrite(TWINS, () => dse.click(dse.block(BAR, 1).control('recov.catch-breath')));
+		await dse.expectNoteBlock(TWINS, BAR, 1).toMatchObject({ current_stamina: 22, recoveries: 2 });
+		// Wait for the redraw this save makes (the plugin then moves the card into a new element): until then Obsidian knows the lower block by its old text, and
+		// the copy below would move nothing. All of it has to fit in the 8 s the Undo is shown.
+		await dse.waitFor(`${cards}[1]?.dataset.e2eLower === '1' && !${cards}[1].parentElement.dataset.e2eOld`, 'the save to redraw the lower bar');
+		await copyLowerUp();
+		const w = await dse.waitForWrite(TWINS, () => dse.click(dse.toast().control('undo.action'), { stable: true }));
+		expect(w.count).toBe(1);
+		await dse.expectNoteBlock(TWINS, BAR, 0).toMatchObject({ current_stamina: 22, recoveries: 2 });
+		await dse.expectNoteBlock(TWINS, BAR, 1).toMatchObject({ current_stamina: 12, recoveries: 3 });
+		await cardsShow('22/2, 12/3');
+	});
+
+	it('[RECOV-W04] a Stamina window opened on the lower bar applies to the lower bar', async () => {
+		await dse.openNote(TWINS);
+		await markLower();
+		await dse.click(dse.block(BAR, 1).control('stamina.bar'));
+		const modal = await dse.modal('stamina-edit');
+		await applyAmount(modal, '2', 'sedit.damage');
+		await copyLowerUp();
+		expect(await applyAndWrite(modal, TWINS)).toBe(1);
+		await dse.expectNoteBlock(TWINS, BAR, 0).toMatchObject({ current_stamina: 12, recoveries: 3 });
+		await dse.expectNoteBlock(TWINS, BAR, 1).toMatchObject({ current_stamina: 10, recoveries: 3 });
+		await cardsShow('12/3, 10/3');
 	});
 });

@@ -1,5 +1,7 @@
 // GH #378 -- identical blocks in an embed or hover preview. When two of them come to read the same, Obsidian hands the element of the one that was written to
 // the other, with the card in it and no processor call. A click there must change the block the card is drawn on, never the one it wrote before.
+// The GH #381 tests at the end are about an Undo and a Stamina window, in a plain Reading view too: those change the block they were started on, wherever
+// the card is by then.
 //
 // `open` is a small stand-in for that renderer: it cuts the embedded text into sections (runs of lines), and at a `redraw` matches the new sections to the
 // old ones by their text, first unused old one first, exactly as Obsidian does. A reused section keeps its elements and gets no processor call; `hand` does
@@ -8,7 +10,12 @@ import { registerFrameworkElements } from '../../../src/framework/registerFramew
 import { ElementPipeline } from '../../../src/framework/pipeline';
 import { createElementRegistry } from '../../../src/framework/registry';
 import { counterElement } from '../../../src/elements/counter/definition';
+import { heroElement } from '../../../src/elements/hero/definition';
+import { staminaBarElement } from '../../../src/elements/stamina-bar/definition';
 import { surgesElement } from '../../../src/elements/surges/definition';
+import { ReadingModeBlockHost } from '../../../src/framework/host/ReadingModeBlockHost';
+import { OUTSIDE_CLOSE_NOTICE } from '../../../src/framework/chrome/windowHandoff';
+import { FRAMEWORK_V2_DEPENDENCY_SCHEMAS } from '../../../src/framework/dependencySchemas';
 import { PERSIST_DEBOUNCE_MS } from '../../../src/framework/view';
 import * as FormModal from '../../../src/authoring/FormModal';
 import { noteHoverLink } from '../../../src/framework/host/hoverLinks';
@@ -67,10 +74,13 @@ async function open(note: string, where: Where = 'whole embed') {
 		});
 		return { headings } as never;
 	});
+	for (const { id, schema } of FRAMEWORK_V2_DEPENDENCY_SCHEMAS) deps.validation.addDependencySchema(id, schema);
 	plugin.load();
 	const elements = createElementRegistry();
 	elements.register(counterElement);
 	elements.register(surgesElement);
+	elements.register(staminaBarElement);
+	elements.register(heroElement);
 	const registry = registerFrameworkElements(plugin as any, { registry: elements, pipeline: new ElementPipeline(deps) }, { viewAdoption: true });
 
 	const container = document.body.createDiv();
@@ -175,8 +185,16 @@ async function open(note: string, where: Where = 'whole embed') {
 		expect(shown()).toEqual(values());
 	}
 
+	/** The note is closed: its cards go, and nothing says where they were drawn. */
+	async function close(): Promise<void> {
+		embed.remove();
+		for (const el of sections.keys()) contexts.get(el)?.forEach((ctx) => ctx.addedChildren.forEach((c) => c.unload()));
+		sections.clear();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS + 10);
+	}
+
 	await redraw();
-	return { app, registry, deps, embed, redraw, redrawn, cards, values, shown, note: note_, click, hand, catchUp, host };
+	return { app, registry, deps, embed, close, redraw, redrawn, cards, values, shown, note: note_, click, hand, catchUp, host };
 }
 
 describe('GH #378: a card handed to an identical twin in an embed or preview writes the block it is drawn on', () => {
@@ -458,5 +476,409 @@ describe('GH #378: a card handed to an identical twin in an embed or preview wri
 		expect(t.values()).toEqual([6]);
 		expect(t.note()).toBe(note);
 		expect(Notice.notices).toEqual([REFUSED]);
+	});
+});
+
+describe('GH #381: an Undo and an open Stamina window change the bar they were started on, also when an identical bar has taken its card', () => {
+	beforeEach(() => {
+		jest.useFakeTimers();
+		resetDroppedWriteNotices();
+		Notice.notices.length = 0;
+		jest.spyOn(console, 'warn').mockImplementation(() => {});
+	});
+	afterEach(() => {
+		jest.useRealTimers();
+		document.body.replaceChildren();
+		jest.restoreAllMocks();
+	});
+
+	const bar = (stamina: number, recoveries: number): string[] => ['```ds-stamina', 'max_stamina: 21', `current_stamina: ${stamina}`, 'recoveries_max: 8', `recoveries: ${recoveries}`, '```'];
+	const hero = (stamina: number, recoveries: number): string[] => [
+		'```ds-hero', 'name: Twin', 'level: 1', 'characteristics: { might: 0, agility: 0, reason: 0, intuition: 0, presence: 0 }', 'max_stamina: 21', 'recoveries_max: 8', 'state:', `  stamina: { current: ${stamina}, temp: 0 }`, `  recoveries: ${recoveries}`, '```',
+	];
+	const plain = (block: string[]): string[] => block;
+	const quoted = (block: string[]): string[] => callout(block);
+	const BLOCK = /(?:> )?```ds-[\s\S]*?\n(?:> )?```/g;
+	/** [Stamina, Recoveries] of every block of the note, in order. */
+	const read = (note: string): number[][] =>
+		note.match(BLOCK)!.map((b) => [/current(?:_stamina)?: (-?\d+)/, /recoveries: (\d+)/].map((re) => Number(re.exec(b)![1])));
+	/** [Stamina, Recoveries] as every card shows them, in order. */
+	const display = (t: { cards(): HTMLElement[] }): number[][] =>
+		t.cards().map((card) => [card.querySelector('.dse-stamina__ccur')?.textContent, control(card, 'recov.markers').getAttribute('aria-valuenow')].map(Number));
+	const settled = (): Promise<unknown> => jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS + 10);
+	const control = (root: ParentNode, id: string): HTMLButtonElement => root.querySelector<HTMLButtonElement>(`[data-dse-control="${id}"]`)!;
+	const addSurge = (card: ParentNode): HTMLButtonElement => card.querySelector<HTMLButtonElement>('.dse-surge__stepper button:last-of-type')!;
+	const undo = (toast: Notice): void => control(toast.noticeEl!, 'undo.action').click();
+	const refusals = (): string[] => Notice.notices.filter((n) => n.includes('was not saved'));
+
+	type Rig = Awaited<ReturnType<typeof open>>;
+	async function openTwo(block: (s: number, r: number) => string[], wrap: (b: string[]) => string[], where: Where | 'reading view'): Promise<Rig> {
+		const t = await open(noteOf(wrap(block(3, 8)), wrap(block(5, 8))), where === 'reading view' ? 'whole embed' : where);
+		if (where !== 'reading view') return t;
+		t.embed.className = 'markdown-preview-view'; // no embed around the cards, no link
+		t.embed.removeAttribute('src');
+		await t.redraw();
+		return t;
+	}
+	/** Something outside makes block `to` read exactly like block `from`. Obsidian then hands the element of a block to the first one that reads the same. */
+	async function copyBlock(t: Rig, from: number, to: number): Promise<void> {
+		const text = t.note().match(BLOCK)![from];
+		let i = 0;
+		t.app.vault.setFile('Note.md', t.note().replace(BLOCK, (b) => (i++ === to ? text : b)));
+		await t.redraw();
+	}
+	async function catchBreath(t: Rig, card: number): Promise<Notice> {
+		control(t.cards()[card], 'recov.catch-breath').click();
+		const toast = Notice.last!;
+		await settled();
+		await t.redraw();
+		return toast;
+	}
+	/** The Stamina window of card `card`, with 2 damage set and not applied. */
+	function openWindow(t: Rig, card: number): HTMLElement {
+		t.cards()[card].querySelector<HTMLElement>('.dse-stamina--clickable')!.click();
+		const modal = document.querySelector<HTMLElement>('.dse-modal')!;
+		const amount = modal.querySelector<HTMLInputElement>('[data-dse-control="sedit.apply-amount"]')!;
+		amount.value = '2';
+		amount.dispatchEvent(new Event('input'));
+		control(modal, 'sedit.damage').click();
+		return modal;
+	}
+
+	const PLACES = [
+		['a bar, Reading view', bar, plain, 'reading view'],
+		['a bar in a callout, Reading view', bar, quoted, 'reading view'],
+		['a hero sheet, Reading view', hero, plain, 'reading view'],
+		['a bar, embed of the whole note', bar, plain, 'whole embed'],
+		['a bar in a callout, embed of the whole note', bar, quoted, 'whole embed'],
+		['a bar, hover of the whole note', bar, plain, 'whole hover'],
+	] as const;
+
+	test.each([...PLACES, ['a bar, embed of a heading', bar, plain, 'heading embed'] as const])('%s: Undo changes the lower block, and both cards show what the note holds', async (_name, block, wrap, where) => {
+		const t = await openTwo(block, wrap, where);
+		const toast = await catchBreath(t, 1);
+		expect(read(t.note())).toEqual([[3, 8], [12, 7]]);
+		const lower = t.cards()[1];
+		await copyBlock(t, 1, 0);
+		expect(t.cards()[0] === lower).toBe(true); // the shape was reached: the lower card's element went up
+
+		undo(toast);
+		await settled();
+		await t.redraw();
+
+		expect(read(t.note())).toEqual([[12, 7], [5, 8]]);
+		expect(display(t)).toEqual(read(t.note()));
+		expect(refusals()).toEqual([]);
+		// a second round: each card still saves into its own block
+		await catchBreath(t, 0);
+		expect(read(t.note())).toEqual([[19, 6], [5, 8]]);
+		await catchBreath(t, 1);
+		expect(read(t.note())).toEqual([[19, 6], [12, 7]]);
+		expect(refusals()).toEqual([]);
+	});
+
+	test.each(PLACES)('%s: Apply in a Stamina window opened on the lower block changes the lower block', async (_name, block, wrap, where) => {
+		const t = await openTwo(block, wrap, where);
+		const lower = t.cards()[1];
+		const modal = openWindow(t, 1);
+		await copyBlock(t, 1, 0);
+		expect(t.cards()[0] === lower).toBe(true);
+		expect(document.body.contains(modal)).toBe(true);
+
+		control(modal, 'sedit.apply').click();
+		await settled();
+		await t.redraw();
+
+		expect(read(t.note())).toEqual([[5, 8], [3, 8]]);
+		expect(display(t)).toEqual(read(t.note()));
+		expect(refusals()).toEqual([]);
+	});
+
+	test('a window opened while Catch Breath is still being saved: Apply changes the lower block', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		control(t.cards()[1], 'recov.catch-breath').click();
+		const modal = openWindow(t, 1);
+		await settled();
+		await t.redraw();
+		await copyBlock(t, 1, 0);
+
+		control(modal, 'sedit.apply').click();
+		await settled();
+
+		expect(read(t.note())).toEqual([[12, 7], [10, 7]]);
+	});
+
+	test('the lower block was removed after the swap: Undo writes nothing and says so', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const toast = await catchBreath(t, 1);
+		await copyBlock(t, 1, 0);
+		let i = 0;
+		t.app.vault.setFile('Note.md', t.note().replace(BLOCK, (b) => (i++ === 1 ? 'gone' : b)));
+		const note = t.note();
+		t.catchUp();
+
+		undo(toast);
+		await settled();
+
+		expect(t.note()).toBe(note);
+		expect(refusals()).toHaveLength(1);
+	});
+
+	test.each(PLACES)('%s: a click on the moved card right after the Undo, before the note is drawn again, saves into the upper block', async (_name, block, wrap, where) => {
+		const t = await openTwo(block, wrap, where);
+		const toast = await catchBreath(t, 1);
+		await copyBlock(t, 1, 0);
+
+		undo(toast);
+		await jest.advanceTimersByTimeAsync(5); // the Undo is on disk, the cards are still the old ones
+		control(t.cards()[0], 'recov.catch-breath').click();
+		await settled();
+		await t.redraw();
+
+		expect(read(t.note())).toEqual([[19, 6], [5, 8]]);
+		expect(refusals()).toEqual([]);
+	});
+
+	test('the upper bar was used after the swap: Undo still changes the lower block, and copies nothing from the upper one', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const toast = await catchBreath(t, 1);
+		await copyBlock(t, 1, 0);
+		await catchBreath(t, 0);
+		expect(read(t.note())).toEqual([[19, 6], [12, 7]]);
+
+		undo(toast);
+		await settled();
+
+		expect(read(t.note())).toEqual([[19, 6], [5, 8]]);
+		expect(refusals()).toEqual([]);
+	});
+
+	test('a swap, then the note is closed: Undo still changes the lower block', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const toast = await catchBreath(t, 1);
+		await copyBlock(t, 1, 0);
+		await t.close();
+
+		undo(toast);
+		await settled();
+
+		expect(read(t.note())).toEqual([[12, 7], [5, 8]]);
+		expect(refusals()).toEqual([]);
+	});
+
+	test('the upper bar was used after the swap, then the note is closed: Undo still changes the lower block', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const toast = await catchBreath(t, 1);
+		await copyBlock(t, 1, 0);
+		await catchBreath(t, 0);
+		await t.close();
+
+		undo(toast);
+		await settled();
+
+		expect(read(t.note())).toEqual([[19, 6], [5, 8]]);
+		expect(refusals()).toEqual([]);
+	});
+
+	test('no swap, two Catch Breaths, then the note is closed: both Undos work, the newest first', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const first = await catchBreath(t, 1);
+		const second = await catchBreath(t, 1);
+		await t.close();
+
+		undo(second);
+		await settled();
+		expect(read(t.note())).toEqual([[3, 8], [12, 7]]);
+		undo(first);
+		await settled();
+
+		expect(read(t.note())).toEqual([[3, 8], [5, 8]]);
+		expect(refusals()).toEqual([]);
+	});
+
+	test('the body of the Undo could not be made: after a swap the Undo writes nothing and says so', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const view = t.registry.liveEntries().find((e) => t.cards()[1].contains(e.root))!.view as unknown as { bodyAfter(): string };
+		const failed = jest.spyOn(view, 'bodyAfter').mockImplementation(() => {
+			throw new Error('cannot serialize');
+		});
+		jest.spyOn(console, 'error').mockImplementation(() => {});
+		const toast = await catchBreath(t, 1);
+		expect(failed).toHaveBeenCalledTimes(1);
+		await copyBlock(t, 1, 0);
+		const note = t.note();
+		jest.spyOn(t.host(t.cards()[0]), 'lastWriteReported', 'get').mockReturnValue(true); // a refusal from before must not silence this one
+
+		undo(toast);
+		await settled();
+
+		expect(t.note()).toBe(note);
+		expect(Notice.notices.filter((n) => n.includes("couldn't save"))).toHaveLength(1);
+	});
+
+	test('the upper bar has a click that is not saved yet: it is saved into the upper block, and Undo changes the lower one', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const toast = await catchBreath(t, 1);
+		await copyBlock(t, 1, 0);
+		control(t.cards()[0], 'recov.catch-breath').click();
+		undo(toast);
+		await settled();
+		await t.redraw();
+
+		expect(read(t.note())).toEqual([[19, 6], [5, 8]]);
+		expect(refusals()).toEqual([]);
+	});
+
+	test('a click on another part of the upper hero sheet that could not be saved: Undo does not copy it into the lower block', async () => {
+		const t = await openTwo(hero, plain, 'reading view');
+		const toast = await catchBreath(t, 1);
+		await copyBlock(t, 1, 0);
+		const processSpy = jest.spyOn(t.app.vault, 'process').mockRejectedValue(new Error('read-only'));
+		jest.spyOn(console, 'error').mockImplementation(() => {});
+		const surge = addSurge(t.cards()[0]);
+		surge.click();
+		await settled();
+		expect(processSpy).toHaveBeenCalledTimes(1); // tried, and failed
+		processSpy.mockRestore();
+
+		undo(toast);
+		await settled();
+
+		expect(read(t.note())).toEqual([[12, 7], [5, 8]]);
+		expect(t.note()).not.toMatch(/surges: 1/);
+	});
+
+	test('a surge made right after the Catch Breath is saved with it: Undo in the lower block takes back the Catch Breath only', async () => {
+		const t = await openTwo(hero, plain, 'reading view');
+		control(t.cards()[1], 'recov.catch-breath').click();
+		const toast = Notice.last!;
+		addSurge(t.cards()[1]).click();
+		await settled();
+		await t.redraw();
+		expect(t.note().match(BLOCK)![1]).toMatch(/surges: 1/);
+		await copyBlock(t, 1, 0);
+		undo(toast);
+		await settled();
+		expect(read(t.note())).toEqual([[12, 7], [5, 8]]);
+		expect(t.note().match(BLOCK)![1]).toMatch(/surges: 1/);
+	});
+
+	test('the upper bar was used, and the lower block was copied outside: Undo cannot tell the copies apart, writes nothing and says so', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const toast = await catchBreath(t, 1);
+		await copyBlock(t, 1, 0);
+		await catchBreath(t, 0);
+		const copy = t.note().match(BLOCK)![1];
+		t.app.vault.setFile('Note.md', t.note().replace(copy, `${copy}\n\n${copy}`)); // which of the two is the lower block?
+		await t.redraw();
+		const note = t.note();
+		undo(toast);
+		await settled();
+		expect(t.note()).toBe(note);
+		expect(refusals()).toHaveLength(1);
+	});
+
+	test('the lower block was changed outside after the swap: Undo writes nothing and says so', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const toast = await catchBreath(t, 1);
+		await copyBlock(t, 1, 0);
+		let i = 0;
+		t.app.vault.setFile('Note.md', t.note().replace(BLOCK, (b) => (i++ === 1 ? b.replace('current_stamina: 12', 'current_stamina: 13') : b)));
+		await t.redraw();
+		const note = t.note();
+		undo(toast);
+		await settled();
+		expect(t.note()).toBe(note);
+		expect(refusals()).toHaveLength(1);
+	});
+
+	test('Undo while the window is open, then a swap, then Apply: refused, and the card keeps the numbers of its own block', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const toast = await catchBreath(t, 1);
+		const modal = openWindow(t, 1);
+		undo(toast);
+		await settled();
+		await t.redraw();
+		await copyBlock(t, 1, 0);
+		expect(read(t.note())).toEqual([[5, 8], [5, 8]]);
+		control(modal, 'sedit.apply').click();
+		await settled();
+		await t.redraw();
+		// the window's place is from before the Undo rewrote the block, so with a twin in the note Apply is refused
+		expect(read(t.note())).toEqual([[5, 8], [5, 8]]);
+		expect(refusals()).toHaveLength(1);
+		await catchBreath(t, 0);
+		expect(read(t.note())).toEqual([[12, 7], [5, 8]]);
+	});
+
+	test('a Catch Breath that could not be saved, then a swap: Undo writes the lower block, not the upper one', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const processSpy = jest.spyOn(t.app.vault, 'process').mockRejectedValue(new Error('read-only'));
+		jest.spyOn(console, 'error').mockImplementation(() => {});
+		const toast = await catchBreath(t, 1);
+		processSpy.mockRestore();
+		await copyBlock(t, 1, 0);
+		const write = jest.spyOn(ReadingModeBlockHost.prototype, 'replaceSource');
+		undo(toast);
+		await settled();
+		expect(write.mock.calls.map(([, options]) => !!options?.held)).toEqual([true]);
+		expect(read(t.note())).toEqual([[5, 8], [5, 8]]);
+	});
+
+	test('two Catch Breaths, the first one saved and the second one not, then a swap: the second Undo still finds the lower block', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const vault = t.app.vault;
+		const real = vault.process.bind(vault);
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => (release = resolve));
+		const processSpy = jest.spyOn(vault, 'process')
+			.mockImplementationOnce(async (...args: Parameters<typeof real>) => {
+				await gate;
+				return real(...args);
+			})
+			.mockRejectedValueOnce(new Error('read-only'));
+		jest.spyOn(console, 'error').mockImplementation(() => {});
+		control(t.cards()[1], 'recov.catch-breath').click();
+		await settled(); // on its way to the disk
+		control(t.cards()[1], 'recov.catch-breath').click();
+		const toast = Notice.last!;
+		release();
+		await settled();
+		expect(processSpy).toHaveBeenCalledTimes(2);
+		processSpy.mockRestore();
+		expect(read(t.note())).toEqual([[3, 8], [12, 7]]);
+		await t.redraw();
+		await copyBlock(t, 1, 0);
+		undo(toast);
+		await settled();
+		expect(read(t.note())).toEqual([[12, 7], [12, 7]]);
+		expect(refusals()).toEqual([]);
+	});
+
+	test('no swap: Undo and Apply go through the card, which stays the same card', async () => {
+		const t = await openTwo(bar, plain, 'reading view');
+		const toast = await catchBreath(t, 1);
+		const card = t.cards()[1].firstElementChild;
+		undo(toast);
+		await settled();
+		await t.redraw();
+		expect(read(t.note())).toEqual([[3, 8], [5, 8]]);
+		const modal = openWindow(t, 1);
+		control(modal, 'sedit.apply').click();
+		await settled();
+		await t.redraw();
+
+		expect(read(t.note())).toEqual([[3, 8], [3, 8]]);
+		expect(t.cards()[1].firstElementChild === card).toBe(true);
+	});
+
+	test('embed of a heading: the card is drawn again there, so its window closes, and says why', async () => {
+		const t = await openTwo(bar, plain, 'heading embed');
+		const modal = openWindow(t, 1);
+		await copyBlock(t, 1, 0);
+
+		expect(document.body.contains(modal)).toBe(false);
+		expect(Notice.notices).toEqual([OUTSIDE_CLOSE_NOTICE]);
+		expect(read(t.note())).toEqual([[5, 8], [5, 8]]);
 	});
 });

@@ -13,14 +13,16 @@
 // the time a persisted view is ever mounted a serializer is guaranteed to exist). This
 // keeps view.ts's import graph free of registry.ts while matching F1 §3.3's runtime
 // intent verbatim ("persist(): def.serialize(model) → host.replaceSource()").
-import { Component, MarkdownRenderer } from 'obsidian';
+import { Component, MarkdownRenderer, Notice } from 'obsidian';
 import type { RenderContext } from './context';
 import { rewriteSccAnchors } from '@/refs/rewriteSccAnchors';
 import { wrapMarkdownTables } from './mdTableWrap';
 import type { ChromeMenuItem, ElementSummary } from './chrome/types';
 import type { ControlFocus, ControlFocusRules } from './kit/controlFocus';
-import { closeManagedWindowsAt } from './kit/managedModal';
-import { finishOutsideRefresh } from './chrome/windowHandoff';
+import { closeManagedWindowsAt, openManagedModal, type DseModal } from './kit/managedModal';
+import { undoNotice } from './kit/undoNotice';
+import type { HeldBlock } from './host/BlockHost';
+import { OUTSIDE_CLOSE_NOTICE, finishOutsideRefresh } from './chrome/windowHandoff';
 import { notifyDroppedWrite } from './host/droppedWriteNotice';
 
 /** Write-behind debounce window for persist() (F1 §4.2, "~400ms trailing", OD-3 default). */
@@ -69,6 +71,16 @@ export function runAfterRender(root: HTMLElement): void {
 	AFTER_RENDER.get(root)?.();
 }
 
+/** GH #381: a change of a card's model that is made and saved later, by an Undo or by a window's Apply. */
+export interface LaterEdit {
+	/** Makes the change, on the model only. */
+	change: () => void;
+	/** Reads everything `change` can change, and returns the function that puts it back. */
+	snapshot: () => () => void;
+	/** Draws the changed model. */
+	refresh: () => void;
+}
+
 /**
  * F1 §3.3 — the abstract view lifecycle base every DSE element mounts/updates/persists
  * through. A view owns DOM (rootEl) and the current model; RenderContext (cx) owns
@@ -97,6 +109,8 @@ export abstract class ElementView<M> extends Component {
 	private formOpenWaiting = false;
 	/** SC-519: set when this view unloads, so a form open that waited for the write does not open for a dead card. */
 	private unloaded = false;
+	/** GH #381: set when the unload starts, so that a window it closes can tell. (`unloaded` is set by a cleanup that runs after the windows have closed.) */
+	private goingAway = false;
 
 	// -- default update() "unload children" bookkeeping -------------------------------
 	// The real obsidian Component exposes no public "unload just my children" primitive
@@ -117,6 +131,12 @@ export abstract class ElementView<M> extends Component {
 		this.register(() => {
 			this.unloaded = true;
 		});
+	}
+
+	/** GH #381: before the windows over this card are closed; the cleanups registered above run after that. */
+	override unload(): void {
+		this.goingAway = true;
+		super.unload();
 	}
 
 	/** Build the DOM. createEl/createDiv only; register listeners via this.registerDomEvent. */
@@ -381,6 +401,102 @@ export abstract class ElementView<M> extends Component {
 		const path = this.cx.host.sourcePath;
 		notifyDroppedWrite(path, (path.split('/').pop() ?? path).replace(/\.md$/i, ''), Date.now(), true);
 		return true;
+	}
+
+	/**
+	 * GH #381: the block this card is on now, for a write that comes later (`saveLater`). Obsidian can hand the card to an identical block meanwhile. With
+	 * an edit still being saved it is the block that edit lands in, and null until then: the later write then goes the way of that edit. `onHeld` runs when
+	 * the block is known, while the model is still that block's.
+	 */
+	private holdForLater(onHeld?: () => void): { block: HeldBlock | null } {
+		const { host } = this.cx;
+		const now = host.holdBlock?.() ?? null;
+		const writes = [...this.writesInFlight];
+		if (this.persistScheduled) writes.push(new Promise<boolean>((resolve) => this.persistWaiters.push(resolve)));
+		if (writes.length === 0) {
+			onHeld?.();
+			return { block: now };
+		}
+		const held: { block: HeldBlock | null } = { block: null };
+		void Promise.all(writes).then((oks) => {
+			held.block = (oks.some(Boolean) ? host.holdBlock?.(true) : null) ?? now; // with none saved, the block is as it was
+			onHeld?.();
+		}).catch((error: unknown) => console.error('Draw Steel Elements: could not prepare a later edit', error));
+		return held;
+	}
+
+	/** GH #381: the block's body as `edit` would make it. The model is as before afterwards. */
+	private bodyAfter(edit: LaterEdit): string {
+		const restore = edit.snapshot();
+		try {
+			edit.change();
+			return this.serialize!(this.model);
+		} finally {
+			restore();
+		}
+	}
+
+	/**
+	 * GH #381: save `edit` into the held block. Normally that is the block the card is on, and the edit is made on the card like any other. When the card is
+	 * on an identical twin by now, or gone, the card is left alone and `body()` is written into the held block, or, when that cannot be found or holds something else by
+	 * now, nothing is written and the host says so. A null block goes through the card too: its edit is still being saved, or the host cannot tell where the
+	 * card is at all (a Live Preview callout, the sidebar), and refusing would then refuse every Undo.
+	 */
+	private async saveLater(held: HeldBlock | null, edit: LaterEdit, body: () => string): Promise<void> {
+		const { host } = this.cx;
+		if (!held || !host.hasLeft?.(held)) {
+			edit.change();
+			edit.refresh();
+			void this.persist();
+			return;
+		}
+		let ok = false;
+		let reported = false; // of this write only: `body()` can fail before the host is asked
+		try {
+			ok = await host.replaceSource(body(), { held });
+			reported = host.lastWriteReported === true;
+		} catch (error: unknown) {
+			console.error('Draw Steel Elements: block write failed', error);
+		}
+		if (!ok && !reported) new Notice("Draw Steel Elements: couldn't save — the block may have moved.");
+	}
+
+	/** The undo toast of an edit whose `persist()` has been called. The Undo goes to the block the edit was made in (GH #381). */
+	protected offerUndo(what: string, undo: LaterEdit): void {
+		const model = this.model;
+		let body: string | null = null;
+		// Not before the save is done: another edit made meanwhile goes out with it, and the Undo must not take that one back too.
+		const held = this.holdForLater(() => (body = this.bodyAfter(undo)));
+		undoNotice(what, () => {
+			if (this.undoIsStale(model)) return; // an outside edit replaced the model since (SC-662)
+			void this.saveLater(held.block, undo, () => {
+				if (body === null) throw new Error('the Undo has no body'); // making it failed: never write an empty block
+				return body;
+			});
+		});
+	}
+
+	/**
+	 * Open a window whose Apply changes this card's model: `open` is given the function to call then. The change goes to the block the window was opened on
+	 * (GH #381).
+	 */
+	protected openEditWindow(open: (apply: () => void) => DseModal, edit: LaterEdit): void {
+		const held = this.holdForLater();
+		let applied = false;
+		const modal = openManagedModal(
+			this,
+			() =>
+				open(() => {
+					applied = true;
+					void this.saveLater(held.block, edit, () => this.bodyAfter(edit));
+				}),
+			this.cx.host.containerEl, // SC-595: keeps a hover preview alive while the window is open
+		);
+		modal.lifecycle.register(() => {
+			// The card goes and takes the window with it, while its note is still on screen: it was drawn again, and not by its own save.
+			const { host } = this.cx;
+			if (!applied && this.goingAway && host.keepFormOpenOn?.() && !host.ownWriteAwaitingRedraw?.()) new Notice(OUTSIDE_CLOSE_NOTICE);
+		});
 	}
 
 	/**

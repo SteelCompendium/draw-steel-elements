@@ -41,6 +41,14 @@ export interface BlockPin {
 	readonly lineStart: number;
 }
 
+/** GH #381: a block to write to later, by an Undo or by a window's Apply (`BlockHost.holdBlock`). Only the host reads it. */
+export interface HeldBlock {
+	/** Where the block was. */
+	readonly pin: BlockPin;
+	/** What it held. A later write is refused when the block holds something else by then. */
+	readonly body: string;
+}
+
 /**
  * The mode adapter: the single seam between an ElementView and where/how it is
  * mounted and persisted. RenderContext.host (F1 §3.2) is always one of these.
@@ -58,6 +66,9 @@ export interface BlockWriteOptions {
 	/** SC-662: the sidebar's block edit form writes strictly: this is the block body the form opened from, and the write is refused (the
 	 *  "changed on disk first" Notice) when the note's block is something else by then. The Reading-view host ignores it (it has `pin`). */
 	expectBody?: string;
+	/** GH #381: write this block and no other, though the card is drawn on another one by now, or gone (`BlockHost.hasLeft`). `pin` and `pinOnly` are ignored with
+	 *  it, and what the host knows of the card's own block stays as it is. */
+	held?: HeldBlock;
 }
 
 export interface BlockHost {
@@ -131,6 +142,14 @@ export interface BlockHost {
 	 * block has no addressable position. Only the Reading-view host implements it; the sidebar's panel is its own block.
 	 */
 	pinPosition?(): BlockPin | null;
+	/**
+	 * GH #381 — optional: the block this card is on, for something that writes to it later. `saved`: the card's own write has just landed, so the block is
+	 * where that write put it, whatever the drawn section still shows. Null when it cannot be told. Only the Reading-view host implements the two; the
+	 * sidebar's panel stays on its own block.
+	 */
+	holdBlock?(saved?: boolean): HeldBlock | null;
+	/** GH #381 — optional: is this card now drawn on another block than `held`, or may it be (an identical twin the note cannot tell it from, or the card is gone)? */
+	hasLeft?(held: HeldBlock): boolean;
 	/**
 	 * SC-552 — optional: a Component that outlives this block's rendered section, when a block edit form may stay open past its
 	 * view's unload. It is non-null only when Obsidian has thrown the block's element away (the view unloaded because an identical
