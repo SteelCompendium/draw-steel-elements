@@ -3,7 +3,7 @@
 // command/ribbon polish + the real per-block "send to sidebar" context-menu action is
 // Task 10).
 import { Notice, TFile } from 'obsidian';
-import type { App, Editor, MarkdownFileInfo, MarkdownView, Plugin } from 'obsidian';
+import type { App, Editor, MarkdownFileInfo, MarkdownView, Plugin, Workspace, WorkspaceLeaf } from 'obsidian';
 import { DseSidebarView, VIEW_TYPE_DSE_SIDEBAR, isUnderDeletedPath, renamedPanelPath } from './DseSidebarView';
 import type { DseSidebarServices, DseSidebarState, SidebarPanelState } from './DseSidebarView';
 import { stripBlockPrefix } from '../host/blockPrefix';
@@ -166,13 +166,30 @@ function patchDeferredSidebarLeaves(app: App, rewrite: (panel: SidebarPanelState
 /** Finds (or opens) the sidebar leaf and brings it to the foreground. Shared by the
  *  "Open Draw Steel sidebar" command and sendToSidebar below. */
 async function openSidebarView(services: DseSidebarServices): Promise<DseSidebarView | null> {
-	const existing = services.app.workspace.getLeavesOfType(VIEW_TYPE_DSE_SIDEBAR)[0];
-	const leaf = existing ?? services.app.workspace.getRightLeaf(false);
+	const { workspace } = services.app;
+	const leaf = await sidebarLeaf(workspace);
 	if (!leaf) return null; // no room for a right-sidebar leaf (spec: never throws)
 
-	if (!existing) await leaf.setViewState({ type: VIEW_TYPE_DSE_SIDEBAR, active: true });
-	await services.app.workspace.revealLeaf(leaf);
+	await workspace.revealLeaf(leaf);
 	return leaf.view instanceof DseSidebarView ? leaf.view : null;
+}
+
+/** GH #351: the sidebar tab being opened right now. Until it is open, `getLeavesOfType` may not list it. */
+let openingLeaf: Promise<WorkspaceLeaf> | null = null;
+
+/** The sidebar's tab: the one being opened, the one there is, or a new one. */
+async function sidebarLeaf(workspace: Workspace): Promise<WorkspaceLeaf | null> {
+	if (openingLeaf) return openingLeaf;
+	const existing = workspace.getLeavesOfType(VIEW_TYPE_DSE_SIDEBAR)[0];
+	if (existing) return existing;
+	const leaf = workspace.getRightLeaf(false);
+	if (!leaf) return null;
+	openingLeaf = leaf.setViewState({ type: VIEW_TYPE_DSE_SIDEBAR, active: true }).then(() => leaf);
+	try {
+		return await openingLeaf;
+	} finally {
+		openingLeaf = null;
+	}
 }
 
 /**

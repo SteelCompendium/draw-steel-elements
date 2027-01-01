@@ -193,6 +193,7 @@ export class SidebarPanel extends Component {
 		);
 		this.host = host;
 		await host.refresh();
+		if (host.ownerUnloaded) return; // GH #144: this panel was removed meanwhile (a second `setState`, say)
 
 		const body = host.currentBody();
 		if (body === null) {
@@ -348,6 +349,7 @@ export class SidebarPanel extends Component {
 		// delete) look unchanged, leaving the panel on its degrade card. (A view that is still the mounted one on a panel flagged unavailable
 		// is the SC-288 race: that one goes on to the remount below.)
 		if (view && host.lastMountedChild !== view) return;
+		if (host.ownerUnloaded) return; // GH #144: the panel was removed during one of the waits
 
 		// No write is pending now, and nothing awaits between here and the rebuild: the view is not given the chance to schedule another
 		// write against the old block.
@@ -361,6 +363,7 @@ export class SidebarPanel extends Component {
 				finishReservedKeys(); // a view that kept a window open did not rebuild the card: a changed collapse key still has to reach it
 				return;
 			} catch {
+				if (host.ownerUnloaded) return;
 				// Fall through to the full remount below.
 			}
 		}
