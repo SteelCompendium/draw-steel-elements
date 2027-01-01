@@ -229,21 +229,38 @@ export interface ListRow {
 	selected: boolean;
 }
 
+/** Page-side: the rows of the open EditorSuggest popup. */
+const ROWS = `Array.from(document.querySelectorAll('body > .suggestion-container .suggestion-item')).map((r) => ({ id: r.getAttribute('data-dse-control'), text: r.textContent, selected: r.classList.contains('is-selected') }))`;
+
 /** The rows of the open EditorSuggest popup (`.suggestion-container`), in order. Empty when no popup is open. */
-export const listRows = (): Promise<ListRow[]> =>
-	ev(`Array.from(document.querySelectorAll('body > .suggestion-container .suggestion-item')).map((r) => ({ id: r.getAttribute('data-dse-control'), text: r.textContent, selected: r.classList.contains('is-selected') }))`);
+export const listRows = (): Promise<ListRow[]> => ev(ROWS);
+
+interface ListState {
+	rows: ListRow[];
+	/** Whether the open list is up to date: its context ends at the cursor (both of the plugin's suggesters set `end` to the cursor in `onTrigger`). */
+	current: boolean;
+}
+
+const listState = (): Promise<ListState> =>
+	ev(`(() => { const c = app.workspace.editorSuggest.currentSuggest?.context; const at = c?.editor.getCursor(); return { rows: ${ROWS}, current: !!c && c.end.line === at.line && c.end.ch === at.ch }; })()`);
 
 /**
  * Wait until the popup is open and shows `n` rows (any number when omitted), all of them `id` rows when given; returns them. Give the `id` when
  * the typed text passes through another list with the same number of rows (#299: `squad_role` is a one-row KEY list on the way to `squad_role: ca`).
+ * It also waits until the list is up to date with the typed text. Obsidian refreshes an open list about 50 ms after an edit (one timer, which later
+ * edits do not postpone), and every refresh selects row 0 again: `mode:` already shows the four rows of `mode: `, so on a slow runner the refresh for
+ * the space could come after a test's arrow keys, and Enter then wrote the first value (AUTH-G16).
  */
 export async function waitList(n?: number, id?: string): Promise<ListRow[]> {
-	let rows: ListRow[] = [];
+	let last: ListState = { rows: [], current: false };
 	await browser.waitUntil(async () => {
-		rows = await listRows();
-		return (n === undefined ? rows.length > 0 : rows.length === n) && (id === undefined || rows.every((r) => r.id === id));
-	}, { timeout: 6000, interval: 60, timeoutMsg: `the suggestion list never showed ${n ?? 'any'} row(s)${id === undefined ? '' : ` of ${id}`}` });
-	return rows;
+		last = await listState();
+		const { rows, current } = last;
+		return current && (n === undefined ? rows.length > 0 : rows.length === n) && (id === undefined || rows.every((r) => r.id === id));
+	}, { timeout: 6000, interval: 60 }).catch((error: unknown) => {
+		throw new Error(`waiting for a suggestion list of ${n ?? 'any'} row(s)${id === undefined ? '' : ` of ${id}`}, up to date with the cursor: ${String(error)}; last: ${JSON.stringify(last)}`);
+	});
+	return last.rows;
 }
 
 /** Wait until NO popup row is on screen, and stay that way for two reads (a closed popup can still be fading out). */
