@@ -42,7 +42,6 @@ import montageMidYaml from '../../../src/elements/montage/fixture-mid.yaml';
 import montageDoneYaml from '../../../src/elements/montage/fixture-done.yaml';
 import montageFailedYaml from '../../../src/elements/montage/fixture-failed.yaml';
 import montageOldShapeYaml from '../../../src/elements/montage/fixture-old-shape.yaml';
-import { MOVING_ATTR } from '../../../src/framework/host/adoptView';
 
 const MT_ALIASES = ['ds-montage'] as const;
 
@@ -1989,28 +1988,20 @@ describe('SC-326 r2: the board keeps its horizontal scroll across the rebuild ev
 		expect(next.scrollLeft).toBe(1600); // the NEW far end, not the old 1300
 	});
 
-	// The second reset, measured in real Obsidian (lifecycle G-S13): once the write lands the host
-	// re-draws the section and `adoptView` moves the live root into the new section (marked
-	// `data-dse-moving` for the appendChild, detached until Obsidian inserts it) — a browser throws
-	// a scroll container's offset away when it leaves the document. jsdom keeps offsets, so the
-	// test plays the browser's part (zeroing the board on the move).
-	test('the board survives the host adopting its root into a new section (moved while detached, then inserted)', async () => {
-		const { root } = await renderMontage(QUICK_TRIO_FIXTURE);
-		document.body.appendChild(root);
-		const board = root.querySelector('.dse-mt__board') as HTMLElement;
-		board.scrollLeft = 640;
-		board.dispatchEvent(new Event('scroll')); // the user's scroll, as the browser would report it
-		const section = document.createElement('div'); // the new, still-detached section
-		root.setAttribute(MOVING_ATTR, '');
-		section.appendChild(root);
-		root.removeAttribute(MOVING_ATTR);
-		board.scrollLeft = 0; // what leaving the document does to a scroll container
-		await Promise.resolve();
-		document.body.appendChild(section); // Obsidian inserts the section later
-		await new Promise((r) => setTimeout(r, 0));
-		expect(board.isConnected).toBe(true);
-		expect(board.scrollLeft).toBe(640);
-		section.remove();
+	// The second reset, the host moving the live root into the re-drawn section, is `adoptView`'s for every element (GH #191,
+	// view-adoption.test.ts; the montage in real Obsidian: lifecycle G-S13, e2e MONT-B12).
+
+	test('GH #191: the rules guide\'s side-scrolled tables stay where they were across the same rebuild', async () => {
+		jest.useFakeTimers();
+		const { root, host } = await renderMontage(QUICK_TRIO_FIXTURE);
+		const tables = Array.from(root.querySelectorAll<HTMLElement>('.dse-mt__guide-block--wide'));
+		expect(tables.length).toBeGreaterThan(1);
+		tables[1].scrollLeft = 80;
+		(cellFor(root, 'Bram', 2).querySelector('.dse-mt__quick[data-kind="success"]') as HTMLButtonElement).click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		const next = Array.from((host.containerEl.firstElementChild as HTMLElement).querySelectorAll<HTMLElement>('.dse-mt__guide-block--wide'));
+		expect(next[1]).not.toBe(tables[1]);
+		expect(next.map((t) => t.scrollLeft)).toEqual(tables.map((_, i) => (i === 1 ? 80 : 0)));
 	});
 
 	// SC-326 r3 (review MED-2): Chromium scrolls a focused element only if it is not visible AT ALL, so

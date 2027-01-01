@@ -2,10 +2,10 @@
 // root into the new (still detached, B6) `el` SYNCHRONOUSLY, so Obsidian measures and
 // inserts the section with its real content (the spike's wait-for-insert variant stalled at
 // its backstop in 2/71 adoptions). Obsidian takes the section out of the document during
-// its render (B7/B11), so a focused input blurs; focus and caret are restored once `el` is
-// inserted. Popout-safe: window access for the restore goes through the FOCUSED element's
-// own document (FocusState.doc, captured in captureFocus BEFORE the move — fix round 1,
-// M-5), not `el`'s.
+// its render (B7/B11), so a focused input blurs and every scroll container goes back to 0;
+// focus and caret are restored once `el` is inserted, scroll offsets once the root is back in
+// the document. Popout-safe: both wait on a document read BEFORE the move, not on `el`'s
+// (focus: the FOCUSED element's own, FocusState.doc — fix round 1, M-5; scroll: the root's).
 import type { MarkdownPostProcessorContext } from 'obsidian';
 import type { ViewRegistry, ViewRegistryEntry } from './viewRegistry';
 
@@ -44,10 +44,70 @@ export function captureFocus(root: HTMLElement): FocusState | null {
 	return { el: active, start, end, doc, visible };
 }
 
+/** A scrolled element and its offsets. */
+export interface ScrollState {
+	el: Element;
+	left: number;
+	top: number;
+}
+/** Offsets not put back yet, by root: a root moved again before its section arrived reads 0 everywhere. */
+const pendingScroll = new WeakMap<HTMLElement, ScrollState[]>();
+
+/**
+ * GH #191: every scrolled element in `root`. A scroll container loses its offset when it leaves the document, with no `scroll` event
+ * and no ResizeObserver callback, so this is read before the move.
+ */
+export function captureScroll(root: HTMLElement): ScrollState[] {
+	if (!root.isConnected) return pendingScroll.get(root) ?? [];
+	return [root, ...Array.from(root.querySelectorAll('*'))]
+		.map((el) => ({ el, left: el.scrollLeft, top: el.scrollTop }))
+		.filter(({ left, top }) => left !== 0 || top !== 0);
+}
+
+/**
+ * Put `state`'s offsets back once `root` is in the document (before it is painted). It waits for
+ * `root`, not for the section it was moved into: when it was moved on since, that section may be inserted without it.
+ */
+export function restoreScrollWhenConnected(root: HTMLElement, doc: Document, state: ScrollState[]): void {
+	if (state.length === 0) {
+		pendingScroll.delete(root);
+		return;
+	}
+	pendingScroll.set(root, state);
+	whenConnected(root, doc, () => {
+		if (!pendingScroll.delete(root)) return; // the wait of another move has put them back
+		for (const { el: scrolled, left, top } of state) {
+			scrolled.scrollLeft = left;
+			scrolled.scrollTop = top;
+		}
+	});
+}
+
+/** Run `then` once `el` is in the document, now if it is; give up after `timeoutMs`. `doc`: the one whose body `el` is to arrive in. */
+function whenConnected(el: HTMLElement, doc: Document, then: () => void, timeoutMs = 5000): void {
+	const win = doc.defaultView;
+	if (el.isConnected || !win) {
+		then();
+		return;
+	}
+	const observer = new win.MutationObserver(() => {
+		if (!el.isConnected) return;
+		observer.disconnect();
+		win.clearTimeout(timer);
+		then();
+	});
+	observer.observe(doc.body, { childList: true, subtree: true });
+	const timer = win.setTimeout(() => {
+		observer.disconnect();
+		// Fix round 1 (M-5): a last direct check before giving up — if `el` is connected but
+		// the observer (watching `doc`'s body) never fired, this is the only remaining chance.
+		if (el.isConnected) then();
+	}, timeoutMs);
+}
+
 /** Refocus `state.el` (and its caret) once `el` is in the document; give up after `timeoutMs`. */
 export function restoreFocusWhenConnected(el: HTMLElement, state: FocusState, timeoutMs = 5000): void {
 	const doc = state.doc;
-	const win = doc.defaultView;
 	const restore = (): void => {
 		if (!state.el.isConnected || doc.activeElement === state.el) return;
 		// Fix round 1 (M-5): a real move measures ~41 ms between blur and reinsertion — long
@@ -66,24 +126,7 @@ export function restoreFocusWhenConnected(el: HTMLElement, state: FocusState, ti
 			}
 		}
 	};
-	if (el.isConnected || !win) {
-		restore();
-		return;
-	}
-	const observer = new win.MutationObserver(() => {
-		if (!el.isConnected) return;
-		observer.disconnect();
-		win.clearTimeout(timer);
-		restore();
-	});
-	observer.observe(doc.body, { childList: true, subtree: true });
-	const timer = win.setTimeout(() => {
-		observer.disconnect();
-		// Fix round 1 (M-5): a last direct check before giving up — if `el` is connected but
-		// the observer (watching state.doc's body) never fired, this is the only remaining
-		// chance to restore focus.
-		if (el.isConnected) restore();
-	}, timeoutMs);
+	whenConnected(el, doc, restore, timeoutMs);
 }
 
 /** The marker `adoptView` stamps on `entry.root` for the duration of the DOM move (fix
@@ -210,6 +253,7 @@ export function adoptView(
 		const focus = captureFocus(entry.root);
 		const doc = entry.root.ownerDocument;
 		const underPointer = isUnderPointer(entry.root);
+		const scroll = captureScroll(entry.root);
 		entry.root.setAttribute(MOVING_ATTR, '');
 		try {
 			el.appendChild(entry.root);
@@ -217,6 +261,7 @@ export function adoptView(
 			entry.root.removeAttribute(MOVING_ATTR);
 		}
 		if (underPointer) holdChromeReveal(entry.root, doc);
+		restoreScrollWhenConnected(entry.root, doc, scroll);
 		if (focus) restoreFocusWhenConnected(el, focus);
 	} finally {
 		registry.finishClaim(entry);
