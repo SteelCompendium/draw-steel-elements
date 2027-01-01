@@ -1,7 +1,7 @@
 // SC-439 [L]: keyboard focus after a save in Live Preview. The controls' ids let the existing Live Preview focus carry (SC-602) hand focus back
 // to the very seal or chip that was pressed, where an un-id'd card could only land it on the card's anchor. Reset and Complete Argument
 // are checked here the way F01 / F02 check them in Reading view. Negotiation/basic.md: Interest 3 / Patience 3.
-import { expect } from '@wdio/globals';
+import { $, expect } from '@wdio/globals';
 import { dse } from '../../driver/dse';
 import { BASIC, blockOf, expectMenuAtButton, focusAnywhere, interestOf, menuPlacement, openMenu, patienceOf, resetFromKeyboard } from '../../driver/negotiation';
 
@@ -130,5 +130,31 @@ describe('negotiation: keyboard focus after a save in Live Preview', () => {
 			await dse.press('Escape');
 			await dse.waitFor(`document.querySelectorAll('.menu').length === 0`, 'the menu to close');
 		}
+	});
+
+	it('[NEGO-L11] Live Preview: Escape in the options menu opened with Enter gives focus back to the options button, with the ring (GH #248)', async () => {
+		await dse.openNote(BASIC, { mode: 'live-preview' });
+		const menu = dse.block(NEGO, 0).control('negotiation.menu');
+		await dse.focusByScript(menu);
+		await dse.expectNoWrite(BASIC, async () => {
+			await dse.press('Enter', menu);
+			await dse.waitForMenu();
+			await dse.press('Escape');
+			await dse.waitFor(`document.querySelectorAll('.menu').length === 0`, 'the menu to close');
+			await dse.settle();
+		});
+		expect(await focusAnywhere()).toMatchObject({ inNego: true, ctl: 'negotiation.menu', ring: true });
+	});
+
+	it('[NEGO-L12] Live Preview: a click in the note\'s text closes that menu and keeps focus in the editor (GH #248)', async () => {
+		await dse.openNote(BASIC, { mode: 'live-preview' });
+		const menu = dse.block(NEGO, 0).control('negotiation.menu');
+		await dse.focusByScript(menu);
+		await dse.press('Enter', menu);
+		await dse.waitForMenu();
+		await $('.markdown-source-view .cm-line').click(); // the note's first line
+		await dse.waitFor(`document.querySelectorAll('.menu').length === 0`, 'the menu to close');
+		await dse.settle();
+		expect(await dse.page(`document.activeElement?.matches('.cm-content')`)).toBe(true);
 	});
 });

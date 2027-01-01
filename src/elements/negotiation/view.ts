@@ -36,7 +36,7 @@ import { cardHead, iconButton, stampControl, tabs } from '@/framework/kit';
 import type { PowerRollTier, RenderMdCallback } from '@/framework/kit';
 import { captureControlFocus, restoreControlFocus } from '@/framework/kit/controlFocus';
 import type { ControlFocus } from '@/framework/kit/controlFocus';
-import { isKeyboardClick } from '@/framework/chrome/focusHandoff';
+import { focusControl, isKeyboardClick } from '@/framework/chrome/focusHandoff';
 import { handOffAfterOutsideRedraw, normalizeBlockText, publishWindowRoot, rememberFocus, slotOf } from '@/framework/chrome/windowHandoff';
 import { ownSaveCarried } from '@/framework/host/livePreviewFocusCarry';
 import type { FocusMemory, WindowRootRecord } from '@/framework/chrome/windowHandoff';
@@ -271,14 +271,19 @@ export class NegotiationView extends ElementView<NegotiationData> {
 				variant: 'ghost',
 				control: 'negotiation.menu',
 				onClick: (event: MouseEvent) => {
-					// SC-639: was focus inside the card as the menu OPENED? Asked now rather than when Reset is chosen: the menu does not move DOM focus
-					// today (the button keeps it, measured), but an engine or Obsidian version that did would make the later question null. Null here:
+					// SC-639: was focus inside the card as the menu OPENED? Asked now rather than when Reset is chosen: opening it does not move DOM
+					// focus today (the button keeps it, measured), but an engine or Obsidian version that did would make the later question null. Null here:
 					// focus was on the page or elsewhere, and a Reset then pulls nothing in.
 					const focusAtOpen = captureControlFocus(this.rootEl);
+					// (a cast, not instanceof: a popout window has its own HTMLElement class)
+					const button = event.currentTarget as HTMLElement | null;
+					const byKeyboard = button !== null && isKeyboardClick(event);
 					const m = new Menu();
 					this.optionsMenu = m;
+					const handBack = byKeyboard ? this.handBackFromEditor(button) : null;
 					m.onHide(() => {
 						if (this.optionsMenu === m) this.optionsMenu = null; // GH #249
+						handBack?.();
 					});
 					m.addItem((item) => {
 						item
@@ -306,9 +311,7 @@ export class NegotiationView extends ElementView<NegotiationData> {
 					// showAtMouseEvent would put the menu in the window's top-left corner. Anchor it under the
 					// button's left edge instead, in the button's own document (sidebar / popout windows). No `width`:
 					// without `overlap: true`, Obsidian moves the menu that far right of `x`, off the button. A mouse click keeps the pointer.
-					// (a cast, not instanceof: a popout window has its own HTMLElement class)
-					const button = event.currentTarget as HTMLElement | null;
-					if (button && isKeyboardClick(event)) {
+					if (byKeyboard) {
 						const rect = button.getBoundingClientRect();
 						m.showAtPosition({ x: rect.left, y: rect.bottom }, button.ownerDocument);
 					} else {
@@ -319,6 +322,29 @@ export class NegotiationView extends ElementView<NegotiationData> {
 			owner,
 		);
 		menu.buttonEl.addClass('dse-nt__menu');
+	}
+
+	/** GH #248: in Live Preview, Obsidian's menu gives focus to the note's editor as it closes, not back to the button it was opened from with
+	 *  the keyboard. Watches for a press in that editor, and returns what to run when the menu hides: the button takes focus back only when focus ended up in the editor that holds the
+	 *  card. Not after such a press: a click in the note's text closes the menu too, and then the editor is where the user went.
+	 *  Known limit: a card redrawn under the open menu (its own save landed) has a new button, and focus stays in the editor. */
+	private handBackFromEditor(button: HTMLElement): (() => void) | null {
+		const editor = button.closest<HTMLElement>('.cm-content'); // CodeMirror's text area
+		if (!editor) return null; // Reading view, the sidebar: the button keeps focus
+		const pane = editor.closest('.cm-editor') ?? editor; // with the margins and the space below the text
+		const doc = button.ownerDocument;
+		let pressed = false;
+		const onPress = (event: Event): void => {
+			if (pane.contains(event.target as Node)) pressed = true;
+		};
+		doc.addEventListener('pointerdown', onPress, true);
+		return () => {
+			// Obsidian may move focus before or after it reports the close: look one task later
+			doc.defaultView?.setTimeout(() => {
+				doc.removeEventListener('pointerdown', onPress, true);
+				if (!pressed && doc.activeElement === editor && editor.contains(button)) focusControl(button);
+			}, 0);
+		};
 	}
 
 	/** Reset = the one whole-model change: mutate, rebuild through the framework default
