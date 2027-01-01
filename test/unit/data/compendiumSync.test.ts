@@ -388,7 +388,7 @@ describe("CompendiumSyncService.applySync (F2 §3.4)", () => {
 		expect(manifest.files["already-here.md"]).toBeDefined();
 	});
 
-	test("F6 pin: mid-sync write failure leaves the old manifest untouched on disk", async () => {
+	test("F6 pin / GH #272: a mid-sync write failure keeps the old manifest's tag and entries, and adds the files it did write", async () => {
 		const { vault, store, service } = setup();
 		const old = await manifestOf("DS Compendium", { "a.md": "old a" });
 		vault.setText("DS Compendium/a.md", "old a");
@@ -397,21 +397,18 @@ describe("CompendiumSyncService.applySync (F2 §3.4)", () => {
 		const adapterKeysBefore = [...vault.adapter.store.keys()].sort();
 		const contentBefore = await store.load();
 
-		let writes = 0;
 		const originalCreateBinary = vault.createBinary.bind(vault);
 		jest.spyOn(vault, "createBinary").mockImplementation(async (path, data) => {
-			writes += 1;
-			if (writes === 2) throw new Error("simulated write failure on file 2");
+			if (path.endsWith("/c.md")) throw new Error("simulated write failure on c.md"); // by name: a batch's writes have no fixed order
 			return originalCreateBinary(path, data);
 		});
-		const saveSpy = jest.spyOn(store, "save");
 
 		const incoming = incomingOf({ "b.md": "b1", "c.md": "c1", "d.md": "d1" });
 		await expect(service.applySync(incoming, old, OPTIONS, "v4.new")).rejects.toThrow(
-			"simulated write failure on file 2");
+			"simulated write failure on c.md");
 
-		expect(saveSpy).not.toHaveBeenCalled();
-		expect(await store.load()).toEqual(contentBefore);
+		const written = await manifestOf("DS Compendium", { "b.md": "b1", "d.md": "d1" });
+		expect(await store.load()).toEqual({ ...contentBefore, files: { ...contentBefore?.files, ...written.files } });
 		expect([...vault.adapter.store.keys()].sort()).toEqual(adapterKeysBefore); // no stray .tmp file either
 	});
 
