@@ -2067,8 +2067,8 @@ its name and its block name. Keep typing to narrow it (<code>/dsstat</code>, <co
 list matches the element's name or any of its block names. Pick one with the arrow keys and
 <span class="keys"><kbd class="key-enter">Enter</kbd></span>, or click it. The <code>/ds</code> is replaced with a complete, filled-in example block you
 can edit.</p>
-<p>The list does not appear while your cursor is inside a code block, so typing <code>/ds</code> in the
-middle of a block never rewrites it.</p>
+<p>The list does not appear while your cursor is inside a code block (under a list item too), on
+the line that opens one, or in the note's properties, so typing <code>/ds</code> there never rewrites them.</p>
 <h3 id="or-use-the-command-palette">Or use the command palette<a class="headerlink" href="#or-use-the-command-palette" title="Permanent link">&para;</a></h3>
 <p>Every element also has its own command: open the
 <a href="https://help.obsidian.md/Plugins/Command+palette">command palette</a> with <span class="keys"><kbd class="key-control">Ctrl</kbd><span>+</span><kbd class="key-p">P</kbd></span>
@@ -2158,8 +2158,8 @@ its own line break, its own callout or list prefix, the text after it moved belo
 under a list item too), or inside the note's properties at the top, nothing is inserted and a message
 tells you so: <em>"The cursor is inside another block, so nothing was inserted"</em> (or <em>"…inside the note's
 properties…"</em>). Move the cursor to a line outside the block or below the properties and run the
-command again. This holds for the insert commands, for the two compendium commands
-(they say so before the search opens) and for picking something from the <code>/ds</code> list. The start of the
+command again. This holds for the insert commands and for the two compendium commands
+(they say so before the search opens); the <code>/ds</code> list does not appear there. The start of the
 block's opening line and the end of its closing line count as outside: there the new block lands above
 or below the existing one. With several cursors, one of them inside a block or the properties is enough to refuse.</p>
 <h2 id="autocomplete-inside-a-block">Autocomplete inside a block<a class="headerlink" href="#autocomplete-inside-a-block" title="Permanent link">&para;</a></h2>
