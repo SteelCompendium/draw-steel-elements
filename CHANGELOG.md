@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- [FIX] **Stamina bars: with two identical bars in a note, Undo and Apply change the right one** (#381).
+  Before: once two bars read the same, Undo, or Apply in the Stamina window, could change the other bar.
+  Now: they change the bar you started on, or a notice says that they could not.
+
+- [FIX] **A card change that can't be written to the note says so** (#141).
+  Before: when the note's file could not be written, for example a read-only file, the change failed without a message.
+  Now: a Notice says that it was not saved. The card keeps your change, and the next change on it saves everything.
+
+- [FIX] **A card below a line that mixes backticks and tildes saves after its note was closed** (#203).
+  Before: a line such as ` ```~x ` was read as the start of a code block, so a save to a card below it could be refused.
+  Now: such a line is not a code block, as in Obsidian, and the card saves.
+
+- [FIX] **A compendium link inside code is not followed in the editor** (#110).
+  Before: clicking a `scc.v1:` link typed in inline code or a code block opened the entry.
+  Now: the click only places the cursor, as for other code. Links with brackets or an image in their text now open. A link inside a Draw Steel block's own text no longer opens from the editor either, while you are editing that block.
+
+- [FIX] **The `/ds` list stays closed inside blocks and properties** (#259).
+  Before: it opened in a block indented under a list item, in the properties and on a fence's opening line, and the pick was refused.
+  Now: it opens only where a block can be inserted.
+
+- [FIX] **Compendium migration: the window keeps the keyboard focus** (#275).
+  Before: after each step the focus was lost, so Enter and Tab did not reach the window's buttons.
+  Now: the step's main button has the focus: Stop while it runs, Close on the summary.
+
+- [FIX] **Compendium migration: it no longer runs at the same time as a sync** (#146).
+  Before: a migration and a sync, or two migrations, could change the same folder at once.
+  Now: the one started second is refused with a notice, and you can start it again when the first has finished.
+
 - [INTERNAL] **Fewer warnings in Obsidian's automated plugin review.**
   The end-to-end test code no longer trips most of the review's rules. One notice changed its wording: a refused Destination folder now says "such as Obsidian's settings folder or .trash".
 
