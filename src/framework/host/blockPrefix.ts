@@ -24,8 +24,11 @@
 // item's indentation outside any quote, 4+ spaces) is NOT a prefix, so such a fence is not a block
 // DSE can address — callers treat it as an unsupported shape.
 
-/** A fence line: optional quote prefix, the fence run, the rest of the line. */
-const FENCE_MARKER = /^((?:[ ]{0,3}>[ ]?)+[ ]{0,3})?([`~]{3,})([^\n]*)$/;
+/**
+ * A fence line: optional quote prefix, the fence run, the rest of the line. GH #203: the run is one character repeated and ends at the
+ * first other character. ```` ```~ds-counter ```` is not a ds-counter: Obsidian draws it as plain code, and `fenceLanguage` reads `~ds-counter`.
+ */
+const FENCE_MARKER = /^((?:[ ]{0,3}>[ ]?)+[ ]{0,3})?(`{3,}|~{3,})([^\n]*)$/;
 /** The quote markers alone: the `(?:[ ]{0,3}>[ ]?)+` of FENCE_MARKER's prefix group, nothing after them. */
 const LEADING_QUOTE_MARKERS = /^(?:[ ]{0,3}>[ ]?)+/;
 

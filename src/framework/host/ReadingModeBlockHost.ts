@@ -73,8 +73,8 @@ import { atxHeadings, normalizeHeadingName } from './headingNames';
 import { blockBodyLines, parseOpenFenceLine, replaceFenceBlock } from './fenceLine';
 import type { ViewRegistry, ViewRegistryEntry } from './viewRegistry';
 
-/** Matches a fence-close line, capturing the fence run. */
-const CLOSE_FENCE = /^([`~]{3,})/;
+/** Matches a fence-close line, capturing the fence run: one character repeated (as in blockPrefix.ts), with nothing but whitespace after it. */
+const CLOSE_FENCE = /^(`{3,}|~{3,})\s*$/;
 
 // SC-460: every line number in this file (a section's lineStart/lineEnd, the positions locateByBody and
 // locateInSection return, anything spliced by replaceFenceBlock) is in OBSIDIAN's numbering, where a lone
@@ -141,7 +141,7 @@ function locateUnterminatedTrailingFence(
 		let closed = false;
 		while (j < lines.length) {
 			const close = lines[j].match(CLOSE_FENCE);
-			if (close && close[1][0] === fenceChar && close[1].length >= fenceLen && lines[j].slice(close[1].length).trim() === '') {
+			if (close && close[1][0] === fenceChar && close[1].length >= fenceLen) {
 				closed = true;
 				break;
 			}
@@ -1921,12 +1921,7 @@ export class ReadingModeBlockHost implements BlockHost {
 				openOk &&
 				lines.slice(lineStart + 1, lineEnd + 1).some((l) => {
 					const close = l.match(CLOSE_FENCE);
-					return (
-						!!close &&
-						close[1][0] === openFence.fence[0] &&
-						close[1].length >= openFence.fence.length &&
-						l.slice(close[1].length).trim() === ''
-					);
+					return !!close && close[1][0] === openFence.fence[0] && close[1].length >= openFence.fence.length;
 				});
 			// SC-343 fix round 1: "at EOF" tolerates trailing blank lines after the section's
 			// reported lineEnd (a trailing '\n' or blank lines below an unterminated fence),

@@ -297,6 +297,24 @@ describe('SC-343: guarded replaceSource', () => {
 		expect(Notice.notices).toHaveLength(0);
 	});
 
+	test.each([
+		['```~', 'in place', true],
+		['```~', 'by body, after the section is gone (navigate-away)', false],
+		['``` text', 'in place', true],
+		['``` text', 'by body, after the section is gone (navigate-away)', false],
+	])('GH #203: a last line %j closes nothing, it is body text: a write %s replaces it with the rest of the body', async (last, _how, inPlace) => {
+		const app = new App();
+		const live = ['```ds-counter', 'name: A', last].join('\n');
+		app.vault.setFile('Note.md', live);
+		const section = { current: { text: live, lineStart: 0, lineEnd: 2 } as { text: string; lineStart: number; lineEnd: number } | null };
+		const host = hostFor(app, 'Note.md', section, `name: A\n${last}`);
+		if (!inPlace) section.current = null;
+
+		await expect(host.replaceSource('name: B')).resolves.toBe(true);
+		expect(app.vault.getContent('Note.md')).toBe(['```ds-counter', 'name: B', '```'].join('\n'));
+		expect(Notice.notices).toHaveLength(0);
+	});
+
 	// SC-477: the durable (relocate-by-body) write to an unterminated trailing fence must leave the note
 	// byte-identical to what the in-place (section present) write leaves: the close fence goes after the last
 	// body line and the note's trailing newline(s) / blank / whitespace-only lines survive after it.

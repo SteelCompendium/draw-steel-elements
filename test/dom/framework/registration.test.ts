@@ -65,6 +65,23 @@ describe('D8 Task 2 review fix — registration.ts (finding #3)', () => {
 		expect(command.editorCheckCallback(true, editor, ctx)).toBe(false);
 	});
 
+	// Four-character closers, so that these fail on a scanner that reads the mixed run as one four-character fence (a shorter closer would not close that).
+	test.each([
+		['```~ds-counter\ncurrent_value: 1\n````', '~ds-counter'],
+		['~~~`ds-counter y\ncurrent_value: 1\n~~~~', '`ds-counter'],
+	])('GH #203: "Send block to sidebar" in a fence that mixes backticks and tildes (%j): its language is no element, so it is refused with the Notice and the note is unchanged', async (note, type) => {
+		const { app, plugin, services } = setup();
+		registerDseSidebar(plugin as any, services);
+		app.vault.setFile('Mixed.md', note);
+		const editor = new Editor(note);
+		editor.cursor = { line: 1, ch: 0 };
+		plugin.commands.find((c) => c.id === 'send-block-to-sidebar').editorCheckCallback(false, editor, { file: { path: 'Mixed.md' } } as any);
+		await flushAsync();
+		expect(app.vault.getContent('Mixed.md')).toBe(note);
+		expect(Notice.notices).toEqual([expect.stringContaining(`("${type}") is not one the sidebar can show`)]);
+		expect(app.workspace.getLeavesOfType(VIEW_TYPE_DSE_SIDEBAR)).toHaveLength(0);
+	});
+
 	test('sendToSidebar binds the occurrence AT the cursor, not always the first, when a note has multiple same-alias blocks', async () => {
 		const { app, services } = setup();
 		app.vault.setFile('Note.md', twoCounterBlocks());

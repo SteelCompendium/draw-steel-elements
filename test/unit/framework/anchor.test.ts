@@ -566,3 +566,24 @@ describe('a line that starts with inline code in three backticks', () => {
 		expect(findAnchoredBlock(note, 'ds-counter', 'abc123')).toEqual({ language: 'ds-counter', lineStart: 4, lineEnd: 7 });
 	});
 });
+
+// GH #203: Obsidian draws neither shape as a block (measured in 1.14.4, both views), so the sidebar must not find a ds-counter in them.
+describe('a fence that mixes backticks and tildes', () => {
+	const real = ['```ds-counter', 'current_value: 2', '```'];
+
+	// Four-character closers, so that these fail on a scanner that reads the mixed run as one four-character fence (a shorter closer would not close that).
+	test.each([
+		['```~ds-counter', '````', '~ds-counter'],
+		['~~~`ds-counter y', '~~~~', '`ds-counter'],
+	])('%j closed by %j is no ds-counter, and the block after it is found', (open, close, language) => {
+		const note = [open, 'current_value: 1', close, '', ...real].join('\n');
+		expect(listFences(note, 'ds-counter')).toEqual([{ language: 'ds-counter', lineStart: 4, lineEnd: 6 }]);
+		expect(listFences(note, null)[0]).toEqual({ language, lineStart: 0, lineEnd: 2 });
+		expect(findFenceAtLine(note, 'ds-counter', 1)).toBeNull();
+	});
+
+	test('a mixed line inside a block is body text, not its closing fence', () => {
+		const note = ['```ds-counter', 'name: x', '```~', 'current_value: 1', '```'].join('\n');
+		expect(listFences(note, 'ds-counter')).toEqual([{ language: 'ds-counter', lineStart: 0, lineEnd: 4 }]);
+	});
+});
