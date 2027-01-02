@@ -246,3 +246,65 @@ describe('GH #249: "Negotiation reset to initial state" is said only once the no
 		expect(Notice.notices).toEqual([lost('Note.md')]);
 	});
 });
+
+// GH #248: Obsidian's own focus move is played by the test (the mock menu moves no focus); real Obsidian: NEGO-L11 / L12.
+describe('GH #248: closing a menu opened from the keyboard in Live Preview', () => {
+	/** A card inside a note's editor, its menu opened from the focused button: with the keyboard (a click with no pointer), or with the mouse. */
+	async function openInEditor(mouse = false) {
+		const { root } = await card();
+		const editor = document.body.appendChild(document.createElement('div')).appendChild(document.createElement('div'));
+		editor.parentElement!.className = 'cm-editor';
+		editor.className = 'cm-content';
+		editor.tabIndex = -1;
+		editor.appendChild(root);
+		button(root).focus();
+		if (mouse) button(root).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+		else button(root).click();
+		return { root, editor, menu: Menu.lastMenu! };
+	}
+
+	test.each(['before', 'after'])('[OM16] Obsidian focuses the editor %s it reports the close: the button gets focus back', async (when) => {
+		const { root, editor, menu } = await openInEditor();
+		if (when === 'before') editor.focus();
+		menu.hide();
+		if (when === 'after') editor.focus();
+		await jest.advanceTimersByTimeAsync(1);
+		expect(document.activeElement).toBe(button(root));
+	});
+
+	test.each(['.cm-content', '.cm-editor'])('[OM17] closed by a press in the text or beside it (%s): focus stays in the editor', async (pressed) => {
+		const { editor, menu } = await openInEditor();
+		editor.closest(pressed)!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		menu.hide();
+		editor.focus();
+		await jest.advanceTimersByTimeAsync(1);
+		expect(document.activeElement).toBe(editor);
+	});
+
+	test('[OM18] an item chosen with the mouse: the button gets focus back', async () => {
+		const { root, editor, menu } = await openInEditor();
+		document.body.appendChild(document.createElement('div')).dispatchEvent(new Event('pointerdown', { bubbles: true })); // the menu is outside the editor
+		choose(menu, 1); // Reset argument: the card is not rebuilt
+		menu.hide();
+		editor.focus();
+		await jest.advanceTimersByTimeAsync(1);
+		expect(document.activeElement).toBe(button(root));
+	});
+
+	test('[OM19] a menu opened with the mouse leaves focus where Obsidian put it', async () => {
+		const { editor, menu } = await openInEditor(true);
+		menu.hide();
+		editor.focus();
+		await jest.advanceTimersByTimeAsync(1);
+		expect(document.activeElement).toBe(editor);
+	});
+
+	test('[OM20] focus that went anywhere but the editor is left alone', async () => {
+		const { menu } = await openInEditor();
+		const elsewhere = document.body.appendChild(document.createElement('input'));
+		menu.hide();
+		elsewhere.focus();
+		await jest.advanceTimersByTimeAsync(1);
+		expect(document.activeElement).toBe(elsewhere);
+	});
+});
