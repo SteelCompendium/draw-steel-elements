@@ -641,7 +641,7 @@ export class DseSettingTab extends PluginSettingTab {
 										this.plugin.syncCompendium().catch(() => {
 											// SC-646: empty on purpose. A failure was already reported: by
 											// CompendiumSyncService.sync (the "compendium sync failed" Notice and its
-											// console.error; it rethrows by design), or logged by syncCompendium's own catch.
+											// console.error; it rethrows by design), or by syncCompendium's own catch.
 										});
 									});
 							})

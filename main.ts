@@ -5,7 +5,7 @@ import {LegacyCompendiumModal} from "@views/LegacyCompendiumModal";
 import {OldCompendiumFolderModal} from "@views/OldCompendiumFolderModal";
 import {DSESettings, migrateSettings} from "@model/Settings";
 import {DESTINATION_CHANGED_AFTER_MOVE_NOTICE, DESTINATION_CHANGED_NOTICE, DESTINATION_REFUSED_NOTICE, FOLDER_CHANGED_IN_DOWNLOAD_NOTICE, FOLDER_CHANGED_NOTICE, destinationIsFileNotice, folderTrashedNotice, isVaultRootFolder, isVaultRootPath, resolveCompendiumDestination} from "@model/CompendiumDestination";
-import {CompendiumSyncService, SyncOptions, SyncReport} from "@/data/CompendiumSyncService";
+import {CompendiumSyncService, syncFailedNotice, SyncOptions, SyncReport} from "@/data/CompendiumSyncService";
 import {CompendiumMigrationService} from "@/data/CompendiumMigration";
 import type {MigrationPlan, MigrationReport} from "@/data/CompendiumMigration";
 import {MigrationStateStore} from "@/data/migrationState";
@@ -342,15 +342,17 @@ export function registerFrameworkElementDefinitions(registry: ElementRegistry): 
 }
 
 /**
- * SC-646 — the catch for every place that starts a sync: `syncCompendium` itself and the two
- * fire-and-forget async callbacks (the legacy-folder choice and the migration window's "sync
- * anyway"). Once `CompendiumSyncService.sync` has been called, any failure is already reported
+ * SC-646 — the catch for every place that starts a sync: `syncCompendium` itself and the three
+ * fire-and-forget async callbacks (the legacy-folder choice and the migration window's two syncs).
+ * Once `CompendiumSyncService.sync` has been called, any failure is already reported
  * (Notice + console.error) and rethrown by design, so there is nothing to add. A failure BEFORE
- * that point (the prelude, the checks at the trash click, settling the migration state) reaches no
- * Notice, so it is logged rather than swallowed.
+ * that point (the prelude, the checks at the trash click, settling the migration state) has no other
+ * reporter, so it is logged here and gets the same Notice (GH #147).
  */
-function logUnlessSyncReported(error: unknown, syncStarted: boolean): void {
-	if (!syncStarted) console.error('Draw Steel Elements: compendium sync could not start:', error);
+function reportUnlessSyncReported(error: unknown, syncStarted: boolean): void {
+	if (syncStarted) return;
+	console.error('Draw Steel Elements: compendium sync could not start:', error);
+	new Notice(syncFailedNotice(error), 8000);
 }
 /** SC-646 — the catch for the migration entry points (`finishRemaining`, the migrate command): no Notice reports these. */
 function logMigrationFailure(error: unknown): void {
@@ -592,7 +594,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
             callback: () => {
                 // SC-646: empty on purpose. A failure was already reported: by
                 // CompendiumSyncService.sync (the "compendium sync failed" Notice and its
-                // console.error; it rethrows by design), or logged by syncCompendium's own catch.
+                // console.error; it rethrows by design), or by syncCompendium's own catch.
                 this.syncCompendium().catch(() => {});
             },
         });
@@ -849,7 +851,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     // boolean) => void` (fire-and-forget from the modal's own click handler,
                     // never awaited there either) -- an `async` callback passed directly
                     // trips `no-misused-promises`. Wrap in an async IIFE instead, ending in a
-                    // `.catch` (SC-646: `logUnlessSyncReported`) so nothing is left unhandled:
+                    // `.catch` (SC-646: `reportUnlessSyncReported`) so nothing is left unhandled:
                     // same fire-and-forget execution/ordering as before.
                     //
                     // SC-243 fix round 1 (review L1): lock-first. This callback fires well
@@ -862,7 +864,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     // in flight refuses this choice (Notice, no trash, no second run) instead of losing
                     // the root out from under the running sync.
                     this.openSyncWindow(() => new LegacyCompendiumModal(this.app, options.root, folder, (trashOldRoot) => {
-                        // SC-646: see `logUnlessSyncReported` for the catch at the end.
+                        // SC-646: see `reportUnlessSyncReported` for the catch at the end.
                         let syncStarted = false;
                         (async () => {
                             const trashToken = this.syncService.beginOperation('sync');
@@ -940,7 +942,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                             } finally {
                                 this.syncService.endOperation(trashToken);
                             }
-                        })().catch((error: unknown) => logUnlessSyncReported(error, syncStarted));
+                        })().catch((error: unknown) => reportUnlessSyncReported(error, syncStarted));
                     }));
                     return;
                 }
@@ -948,7 +950,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
             syncStarted = true;
             await this.syncService.sync(options, token);
         } catch (error: unknown) {
-            logUnlessSyncReported(error, syncStarted);
+            reportUnlessSyncReported(error, syncStarted);
             throw error;
         } finally {
             this.syncService.endOperation(token);
@@ -1073,7 +1075,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
             // sync's refusal is reported honestly up front, instead of settling migration
             // state and only then discovering the sync itself was refused.
             syncAnyway: () => {
-                // SC-646: see `logUnlessSyncReported` for the catch at the end.
+                // SC-646: see `reportUnlessSyncReported` for the catch at the end.
                 let syncStarted = false;
                 (async () => {
                     const anywayToken = this.syncService.beginOperation('sync');
@@ -1101,7 +1103,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     } finally {
                         this.syncService.endOperation(anywayToken);
                     }
-                })().catch((error: unknown) => logUnlessSyncReported(error, syncStarted));
+                })().catch((error: unknown) => reportUnlessSyncReported(error, syncStarted));
             },
             finishRemaining: (report) => {
                 (async () => {
@@ -1118,7 +1120,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     return;
                 }
                 // SC-710: reconcile first (the Sync forgets the migration's list), then sync. A failure of
-                // `sync` is reported by `sync` itself (SC-646); one before it is logged, not swallowed.
+                // `sync` is reported by `sync` itself (SC-646); one before it by the catch below.
                 let syncStarted = false;
                 (async () => {
                     // GH #146: the lock before the reconcile: another operation can have started while the summary was open.
@@ -1134,7 +1136,7 @@ export default class DrawSteelAdmonitionPlugin extends Plugin {
                     } finally {
                         this.syncService.endOperation(token);
                     }
-                })().catch((error: unknown) => logUnlessSyncReported(error, syncStarted));
+                })().catch((error: unknown) => reportUnlessSyncReported(error, syncStarted));
             },
             dismissed: (report) => {
                 if (report === null) { declined(); return; }
