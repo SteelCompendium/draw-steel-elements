@@ -99,6 +99,9 @@ export class SidebarBlockHost implements BlockHost {
 	 *  ever called again — see that method's doc. */
 	private listenerRegistered = false;
 
+	/** GH #144: set when the owning panel unloads. A read of the note still pending then must register and draw nothing. */
+	private unloaded = false;
+
 	/** D8 Task 3: idempotency guard for notifyAnchorLost (see that method) — the block
 	 *  becoming unaddressable can be discovered from TWO places that can both fire for
 	 *  the SAME loss (replaceSource's own post-write check, AND that same write's
@@ -147,11 +150,17 @@ export class SidebarBlockHost implements BlockHost {
 		private readonly onRemoveRequested: (keyboard?: boolean) => void,
 	) {
 		this.sessionKey = `${backingFile.path}::${alias}::${anchorId}`;
+		owner.register(() => { this.unloaded = true; });
 		// Deliberately does NOT register the vault listener here — see registerModifyListener,
 		// called from refresh() instead (review finding #5, MEDIUM: a listener live before the
 		// initial cachedContent priming read resolves can fire handleExternalModify -> the
 		// panel's onExternalChange -> a full pipeline.run() remount BEFORE mount()'s own first
 		// pipeline.run() has run, racing two mounts into the same panelEl).
+	}
+
+	/** Not part of BlockHost — see `unloaded`. */
+	get ownerUnloaded(): boolean {
+		return this.unloaded;
 	}
 
 	get sourcePath(): string {
@@ -224,14 +233,14 @@ export class SidebarBlockHost implements BlockHost {
 	 *  — cleanup must be scoped to THIS panel's lifecycle (torn down on removePanel), not the
 	 *  whole plugin's unload; a plugin-scoped registration would leak one live listener per
 	 *  note-modify per panel for as long as the plugin stays loaded, even after the panel
-	 *  closes. Called once, from the end of refresh() (guard makes a second call a no-op):
+	 *  closes. Called once, from the end of refresh() (the guard makes a second call, or one after the panel unloaded, a no-op):
 	 *  registering only once the initial cachedContent priming read has resolved closes the
 	 *  double-mount race a synchronous, constructor-time registration would otherwise open
 	 *  (review finding #5, MEDIUM) — a genuine external modify landing in that window would
 	 *  otherwise fire onExternalChange -> a full remount through the panel BEFORE mount()'s
 	 *  own first pipeline.run() has even happened. */
 	private registerModifyListener(): void {
-		if (this.listenerRegistered) return;
+		if (this.listenerRegistered || this.unloaded) return; // GH #144: what an unloaded panel registers is never removed
 		this.listenerRegistered = true;
 		this.owner.registerEvent(
 			this.plugin.app.vault.on('modify', (file) => {
@@ -443,6 +452,7 @@ export class SidebarBlockHost implements BlockHost {
 
 	private async handleExternalModify(): Promise<void> {
 		const content = await this.plugin.app.vault.cachedRead(this.backingFile);
+		if (this.unloaded) return;
 		this.applyFreshContent(content, true);
 	}
 

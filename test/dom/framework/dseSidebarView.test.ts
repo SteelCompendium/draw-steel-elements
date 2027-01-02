@@ -9,7 +9,8 @@ import { DEFAULT_SETTINGS } from '@model/Settings';
 import { initializeElementFrameworkV2, registerFrameworkElementDefinitions } from 'main';
 import { DseSidebarView, VIEW_TYPE_DSE_SIDEBAR } from '@/framework/sidebar/DseSidebarView';
 import type { DseSidebarServices, SidebarPanelState } from '@/framework/sidebar/DseSidebarView';
-import { PERSIST_DEBOUNCE_MS } from '@/framework/view';
+import { sendToSidebar } from '@/framework/sidebar/registration';
+import { ElementView, PERSIST_DEBOUNCE_MS } from '@/framework/view';
 import { createPreferenceStore } from '@/framework/seams/prefs';
 import { DSE_PREF_DESCRIPTORS } from '@/prefs/catalog';
 
@@ -274,6 +275,115 @@ describe('D8 Task 2: DseSidebarView (spec §1.3)', () => {
 		expect(panels).toContain(stale);
 		expect(stale.getAttribute('data-dse-sidebar-unavailable')).toBe('true');
 		expect(stale.querySelector('.dse-error-card-message')?.textContent).toContain('re-link this panel');
+	});
+});
+
+describe('GH #144: a panel removed while it is still reading its note', () => {
+	test('two overlapping setState calls register one vault "modify" listener and mount one panel', async () => {
+		const { app } = setup();
+		app.vault.setFile('Note.md', counterBlock(ANCHOR_A));
+		const { view } = await openView(app);
+		const on = jest.spyOn(app.vault, 'on');
+		const state = { panels: [{ filePath: 'Note.md', alias: 'ds-counter', anchorId: ANCHOR_A }] };
+
+		const first = view.setState(state);
+		await Promise.all([first, view.setState(state)]);
+		await flushAsync();
+
+		// the first panel was unloaded before it had read the note, so a listener of its own would never be removed
+		expect(on.mock.calls.filter(([name]) => name === 'modify')).toHaveLength(1);
+		expect(view.contentEl.querySelectorAll('[data-dse-element="counter"]')).toHaveLength(1);
+	});
+
+	/** A mounted panel, and what tells it that its note changed. */
+	async function mounted() {
+		const { app, services } = setup();
+		app.vault.setFile('Note.md', counterBlock(ANCHOR_A));
+		const { view } = await openView(app);
+		const on = jest.spyOn(app.vault, 'on');
+		const panel = view.addPanel({ filePath: 'Note.md', alias: 'ds-counter', anchorId: ANCHOR_A });
+		await flushAsync();
+		const panelEl = view.contentEl.querySelector('.dse-sidebar__panel')!;
+		const run = jest.spyOn(services.pipeline, 'run');
+		const change = (content: string): void => {
+			app.vault.setFile('Note.md', content);
+			on.mock.calls.filter(([name]) => name === 'modify').forEach(([, changed]) => changed(app.vault.getAbstractFileByPath('Note.md')));
+		};
+		return { view, panel, panelEl, run, change };
+	}
+
+	test.each([
+		['the block edited', counterBlock(ANCHOR_A, 9)],
+		['the block deleted', 'no block'],
+	])('a panel removed while it reads an outside change draws nothing more (%s)', async (_what, content) => {
+		const { view, panel, panelEl, run, change } = await mounted();
+		change(content);
+		view.removePanel(panel);
+		await flushAsync();
+		expect(run).not.toHaveBeenCalled();
+		expect(panelEl.querySelector('.dse-error-card')).toBeNull();
+	});
+
+	test('a panel removed while the view settles its own save before an outside change draws nothing more', async () => {
+		const { view, panel, run, change } = await mounted();
+		let settled!: (saved: boolean) => void;
+		const settle = jest.spyOn(ElementView.prototype, 'settlePendingWrite').mockImplementationOnce(() => new Promise<boolean>((resolve) => { settled = resolve; }));
+		change(counterBlock(ANCHOR_A, 9));
+		await flushAsync();
+		expect(settle).toHaveBeenCalled();
+		view.removePanel(panel);
+		settled(true);
+		await flushAsync();
+		expect(run).not.toHaveBeenCalled();
+		settle.mockRestore();
+	});
+});
+
+describe('GH #351: two pins before the sidebar has opened', () => {
+	/** `setViewState` held back, as on a slow device, until `release()`. */
+	function holdOpening(app: App) {
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => { release = resolve; });
+		const getRightLeaf = app.workspace.getRightLeaf.bind(app.workspace);
+		jest.spyOn(app.workspace, 'getRightLeaf').mockImplementation((split: boolean) => {
+			const leaf = getRightLeaf(split)!;
+			const setViewState = leaf.setViewState.bind(leaf);
+			leaf.setViewState = async (state: Parameters<typeof setViewState>[0]) => { await gate; await setViewState(state); };
+			return leaf;
+		});
+		return release;
+	}
+	const sidebars = (app: App) => app.workspace.getLeavesOfType(VIEW_TYPE_DSE_SIDEBAR);
+	const panelsOf = (app: App) => (sidebars(app)[0].view as unknown as DseSidebarView).getState().panels as SidebarPanelState[];
+
+	test.each([
+		['two blocks: one tab with both panels', 'B.md', 2],
+		['the same block twice: one tab, one panel', 'A.md', 1],
+	])('%s', async (_name, second, panels) => {
+		const { app, services } = setup();
+		app.vault.setFile('A.md', counterBlock(ANCHOR_A));
+		app.vault.setFile('B.md', counterBlock(ANCHOR_B));
+		const release = holdOpening(app);
+		const pins = [sendToSidebar(services, 'A.md', 'ds-counter'), sendToSidebar(services, second, 'ds-counter')];
+		await flushAsync();
+		release();
+		expect(await Promise.all(pins)).toEqual([true, true]);
+		expect(sidebars(app)).toHaveLength(1);
+		expect(panelsOf(app)).toHaveLength(panels);
+	});
+
+	test('after an opening that failed, the next pin opens the sidebar', async () => {
+		const { app, services } = setup();
+		app.vault.setFile('A.md', counterBlock(ANCHOR_A));
+		const getRightLeaf = app.workspace.getRightLeaf.bind(app.workspace);
+		jest.spyOn(app.workspace, 'getRightLeaf').mockImplementationOnce((split: boolean) => {
+			const leaf = getRightLeaf(split)!;
+			leaf.setViewState = () => Promise.reject(new Error('no view'));
+			return leaf;
+		});
+		await expect(sendToSidebar(services, 'A.md', 'ds-counter')).rejects.toThrow('no view');
+		await expect(sendToSidebar(services, 'A.md', 'ds-counter')).resolves.toBe(true);
+		expect(sidebars(app)).toHaveLength(1);
 	});
 });
 
