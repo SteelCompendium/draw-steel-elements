@@ -8,7 +8,7 @@ import { counterElement } from '../../../src/elements/counter/definition';
 import { initiativeElement } from '../../../src/elements/initiative/definition';
 import { ViewRegistry, CLAIM_WINDOW_MS } from '../../../src/framework/host/viewRegistry';
 import { ReadingModeBlockHost } from '../../../src/framework/host/ReadingModeBlockHost';
-import { captureFocus, CHROME_HOLD_ATTR, CHROME_HOLD_BACKSTOP_MS, restoreFocusWhenConnected } from '../../../src/framework/host/adoptView';
+import { captureFocus, captureScroll, CHROME_HOLD_ATTR, CHROME_HOLD_BACKSTOP_MS, restoreFocusWhenConnected, restoreScrollWhenConnected } from '../../../src/framework/host/adoptView';
 import { PERSIST_DEBOUNCE_MS } from '../../../src/framework/view';
 import * as FormModal from '../../../src/authoring/FormModal';
 import { makeFakeContext } from '../../mocks/obsidian';
@@ -526,6 +526,77 @@ describe('SC-340 §6.6: the hidden viewAdoption key', () => {
 		expect(migrateSettings({}).viewAdoption !== false).toBe(true);
 		expect(migrateSettings({ viewAdoption: false }).viewAdoption !== false).toBe(false);
 		expect('viewAdoption' in migrateSettings({})).toBe(false);
+	});
+});
+
+describe('GH #191: an adoption keeps the scroll position of everything scrolled inside the block', () => {
+	// A browser zeroes a scroll container that leaves the document; jsdom keeps the offset, so the move is played here.
+	const leaveDocument = (root: HTMLElement) => [root, ...Array.from(root.querySelectorAll('*'))].forEach((el) => { el.scrollLeft = 0; el.scrollTop = 0; });
+	/** What `adoptView` does, in its order: capture, move into a new, still detached section, restore once that is inserted. */
+	function adopt(root: HTMLElement): HTMLElement {
+		const scroll = captureScroll(root);
+		const section = document.createElement('div');
+		section.appendChild(root);
+		leaveDocument(root);
+		restoreScrollWhenConnected(root, document, scroll);
+		return section;
+	}
+	function scrolledRoot() {
+		const root = document.body.createDiv();
+		const [wide, log, still] = [root.createDiv(), root.createDiv().createDiv(), root.createDiv()];
+		wide.scrollLeft = 120;
+		log.scrollTop = 40;
+		return { root, offsets: () => [wide.scrollLeft, log.scrollTop, still.scrollLeft, still.scrollTop] };
+	}
+	afterEach(() => { jest.useRealTimers(); document.body.innerHTML = ''; });
+
+	test('through the real adoption: a scrolled element of a counter is put back when Obsidian inserts the section', async () => {
+		jest.useFakeTimers();
+		const { render } = await setup(COUNTER_NOTE);
+		const ctx1 = await render('ds-counter');
+		document.body.appendChild(ctx1.el);
+		const root = ctx1.el.firstElementChild as HTMLElement;
+		const inner = root.createDiv();
+		inner.scrollTop = 25;
+		(root.querySelector('button[aria-label^="Increase"]') as HTMLElement).click();
+		await jest.advanceTimersByTimeAsync(PERSIST_DEBOUNCE_MS);
+		ctx1.getSectionInfo = () => null;
+		const ctx2 = await render('ds-counter');
+		expect(ctx2.el.firstElementChild).toBe(root);
+		leaveDocument(root);
+		document.body.appendChild(ctx2.el);
+		await jest.advanceTimersByTimeAsync(0);
+		expect(inner.scrollTop).toBe(25);
+	});
+
+	test('both directions, at any depth; an element that was not scrolled is left alone', async () => {
+		const { root, offsets } = scrolledRoot();
+		const section = adopt(root);
+		expect(offsets()).toEqual([0, 0, 0, 0]); // detached: nothing to restore into yet
+		document.body.appendChild(section);
+		await Promise.resolve();
+		expect(offsets()).toEqual([120, 40, 0, 0]);
+	});
+
+	test.each([['never', false], ['first', true]])('a root moved a second time before its first section was inserted keeps the offsets (that section is inserted: %s)', async (_when, insertFirst) => {
+		const { root, offsets } = scrolledRoot();
+		const first = adopt(root);
+		const second = adopt(root);
+		if (insertFirst) document.body.appendChild(first); // empty: the root has moved on
+		await Promise.resolve();
+		document.body.appendChild(second);
+		await Promise.resolve();
+		expect(offsets()).toEqual([120, 40, 0, 0]);
+	});
+
+	test('a later adoption with nothing scrolled does not bring old offsets back', async () => {
+		const { root, offsets } = scrolledRoot();
+		document.body.appendChild(adopt(root));
+		await Promise.resolve();
+		leaveDocument(root); // the user scrolled everything back to the start
+		document.body.appendChild(adopt(root));
+		await Promise.resolve();
+		expect(offsets()).toEqual([0, 0, 0, 0]);
 	});
 });
 

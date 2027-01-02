@@ -171,4 +171,21 @@ describe('initiative: the Malice log disclosure', () => {
 		await dse.click(header);
 		await expect(header).toHaveAttribute('aria-expanded', 'false');
 	});
+
+	// GH #191: the write redraws the section and Obsidian moves the live card into the new one, which resets every scroll container in it.
+	it('[INIT-M12] a scrolled log stays where it was when the card saves', async () => {
+		const entries = Array.from({ length: 12 }, (_, i) => `    - round: 1\\n      amount: 1\\n      label: "Gain ${i + 1}"\\n`).join('');
+		const root = await open(RICH); // writes the fixture back, so the edit comes after it
+		await dse.externalEdit(RICH, `c.replace('  log:\\n', '  log:\\n${entries}')`);
+		await expect(root.control('init.malice.log')).toHaveText('Malice log · 13 entries');
+		await dse.click(root.control('init.malice.log'));
+		const section = (el: string) => `${el}.closest('[data-dse-element="initiative"]').parentElement`;
+		const list = `document.querySelector('.markdown-reading-view .dse-init__malice-log-list')`;
+		await dse.page(`(() => { const l = ${list}; l.scrollTop = 40; window.__dseMaliceLog = { l, section: ${section('l')} }; })()`);
+		await dse.waitFor(`${list}.scrollTop === 40`, 'the log to scroll');
+		await dse.waitForWrite(RICH, () => dse.click(root.control('init.malice.inc')));
+		await dse.waitFor(`!!${list} && ${section(list)} !== window.__dseMaliceLog.section`, 'the card to move into the redrawn section');
+		await dse.settle();
+		expect(await dse.page(`(() => { const l = ${list}; return [l === window.__dseMaliceLog.l, l.scrollTop]; })()`)).toEqual([true, 40]);
+	});
 });
