@@ -217,7 +217,7 @@ describe('a failed Sync leaves the tree untouched and the lock free', () => {
 		const diff = diffTree(before, treeOf(h.vault));
 		expect(diff.removed).toEqual([]);
 		expect(diff.changed).toEqual([]);
-		for (const p of diff.created) expect(p.startsWith(`${ROOT}/`)).toBe(true);
+		for (const p of diff.created) expect(p === MANIFEST_KEY || p.startsWith(`${ROOT}/`)).toBe(true); // GH #272: the record of the file it did write
 		expect(h.vault.text('Journal.md')).toBe('my journal');
 		expect(Notice.notices.filter((n) => n.includes('compendium sync failed'))).toHaveLength(1);
 		expect(h.plugin.syncService.isBusy()).toBe(false);

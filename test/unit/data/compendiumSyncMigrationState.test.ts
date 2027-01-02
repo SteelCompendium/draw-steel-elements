@@ -4,7 +4,7 @@
 // engines together, the ticket's sequence.
 import { CompendiumMigrationService, migrationMap } from "@/data/CompendiumMigration";
 import { CompendiumSyncService } from "@/data/CompendiumSyncService";
-import { ManifestStore } from "@/data/manifest";
+import { ManifestStore, sha256Hex } from "@/data/manifest";
 import { MigrationStateStore, emptyMigrationState } from "@/data/migrationState";
 import { makeFakeApp } from "../../fakes/fakeObsidian";
 
@@ -60,7 +60,7 @@ describe("applySync beforeManifestSave", () => {
 		expect(order).toEqual(["hook (a.md written: true)", "save"]);
 	});
 
-	test("U5: a throwing hook fails the Sync and the old manifest is still the one on disk", async () => {
+	test("U5: a throwing hook fails the Sync; the manifest keeps the old release tag and every path it had (GH #272: with the text now on disk)", async () => {
 		const { store, sync } = await setup();
 		const first = await sync.applySync(incoming(), null, { root: ROOT, locale: "en" }, "v1");
 		sync.beforeManifestSave = async () => { throw new Error("EIO state"); };
@@ -69,7 +69,7 @@ describe("applySync beforeManifestSave", () => {
 		)).rejects.toThrow("EIO state");
 		const onDisk = (await store.load())!;
 		expect(onDisk.releaseTag).toBe("v1");
-		expect(onDisk.files).toEqual(first.manifest.files);
+		expect(onDisk.files).toEqual({ "career/a.md": await sha256Hex(bytes("A2")) });
 	});
 });
 

@@ -9,6 +9,7 @@ import {
 } from '../../fakes/syncHarness';
 import type { SyncHarness } from '../../fakes/syncHarness';
 import { migrationMap } from '@/data/CompendiumMigration';
+import { sha256Hex } from '@/data/manifest';
 
 const ROOT = 'DS Compendium';
 const MIGRATION_PREVIEW = 'Move your compendium to the 7.0.0 layout';
@@ -205,18 +206,22 @@ describe('Q3 an interrupted migration, then "Sync without moving", then the tick
 });
 
 describe('Q4 crash windows around the first real Sync after a migration', () => {
-	test('X1 crash AFTER the prune: the prune succeeded, then the manifest write fails on the first Sync (the old manifest stays) → the next Sync still UPDATES the moved files (still managed), and the ticket sequence holds', async () => {
+	test('X1 crash AFTER the prune: the prune succeeded, then every manifest write fails on the first Sync (the old manifest stays) → the next Sync still UPDATES the moved files (still managed), and the ticket sequence holds', async () => {
 		const w = await world('migrated');
 		const adapter = w.h.vault.adapter;
 		const realWrite = adapter.write.bind(adapter);
-		let failOnce = true;
+		let fail = true;
+		let failed = 0;
 		jest.spyOn(adapter, 'write').mockImplementation(async (p: string, d: string) => {
-			if (p === `${MANIFEST_PATH}.tmp` && failOnce) { failOnce = false; throw new Error('EIO manifest'); }
+			if (p === `${MANIFEST_PATH}.tmp` && fail) { failed++; throw new Error('EIO manifest'); }
 			return realWrite(p, d);
 		});
+		const before = manifestOf(w.h);
 		w.h.server.publish('v4', rel(w, { a: 'A4', b: 'B4', c: 'C4' }));
 		await w.h.plugin.syncCompendium().catch(() => {});
-		expect(failOnce).toBe(false);
+		expect(failed).toBe(2); // the Sync's own save, then the record of the failed Sync (GH #272)
+		expect(manifestOf(w.h)).toEqual(before);
+		fail = false;
 		await syncCmd(w, rel(w, { a: 'A4', b: 'B4', c: 'C4' }), 'v4');
 		expect(Notice.notices.join('\n')).not.toContain('skipped to protect your changes');
 		expect([w.h.vault.text(at(w.a)), w.h.vault.text(at(w.b))]).toEqual(['A4', 'B4']);
@@ -225,7 +230,7 @@ describe('Q4 crash windows around the first real Sync after a migration', () => 
 		await syncCmd(w, rel(w, { a: 'A4', c: 'C4' }), 'v6');
 		expect(outcomeB(w)).toEqual({ bText: 'B4 + mine', bTrashed: 0 });
 	});
-	test('X2r a LATER Sync whose prune fails (a second Migrate run made the list non-empty again) saves no manifest; the next Syncs keep b and update c', async () => {
+	test('X2r a LATER Sync whose prune fails (a second Migrate run made the list non-empty again) keeps every path in the manifest (GH #272 adds what it wrote); the next Syncs keep b and update c', async () => {
 		const w = await world('migrated');
 		await syncCmd(w, rel(w, { a: 'A4', b: 'B4' })); // c is not in the release: the moved, unedited c is trashed
 		w.h.vault.setText(at(w.b), 'B4 + mine');
@@ -241,11 +246,11 @@ describe('Q4 crash windows around the first real Sync after a migration', () => 
 			if (p === STATE_PATH && fail) { failed++; throw new Error('EIO state'); }
 			return realWrite(p, d);
 		});
-		const before = w.h.vault.adapter.store.get(MANIFEST_PATH);
+		const before = manifestOf(w.h)!;
 		w.h.server.publish('v6', rel(w, { a: 'A4', c: 'C6' })); // b removed upstream
 		await w.h.plugin.syncCompendium().catch(() => {});
 		expect(failed).toBeGreaterThan(0); // the injected failure FIRED: the prune was attempted and failed
-		expect(w.h.vault.adapter.store.get(MANIFEST_PATH)).toBe(before); // that Sync saved no manifest
+		expect(manifestOf(w.h)).toEqual({ ...before, files: { ...before.files, [w.c]: await sha256Hex(new TextEncoder().encode('C6')) } }); // b is still listed, as installed
 		fail = false;
 		await syncCmd(w, rel(w, { a: 'A4', c: 'C6' }), 'v6');
 		await syncCmd(w, rel(w, { a: 'A4', c: 'C6' }), 'v6');
@@ -256,7 +261,7 @@ describe('Q4 crash windows around the first real Sync after a migration', () => 
 });
 
 describe('Q4b the prune itself fails on the FIRST Sync after the migration (this pins the order: prune, then manifest save)', () => {
-	test('X3 b edited after the move; the PRUNE fails on the first Sync (the state write throws, so the Sync fails and saves no manifest) → two later Syncs keep b', async () => {
+	test('X3 b edited after the move; the PRUNE fails on the first Sync (the state write throws, so the Sync fails and the manifest keeps every path) → two later Syncs keep b', async () => {
 		const w = await world('migrated');
 		w.h.vault.setText(at(w.b), 'legacy b + mine');
 		const adapter = w.h.vault.adapter;

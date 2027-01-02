@@ -3,7 +3,7 @@
 // defect, and a later fix breaks it loudly), and a `test.failing` that encodes the CORRECT behaviour and asserts only what any fix must satisfy,
 // never a specific design. When a ticket is fixed: delete the plain test, drop `.failing`.
 // Each defect's describe title carries its ticket (SC-441 ledger O13); a fixer flips the pair when the ticket lands.
-// SC-357, SC-653, SC-694, SC-695, SC-696, SC-697, SC-698, SC-700, SC-701 and SC-706 are fixed: their pairs became plain tests (below).
+// SC-357, SC-653, SC-694, SC-695, SC-696, SC-697, SC-698, SC-699, SC-700, SC-701 and SC-706 are fixed: their pairs became plain tests (below).
 import { Notice } from '../../mocks/obsidian';
 import { DESTINATION_REFUSED_NOTICE } from '@model/CompendiumDestination';
 import {
@@ -538,33 +538,109 @@ describe('SC-698 / #271 Sync carries on when every legacy file is blocked', () =
 	});
 });
 
-// ---------- SC-699 (Low)
-// A sync that fails part-way (a refused write) has already created files, and the manifest is only written at the end. The next Sync finds a
-// non-empty folder with no manifest and opens "This folder already has files in it", asking about the plugin's OWN half-written tree.
-describe('SC-699 a failed sync leaves its own files looking like a foreign folder', () => {
-	async function arrange() {
-		const h = await makeSyncHarness();
-		h.server.publish('v1', { 'class/a.md': 'A1', 'rule/b.md': 'B1' });
-		h.vault.failWrites.add(`${ROOT}/rule/b.md`);
-		await h.plugin.syncCompendium().catch(() => {});
-		// Phase 1 writes in parallel (Promise.all), so the failed sync can reject before its write of a.md lands; that write still finishes a
-		// moment later. Wait for it: the defect is the retry finding the failed sync's OWN file. Since SC-653 a folder holding only empty
-		// subfolders syncs with no window, so a retry that raced this write passed or failed by timing (the CI flake).
-		await until(() => h.vault.text(`${ROOT}/class/a.md`) === 'A1', 'the failed sync\'s write of a.md');
+// ---------- SC-699 / GH #272 (Low) — fixed
+// A Sync that failed part-way (a refused write) had already written files, and the manifest was only saved at the end. So the next Sync asked about the
+// plugin's OWN half-written folder, and a later release never updated those files. Now a failed Sync records what it installed.
+describe('SC-699 / GH #272 a failed Sync records the files it installed', () => {
+	const A = `${ROOT}/class/a.md`;
+	const B = `${ROOT}/rule/b.md`;
+	type Harness = Awaited<ReturnType<typeof makeSyncHarness>>;
+	const manifest = (h: Harness) => JSON.parse(h.vault.adapter.store.get(MANIFEST_PATH) ?? 'null') as { releaseTag: string; root: string; files: Record<string, string> } | null;
+	/** Publishes `files` as `tag` and syncs while the write of `refused` fails. */
+	async function failSync(h: Harness, tag: string, files: Record<string, string>, refused = B) {
+		h.server.publish(tag, files);
+		h.vault.failWrites.add(refused);
+		await expect(h.plugin.syncCompendium()).rejects.toThrow('EACCES');
 		h.vault.failWrites.clear();
 		Notice.notices.length = 0;
-		await h.plugin.syncCompendium();
-		await settle();
-		return h;
 	}
-	test('current behaviour: a.md was written by the failed sync, there is no manifest, and the next Sync asks the "already has files" question', async () => {
-		const h = await arrange();
-		expect(h.vault.text(`${ROOT}/class/a.md`)).toBe('A1');
-		expect(windowTitles()).toEqual([FILES_WINDOW]);
-	});
-	test.failing('correct behaviour: retrying the failed sync does not ask about the files it was installing itself', async () => {
-		await arrange();
+
+	test('retrying a failed first Sync asks nothing and finishes the install', async () => {
+		const h = await makeSyncHarness();
+		await failSync(h, 'v1', { 'class/a.md': 'A1', 'rule/b.md': 'B1' });
+		await h.plugin.syncCompendium();
 		expect(windowTitles()).toEqual([]);
+		expect(h.vault.text(B)).toBe('B1');
+		expect(manifest(h)).toMatchObject({ releaseTag: 'v1', files: { 'class/a.md': expect.any(String), 'rule/b.md': expect.any(String) } });
+	});
+
+	test('the record lists only the files that were written, and the release is still offered as an update', async () => {
+		const h = await makeSyncHarness();
+		await failSync(h, 'v1', { 'class/a.md': 'A1', 'rule/b.md': 'B1' });
+		expect(Object.keys(manifest(h)!.files)).toEqual(['class/a.md']);
+		expect(await h.plugin.syncService.checkForUpdates()).toEqual({ installedTag: 'incomplete:v1', latestTag: 'v1', upToDate: false });
+	});
+
+	test('a write still running when another one fails is recorded too', async () => {
+		const h = await makeSyncHarness();
+		const create = h.vault.createBinary.bind(h.vault);
+		jest.spyOn(h.vault, 'createBinary').mockImplementation(async (path, data) => {
+			if (path === A) await new Promise((resolve) => setTimeout(resolve, 30));
+			return create(path, data);
+		});
+		await failSync(h, 'v1', { 'class/a.md': 'A1', 'rule/b.md': 'B1' });
+		expect(h.vault.text(A)).toBe('A1');
+		expect(Object.keys(manifest(h)!.files)).toEqual(['class/a.md']);
+	});
+
+	test('a file a failed update wrote is updated by the next release, not kept as an edit of the user\'s', async () => {
+		const h = await makeSyncHarness();
+		h.server.publish('v1', { 'class/a.md': 'A1', 'rule/b.md': 'B1' });
+		await h.plugin.syncCompendium();
+		await failSync(h, 'v2', { 'class/a.md': 'A2', 'rule/b.md': 'B2' });
+		expect(h.vault.text(A)).toBe('A2');
+		expect(manifest(h)!.releaseTag).toBe('v1');
+		h.server.publish('v3', { 'class/a.md': 'A3', 'rule/b.md': 'B3' });
+		await h.plugin.syncCompendium();
+		expect([h.vault.text(A), h.vault.text(B)]).toEqual(['A3', 'B3']);
+		expect(notices()).toContain('compendium v3 synced \u2014 0 new, 2 updated, 0 removed.');
+	});
+
+	test('the user\'s edit is still kept after a failed update', async () => {
+		const h = await makeSyncHarness();
+		h.server.publish('v1', { 'class/a.md': 'A1', 'rule/b.md': 'B1' });
+		await h.plugin.syncCompendium();
+		h.vault.setText(A, 'A1 mine');
+		await failSync(h, 'v2', { 'class/a.md': 'A2', 'rule/b.md': 'B2' });
+		await h.plugin.syncCompendium();
+		expect([h.vault.text(A), h.vault.text(B)]).toEqual(['A1 mine', 'B2']);
+		expect(notices()).toContain('1 kept (you edited it)');
+	});
+
+	test('the user\'s own file at a release path is not recorded, and not touched by the retry', async () => {
+		const h = await makeSyncHarness();
+		h.vault.setText(A, 'my own note');
+		h.server.publish('v1', { 'class/a.md': 'A1', 'rule/b.md': 'B1', 'rule/c.md': 'C1' });
+		h.vault.failWrites.add(B);
+		await h.plugin.syncCompendium();
+		control('sync.legacy.sync-into').click();
+		await until(() => notices().includes('compendium sync failed'), 'the failed sync');
+		await until(() => !h.plugin.syncService.isBusy(), 'the lock');
+		expect(Object.keys(manifest(h)!.files)).toEqual(['rule/c.md']);
+		h.vault.failWrites.clear();
+		await h.plugin.syncCompendium();
+		expect([h.vault.text(A), h.vault.text(B)]).toEqual(['my own note', 'B1']);
+	});
+
+	test('after a Destination change the old folder\'s record stays as it was', async () => {
+		const h = await makeSyncHarness();
+		h.server.publish('v1', { 'class/a.md': 'A1', 'rule/b.md': 'B1' });
+		await h.plugin.syncCompendium();
+		const before = h.vault.adapter.store.get(MANIFEST_PATH);
+		h.plugin.settings.compendiumDestinationDirectory = 'Elsewhere';
+		await failSync(h, 'v2', { 'class/a.md': 'A2', 'rule/b.md': 'B2' }, 'Elsewhere/rule/b.md');
+		expect(h.vault.text('Elsewhere/class/a.md')).toBe('A2');
+		expect(h.vault.adapter.store.get(MANIFEST_PATH)).toBe(before);
+	});
+
+	test('when the record can\'t be saved either, the Sync\'s own error is the one reported', async () => {
+		const h = await makeSyncHarness();
+		jest.spyOn(h.vault.adapter, 'write').mockRejectedValue(new Error('disk full'));
+		h.server.publish('v1', { 'class/a.md': 'A1', 'rule/b.md': 'B1' });
+		h.vault.failWrites.add(B);
+		await expect(h.plugin.syncCompendium()).rejects.toThrow('EACCES');
+		expect(notices()).toContain('compendium sync failed — EACCES');
+		expect(notices()).not.toContain('disk full');
 	});
 });
 

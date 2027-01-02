@@ -92,6 +92,11 @@ export type BusyToken = symbol;
 
 export type BusyListener = (kind: CompendiumBusyKind | null) => void;
 
+/** Whether `manifest` describes the compendium installed in `root`. */
+function isInstalledAt(manifest: CompendiumManifest, root: string): boolean {
+	return typeof manifest.root === "string" && normalizePath(manifest.root) === normalizePath(root);
+}
+
 /**
  * F2 §3.4 — non-destructive, manifest-driven compendium sync.
  * Design principles: never touch a file we didn't put there; never hard-delete
@@ -124,7 +129,7 @@ export class CompendiumSyncService {
 	 * GH #277: `movedPaths` is lost in that crash (or when the save fails): the next Sync into another folder then takes a
 	 * file edited before a migration that ran after a real Sync for an untouched one. Accepted: it needs all of that at
 	 * once, and the migration's backup has the edit.
-	 * A throw propagates: the Sync fails and saves nothing.
+	 * A throw propagates: the Sync fails, and only the GH #272 record is saved (no path is dropped from the manifest).
 	 */
 	public beforeManifestSave: (() => Promise<void>) | null = null;
 
@@ -211,13 +216,68 @@ export class CompendiumSyncService {
 
 	/**
 	 * Diff `incoming` (root-relative path → content) against the old manifest and
-	 * apply it to the vault. Saves the new manifest on completion.
+	 * apply it to the vault. Saves the new manifest on completion. GH #272: when it
+	 * fails part-way, `recordPartialSync` adds what it had installed until then.
 	 */
 	public async applySync(
 		incoming: Map<string, Uint8Array>,
 		oldManifest: CompendiumManifest | null,
 		options: SyncOptions,
 		releaseTag: string,
+		onProgress?: (done: number, total: number) => void,
+	): Promise<{ report: SyncReport; manifest: CompendiumManifest }> {
+		const newFiles: Record<string, string> = {};
+		try {
+			return await this.applyRelease(incoming, oldManifest, options, releaseTag, newFiles, onProgress);
+		} catch (error: unknown) {
+			await this.recordPartialSync(newFiles, oldManifest, options, releaseTag);
+			throw error;
+		}
+	}
+
+	/**
+	 * GH #272: a Sync stopped by an error has written files that no manifest lists. The next one would take them for the
+	 * user's: ask about the folder, and never update them again. So they are added to what the old manifest lists, whose
+	 * release tag stays. With no old manifest the tag is `incomplete:<tag>`, never a real one, so `checkForUpdates` keeps
+	 * offering the release. (After a failed Sync to an OLDER pinned release the kept tag still names the newer one.)
+	 *
+	 * Known limit: not after a Destination change (or a renamed folder). A manifest describes one folder, and the old
+	 * folder's entries are still needed (Phase 2, and the offer to trash it). The files written to the new folder stay
+	 * unrecorded, as before: the next Sync asks about the folder, or skips those that a newer release changed.
+	 */
+	private async recordPartialSync(
+		installed: Record<string, string>,
+		oldManifest: CompendiumManifest | null,
+		options: SyncOptions,
+		releaseTag: string,
+	): Promise<void> {
+		if (Object.keys(installed).length === 0) return;
+		if (oldManifest !== null && !isInstalledAt(oldManifest, options.root)) return;
+		try {
+			const before: CompendiumManifest = oldManifest ?? {
+				schemaVersion: MANIFEST_SCHEMA_VERSION,
+				source: COMPENDIUM_SOURCE,
+				releaseTag: `incomplete:${releaseTag}`,
+				locale: options.locale,
+				format: COMPENDIUM_FORMAT,
+				root: options.root,
+				syncedAt: new Date().toISOString(),
+				files: {},
+			};
+			await this.store.save({ ...before, files: { ...before.files, ...installed } });
+		} catch (error: unknown) {
+			// the Sync's own error is the one to report
+			console.error("Draw Steel Elements: could not record the files of a failed compendium sync:", error);
+		}
+	}
+
+	/** `applySync`'s work. `newFiles` is filled as files are installed, so the caller has them when this throws. */
+	private async applyRelease(
+		incoming: Map<string, Uint8Array>,
+		oldManifest: CompendiumManifest | null,
+		options: SyncOptions,
+		releaseTag: string,
+		newFiles: Record<string, string>,
 		onProgress?: (done: number, total: number) => void,
 	): Promise<{ report: SyncReport; manifest: CompendiumManifest }> {
 		// SC-643 (D3): the write boundary itself. `sync()` refuses first; this is the backstop
@@ -229,7 +289,6 @@ export class CompendiumSyncService {
 			releaseTag, created: [], updated: [], unchanged: [],
 			skippedConflicts: [], trashed: [], keptModified: [], keptEdited: [], rejectedPaths: [],
 		};
-		const newFiles: Record<string, string> = {};
 		// Defense-in-depth write-boundary guard (review F2): reject any incoming path
 		// that could escape `options.root` before it ever reaches a vault write. The
 		// zip-extraction layer (Task 10) is expected to filter these too, but neither
@@ -247,8 +306,7 @@ export class CompendiumSyncService {
 		// says about `<rel>` — skipped or adopted (identical), never overwritten — UNLESS it holds exactly
 		// the bytes the manifest recorded for `<rel>`: that is the plugin's own install, moved or renamed
 		// with its folder, and updating it overwrites nothing the user wrote (see the arm below).
-		const installedHere = oldManifest !== null && typeof oldManifest.root === "string"
-			&& normalizePath(oldManifest.root) === normalizePath(options.root);
+		const installedHere = oldManifest !== null && isInstalledAt(oldManifest, options.root);
 
 		// GH #366: a release path is read and written where its folders are, whatever their letter case (the same
 		// rule as the migration, so both agree). The manifest keys stay the release's own paths. One index per sync.
@@ -280,7 +338,8 @@ export class CompendiumSyncService {
 		// Phase 1 — create / update / skip, batched with UI yields.
 		for (let i = 0; i < entries.length; i += BATCH_SIZE) {
 			const batch = entries.slice(i, i + BATCH_SIZE);
-			await Promise.all(batch.map(async ([relativePath, content]) => {
+			// GH #272: `allSettled` waits for the whole batch, so every file it wrote is in `newFiles` when a failure is rethrown.
+			const results = await Promise.allSettled(batch.map(async ([relativePath, content]) => {
 				const vaultPath = locate(root, relativePath);
 				handled.add(vaultPath);
 				const incomingHash = await sha256Hex(content);
@@ -337,6 +396,8 @@ export class CompendiumSyncService {
 					report.skippedConflicts.push(shown(root, relativePath, vaultPath));
 				}
 			}));
+			const failed = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+			if (failed !== undefined) throw failed.reason;
 			onProgress?.(Math.min(i + BATCH_SIZE, entries.length), entries.length);
 			// `window.setTimeout`, never the bare global: Obsidian's popout-window rule. The Node unit
 			// project has no `window`, so test/setup/node-window.ts provides its timer slice.
@@ -396,9 +457,10 @@ export class CompendiumSyncService {
 			let looked = 0;
 			// The 7.0 migration recorded each file it moved as it was on disk, with any edit the user had made. Such a file
 			// is untouched for certain only when it holds this release's own text. The `migrated:` tag marks a manifest with
-			// nothing else in it; a migration run again after a real Sync adds its files to that Sync's manifest, which
-			// keeps its release tag, so those are known by the migration's own list. (A list from another folder's
-			// migration can only make this keep more.)
+			// nothing else in it, except what a Sync that failed since installed (GH #272: treated as migrated too, which can
+			// only keep more). A migration run again after a real Sync adds its files to that Sync's manifest, which keeps its
+			// release tag, so those are known by the migration's own list. (A list from another folder's migration can only
+			// make this keep more.)
 			const allMigrated = typeof oldManifest.releaseTag === "string" && oldManifest.releaseTag.startsWith("migrated:");
 			const migrated = new Set(this.movedPaths === null ? [] : await this.movedPaths());
 			for (const [relativePath, recordedHash] of Object.entries(oldManifest.files ?? {})) {
